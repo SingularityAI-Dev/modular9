@@ -34,6 +34,7 @@ Users can build sophisticated multi-agent AI workflows by wiring together specia
 - [ ] User authentication and account management
 - [ ] Hosted SaaS deployment
 - [ ] Docker self-host option
+- [ ] Multi-provider LLM support: OpenAI, Anthropic, Google, OpenRouter, HuggingFace, NVIDIA API
 
 ### Out of Scope
 
