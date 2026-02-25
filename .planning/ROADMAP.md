@@ -31,7 +31,15 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. User can open global settings, add an OpenAI and Anthropic API key, and have them saved — then reload the page and see them listed (masked) without re-entering them
   4. Running `docker compose up` from the repo root starts Postgres, Redis, and the app with no manual steps
   5. Database migrations run automatically on first start; schema includes users, workflows, encrypted credentials, and execution history tables
-**Plans**: TBD
+**Plans**: 6 plans
+
+Plans:
+- [ ] 01-01-PLAN.md — Bootstrap Next.js 15, Tailwind v4 dark OKLCH tokens, shadcn/ui
+- [ ] 01-02-PLAN.md — Drizzle schema, Docker Compose dev environment with auto-migrations
+- [ ] 01-03-PLAN.md — Auth.js v5 (Credentials + Google + GitHub), email verification, middleware
+- [ ] 01-04-PLAN.md — AES-256-GCM crypto utilities and BYOK credential server actions
+- [ ] 01-05-PLAN.md — Branded auth screens (login + register)
+- [ ] 01-06-PLAN.md — Platform shell (sidebar + top bar) and /settings page with BYOK UI
 
 ### Phase 2: Canvas, Plugin System, and Workflow Manager
 **Goal**: Users can build a multi-node specialist workflow on the canvas, configure each node, and save/load their work
@@ -99,7 +107,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundation | 0/TBD | Not started | - |
+| 1. Foundation | 0/6 | Not started | - |
 | 2. Canvas, Plugin System, and Workflow Manager | 0/TBD | Not started | - |
 | 3. Execution Engine, LLM Gateway, and Triggers | 0/TBD | Not started | - |
 | 4. AI Look-Ahead System | 0/TBD | Not started | - |
