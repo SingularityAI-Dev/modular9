@@ -1,8 +1,8 @@
 import { Resend } from "resend"
 
-const resend = new Resend(process.env.RESEND_API_KEY)
-
 export async function sendVerificationEmail(email: string, token: string) {
+  // Initialize Resend lazily — avoids build-time crash when RESEND_API_KEY is not set
+  const resend = new Resend(process.env.RESEND_API_KEY)
   const verifyUrl = `${process.env.AUTH_URL}/verify-email?token=${encodeURIComponent(token)}`
 
   await resend.emails.send({
