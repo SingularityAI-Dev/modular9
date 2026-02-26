@@ -9,8 +9,8 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Foundation
 
-- [ ] **FNDN-01**: User can create an account with email and password
-- [ ] **FNDN-02**: User session persists across browser refresh
+- [x] **FNDN-01**: User can create an account with email and password
+- [x] **FNDN-02**: User session persists across browser refresh
 - [x] **FNDN-03**: User can securely store BYOK API keys (AES-256-GCM encrypted at rest)
 - [x] **FNDN-04**: User can configure API keys for OpenAI and Anthropic providers
 - [x] **FNDN-05**: Platform runs via Docker Compose in development (Postgres + Redis + App)
@@ -159,8 +159,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| FNDN-01 | Phase 1 | Pending |
-| FNDN-02 | Phase 1 | Pending |
+| FNDN-01 | Phase 1 | Complete |
+| FNDN-02 | Phase 1 | Complete |
 | FNDN-03 | Phase 1 | Complete |
 | FNDN-04 | Phase 1 | Complete |
 | FNDN-05 | Phase 1 | Complete (01-02) |

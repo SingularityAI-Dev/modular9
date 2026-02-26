@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-02-24)
 ## Current Position
 
 Phase: 1 of 6 (Foundation)
-Plan: 4 of 6 in current phase (01-01, 01-02, and 01-04 complete; 01-03 skipped — auth files created as deviation in 01-04)
+Plan: 4 of 6 in current phase (01-01, 01-02, 01-03, and 01-04 complete)
 Status: In progress
-Last activity: 2026-02-26 — Completed 01-04: AES-256-GCM crypto utilities and BYOK credential server actions
+Last activity: 2026-02-26 — Completed 01-03: Auth.js v5 full auth stack (Credentials/Google/GitHub, JWT sessions, email verification, middleware)
 
 Progress: [███░░░░░░░] 17%
 
@@ -54,7 +54,9 @@ Recent decisions affecting current work:
 - [01-01]: Dark-only tokens placed in :root (not .dark class) — forcedTheme means .dark is always present; single token block is simpler
 - [01-01]: Removed package.json type:commonjs — conflicts with Next.js App Router bundler module resolution
 - [01-01]: shadcn init appends dual light/dark tokens to globals.css; must restore dark-only set after init
-- [01-04]: Auth.js config files (auth.ts, auth.config.ts) created as part of Plan 04 execution — Plan 03 depends_on listed 01-02 but credentials.ts imports auth which required Plan 03 files
+- [01-03]: Resend client initialized inside sendVerificationEmail function — avoids Next.js build crash when RESEND_API_KEY is absent (module-level new Resend() throws at build time)
+- [01-03]: Zod v4 uses .issues[] (not .errors[]) on ZodError — updated safeParse error access in registerUser
+- [01-03]: middleware.ts imports from auth.config.ts (edge-safe) — never from auth.ts which imports bcrypt (Node.js native, incompatible with Edge Runtime)
 - [01-04]: testConnection decrypts server-side only — plaintext key never returned to caller; getApiKeys selects only masked columns
 - [01-04]: SUPPORTED_MODELS hardcoded in Phase 1 (gpt-4o-mini, gpt-4o, claude-3-5-haiku, claude-3-5-sonnet) — Phase 3 will formalize model registry
 
@@ -71,5 +73,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-26
-Stopped at: Completed 01-04-PLAN.md — AES-256-GCM crypto utilities, BYOK credential server actions, Auth.js v5 config
+Stopped at: Completed 01-03-PLAN.md — Auth.js v5 full auth stack (Credentials/Google/GitHub, JWT, email verification, middleware route protection)
 Resume file: None
