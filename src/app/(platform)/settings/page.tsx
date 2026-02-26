@@ -1,0 +1,73 @@
+import { getApiKeys, getDefaultModel } from "@/actions/credentials"
+import { ApiKeyRow } from "@/components/settings/api-key-row"
+import { ApiKeyForm } from "@/components/settings/api-key-form"
+import { DefaultModelSelector } from "@/components/settings/default-model-selector"
+import { Separator } from "@/components/ui/separator"
+
+const PROVIDERS = [
+  { id: "openai", label: "OpenAI" },
+  { id: "anthropic", label: "Anthropic" },
+]
+
+export default async function SettingsPage() {
+  const [savedKeys, defaultModel] = await Promise.all([
+    getApiKeys(),
+    getDefaultModel(),
+  ])
+
+  const savedMap = new Map(savedKeys.map((k) => [k.provider, k]))
+
+  return (
+    <div className="max-w-2xl mx-auto py-8 px-4 space-y-8">
+      <div>
+        <h1 className="text-lg font-semibold text-foreground">Settings</h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          Manage your API keys and preferences.
+        </p>
+      </div>
+
+      <Separator />
+
+      <section className="space-y-4">
+        <div>
+          <h2 className="text-sm font-medium text-foreground">API Keys</h2>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Keys are encrypted at rest. Only the last 4 characters are shown.
+          </p>
+        </div>
+        <div className="space-y-3">
+          {PROVIDERS.map((provider) => {
+            const saved = savedMap.get(provider.id)
+            return (
+              <div key={provider.id} className="rounded-lg border border-border p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium text-foreground">{provider.label}</span>
+                  {saved && (
+                    <ApiKeyRow
+                      provider={provider.id}
+                      maskedKey={saved.maskedKey}
+                      keyId={saved.id}
+                    />
+                  )}
+                </div>
+                <ApiKeyForm provider={provider.id} hasExisting={!!saved} />
+              </div>
+            )
+          })}
+        </div>
+      </section>
+
+      <Separator />
+
+      <section className="space-y-4">
+        <div>
+          <h2 className="text-sm font-medium text-foreground">Default Model</h2>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Used as the default for new nodes. Override per-node on the canvas.
+          </p>
+        </div>
+        <DefaultModelSelector currentModel={defaultModel} />
+      </section>
+    </div>
+  )
+}
