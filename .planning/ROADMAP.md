@@ -12,7 +12,7 @@ Vulpin Modular ships in six phases, ordered by architectural dependency. The fou
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: Foundation** - Auth, encrypted BYOK credential storage, data layer, and project scaffold
+- [x] **Phase 1: Foundation** - Auth, encrypted BYOK credential storage, data layer, and project scaffold (completed 2026-02-26)
 - [ ] **Phase 2: Canvas, Plugin System, and Workflow Manager** - Visual canvas with specialist nodes, plugin registry, 4 MVP plugins, plugin library sidebar, and workflow save/load
 - [ ] **Phase 3: Execution Engine, LLM Gateway, and Triggers** - Queue-backed DAG execution, multi-provider LLM calls, all four trigger types, and live execution monitor
 - [ ] **Phase 4: AI Look-Ahead System** - LLM-powered inter-node filter with token ceiling, caching, schema normalization, and per-edge cost visibility
@@ -107,7 +107,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundation | 4/6 | In Progress|  |
+| 1. Foundation | 6/6 | Complete   | 2026-02-26 |
 | 2. Canvas, Plugin System, and Workflow Manager | 0/TBD | Not started | - |
 | 3. Execution Engine, LLM Gateway, and Triggers | 0/TBD | Not started | - |
 | 4. AI Look-Ahead System | 0/TBD | Not started | - |
