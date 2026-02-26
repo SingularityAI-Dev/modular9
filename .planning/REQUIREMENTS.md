@@ -13,8 +13,8 @@ Requirements for initial release. Each maps to roadmap phases.
 - [ ] **FNDN-02**: User session persists across browser refresh
 - [ ] **FNDN-03**: User can securely store BYOK API keys (AES-256-GCM encrypted at rest)
 - [ ] **FNDN-04**: User can configure API keys for OpenAI and Anthropic providers
-- [ ] **FNDN-05**: Platform runs via Docker Compose in development (Postgres + Redis + App)
-- [ ] **FNDN-06**: Database schema supports users, workflows, encrypted credentials, and execution history
+- [x] **FNDN-05**: Platform runs via Docker Compose in development (Postgres + Redis + App)
+- [x] **FNDN-06**: Database schema supports users, workflows, encrypted credentials, and execution history
 
 ### Canvas & Node
 
@@ -163,8 +163,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | FNDN-02 | Phase 1 | Pending |
 | FNDN-03 | Phase 1 | Pending |
 | FNDN-04 | Phase 1 | Pending |
-| FNDN-05 | Phase 1 | Pending |
-| FNDN-06 | Phase 1 | Pending |
+| FNDN-05 | Phase 1 | Complete (01-02) |
+| FNDN-06 | Phase 1 | Complete (01-02) |
 | CANV-01 | Phase 2 | Pending |
 | CANV-02 | Phase 2 | Pending |
 | CANV-03 | Phase 2 | Pending |
@@ -233,4 +233,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-02-24*
-*Last updated: 2026-02-24 after roadmap creation (6-phase structure finalized)*
+*Last updated: 2026-02-26 after 01-02 completion (FNDN-05, FNDN-06 complete)*

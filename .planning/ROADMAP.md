@@ -35,7 +35,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 Plans:
 - [ ] 01-01-PLAN.md — Bootstrap Next.js 15, Tailwind v4 dark OKLCH tokens, shadcn/ui
-- [ ] 01-02-PLAN.md — Drizzle schema, Docker Compose dev environment with auto-migrations
+- [x] 01-02-PLAN.md — Drizzle schema, Docker Compose dev environment with auto-migrations
 - [ ] 01-03-PLAN.md — Auth.js v5 (Credentials + Google + GitHub), email verification, middleware
 - [ ] 01-04-PLAN.md — AES-256-GCM crypto utilities and BYOK credential server actions
 - [ ] 01-05-PLAN.md — Branded auth screens (login + register)
@@ -107,7 +107,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Foundation | 0/6 | Not started | - |
+| 1. Foundation | 1/6 | In progress | - |
 | 2. Canvas, Plugin System, and Workflow Manager | 0/TBD | Not started | - |
 | 3. Execution Engine, LLM Gateway, and Triggers | 0/TBD | Not started | - |
 | 4. AI Look-Ahead System | 0/TBD | Not started | - |
@@ -116,4 +116,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 
 ---
 *Roadmap created: 2026-02-24*
-*Last updated: 2026-02-24 after initial creation*
+*Last updated: 2026-02-26 after 01-02 completion (Drizzle schema + Docker Compose)*

@@ -10,28 +10,28 @@ See: .planning/PROJECT.md (updated 2026-02-24)
 ## Current Position
 
 Phase: 1 of 6 (Foundation)
-Plan: 0 of TBD in current phase
-Status: Ready to plan
-Last activity: 2026-02-24 — Roadmap created, STATE.md initialized
+Plan: 2 of 6 in current phase (01-02 complete)
+Status: In progress
+Last activity: 2026-02-26 — Completed 01-02: Drizzle schema, Docker Compose dev environment
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [█░░░░░░░░░] 5%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 0
-- Average duration: -
-- Total execution time: 0 hours
+- Total plans completed: 1
+- Average duration: 15 minutes
+- Total execution time: 0.25 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| - | - | - | - |
+| 01-foundation | 1 | 15 min | 15 min |
 
 **Recent Trend:**
-- Last 5 plans: -
-- Trend: -
+- Last 5 plans: 01-02 (15 min)
+- Trend: Establishing baseline
 
 *Updated after each plan completion*
 
@@ -47,10 +47,14 @@ Recent decisions affecting current work:
 - [Init]: Hybrid execution — AI for reasoning/decisions, deterministic code for routing/state
 - [Init]: Both SaaS and self-host from day one — Docker Compose makes self-host feasible
 - [Init]: 4 MVP plugins: Marketing, Sales, Data Analyst, Productivity
+- [01-02]: encryptedCredentials has both index AND unique constraint on (userId, provider) — DB enforces one key per provider per user
+- [01-02]: accounts.expires_at uses integer (not timestamp) — matches @auth/drizzle-adapter OAuth token expiry expectations
+- [01-02]: Docker Compose uses migrate service with service_completed_successfully to prevent race condition on first start
+- [01-02]: drizzle-kit and tsx added to package.json devDependencies — npm ci in Docker requires these to be in the manifest
 
 ### Pending Todos
 
-None yet.
+None.
 
 ### Blockers/Concerns
 
@@ -60,6 +64,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-24
-Stopped at: Roadmap created — ready to begin Phase 1 planning
+Last session: 2026-02-26
+Stopped at: Completed 01-02-PLAN.md — Drizzle schema + Docker Compose
 Resume file: None
