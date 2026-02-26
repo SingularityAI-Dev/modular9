@@ -103,7 +103,7 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Settings & Config
 
-- [ ] **SETT-01**: User can access a global settings panel from the platform shell
+- [x] **SETT-01**: User can access a global settings panel from the platform shell
 - [x] **SETT-02**: User can add, edit, and remove BYOK API keys per provider
 - [x] **SETT-03**: User can set a default LLM model for new nodes
 
@@ -212,7 +212,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | MNTR-03 | Phase 3 | Pending |
 | MNTR-04 | Phase 4 | Pending |
 | MNTR-05 | Phase 3 | Pending |
-| SETT-01 | Phase 1 | Pending |
+| SETT-01 | Phase 1 | Complete (01-06) |
 | SETT-02 | Phase 1 | Complete |
 | SETT-03 | Phase 1 | Complete |
 | LOOK-01 | Phase 4 | Pending |
@@ -233,4 +233,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-02-24*
-*Last updated: 2026-02-26 after 01-02 completion (FNDN-05, FNDN-06 complete)*
+*Last updated: 2026-02-26 after 01-06 completion (SETT-01, FNDN-04 complete — Phase 1 fully complete)*

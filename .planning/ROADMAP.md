@@ -34,12 +34,12 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Plans**: 6 plans
 
 Plans:
-- [ ] 01-01-PLAN.md — Bootstrap Next.js 15, Tailwind v4 dark OKLCH tokens, shadcn/ui
+- [x] 01-01-PLAN.md — Bootstrap Next.js 15, Tailwind v4 dark OKLCH tokens, shadcn/ui
 - [x] 01-02-PLAN.md — Drizzle schema, Docker Compose dev environment with auto-migrations
-- [ ] 01-03-PLAN.md — Auth.js v5 (Credentials + Google + GitHub), email verification, middleware
-- [ ] 01-04-PLAN.md — AES-256-GCM crypto utilities and BYOK credential server actions
-- [ ] 01-05-PLAN.md — Branded auth screens (login + register)
-- [ ] 01-06-PLAN.md — Platform shell (sidebar + top bar) and /settings page with BYOK UI
+- [x] 01-03-PLAN.md — Auth.js v5 (Credentials + Google + GitHub), email verification, middleware
+- [x] 01-04-PLAN.md — AES-256-GCM crypto utilities and BYOK credential server actions
+- [x] 01-05-PLAN.md — Branded auth screens (login + register)
+- [x] 01-06-PLAN.md — Platform shell (sidebar + top bar) and /settings page with BYOK UI
 
 ### Phase 2: Canvas, Plugin System, and Workflow Manager
 **Goal**: Users can build a multi-node specialist workflow on the canvas, configure each node, and save/load their work
@@ -116,4 +116,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 
 ---
 *Roadmap created: 2026-02-24*
-*Last updated: 2026-02-26 after 01-02 completion (Drizzle schema + Docker Compose)*
+*Last updated: 2026-02-26 after 01-06 completion (Platform shell and /settings BYOK UI — Phase 1 complete)*
