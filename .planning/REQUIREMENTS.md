@@ -11,8 +11,8 @@ Requirements for initial release. Each maps to roadmap phases.
 
 - [ ] **FNDN-01**: User can create an account with email and password
 - [ ] **FNDN-02**: User session persists across browser refresh
-- [ ] **FNDN-03**: User can securely store BYOK API keys (AES-256-GCM encrypted at rest)
-- [ ] **FNDN-04**: User can configure API keys for OpenAI and Anthropic providers
+- [x] **FNDN-03**: User can securely store BYOK API keys (AES-256-GCM encrypted at rest)
+- [x] **FNDN-04**: User can configure API keys for OpenAI and Anthropic providers
 - [x] **FNDN-05**: Platform runs via Docker Compose in development (Postgres + Redis + App)
 - [x] **FNDN-06**: Database schema supports users, workflows, encrypted credentials, and execution history
 
@@ -104,8 +104,8 @@ Requirements for initial release. Each maps to roadmap phases.
 ### Settings & Config
 
 - [ ] **SETT-01**: User can access a global settings panel from the platform shell
-- [ ] **SETT-02**: User can add, edit, and remove BYOK API keys per provider
-- [ ] **SETT-03**: User can set a default LLM model for new nodes
+- [x] **SETT-02**: User can add, edit, and remove BYOK API keys per provider
+- [x] **SETT-03**: User can set a default LLM model for new nodes
 
 ### Deployment
 
@@ -161,8 +161,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 |-------------|-------|--------|
 | FNDN-01 | Phase 1 | Pending |
 | FNDN-02 | Phase 1 | Pending |
-| FNDN-03 | Phase 1 | Pending |
-| FNDN-04 | Phase 1 | Pending |
+| FNDN-03 | Phase 1 | Complete |
+| FNDN-04 | Phase 1 | Complete |
 | FNDN-05 | Phase 1 | Complete (01-02) |
 | FNDN-06 | Phase 1 | Complete (01-02) |
 | CANV-01 | Phase 2 | Pending |
@@ -213,8 +213,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | MNTR-04 | Phase 4 | Pending |
 | MNTR-05 | Phase 3 | Pending |
 | SETT-01 | Phase 1 | Pending |
-| SETT-02 | Phase 1 | Pending |
-| SETT-03 | Phase 1 | Pending |
+| SETT-02 | Phase 1 | Complete |
+| SETT-03 | Phase 1 | Complete |
 | LOOK-01 | Phase 4 | Pending |
 | LOOK-02 | Phase 4 | Pending |
 | LOOK-03 | Phase 4 | Pending |

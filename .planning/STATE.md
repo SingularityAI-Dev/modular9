@@ -10,27 +10,27 @@ See: .planning/PROJECT.md (updated 2026-02-24)
 ## Current Position
 
 Phase: 1 of 6 (Foundation)
-Plan: 2 of 6 in current phase (01-01 and 01-02 complete)
+Plan: 4 of 6 in current phase (01-01, 01-02, and 01-04 complete; 01-03 skipped — auth files created as deviation in 01-04)
 Status: In progress
-Last activity: 2026-02-26 — Completed 01-01: Next.js scaffold, Tailwind v4 OKLCH tokens, shadcn/ui
+Last activity: 2026-02-26 — Completed 01-04: AES-256-GCM crypto utilities and BYOK credential server actions
 
-Progress: [██░░░░░░░░] 10%
+Progress: [███░░░░░░░] 17%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 2
-- Average duration: 12 minutes
-- Total execution time: 0.38 hours
+- Total plans completed: 3
+- Average duration: 8.7 minutes
+- Total execution time: 0.44 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 01-foundation | 2 | 23 min | 11.5 min |
+| 01-foundation | 3 | 26 min | 8.7 min |
 
 **Recent Trend:**
-- Last 5 plans: 01-02 (15 min), 01-01 (8 min)
+- Last 5 plans: 01-04 (3 min), 01-02 (15 min), 01-01 (8 min)
 - Trend: Establishing baseline
 
 *Updated after each plan completion*
@@ -54,6 +54,9 @@ Recent decisions affecting current work:
 - [01-01]: Dark-only tokens placed in :root (not .dark class) — forcedTheme means .dark is always present; single token block is simpler
 - [01-01]: Removed package.json type:commonjs — conflicts with Next.js App Router bundler module resolution
 - [01-01]: shadcn init appends dual light/dark tokens to globals.css; must restore dark-only set after init
+- [01-04]: Auth.js config files (auth.ts, auth.config.ts) created as part of Plan 04 execution — Plan 03 depends_on listed 01-02 but credentials.ts imports auth which required Plan 03 files
+- [01-04]: testConnection decrypts server-side only — plaintext key never returned to caller; getApiKeys selects only masked columns
+- [01-04]: SUPPORTED_MODELS hardcoded in Phase 1 (gpt-4o-mini, gpt-4o, claude-3-5-haiku, claude-3-5-sonnet) — Phase 3 will formalize model registry
 
 ### Pending Todos
 
@@ -68,5 +71,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-26
-Stopped at: Completed 01-01-PLAN.md — Next.js scaffold, Tailwind v4 OKLCH dark theme, shadcn/ui
+Stopped at: Completed 01-04-PLAN.md — AES-256-GCM crypto utilities, BYOK credential server actions, Auth.js v5 config
 Resume file: None
