@@ -10,27 +10,27 @@ See: .planning/PROJECT.md (updated 2026-02-24)
 ## Current Position
 
 Phase: 1 of 6 (Foundation)
-Plan: 2 of 6 in current phase (01-02 complete)
+Plan: 2 of 6 in current phase (01-01 and 01-02 complete)
 Status: In progress
-Last activity: 2026-02-26 — Completed 01-02: Drizzle schema, Docker Compose dev environment
+Last activity: 2026-02-26 — Completed 01-01: Next.js scaffold, Tailwind v4 OKLCH tokens, shadcn/ui
 
-Progress: [█░░░░░░░░░] 5%
+Progress: [██░░░░░░░░] 10%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 1
-- Average duration: 15 minutes
-- Total execution time: 0.25 hours
+- Total plans completed: 2
+- Average duration: 12 minutes
+- Total execution time: 0.38 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 01-foundation | 1 | 15 min | 15 min |
+| 01-foundation | 2 | 23 min | 11.5 min |
 
 **Recent Trend:**
-- Last 5 plans: 01-02 (15 min)
+- Last 5 plans: 01-02 (15 min), 01-01 (8 min)
 - Trend: Establishing baseline
 
 *Updated after each plan completion*
@@ -51,6 +51,9 @@ Recent decisions affecting current work:
 - [01-02]: accounts.expires_at uses integer (not timestamp) — matches @auth/drizzle-adapter OAuth token expiry expectations
 - [01-02]: Docker Compose uses migrate service with service_completed_successfully to prevent race condition on first start
 - [01-02]: drizzle-kit and tsx added to package.json devDependencies — npm ci in Docker requires these to be in the manifest
+- [01-01]: Dark-only tokens placed in :root (not .dark class) — forcedTheme means .dark is always present; single token block is simpler
+- [01-01]: Removed package.json type:commonjs — conflicts with Next.js App Router bundler module resolution
+- [01-01]: shadcn init appends dual light/dark tokens to globals.css; must restore dark-only set after init
 
 ### Pending Todos
 
@@ -65,5 +68,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-26
-Stopped at: Completed 01-02-PLAN.md — Drizzle schema + Docker Compose
+Stopped at: Completed 01-01-PLAN.md — Next.js scaffold, Tailwind v4 OKLCH dark theme, shadcn/ui
 Resume file: None
