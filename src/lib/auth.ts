@@ -1,0 +1,62 @@
+import NextAuth from "next-auth"
+import Credentials from "next-auth/providers/credentials"
+import Google from "next-auth/providers/google"
+import GitHub from "next-auth/providers/github"
+import { DrizzleAdapter } from "@auth/drizzle-adapter"
+import { db } from "@/lib/db"
+import { users } from "@/lib/db/schema"
+import { eq } from "drizzle-orm"
+import bcrypt from "bcrypt"
+import { z } from "zod"
+import { authConfig } from "./auth.config"
+
+async function getUserByEmail(email: string) {
+  const result = await db.select().from(users).where(eq(users.email, email)).limit(1)
+  return result[0] ?? null
+}
+
+export const { auth, handlers, signIn, signOut } = NextAuth({
+  ...authConfig,
+  adapter: DrizzleAdapter(db),
+  session: { strategy: "jwt" },
+  providers: [
+    Google,
+    GitHub,
+    Credentials({
+      async authorize(credentials) {
+        const parsed = z
+          .object({
+            email: z.string().email(),
+            password: z.string().min(8),
+          })
+          .safeParse(credentials)
+        if (!parsed.success) return null
+
+        const user = await getUserByEmail(parsed.data.email)
+        if (!user || !user.password) return null
+        // Block unverified accounts — credentials users must verify email
+        if (!user.emailVerified) return null
+
+        const match = await bcrypt.compare(parsed.data.password, user.password)
+        if (!match) return null
+
+        return { id: user.id, email: user.email, name: user.name, image: user.image }
+      },
+    }),
+  ],
+  callbacks: {
+    ...authConfig.callbacks,
+    async jwt({ token, user }) {
+      if (user) {
+        token.id = user.id
+      }
+      return token
+    },
+    async session({ session, token }) {
+      if (token.id && session.user) {
+        session.user.id = token.id as string
+      }
+      return session
+    },
+  },
+})
