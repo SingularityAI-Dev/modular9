@@ -1,6 +1,7 @@
 import { LoginForm } from "@/components/auth/login-form"
 import { signIn } from "@/lib/auth"
 import { Button } from "@/components/ui/button"
+import Link from "next/link"
 
 export default function LoginPage({
   searchParams,
@@ -53,6 +54,17 @@ export default function LoginPage({
           Sign up
         </a>
       </p>
+
+      {/* Dev bypass — remove before production */}
+      {process.env.NODE_ENV === "development" && (
+        <div className="border-t border-dashed border-border pt-4">
+          <Link href="/canvas">
+            <Button variant="ghost" className="w-full text-muted-foreground text-xs">
+              Skip auth → Dashboard (dev only)
+            </Button>
+          </Link>
+        </div>
+      )}
     </div>
   )
 }
