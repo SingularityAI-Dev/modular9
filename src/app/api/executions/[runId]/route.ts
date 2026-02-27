@@ -1,0 +1,58 @@
+/**
+ * GET /api/executions/[runId] — Fetch run status and logs
+ *
+ * Returns the current execution record including status, per-node logs,
+ * token usage, and error message. Used by the monitor panel on initial
+ * load and after reconnect.
+ *
+ * Auth-gated. IDOR-protected: execution is loaded scoped to session.user.id.
+ *
+ * MNTR-03: Returns per-node logs (nodeLogs JSONB column).
+ */
+
+import { NextResponse } from "next/server"
+import { eq, and } from "drizzle-orm"
+import { auth } from "@/lib/auth"
+import { db } from "@/lib/db"
+import { executionHistory } from "@/lib/db/schema"
+
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ runId: string }> }
+) {
+  // Step 1: Auth gate
+  const session = await auth()
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  }
+
+  const userId = session.user.id
+  const { runId } = await params
+
+  // Step 2: Load execution scoped to userId — IDOR protection
+  const run = await db.query.executionHistory.findFirst({
+    where: and(
+      eq(executionHistory.id, runId),
+      eq(executionHistory.userId, userId)
+    ),
+  })
+
+  if (!run) {
+    return NextResponse.json({ error: "Execution not found" }, { status: 404 })
+  }
+
+  // Step 3: Return execution record with all monitor-relevant fields
+  return NextResponse.json({
+    id: run.id,
+    workflowId: run.workflowId,
+    status: run.status,
+    source: run.source,
+    tokenCeiling: run.tokenCeiling,
+    tokenUsed: run.tokenUsed,
+    nodeLogs: run.nodeLogs,
+    errorMessage: run.errorMessage,
+    startedAt: run.startedAt,
+    completedAt: run.completedAt,
+    createdAt: run.createdAt,
+  })
+}
