@@ -46,7 +46,7 @@ services:
       dockerfile: Dockerfile
       target: runner
     ports:
-      - "3000:3000"
+      - "3001:3000"
     environment:
       DATABASE_URL: postgresql://vulpin:vulpin_dev@postgres:5432/vulpin_modular
       REDIS_URL: redis://redis:6379
@@ -63,6 +63,29 @@ services:
       redis:
         condition: service_healthy
     command: npm run dev
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runner
+    environment:
+      DATABASE_URL: postgresql://vulpin:vulpin_dev@postgres:5432/vulpin_modular
+      REDIS_URL: redis://redis:6379
+      NODE_ENV: development
+    env_file:
+      - .env.local
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/.next
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    command: npm run worker:dev
+    restart: unless-stopped
 
 volumes:
   postgres_data:
