@@ -1,0 +1,89 @@
+/**
+ * POST /api/executions/[runId]/cancel — Cancel a running workflow execution
+ *
+ * Sets a Redis key `cancel:{runId}` = '1' with a 5-minute TTL.
+ * The BullMQ worker polls this key before each node — when found,
+ * it aborts the AbortController and breaks out of the execution loop.
+ *
+ * Auth-gated. IDOR-protected: run ownership verified before setting cancel key.
+ *
+ * Cross-process cancellation pattern:
+ * - Cancel endpoint → Redis SET cancel:{runId} with TTL
+ * - Worker → polls cancelCheckClient.get('cancel:{runId}') before each node
+ * - Worker aborts AbortController if key found → graceful shutdown
+ * - Worker updates DB status to 'cancelled' on completion
+ *
+ * EXEC-04: Manual stop triggers graceful execution halt.
+ */
+
+import { NextResponse } from "next/server"
+import { Redis } from "ioredis"
+import { eq, and } from "drizzle-orm"
+import { auth } from "@/lib/auth"
+import { db } from "@/lib/db"
+import { executionHistory } from "@/lib/db/schema"
+
+// TTL for cancel key — long enough for worker to detect, short enough to
+// auto-clean in case the worker already finished or never started
+const CANCEL_KEY_TTL_SECONDS = 5 * 60 // 5 minutes
+
+export async function POST(
+  _request: Request,
+  { params }: { params: Promise<{ runId: string }> }
+) {
+  // Step 1: Auth gate
+  const session = await auth()
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  }
+
+  const userId = session.user.id
+  const { runId } = await params
+
+  // Step 2: Verify run ownership — IDOR protection
+  const run = await db.query.executionHistory.findFirst({
+    where: and(
+      eq(executionHistory.id, runId),
+      eq(executionHistory.userId, userId)
+    ),
+  })
+
+  if (!run) {
+    return NextResponse.json({ error: "Execution not found" }, { status: 404 })
+  }
+
+  // Step 3: Only cancel runs that are in a cancellable state
+  if (run.status === "complete" || run.status === "error" || run.status === "cancelled") {
+    return NextResponse.json(
+      { error: `Cannot cancel execution with status '${run.status}'` },
+      { status: 409 }
+    )
+  }
+
+  // Step 4: Set the cancel key in Redis
+  // Worker polls this key before each node iteration via cancelCheckClient.get()
+  const redis = new Redis(process.env.REDIS_URL ?? "redis://localhost:6379")
+  try {
+    await redis.set(`cancel:${runId}`, "1", "EX", CANCEL_KEY_TTL_SECONDS)
+  } finally {
+    await redis.disconnect()
+  }
+
+  // Step 5: Optimistically update DB status to 'cancelled'
+  // The worker will also update the DB when it detects the cancel key,
+  // but updating here ensures the UI reflects cancellation immediately
+  await db
+    .update(executionHistory)
+    .set({
+      status: "cancelled",
+      completedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(executionHistory.id, runId),
+        eq(executionHistory.userId, userId)
+      )
+    )
+
+  return NextResponse.json({ cancelled: true })
+}
