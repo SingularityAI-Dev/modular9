@@ -27,13 +27,13 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Node Component
 
-- [ ] **NODE-01**: Each node displays a Plugin selector tab to choose the domain specialist
-- [ ] **NODE-02**: Each node displays a Skill selector tab showing available skills for the chosen plugin
-- [ ] **NODE-03**: Each node displays a Model selector tab to choose which LLM to use (from BYOK settings)
-- [ ] **NODE-04**: Each node has a JSON button for advanced plugin/skill configuration editing
-- [ ] **NODE-05**: Each node has a settings gear for advanced configuration
-- [ ] **NODE-06**: Each node visually shows IN/OUT ports for data flow
-- [ ] **NODE-07**: Each node displays its execution status in real-time (pending, running, complete, error)
+- [x] **NODE-01**: Each node displays a Plugin selector tab to choose the domain specialist
+- [x] **NODE-02**: Each node displays a Skill selector tab showing available skills for the chosen plugin
+- [x] **NODE-03**: Each node displays a Model selector tab to choose which LLM to use (from BYOK settings)
+- [x] **NODE-04**: Each node has a JSON button for advanced plugin/skill configuration editing
+- [x] **NODE-05**: Each node has a settings gear for advanced configuration
+- [x] **NODE-06**: Each node visually shows IN/OUT ports for data flow
+- [x] **NODE-07**: Each node displays its execution status in real-time (pending, running, complete, error)
 
 ### Plugin System
 
@@ -171,13 +171,13 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CANV-04 | Phase 2 | Complete |
 | CANV-05 | Phase 2 | Complete |
 | CANV-06 | Phase 2 | Complete |
-| NODE-01 | Phase 2 | Pending |
-| NODE-02 | Phase 2 | Pending |
-| NODE-03 | Phase 2 | Pending |
-| NODE-04 | Phase 2 | Pending |
-| NODE-05 | Phase 2 | Pending |
-| NODE-06 | Phase 2 | Pending |
-| NODE-07 | Phase 2 | Pending |
+| NODE-01 | Phase 2 | Complete |
+| NODE-02 | Phase 2 | Complete |
+| NODE-03 | Phase 2 | Complete |
+| NODE-04 | Phase 2 | Complete |
+| NODE-05 | Phase 2 | Complete |
+| NODE-06 | Phase 2 | Complete |
+| NODE-07 | Phase 2 | Complete |
 | PLUG-01 | Phase 2 | Complete |
 | PLUG-02 | Phase 2 | Complete |
 | PLUG-03 | Phase 2 | Complete |

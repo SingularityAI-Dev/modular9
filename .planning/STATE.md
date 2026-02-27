@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-24)
 ## Current Position
 
 Phase: 2 of 6 (Canvas Plugin System)
-Plan: 3 of 6 in current phase (02-03 complete)
+Plan: 4 of 6 in current phase (02-04 complete)
 Status: In progress
-Last activity: 2026-02-27 — Completed 02-03: Workflow persistence server actions (saveWorkflow, getUserWorkflows, loadWorkflow, duplicateWorkflow, deleteWorkflow, renameWorkflow)
+Last activity: 2026-02-27 — Completed 02-04: Specialist node component with inline Plugin/Skill/Model tabs, IN/OUT handles, status indicator, JSON/settings buttons
 
-Progress: [█████░░░░░] 28%
+Progress: [██████░░░░] 33%
 
 ## Performance Metrics
 
@@ -28,13 +28,14 @@ Progress: [█████░░░░░] 28%
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 01-foundation | 6 | 42 min | 7.0 min |
-| 02-canvas-plugin-system | 1 | 3 min | 3.0 min |
+| 02-canvas-plugin-system | 4 | 12 min | 3.0 min |
 
 **Recent Trend:**
-- Last 5 plans: 02-03 (3 min), 01-06 (10 min), 01-05 (2 min), 01-04 (3 min), 01-03 (18 min)
+- Last 5 plans: 02-04 (3 min), 02-03 (3 min), 01-06 (10 min), 01-05 (2 min), 01-04 (3 min)
 - Trend: Establishing baseline
 
 *Updated after each plan completion*
+| Phase 02-canvas-plugin-system P04 | 3 | 2 tasks | 3 files |
 | Phase 02-canvas-plugin-system P02 | 2 | 2 tasks | 7 files |
 | Phase 02-canvas-plugin-system P01 | 7 | 2 tasks | 23 files |
 
@@ -74,6 +75,9 @@ Recent decisions affecting current work:
 - [Phase 02-canvas-plugin-system]: onNodesChange does NOT set isDirty — markDirty() called from onNodeDragStop only, avoids dirty-on-every-drag-event
 - [Phase 02-01]: outputFileTracingIncludes is top-level NextConfig property (not inside experimental) in Next.js 16 — plan specified experimental but type definitions required top-level
 - [Phase 02-01]: loadSkillContent() parses YAML frontmatter with regex split on --- — no external yaml/gray-matter dependency added
+- [02-04]: data as unknown as SpecialistNodeData double cast required — React Flow NodeProps.data is typed as Record<string,unknown> and cannot be directly cast to a concrete interface
+- [02-04]: usePlugins() module-level pluginCache variable — avoids redundant /api/plugins fetches when multiple specialist nodes are on canvas
+- [02-04]: useCanvasStore.getState() for write-only store access in node event handlers — avoids unnecessary re-render subscriptions
 
 ### Pending Todos
 
@@ -88,5 +92,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-27
-Stopped at: Completed 02-01-PLAN.md — Plugin system foundation (PluginManifestSchema, 4 MVP plugins, 15 skill files, GET /api/plugins).
+Stopped at: Completed 02-04-PLAN.md — Specialist node component (SpecialistNode with inline tabs, handles, status indicator, registered in canvas nodeTypes).
 Resume file: None
