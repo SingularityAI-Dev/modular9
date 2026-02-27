@@ -1,0 +1,132 @@
+'use client'
+
+import { X } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { useExecutionStream } from '@/hooks/use-execution-stream'
+import { ExecutionCard } from './execution-card'
+
+// ---------------------------------------------------------------------------
+// Token cost estimation (approximate — for UI display only)
+// ---------------------------------------------------------------------------
+
+/**
+ * Approximate cost in USD given token counts.
+ * Defaults to OpenAI gpt-4o-mini pricing when model is unknown.
+ * - OpenAI: input $0.15/1M, output $0.60/1M
+ */
+function estimateCost(prompt: number, completion: number): string {
+  const inputCost = (prompt / 1_000_000) * 0.15
+  const outputCost = (completion / 1_000_000) * 0.60
+  const total = inputCost + outputCost
+  if (total === 0) return ''
+  return `~$${total.toFixed(4)}`
+}
+
+// ---------------------------------------------------------------------------
+// Status badge
+// ---------------------------------------------------------------------------
+
+const STATUS_BADGE: Record<string, { label: string; className: string }> = {
+  idle: { label: 'Idle', className: 'bg-muted text-muted-foreground' },
+  connecting: { label: 'Connecting…', className: 'bg-yellow-500/20 text-yellow-300' },
+  running: { label: 'Running', className: 'bg-blue-500/20 text-blue-300 animate-pulse' },
+  complete: { label: 'Complete', className: 'bg-green-500/20 text-green-300' },
+  error: { label: 'Error', className: 'bg-red-500/20 text-red-300' },
+  cancelled: { label: 'Cancelled', className: 'bg-muted text-muted-foreground' },
+}
+
+// ---------------------------------------------------------------------------
+// Props
+// ---------------------------------------------------------------------------
+
+interface ExecutionMonitorProps {
+  runId: string | null
+  onClose: () => void
+}
+
+// ---------------------------------------------------------------------------
+// Component
+// ---------------------------------------------------------------------------
+
+/**
+ * ExecutionMonitor
+ *
+ * Bottom resizable panel showing a real-time timeline of execution cards.
+ * Connects to the SSE stream via useExecutionStream when runId is provided.
+ *
+ * Layout: VS Code terminal-style bottom panel with header + scrollable node log timeline.
+ */
+export function ExecutionMonitor({ runId, onClose }: ExecutionMonitorProps) {
+  const { status, nodeLogsArray, currentNodeId, totalTokens, error } = useExecutionStream(runId)
+
+  const badge = STATUS_BADGE[status] ?? STATUS_BADGE.idle
+  const totalCount = totalTokens.prompt + totalTokens.completion
+  const costEstimate = estimateCost(totalTokens.prompt, totalTokens.completion)
+
+  return (
+    <div className="flex h-full flex-col overflow-hidden bg-background">
+      {/* Header bar */}
+      <div className="flex h-8 shrink-0 items-center justify-between border-b border-border px-3">
+        {/* Left: title + status badge */}
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-semibold text-foreground">Execution Monitor</span>
+          <span
+            className={cn(
+              'rounded px-1.5 py-0.5 text-[10px] font-medium',
+              badge.className
+            )}
+          >
+            {badge.label}
+          </span>
+        </div>
+
+        {/* Center: running total tokens */}
+        {totalCount > 0 && (
+          <span className="text-xs text-muted-foreground">
+            Total: {totalCount.toLocaleString()} tokens{costEstimate ? ` (${costEstimate})` : ''}
+          </span>
+        )}
+
+        {/* Right: close button */}
+        <button
+          type="button"
+          className="rounded p-0.5 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+          onClick={onClose}
+          title="Close monitor"
+          aria-label="Close execution monitor"
+        >
+          <X className="size-3.5" />
+        </button>
+      </div>
+
+      {/* Timeline body */}
+      <div className="flex-1 overflow-y-auto p-2 space-y-1">
+        {nodeLogsArray.length === 0 ? (
+          <div className="flex h-full items-center justify-center">
+            <p className="text-xs text-muted-foreground select-none">
+              {status === 'idle' || status === 'connecting'
+                ? 'Click Run to execute workflow'
+                : 'No node activity yet…'}
+            </p>
+          </div>
+        ) : (
+          nodeLogsArray.map((log) => (
+            <ExecutionCard
+              key={log.nodeId}
+              nodeLog={log}
+              isActive={log.nodeId === currentNodeId}
+            />
+          ))
+        )}
+
+        {/* Run-level error */}
+        {status === 'error' && error && (
+          <div className="rounded border border-red-800/40 bg-red-950/30 px-3 py-2 text-xs text-red-300">
+            <span className="font-semibold">Run failed: </span>
+            {error}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

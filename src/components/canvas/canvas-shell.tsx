@@ -7,6 +7,8 @@ import { useCanvasStore } from '@/lib/canvas/store'
 import { SpecialistNode } from './nodes/specialist-node'
 import { CanvasSidebar } from './canvas-sidebar'
 import { CanvasToolbar } from './canvas-toolbar'
+import { ExecutionMonitor } from './execution-monitor'
+import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from '@/components/ui/resizable'
 import type { SpecialistNodeData } from './nodes/specialist-node'
 import type { PluginManifest } from '@/types/plugin'
 
@@ -15,9 +17,20 @@ import type { PluginManifest } from '@/types/plugin'
 // causing React Flow to re-mount all nodes (see RESEARCH.md Pitfall 2).
 const nodeTypes = { specialist: SpecialistNode }
 
-function CanvasFlowArea({ sidebarOpen, onToggleSidebar }: {
+function CanvasFlowArea({
+  sidebarOpen,
+  onToggleSidebar,
+  onRun,
+  isExecuting,
+  activeRunId,
+  onStop,
+}: {
   sidebarOpen: boolean
   onToggleSidebar: () => void
+  onRun: (runId: string) => void
+  isExecuting: boolean
+  activeRunId: string | null
+  onStop: () => void
 }) {
   const { nodes, edges, onNodesChange, onEdgesChange, onConnect, addNode } = useCanvasStore(
     useShallow((s) => ({
@@ -84,7 +97,13 @@ function CanvasFlowArea({ sidebarOpen, onToggleSidebar }: {
 
   return (
     <div className="flex h-full w-full flex-col">
-      <CanvasToolbar onToggleSidebar={onToggleSidebar} />
+      <CanvasToolbar
+        onToggleSidebar={onToggleSidebar}
+        onRun={onRun}
+        onStop={onStop}
+        isExecuting={isExecuting}
+        activeRunId={activeRunId}
+      />
       <div className="relative flex-1">
         <CanvasSidebar isOpen={sidebarOpen} onClose={onToggleSidebar} />
         <ReactFlow
@@ -128,15 +147,58 @@ function CanvasFlowArea({ sidebarOpen, onToggleSidebar }: {
 export function CanvasShell() {
   // Sidebar open by default (per locked decision: opens on empty canvas)
   const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [monitorOpen, setMonitorOpen] = useState(false)
+  const [activeRunId, setActiveRunId] = useState<string | null>(null)
 
   const toggleSidebar = useCallback(() => {
     setSidebarOpen((prev) => !prev)
   }, [])
 
+  const handleRun = useCallback((runId: string) => {
+    setActiveRunId(runId)
+    setMonitorOpen(true)
+  }, [])
+
+  const handleStop = useCallback(() => {
+    // Monitor will update via SSE when run terminates (cancelled event)
+    // No local state change needed here — SSE stream handles status update
+  }, [])
+
+  const handleMonitorClose = useCallback(() => {
+    setMonitorOpen(false)
+    setActiveRunId(null)
+  }, [])
+
+  // Derive isExecuting from monitor state — true while monitor is open and connected
+  // The parent doesn't need to track run status; toolbar uses this for Run/Stop visibility
+  const isExecuting = monitorOpen && activeRunId !== null
+
   return (
-    <CanvasFlowArea
-      sidebarOpen={sidebarOpen}
-      onToggleSidebar={toggleSidebar}
-    />
+    <ResizablePanelGroup orientation="vertical" className="h-full">
+      {/* Main canvas panel */}
+      <ResizablePanel defaultSize={70} minSize={30}>
+        <CanvasFlowArea
+          sidebarOpen={sidebarOpen}
+          onToggleSidebar={toggleSidebar}
+          onRun={handleRun}
+          isExecuting={isExecuting}
+          activeRunId={activeRunId}
+          onStop={handleStop}
+        />
+      </ResizablePanel>
+
+      {/* Execution monitor panel — conditionally rendered */}
+      {monitorOpen && (
+        <>
+          <ResizableHandle withHandle />
+          <ResizablePanel defaultSize={30} minSize={10} maxSize={60} collapsible>
+            <ExecutionMonitor
+              runId={activeRunId}
+              onClose={handleMonitorClose}
+            />
+          </ResizablePanel>
+        </>
+      )}
+    </ResizablePanelGroup>
   )
 }
