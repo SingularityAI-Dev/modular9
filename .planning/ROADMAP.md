@@ -51,7 +51,14 @@ Plans:
   3. User can delete a node or connection from the canvas and the canvas updates immediately
   4. User can save a workflow, reload the page, open it from the workflow list, and see the exact same nodes and connections
   5. A canvas with 30+ nodes can be panned, zoomed, and interacted with without visible lag
-**Plans**: TBD
+**Plans**: 5 plans
+
+Plans:
+- [ ] 02-01-PLAN.md — Plugin system foundation (types, Zod schema, 4 MVP plugins, registry API)
+- [ ] 02-02-PLAN.md — Canvas core (React Flow + Zustand store, canvas shell, dot grid, controls)
+- [ ] 02-03-PLAN.md — Workflow persistence (server actions for save/load/duplicate/delete/rename)
+- [ ] 02-04-PLAN.md — Specialist node (custom node with inline Plugin/Skill/Model tabs, handles, status)
+- [ ] 02-05-PLAN.md — Canvas UI assembly (plugin library sidebar, workflow list, toolbar, drag-to-canvas)
 
 ### Phase 3: Execution Engine, LLM Gateway, and Triggers
 **Goal**: Users can run a saved workflow and watch it execute node-by-node in real time, with results flowing between specialist agents
@@ -108,7 +115,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation | 6/6 | Complete    | 2026-02-26 |
-| 2. Canvas, Plugin System, and Workflow Manager | 0/TBD | Not started | - |
+| 2. Canvas, Plugin System, and Workflow Manager | 0/5 | Not started | - |
 | 3. Execution Engine, LLM Gateway, and Triggers | 0/TBD | Not started | - |
 | 4. AI Look-Ahead System | 0/TBD | Not started | - |
 | 5. Docker Self-Host Packaging and Deployment | 0/TBD | Not started | - |
