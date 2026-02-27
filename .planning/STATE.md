@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-02-24)
 
 **Core value:** Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
-**Current focus:** Phase 2 — Canvas Plugin System (in progress)
+**Current focus:** Phase 2 — Canvas Plugin System (complete)
 
 ## Current Position
 
 Phase: 2 of 6 (Canvas Plugin System)
-Plan: 4 of 6 in current phase (02-04 complete)
-Status: In progress
-Last activity: 2026-02-27 — Completed 02-04: Specialist node component with inline Plugin/Skill/Model tabs, IN/OUT handles, status indicator, JSON/settings buttons
+Plan: 5 of 6 in current phase (02-05 complete — Phase 2 done)
+Status: Phase 2 complete — ready for Phase 3 planning
+Last activity: 2026-02-27 — Completed 02-05: Full canvas UI assembly — plugin library sidebar with drag-to-canvas, workflow list with CRUD, canvas toolbar with save/load, complete Phase 2 workspace human-verified
 
-Progress: [██████░░░░] 33%
+Progress: [████████░░] 42%
 
 ## Performance Metrics
 
@@ -28,13 +28,14 @@ Progress: [██████░░░░] 33%
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 01-foundation | 6 | 42 min | 7.0 min |
-| 02-canvas-plugin-system | 4 | 12 min | 3.0 min |
+| 02-canvas-plugin-system | 5 | 27 min | 5.4 min |
 
 **Recent Trend:**
-- Last 5 plans: 02-04 (3 min), 02-03 (3 min), 01-06 (10 min), 01-05 (2 min), 01-04 (3 min)
+- Last 5 plans: 02-05 (15 min), 02-04 (3 min), 02-03 (3 min), 01-06 (10 min), 01-05 (2 min)
 - Trend: Establishing baseline
 
 *Updated after each plan completion*
+| Phase 02-canvas-plugin-system P05 | 15 | 3 tasks | 7 files |
 | Phase 02-canvas-plugin-system P04 | 3 | 2 tasks | 3 files |
 | Phase 02-canvas-plugin-system P02 | 2 | 2 tasks | 7 files |
 | Phase 02-canvas-plugin-system P01 | 7 | 2 tasks | 23 files |
@@ -78,6 +79,10 @@ Recent decisions affecting current work:
 - [02-04]: data as unknown as SpecialistNodeData double cast required — React Flow NodeProps.data is typed as Record<string,unknown> and cannot be directly cast to a concrete interface
 - [02-04]: usePlugins() module-level pluginCache variable — avoids redundant /api/plugins fetches when multiple specialist nodes are on canvas
 - [02-04]: useCanvasStore.getState() for write-only store access in node event handlers — avoids unnecessary re-render subscriptions
+- [02-05]: HTML5 drag API (not Pointer Events) for drag-to-canvas — simpler cross-component flow: card sets dataTransfer, shell reads on drop
+- [02-05]: CanvasSidebar fetches workflow list on Workflows tab click (not on mount) — avoids unnecessary server action call when user only uses Plugins tab
+- [02-05]: Canvas page converted to server component — removed use-client since CanvasShell handles all client-side interactivity
+- [02-05]: Lucide icon lookup map for 4 MVP plugins with fallback colored initial letter — no dynamic icon import complexity
 
 ### Pending Todos
 
@@ -92,5 +97,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-27
-Stopped at: Completed 02-04-PLAN.md — Specialist node component (SpecialistNode with inline tabs, handles, status indicator, registered in canvas nodeTypes).
+Stopped at: Completed 02-05-PLAN.md — Full canvas UI assembly (PluginLibrary, WorkflowList, CanvasSidebar, CanvasToolbar, integrated CanvasShell). Phase 2 complete and human-verified.
 Resume file: None

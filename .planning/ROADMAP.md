@@ -13,7 +13,7 @@ Vulpin Modular ships in six phases, ordered by architectural dependency. The fou
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Foundation** - Auth, encrypted BYOK credential storage, data layer, and project scaffold (completed 2026-02-26)
-- [ ] **Phase 2: Canvas, Plugin System, and Workflow Manager** - Visual canvas with specialist nodes, plugin registry, 4 MVP plugins, plugin library sidebar, and workflow save/load
+- [x] **Phase 2: Canvas, Plugin System, and Workflow Manager** - Visual canvas with specialist nodes, plugin registry, 4 MVP plugins, plugin library sidebar, and workflow save/load (completed 2026-02-27)
 - [ ] **Phase 3: Execution Engine, LLM Gateway, and Triggers** - Queue-backed DAG execution, multi-provider LLM calls, all four trigger types, and live execution monitor
 - [ ] **Phase 4: AI Look-Ahead System** - LLM-powered inter-node filter with token ceiling, caching, schema normalization, and per-edge cost visibility
 - [ ] **Phase 5: Docker Self-Host Packaging and Deployment** - Production Docker Compose, first-run secret bootstrap, Traefik HTTPS, and SaaS/self-host parity verification
@@ -54,11 +54,11 @@ Plans:
 **Plans**: 5 plans
 
 Plans:
-- [ ] 02-01-PLAN.md — Plugin system foundation (types, Zod schema, 4 MVP plugins, registry API)
-- [ ] 02-02-PLAN.md — Canvas core (React Flow + Zustand store, canvas shell, dot grid, controls)
-- [ ] 02-03-PLAN.md — Workflow persistence (server actions for save/load/duplicate/delete/rename)
-- [ ] 02-04-PLAN.md — Specialist node (custom node with inline Plugin/Skill/Model tabs, handles, status)
-- [ ] 02-05-PLAN.md — Canvas UI assembly (plugin library sidebar, workflow list, toolbar, drag-to-canvas)
+- [x] 02-01-PLAN.md — Plugin system foundation (types, Zod schema, 4 MVP plugins, registry API)
+- [x] 02-02-PLAN.md — Canvas core (React Flow + Zustand store, canvas shell, dot grid, controls)
+- [x] 02-03-PLAN.md — Workflow persistence (server actions for save/load/duplicate/delete/rename)
+- [x] 02-04-PLAN.md — Specialist node (custom node with inline Plugin/Skill/Model tabs, handles, status)
+- [x] 02-05-PLAN.md — Canvas UI assembly (plugin library sidebar, workflow list, toolbar, drag-to-canvas)
 
 ### Phase 3: Execution Engine, LLM Gateway, and Triggers
 **Goal**: Users can run a saved workflow and watch it execute node-by-node in real time, with results flowing between specialist agents
@@ -115,7 +115,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation | 6/6 | Complete    | 2026-02-26 |
-| 2. Canvas, Plugin System, and Workflow Manager | 1/5 | In Progress|  |
+| 2. Canvas, Plugin System, and Workflow Manager | 5/5 | Complete   | 2026-02-27 |
 | 3. Execution Engine, LLM Gateway, and Triggers | 0/TBD | Not started | - |
 | 4. AI Look-Ahead System | 0/TBD | Not started | - |
 | 5. Docker Self-Host Packaging and Deployment | 0/TBD | Not started | - |
@@ -123,4 +123,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 
 ---
 *Roadmap created: 2026-02-24*
-*Last updated: 2026-02-26 after 01-06 completion (Platform shell and /settings BYOK UI — Phase 1 complete)*
+*Last updated: 2026-02-27 after 02-05 completion (Canvas UI assembly — Phase 2 complete)*

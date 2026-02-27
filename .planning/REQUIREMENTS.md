@@ -53,9 +53,9 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Plugin Library
 
-- [ ] **PLIB-01**: User can browse available plugins in a sidebar library panel
-- [ ] **PLIB-02**: User can search plugins by name or domain
-- [ ] **PLIB-03**: User can drag a plugin from the sidebar onto the canvas to create a new node
+- [x] **PLIB-01**: User can browse available plugins in a sidebar library panel
+- [x] **PLIB-02**: User can search plugins by name or domain
+- [x] **PLIB-03**: User can drag a plugin from the sidebar onto the canvas to create a new node
 
 ### Execution Engine
 
@@ -188,9 +188,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | MPLG-03 | Phase 2 | Complete |
 | MPLG-04 | Phase 2 | Complete |
 | MPLG-05 | Phase 2 | Complete |
-| PLIB-01 | Phase 2 | Pending |
-| PLIB-02 | Phase 2 | Pending |
-| PLIB-03 | Phase 2 | Pending |
+| PLIB-01 | Phase 2 | Complete |
+| PLIB-02 | Phase 2 | Complete |
+| PLIB-03 | Phase 2 | Complete |
 | EXEC-01 | Phase 3 | Pending |
 | EXEC-02 | Phase 3 | Pending |
 | EXEC-03 | Phase 3 | Pending |
