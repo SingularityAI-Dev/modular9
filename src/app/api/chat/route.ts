@@ -1,0 +1,121 @@
+/**
+ * POST /api/chat — Chat trigger endpoint
+ *
+ * Auth-gated (user must be logged in). Accepts a natural-language message,
+ * fuzzy-matches it against the user's workflow names/descriptions via Fuse.js,
+ * and triggers execution of the best match if found.
+ *
+ * Request body: { message: string }
+ *
+ * Response (no match): { matched: false, message: string }
+ * Response (match):    { matched: true, workflowName: string, runId: string, score: number }
+ *
+ * TRIG-02: Chat trigger with fuzzy workflow matching
+ */
+
+import { NextResponse } from "next/server"
+import { eq } from "drizzle-orm"
+import { auth } from "@/lib/auth"
+import { db } from "@/lib/db"
+import { workflows, executionHistory } from "@/lib/db/schema"
+import { executionQueue } from "@/lib/execution/queue"
+import { matchWorkflow } from "@/lib/triggers/chat-matcher"
+
+// ---------------------------------------------------------------------------
+// POST handler
+// ---------------------------------------------------------------------------
+
+export async function POST(request: Request) {
+  // Step 1: Auth gate — chat requires an authenticated user
+  const session = await auth()
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+  }
+
+  const userId = session.user.id
+
+  // Step 2: Parse and validate request body
+  let body: unknown
+  try {
+    body = await request.json()
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 })
+  }
+
+  const { message } = body as { message?: unknown }
+  if (!message || typeof message !== "string" || message.trim().length === 0) {
+    return NextResponse.json(
+      { error: "message is required and must be a non-empty string" },
+      { status: 400 }
+    )
+  }
+
+  // Step 3: Load all user's workflows for fuzzy matching
+  const userWorkflows = await db.query.workflows.findMany({
+    where: eq(workflows.userId, userId),
+    columns: { id: true, name: true, description: true, canvas: true },
+  })
+
+  if (userWorkflows.length === 0) {
+    return NextResponse.json({
+      matched: false,
+      message:
+        "You have no workflows yet. Create a workflow first, then try again.",
+    })
+  }
+
+  // Step 4: Fuzzy-match message against workflow names and descriptions
+  const match = matchWorkflow(message, userWorkflows)
+
+  if (!match) {
+    return NextResponse.json({
+      matched: false,
+      message:
+        "No matching workflow found. Try being more specific or check your workflow names.",
+    })
+  }
+
+  // Step 5: Get the matched workflow and verify it has canvas data
+  const workflow = userWorkflows.find((w) => w.id === match.workflowId)!
+  if (!workflow.canvas) {
+    return NextResponse.json(
+      { error: "Matched workflow has no canvas data — please save the canvas first" },
+      { status: 400 }
+    )
+  }
+
+  const canvas = workflow.canvas as { nodes: unknown[]; edges: unknown[] }
+
+  // Step 6: Create executionHistory record with source='chat'
+  const [run] = await db
+    .insert(executionHistory)
+    .values({
+      workflowId: match.workflowId,
+      userId,
+      status: "pending",
+      source: "chat",
+      tokenCeiling: 100000,
+      tokenUsed: 0,
+    })
+    .returning({ id: executionHistory.id })
+
+  // Step 7: Enqueue BullMQ job with chat message as payload
+  await executionQueue.add("workflow-execution", {
+    runId: run.id,
+    workflowId: match.workflowId,
+    userId,
+    source: "chat",
+    tokenCeiling: 100000,
+    timeoutMinutes: 5,
+    nodes: canvas.nodes,
+    edges: canvas.edges,
+    payload: { chatMessage: message },
+  })
+
+  return NextResponse.json({
+    matched: true,
+    workflowName: workflow.name,
+    runId: run.id,
+    score: match.score,
+  })
+}
