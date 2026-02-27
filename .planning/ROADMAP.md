@@ -70,7 +70,17 @@ Plans:
   3. User can trigger the same workflow via a chat prompt, a configured cron schedule, and an incoming HMAC-verified webhook — and all three produce a visible execution run
   4. A workflow that loops indefinitely or exceeds the token/time limit stops automatically with an error message — it never runs forever or charges unbounded API tokens
   5. Two workflow runs started simultaneously never share LLM context — each run's logs and outputs are fully isolated
-**Plans**: TBD
+**Plans**: 8 plans
+
+Plans:
+- [ ] 03-01-PLAN.md — Schema extensions, Phase 3 dependencies, core utilities (DAG sort, limits, error normalizer)
+- [ ] 03-02-PLAN.md — Unified LLM gateway (Vercel AI SDK, BYOK key resolution, streaming)
+- [ ] 03-03-PLAN.md — BullMQ execution worker, agent runner, docker-compose worker service
+- [ ] 03-04-PLAN.md — Execution API routes (enqueue, status, SSE stream, cancel)
+- [ ] 03-05-PLAN.md — Execution monitor UI (bottom panel, SSE hook, execution cards, Run/Stop buttons)
+- [ ] 03-06-PLAN.md — Cron, webhook, and chat trigger backends with API routes
+- [ ] 03-07-PLAN.md — Triggers popover UI, chat input, node glow animations, auto-pan
+- [ ] 03-08-PLAN.md — Human verification checkpoint for complete Phase 3
 
 ### Phase 4: AI Look-Ahead System
 **Goal**: Data passing between connected nodes is intelligently filtered and schema-normalized by an LLM, visibly reducing noise before it reaches the next specialist agent
