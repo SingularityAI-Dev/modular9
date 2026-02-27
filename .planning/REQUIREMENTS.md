@@ -37,19 +37,19 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Plugin System
 
-- [ ] **PLUG-01**: Plugins are defined as markdown + JSON files (skills, commands, MCP connectors)
-- [ ] **PLUG-02**: Plugin manifests (plugin.json) are Zod-validated at load time with unknown key rejection
-- [ ] **PLUG-03**: Plugin registry loads plugins from filesystem and serves metadata via API
-- [ ] **PLUG-04**: Plugin skills are loaded as system prompt context for the AI agent (not executed as code)
-- [ ] **PLUG-05**: Plugin MCP connectors declared in .mcp.json spawn per-execution MCP clients with user credentials
+- [x] **PLUG-01**: Plugins are defined as markdown + JSON files (skills, commands, MCP connectors)
+- [x] **PLUG-02**: Plugin manifests (plugin.json) are Zod-validated at load time with unknown key rejection
+- [x] **PLUG-03**: Plugin registry loads plugins from filesystem and serves metadata via API
+- [x] **PLUG-04**: Plugin skills are loaded as system prompt context for the AI agent (not executed as code)
+- [x] **PLUG-05**: Plugin MCP connectors declared in .mcp.json spawn per-execution MCP clients with user credentials
 
 ### MVP Plugins
 
-- [ ] **MPLG-01**: Marketing plugin ships with content drafting, campaign planning, brand review, and SEO audit skills
-- [ ] **MPLG-02**: Sales plugin ships with prospecting, call prep, deal management, and follow-up skills
-- [ ] **MPLG-03**: Data Analyst plugin ships with query writing, data profiling, visualization, and validation skills
-- [ ] **MPLG-04**: Productivity plugin ships with task management, workplace memory, and morning sync skills
-- [ ] **MPLG-05**: Each MVP plugin includes pre-wired MCP connector declarations for its domain tools
+- [x] **MPLG-01**: Marketing plugin ships with content drafting, campaign planning, brand review, and SEO audit skills
+- [x] **MPLG-02**: Sales plugin ships with prospecting, call prep, deal management, and follow-up skills
+- [x] **MPLG-03**: Data Analyst plugin ships with query writing, data profiling, visualization, and validation skills
+- [x] **MPLG-04**: Productivity plugin ships with task management, workplace memory, and morning sync skills
+- [x] **MPLG-05**: Each MVP plugin includes pre-wired MCP connector declarations for its domain tools
 
 ### Plugin Library
 
@@ -178,16 +178,16 @@ Which phases cover which requirements. Updated during roadmap creation.
 | NODE-05 | Phase 2 | Pending |
 | NODE-06 | Phase 2 | Pending |
 | NODE-07 | Phase 2 | Pending |
-| PLUG-01 | Phase 2 | Pending |
-| PLUG-02 | Phase 2 | Pending |
-| PLUG-03 | Phase 2 | Pending |
-| PLUG-04 | Phase 2 | Pending |
-| PLUG-05 | Phase 2 | Pending |
-| MPLG-01 | Phase 2 | Pending |
-| MPLG-02 | Phase 2 | Pending |
-| MPLG-03 | Phase 2 | Pending |
-| MPLG-04 | Phase 2 | Pending |
-| MPLG-05 | Phase 2 | Pending |
+| PLUG-01 | Phase 2 | Complete |
+| PLUG-02 | Phase 2 | Complete |
+| PLUG-03 | Phase 2 | Complete |
+| PLUG-04 | Phase 2 | Complete |
+| PLUG-05 | Phase 2 | Complete |
+| MPLG-01 | Phase 2 | Complete |
+| MPLG-02 | Phase 2 | Complete |
+| MPLG-03 | Phase 2 | Complete |
+| MPLG-04 | Phase 2 | Complete |
+| MPLG-05 | Phase 2 | Complete |
 | PLIB-01 | Phase 2 | Pending |
 | PLIB-02 | Phase 2 | Pending |
 | PLIB-03 | Phase 2 | Pending |

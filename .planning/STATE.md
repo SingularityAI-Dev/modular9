@@ -36,6 +36,7 @@ Progress: [█████░░░░░] 28%
 
 *Updated after each plan completion*
 | Phase 02-canvas-plugin-system P02 | 2 | 2 tasks | 7 files |
+| Phase 02-canvas-plugin-system P01 | 7 | 2 tasks | 23 files |
 
 ## Accumulated Context
 
@@ -71,6 +72,8 @@ Recent decisions affecting current work:
 - [Phase 02-canvas-plugin-system]: useShallow from zustand/react/shallow (not shallow from zustand/shallow) — zustand v5 removed two-argument create selector
 - [Phase 02-canvas-plugin-system]: ReactFlowProvider in canvas layout.tsx (not canvas-shell.tsx) — scopes provider to entire canvas route including future plugin sidebar
 - [Phase 02-canvas-plugin-system]: onNodesChange does NOT set isDirty — markDirty() called from onNodeDragStop only, avoids dirty-on-every-drag-event
+- [Phase 02-01]: outputFileTracingIncludes is top-level NextConfig property (not inside experimental) in Next.js 16 — plan specified experimental but type definitions required top-level
+- [Phase 02-01]: loadSkillContent() parses YAML frontmatter with regex split on --- — no external yaml/gray-matter dependency added
 
 ### Pending Todos
 
@@ -85,5 +88,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-27
-Stopped at: Completed 02-03-PLAN.md — Workflow persistence server actions (6 CRUD actions auth-gated via Drizzle ORM).
+Stopped at: Completed 02-01-PLAN.md — Plugin system foundation (PluginManifestSchema, 4 MVP plugins, 15 skill files, GET /api/plugins).
 Resume file: None
