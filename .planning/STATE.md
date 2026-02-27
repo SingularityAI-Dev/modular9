@@ -10,18 +10,18 @@ See: .planning/PROJECT.md (updated 2026-02-24)
 ## Current Position
 
 Phase: 3 of 6 (Execution Engine, LLM Gateway, and Triggers)
-Plan: 2 of 7 in current phase (03-02 complete — LLM gateway built)
-Status: In progress — Phase 3 plans 03-01 and 03-02 complete
-Last activity: 2026-02-27 — Completed 03-02: Unified LLM gateway with BYOK key resolution and streaming via Vercel AI SDK v6
+Plan: 4 of 8 in current phase (03-04 complete — execution API routes built)
+Status: In progress — Phase 3 plans 03-01, 03-02, 03-03, 03-04 complete
+Last activity: 2026-02-27 — Completed 03-04: Execution API routes (POST enqueue, GET status, GET SSE stream, POST cancel)
 
-Progress: [████████░░] 44%
+Progress: [████████░░] 50%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 9
-- Average duration: 6.3 minutes
-- Total execution time: 0.94 hours
+- Total plans completed: 11
+- Average duration: 5.5 minutes
+- Total execution time: 1.01 hours
 
 **By Phase:**
 
@@ -29,13 +29,15 @@ Progress: [████████░░] 44%
 |-------|-------|-------|----------|
 | 01-foundation | 6 | 42 min | 7.0 min |
 | 02-canvas-plugin-system | 5 | 27 min | 5.4 min |
-| 03-execution-engine-llm-gateway-and-triggers | 2 | 13 min | 6.5 min |
+| 03-execution-engine-llm-gateway-and-triggers | 4 | 21 min | 5.25 min |
 
 **Recent Trend:**
-- Last 5 plans: 03-02 (8 min), 03-01 (5 min), 02-05 (15 min), 02-04 (3 min), 02-03 (3 min)
-- Trend: Establishing baseline
+- Last 5 plans: 03-04 (3 min), 03-03 (5 min), 03-02 (8 min), 03-01 (5 min), 02-05 (15 min)
+- Trend: Accelerating — simpler plans completing faster
 
 *Updated after each plan completion*
+| Phase 03-execution-engine-llm-gateway-and-triggers P04 | 3 | 2 tasks | 4 files |
+| Phase 03-execution-engine-llm-gateway-and-triggers P03 | 5 | 2 tasks | 3 files |
 | Phase 03-execution-engine-llm-gateway-and-triggers P02 | 8 | 1 task | 1 file |
 | Phase 03-execution-engine-llm-gateway-and-triggers P01 | 5 | 2 tasks | 9 files |
 | Phase 02-canvas-plugin-system P05 | 15 | 3 tasks | 7 files |
@@ -93,6 +95,9 @@ Recent decisions affecting current work:
 - [03-01]: AI SDK v6 installed (confirmed 6.0.104) — uses totalUsage.inputTokens/outputTokens (not promptTokens/completionTokens) and chunk.text (not chunk.textDelta); llm-gateway.ts accounts for v6 field names
 - [03-01]: normalizeError uses dual detection: HTTP status code + message-based fallback — handles cases where Vercel AI SDK wraps errors without exposing HTTP status
 - [03-01]: checkTokenLimit uses >= comparison (not >) so ceiling is enforced when reached, not after — prevents one additional LLM call past the limit
+- [03-04]: SSE route requires both runtime='nodejs' (ioredis TCP) and dynamic='force-dynamic' (no caching) — missing either breaks SSE silently
+- [03-04]: cancel:{runId} Redis key with 5-minute TTL for cross-process cancellation — worker polls after each node, BullMQ job.abort() not used (unreliable cross-process)
+- [03-04]: Optimistic DB status update to 'cancelled' in cancel endpoint — immediate UI feedback before worker detects the cancel key
 
 ### Pending Todos
 
@@ -107,5 +112,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-27
-Stopped at: Completed 03-01-PLAN.md — Phase 3 foundation: extended schema (executionHistory + workflowTriggers + workflows limits), DAG sort, token limits, error normalizer, all Phase 3 npm packages installed.
+Stopped at: Completed 03-04-PLAN.md — Execution API routes: POST enqueue (BullMQ), GET status/logs, GET SSE stream (Redis pub/sub), POST cancel (Redis key). All 4 routes auth-gated and IDOR-protected.
 Resume file: None
