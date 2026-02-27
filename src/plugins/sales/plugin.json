@@ -1,0 +1,15 @@
+{
+  "id": "sales",
+  "name": "Sales",
+  "description": "Prospecting, call preparation, deal tracking, and follow-up automation specialist",
+  "version": "1.0.0",
+  "icon": "handshake",
+  "color": "#3b82f6",
+  "skills": ["prospecting", "call-prep", "deal-management", "follow-up"],
+  "mcp": [
+    {
+      "name": "HubSpot CRM",
+      "server": "hubspot-mcp"
+    }
+  ]
+}
