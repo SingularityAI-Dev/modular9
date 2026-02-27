@@ -60,8 +60,8 @@ Requirements for initial release. Each maps to roadmap phases.
 ### Execution Engine
 
 - [x] **EXEC-01**: Workflows execute as sequential node traversal with data passing between nodes
-- [ ] **EXEC-02**: Execution is queue-backed (BullMQ + Redis) — never in-memory state only
-- [ ] **EXEC-03**: Agent Runner loads plugin context (skills as system prompt, MCP tools) and calls user-selected LLM
+- [x] **EXEC-02**: Execution is queue-backed (BullMQ + Redis) — never in-memory state only
+- [x] **EXEC-03**: Agent Runner loads plugin context (skills as system prompt, MCP tools) and calls user-selected LLM
 - [x] **EXEC-04**: Deterministic execution limits enforced: max iterations, max tokens per run, max wall-clock time
 - [x] **EXEC-05**: Each workflow run gets isolated LLM context with unique run ID (no cross-run bleed)
 - [x] **EXEC-06**: All routing and state transitions are deterministic code — LLMs make bounded decisions only
@@ -96,8 +96,8 @@ Requirements for initial release. Each maps to roadmap phases.
 ### Execution Monitor
 
 - [ ] **MNTR-01**: User can see which node is currently active during execution
-- [ ] **MNTR-02**: User can see what data is flowing between nodes in real-time (via SSE)
-- [ ] **MNTR-03**: User can view run logs with per-node status and errors
+- [x] **MNTR-02**: User can see what data is flowing between nodes in real-time (via SSE)
+- [x] **MNTR-03**: User can view run logs with per-node status and errors
 - [ ] **MNTR-04**: User can see look-ahead filter activity and decisions
 - [x] **MNTR-05**: Errors display as human-readable messages (not raw API stack traces)
 
@@ -192,8 +192,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PLIB-02 | Phase 2 | Complete |
 | PLIB-03 | Phase 2 | Complete |
 | EXEC-01 | Phase 3 | Complete |
-| EXEC-02 | Phase 3 | Pending |
-| EXEC-03 | Phase 3 | Pending |
+| EXEC-02 | Phase 3 | Complete |
+| EXEC-03 | Phase 3 | Complete |
 | EXEC-04 | Phase 3 | Complete |
 | EXEC-05 | Phase 3 | Complete |
 | EXEC-06 | Phase 3 | Complete |
@@ -208,8 +208,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | WFLW-02 | Phase 2 | Complete |
 | WFLW-03 | Phase 2 | Complete |
 | MNTR-01 | Phase 3 | Pending |
-| MNTR-02 | Phase 3 | Pending |
-| MNTR-03 | Phase 3 | Pending |
+| MNTR-02 | Phase 3 | Complete |
+| MNTR-03 | Phase 3 | Complete |
 | MNTR-04 | Phase 4 | Pending |
 | MNTR-05 | Phase 3 | Complete |
 | SETT-01 | Phase 1 | Complete (01-06) |
