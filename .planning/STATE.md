@@ -37,7 +37,7 @@ Progress: [████████░░] 44%
 
 *Updated after each plan completion*
 | Phase 03-execution-engine-llm-gateway-and-triggers P02 | 8 | 1 task | 1 file |
-| Phase 03-execution-engine-llm-gateway-and-triggers P01 | 5 | 1 task | 8 files |
+| Phase 03-execution-engine-llm-gateway-and-triggers P01 | 5 | 2 tasks | 9 files |
 | Phase 02-canvas-plugin-system P05 | 15 | 3 tasks | 7 files |
 | Phase 02-canvas-plugin-system P04 | 3 | 2 tasks | 3 files |
 | Phase 02-canvas-plugin-system P02 | 2 | 2 tasks | 7 files |
@@ -90,6 +90,9 @@ Recent decisions affecting current work:
 - [03-02]: AI SDK v6 token fields are inputTokens/outputTokens on LanguageModelUsage — LLMCallResult maps them to promptTokens/completionTokens for interface stability
 - [03-02]: onFinish callback uses totalUsage (aggregated across all steps) not usage (last step only) — critical for multi-step generations
 - [03-02]: callLLM creates fresh createOpenAI/createAnthropic instance per invocation inside function body — never at module level (EXEC-05 isolation)
+- [03-01]: AI SDK v6 installed (confirmed 6.0.104) — uses totalUsage.inputTokens/outputTokens (not promptTokens/completionTokens) and chunk.text (not chunk.textDelta); llm-gateway.ts accounts for v6 field names
+- [03-01]: normalizeError uses dual detection: HTTP status code + message-based fallback — handles cases where Vercel AI SDK wraps errors without exposing HTTP status
+- [03-01]: checkTokenLimit uses >= comparison (not >) so ceiling is enforced when reached, not after — prevents one additional LLM call past the limit
 
 ### Pending Todos
 
@@ -104,5 +107,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-27
-Stopped at: Completed 03-02-PLAN.md — Unified LLM gateway with BYOK key resolution, per-call provider isolation, streaming via Vercel AI SDK v6.
+Stopped at: Completed 03-01-PLAN.md — Phase 3 foundation: extended schema (executionHistory + workflowTriggers + workflows limits), DAG sort, token limits, error normalizer, all Phase 3 npm packages installed.
 Resume file: None
