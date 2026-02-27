@@ -18,12 +18,12 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Canvas & Node
 
-- [ ] **CANV-01**: User can drag and drop specialist nodes onto a visual canvas
-- [ ] **CANV-02**: Canvas defaults to linear left-to-right layout with support for branching paths
-- [ ] **CANV-03**: User can wire nodes together by connecting output port to input port
-- [ ] **CANV-04**: User can delete nodes and connections from the canvas
-- [ ] **CANV-05**: Canvas remains performant with 30+ nodes (React.memo, selective state)
-- [ ] **CANV-06**: User can zoom, pan, and navigate the canvas fluidly
+- [x] **CANV-01**: User can drag and drop specialist nodes onto a visual canvas
+- [x] **CANV-02**: Canvas defaults to linear left-to-right layout with support for branching paths
+- [x] **CANV-03**: User can wire nodes together by connecting output port to input port
+- [x] **CANV-04**: User can delete nodes and connections from the canvas
+- [x] **CANV-05**: Canvas remains performant with 30+ nodes (React.memo, selective state)
+- [x] **CANV-06**: User can zoom, pan, and navigate the canvas fluidly
 
 ### Node Component
 
@@ -89,9 +89,9 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Workflow Manager
 
-- [ ] **WFLW-01**: User can save a workflow (nodes, edges, configurations) to their account
-- [ ] **WFLW-02**: User can load a previously saved workflow
-- [ ] **WFLW-03**: User can duplicate an existing workflow
+- [x] **WFLW-01**: User can save a workflow (nodes, edges, configurations) to their account
+- [x] **WFLW-02**: User can load a previously saved workflow
+- [x] **WFLW-03**: User can duplicate an existing workflow
 
 ### Execution Monitor
 
@@ -165,12 +165,12 @@ Which phases cover which requirements. Updated during roadmap creation.
 | FNDN-04 | Phase 1 | Complete |
 | FNDN-05 | Phase 1 | Complete (01-02) |
 | FNDN-06 | Phase 1 | Complete (01-02) |
-| CANV-01 | Phase 2 | Pending |
-| CANV-02 | Phase 2 | Pending |
-| CANV-03 | Phase 2 | Pending |
-| CANV-04 | Phase 2 | Pending |
-| CANV-05 | Phase 2 | Pending |
-| CANV-06 | Phase 2 | Pending |
+| CANV-01 | Phase 2 | Complete |
+| CANV-02 | Phase 2 | Complete |
+| CANV-03 | Phase 2 | Complete |
+| CANV-04 | Phase 2 | Complete |
+| CANV-05 | Phase 2 | Complete |
+| CANV-06 | Phase 2 | Complete |
 | NODE-01 | Phase 2 | Pending |
 | NODE-02 | Phase 2 | Pending |
 | NODE-03 | Phase 2 | Pending |
@@ -204,9 +204,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | TRIG-02 | Phase 3 | Pending |
 | TRIG-03 | Phase 3 | Pending |
 | TRIG-04 | Phase 3 | Pending |
-| WFLW-01 | Phase 2 | Pending |
-| WFLW-02 | Phase 2 | Pending |
-| WFLW-03 | Phase 2 | Pending |
+| WFLW-01 | Phase 2 | Complete |
+| WFLW-02 | Phase 2 | Complete |
+| WFLW-03 | Phase 2 | Complete |
 | MNTR-01 | Phase 3 | Pending |
 | MNTR-02 | Phase 3 | Pending |
 | MNTR-03 | Phase 3 | Pending |

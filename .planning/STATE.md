@@ -35,6 +35,7 @@ Progress: [█████░░░░░] 28%
 - Trend: Establishing baseline
 
 *Updated after each plan completion*
+| Phase 02-canvas-plugin-system P02 | 2 | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -67,6 +68,9 @@ Recent decisions affecting current work:
 - [01-06]: Platform shell pattern: layout.tsx calls auth(), redirects if no session, renders Sidebar + TopBar with session.user passed as prop
 - [02-03]: canvas JSONB passed directly to Drizzle insert/update without JSON.stringify — Drizzle handles JSONB serialization internally
 - [02-03]: All workflow queries scope by userId AND id using AND() — prevents IDOR at DB layer
+- [Phase 02-canvas-plugin-system]: useShallow from zustand/react/shallow (not shallow from zustand/shallow) — zustand v5 removed two-argument create selector
+- [Phase 02-canvas-plugin-system]: ReactFlowProvider in canvas layout.tsx (not canvas-shell.tsx) — scopes provider to entire canvas route including future plugin sidebar
+- [Phase 02-canvas-plugin-system]: onNodesChange does NOT set isDirty — markDirty() called from onNodeDragStop only, avoids dirty-on-every-drag-event
 
 ### Pending Todos
 
