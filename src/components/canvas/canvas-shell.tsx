@@ -3,12 +3,12 @@
 import { ReactFlow, Background, Controls, BackgroundVariant } from '@xyflow/react'
 import { useShallow } from 'zustand/react/shallow'
 import { useCanvasStore } from '@/lib/canvas/store'
+import { SpecialistNode } from './nodes/specialist-node'
 
 // CRITICAL: nodeTypes defined at MODULE SCOPE — NOT inside the component.
 // Defining inside the component creates a new object reference on every render,
 // causing React Flow to re-mount all nodes (see RESEARCH.md Pitfall 2).
-// Plan 04 will add the specialist node type here.
-const nodeTypes = {}
+const nodeTypes = { specialist: SpecialistNode }
 
 export function CanvasShell() {
   const { nodes, edges, onNodesChange, onEdgesChange, onConnect } = useCanvasStore(
