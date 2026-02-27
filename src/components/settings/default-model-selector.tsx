@@ -15,6 +15,10 @@ const MODELS = [
   { value: "gpt-4o", label: "GPT-4o" },
   { value: "claude-3-5-haiku-20241022", label: "Claude 3.5 Haiku" },
   { value: "claude-3-5-sonnet-20241022", label: "Claude 3.5 Sonnet" },
+  { value: "gemini-2.0-flash", label: "Gemini 2.0 Flash" },
+  { value: "gemini-1.5-pro", label: "Gemini 1.5 Pro" },
+  { value: "openrouter/auto", label: "OpenRouter Auto" },
+  { value: "nvidia/llama-3.1-nemotron-70b-instruct", label: "Nvidia Nemotron 70B" },
 ]
 
 interface DefaultModelSelectorProps {

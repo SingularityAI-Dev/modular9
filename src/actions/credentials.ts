@@ -5,7 +5,7 @@ import { encryptedCredentials, users } from "@/lib/db/schema"
 import { encryptApiKey, decryptApiKey, maskApiKey } from "@/lib/crypto"
 import { eq, and } from "drizzle-orm"
 
-const SUPPORTED_PROVIDERS = ["openai", "anthropic"] as const
+const SUPPORTED_PROVIDERS = ["openai", "anthropic", "gemini", "openrouter", "nvidia"] as const
 type Provider = (typeof SUPPORTED_PROVIDERS)[number]
 
 const SUPPORTED_MODELS = [
@@ -13,6 +13,10 @@ const SUPPORTED_MODELS = [
   "gpt-4o",
   "claude-3-5-haiku-20241022",
   "claude-3-5-sonnet-20241022",
+  "gemini-2.0-flash",
+  "gemini-1.5-pro",
+  "openrouter/auto",
+  "nvidia/llama-3.1-nemotron-70b-instruct",
 ] as const
 
 /**
@@ -155,6 +159,36 @@ export async function testConnection(
         return { success: true, message: "Anthropic connection successful." }
       }
       return { success: false, message: `Anthropic returned ${response.status}.` }
+    }
+
+    if (provider === "gemini") {
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models?key=${plaintext}`,
+        { signal: AbortSignal.timeout(10000) }
+      )
+      if (response.status === 400 || response.status === 403) return { success: false, message: "Invalid API key." }
+      if (response.ok) return { success: true, message: "Gemini connection successful." }
+      return { success: false, message: `Gemini returned ${response.status}.` }
+    }
+
+    if (provider === "openrouter") {
+      const response = await fetch("https://openrouter.ai/api/v1/models", {
+        headers: { Authorization: `Bearer ${plaintext}` },
+        signal: AbortSignal.timeout(10000),
+      })
+      if (response.status === 401) return { success: false, message: "Invalid API key." }
+      if (response.ok) return { success: true, message: "OpenRouter connection successful." }
+      return { success: false, message: `OpenRouter returned ${response.status}.` }
+    }
+
+    if (provider === "nvidia") {
+      const response = await fetch("https://integrate.api.nvidia.com/v1/models", {
+        headers: { Authorization: `Bearer ${plaintext}` },
+        signal: AbortSignal.timeout(10000),
+      })
+      if (response.status === 401) return { success: false, message: "Invalid API key." }
+      if (response.ok) return { success: true, message: "Nvidia NIM connection successful." }
+      return { success: false, message: `Nvidia returned ${response.status}.` }
     }
 
     return { success: false, message: `Unknown provider: ${provider}` }

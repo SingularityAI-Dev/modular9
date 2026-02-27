@@ -3,10 +3,15 @@ import { ApiKeyRow } from "@/components/settings/api-key-row"
 import { ApiKeyForm } from "@/components/settings/api-key-form"
 import { DefaultModelSelector } from "@/components/settings/default-model-selector"
 import { Separator } from "@/components/ui/separator"
+import Link from "next/link"
+import { ArrowLeft } from "lucide-react"
 
 const PROVIDERS = [
   { id: "openai", label: "OpenAI" },
   { id: "anthropic", label: "Anthropic" },
+  { id: "gemini", label: "Google Gemini" },
+  { id: "openrouter", label: "OpenRouter" },
+  { id: "nvidia", label: "Nvidia NIM" },
 ]
 
 export default async function SettingsPage() {
@@ -19,11 +24,20 @@ export default async function SettingsPage() {
 
   return (
     <div className="max-w-2xl mx-auto py-8 px-4 space-y-8">
-      <div>
-        <h1 className="text-lg font-semibold text-foreground">Settings</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Manage your API keys and preferences.
-        </p>
+      <div className="flex items-center gap-3">
+        <Link
+          href="/canvas"
+          className="rounded-md p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+          aria-label="Back to canvas"
+        >
+          <ArrowLeft className="h-4 w-4" />
+        </Link>
+        <div>
+          <h1 className="text-lg font-semibold text-foreground">Settings</h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Manage your API keys and preferences.
+          </p>
+        </div>
       </div>
 
       <Separator />
