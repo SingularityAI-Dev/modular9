@@ -1,0 +1,160 @@
+/**
+ * Provider error normalizer for workflow execution.
+ *
+ * MNTR-05: Errors display as human-readable messages — never raw API stack traces.
+ *
+ * Raw LLM provider errors are dangerous to surface:
+ * - They can contain API keys in some error payloads
+ * - They are always unreadable to end users
+ * - They expose internal implementation details
+ *
+ * This module maps known error patterns to safe, actionable user messages.
+ * The normalizeError function is the ONLY place raw errors should be consumed.
+ */
+
+import { TokenLimitExceededError } from "./limits"
+
+// ---------------------------------------------------------------------------
+// Error pattern detection helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Extracts the HTTP status code from a provider error if available.
+ * Vercel AI SDK wraps HTTP errors in objects with a `status` field.
+ */
+function getErrorStatus(err: unknown): number | undefined {
+  if (err && typeof err === "object" && "status" in err) {
+    const status = (err as { status: unknown }).status
+    if (typeof status === "number") return status
+  }
+  return undefined
+}
+
+/**
+ * Extracts the error message string from an unknown error.
+ */
+function getErrorMessage(err: unknown): string {
+  if (err instanceof Error) return err.message
+  if (typeof err === "string") return err
+  return ""
+}
+
+/**
+ * Detects the LLM provider from an error object.
+ * Vercel AI SDK provider errors typically include provider name in their structure.
+ */
+function detectProvider(err: unknown): "openai" | "anthropic" | "unknown" {
+  if (!err || typeof err !== "object") return "unknown"
+  const msg = getErrorMessage(err).toLowerCase()
+  if (msg.includes("openai")) return "openai"
+  if (msg.includes("anthropic")) return "anthropic"
+  // Check constructor name or error type field
+  if ("provider" in err) {
+    const provider = (err as { provider: unknown }).provider
+    if (provider === "openai") return "openai"
+    if (provider === "anthropic") return "anthropic"
+  }
+  return "unknown"
+}
+
+// ---------------------------------------------------------------------------
+// Main normalizer
+// ---------------------------------------------------------------------------
+
+/**
+ * Converts a raw error from workflow execution into a safe, human-readable string.
+ *
+ * Error mapping priority:
+ * 1. TokenLimitExceededError → pass through (already human-readable)
+ * 2. AbortError → timeout message
+ * 3. Network errors → connection error message
+ * 4. OpenAI 401 → auth key error
+ * 5. OpenAI 429 → rate limit error
+ * 6. Anthropic 401 → auth key error
+ * 7. Anthropic 429 → rate limit error
+ * 8. Unknown → generic retry message
+ *
+ * @param err - Any caught error from the execution pipeline
+ * @returns A safe, user-readable error message (never a raw stack trace)
+ */
+export function normalizeError(err: unknown): string {
+  // TokenLimitExceededError messages are already human-readable
+  if (err instanceof TokenLimitExceededError) {
+    return err.message
+  }
+
+  // AbortError: triggered by AbortController timeout or manual cancellation
+  if (
+    err instanceof Error &&
+    (err.name === "AbortError" || err.message.includes("aborted"))
+  ) {
+    return "Workflow timed out. Try reducing the number of nodes or increasing the timeout in workflow settings."
+  }
+
+  // Network errors: ECONNREFUSED, ENOTFOUND, fetch failed, etc.
+  const msg = getErrorMessage(err).toLowerCase()
+  if (
+    msg.includes("econnrefused") ||
+    msg.includes("enotfound") ||
+    msg.includes("network") ||
+    msg.includes("fetch failed") ||
+    msg.includes("failed to fetch")
+  ) {
+    return "Network error connecting to LLM provider. Check your internet connection."
+  }
+
+  // HTTP status-based errors from LLM providers
+  const status = getErrorStatus(err)
+  const provider = detectProvider(err)
+
+  if (status === 401) {
+    if (provider === "openai") {
+      return "Invalid OpenAI API key. Check your API key in Settings."
+    }
+    if (provider === "anthropic") {
+      return "Invalid Anthropic API key. Check your API key in Settings."
+    }
+    return "Invalid API key. Check your API key in Settings."
+  }
+
+  if (status === 429) {
+    if (provider === "openai") {
+      return "Rate limited by OpenAI. Please wait a moment and try again."
+    }
+    if (provider === "anthropic") {
+      return "Rate limited by Anthropic. Please wait a moment and try again."
+    }
+    return "Rate limited by LLM provider. Please wait a moment and try again."
+  }
+
+  if (status === 402 || status === 403) {
+    if (provider === "openai") {
+      return "OpenAI API key has insufficient credits or permissions. Check your OpenAI account."
+    }
+    if (provider === "anthropic") {
+      return "Anthropic API key has insufficient credits or permissions. Check your Anthropic account."
+    }
+  }
+
+  // Message-based provider error detection (fallback when status not available)
+  if (msg.includes("openai") && (msg.includes("401") || msg.includes("invalid api key") || msg.includes("unauthorized"))) {
+    return "Invalid OpenAI API key. Check your API key in Settings."
+  }
+  if (msg.includes("openai") && (msg.includes("429") || msg.includes("rate limit"))) {
+    return "Rate limited by OpenAI. Please wait a moment and try again."
+  }
+  if (msg.includes("anthropic") && (msg.includes("401") || msg.includes("invalid api key") || msg.includes("unauthorized"))) {
+    return "Invalid Anthropic API key. Check your API key in Settings."
+  }
+  if (msg.includes("anthropic") && (msg.includes("429") || msg.includes("rate limit"))) {
+    return "Rate limited by Anthropic. Please wait a moment and try again."
+  }
+
+  // No API key found for provider (from llm-gateway resolveCredential)
+  if (msg.includes("no openai api key") || msg.includes("add one in settings")) {
+    return err instanceof Error ? err.message : "API key not configured. Add one in Settings."
+  }
+
+  // Unknown error: generic safe message
+  return "An unexpected error occurred during execution. Please try again."
+}

@@ -1,0 +1,121 @@
+/**
+ * Shared execution types for worker, API routes, and monitor UI.
+ *
+ * These types define the contract between the BullMQ worker, SSE stream,
+ * and the browser-side execution monitor panel.
+ */
+
+// ---------------------------------------------------------------------------
+// Status enums
+// ---------------------------------------------------------------------------
+
+/** Status of a full workflow run */
+export type RunStatus = "pending" | "running" | "complete" | "error" | "cancelled"
+
+/** Status of an individual node execution within a run */
+export type NodeStatus = "pending" | "running" | "complete" | "error" | "skipped"
+
+// ---------------------------------------------------------------------------
+// Per-node log record
+// ---------------------------------------------------------------------------
+
+/**
+ * Persisted log entry for a single node's execution.
+ * Stored in executionHistory.nodeLogs as a JSONB array.
+ */
+export interface NodeLog {
+  nodeId: string
+  nodeName: string
+  status: NodeStatus
+  /** Input text this node received from the previous node (or initial payload) */
+  input: string | null
+  /** Full output text this node produced */
+  output: string | null
+  tokens: {
+    prompt: number
+    completion: number
+  }
+  durationMs: number
+  /** Human-readable error message if status === 'error' */
+  error: string | null
+}
+
+// ---------------------------------------------------------------------------
+// SSE event shapes (worker → browser via Redis pub/sub → SSE route)
+// ---------------------------------------------------------------------------
+
+/**
+ * Discriminated union of all execution events published by the worker
+ * and consumed by the monitor panel via SSE.
+ *
+ * Each event has an `event` discriminator field.
+ */
+export type ExecutionEvent =
+  | {
+      event: "node:start"
+      nodeId: string
+      nodeName: string
+    }
+  | {
+      event: "node:chunk"
+      nodeId: string
+      /** Incremental text delta from LLM streaming */
+      textDelta: string
+    }
+  | {
+      event: "node:complete"
+      nodeId: string
+      output: string
+      tokens: {
+        prompt: number
+        completion: number
+      }
+      durationMs: number
+    }
+  | {
+      event: "node:error"
+      nodeId: string
+      /** Human-readable error message (already normalized via normalizeError) */
+      error: string
+    }
+  | {
+      event: "run:complete"
+      runId: string
+      totalTokens: {
+        prompt: number
+        completion: number
+      }
+    }
+  | {
+      event: "run:error"
+      runId: string
+      /** Human-readable error message for the overall run failure */
+      error: string
+    }
+
+// ---------------------------------------------------------------------------
+// BullMQ job data payload
+// ---------------------------------------------------------------------------
+
+/**
+ * Data stored in each BullMQ job when a workflow execution is enqueued.
+ * Kept small — full node content comes from DB, not Redis storage.
+ */
+export interface ExecutionJobData {
+  /** Matches executionHistory.id — used as the SSE channel key (run:{runId}) */
+  runId: string
+  workflowId: string
+  userId: string
+  /** Origin of this execution run */
+  source: "manual" | "chat" | "cron" | "webhook"
+  /** Per-run token ceiling — enforced by checkTokenLimit in limits.ts */
+  tokenCeiling: number
+  /** Wall-clock timeout in minutes — enforced via AbortController */
+  timeoutMinutes: number
+  /** React Flow nodes array (serialized canvas) */
+  nodes: unknown[]
+  /** React Flow edges array (serialized canvas) */
+  edges: unknown[]
+  /** Optional payload from webhook or chat trigger */
+  payload?: unknown
+}
