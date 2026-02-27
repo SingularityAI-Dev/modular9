@@ -1,0 +1,92 @@
+import fs from "fs"
+import path from "path"
+import { PluginManifestSchema, type PluginManifest, type SkillDefinition } from "@/types/plugin"
+
+const PLUGINS_DIR = path.join(process.cwd(), "src/plugins")
+
+/**
+ * Reads all plugin directories and returns validated plugin manifests.
+ * Invalid plugins are logged and skipped — they do not crash the registry.
+ *
+ * NOTE: Server-only module. Never import in 'use client' files.
+ */
+export async function loadPlugins(): Promise<PluginManifest[]> {
+  let entries: fs.Dirent[]
+
+  try {
+    entries = await fs.promises.readdir(PLUGINS_DIR, { withFileTypes: true })
+  } catch (err) {
+    console.error("[registry] Failed to read plugins directory:", err)
+    return []
+  }
+
+  const plugins: PluginManifest[] = []
+
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue
+
+    const pluginDir = path.join(PLUGINS_DIR, entry.name)
+    const manifestPath = path.join(pluginDir, "plugin.json")
+
+    let raw: string
+    try {
+      raw = await fs.promises.readFile(manifestPath, "utf-8")
+    } catch (err) {
+      console.error(`[registry] Could not read plugin.json for "${entry.name}":`, err)
+      continue
+    }
+
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(raw)
+    } catch (err) {
+      console.error(`[registry] Invalid JSON in plugin.json for "${entry.name}":`, err)
+      continue
+    }
+
+    const result = PluginManifestSchema.safeParse(parsed)
+    if (!result.success) {
+      console.error(
+        `[registry] Plugin "${entry.name}" failed Zod validation:`,
+        result.error.issues
+      )
+      continue
+    }
+
+    plugins.push(result.data)
+  }
+
+  return plugins
+}
+
+/**
+ * Reads and parses a single skill markdown file, extracting YAML frontmatter
+ * and the markdown body as the system prompt content.
+ *
+ * For Phase 3 agent runner use. Frontmatter parsing uses a regex split on ---
+ * with no external dependency.
+ */
+export async function loadSkillContent(
+  pluginId: string,
+  skillName: string
+): Promise<SkillDefinition> {
+  const skillPath = path.join(PLUGINS_DIR, pluginId, "skills", `${skillName}.md`)
+  const raw = await fs.promises.readFile(skillPath, "utf-8")
+
+  // Split on --- frontmatter delimiters
+  const parts = raw.split(/^---\s*$/m)
+
+  // parts[0] = empty string before first ---, parts[1] = frontmatter, parts[2+] = body
+  const frontmatter = parts.length >= 3 ? parts[1] : ""
+  const content = parts.length >= 3 ? parts.slice(2).join("---").trim() : raw.trim()
+
+  // Parse simple key: value YAML frontmatter (no nested structures needed)
+  const nameMatch = frontmatter.match(/^name:\s*(.+)$/m)
+  const descriptionMatch = frontmatter.match(/^description:\s*(.+)$/m)
+
+  return {
+    name: nameMatch ? nameMatch[1].trim() : skillName,
+    description: descriptionMatch ? descriptionMatch[1].trim() : "",
+    content,
+  }
+}
