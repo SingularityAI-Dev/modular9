@@ -63,14 +63,14 @@ Requirements for initial release. Each maps to roadmap phases.
 - [ ] **EXEC-02**: Execution is queue-backed (BullMQ + Redis) — never in-memory state only
 - [ ] **EXEC-03**: Agent Runner loads plugin context (skills as system prompt, MCP tools) and calls user-selected LLM
 - [ ] **EXEC-04**: Deterministic execution limits enforced: max iterations, max tokens per run, max wall-clock time
-- [ ] **EXEC-05**: Each workflow run gets isolated LLM context with unique run ID (no cross-run bleed)
+- [x] **EXEC-05**: Each workflow run gets isolated LLM context with unique run ID (no cross-run bleed)
 - [ ] **EXEC-06**: All routing and state transitions are deterministic code — LLMs make bounded decisions only
 
 ### LLM Gateway
 
-- [ ] **LLMG-01**: Single unified adapter layer supports OpenAI and Anthropic via Vercel AI SDK
-- [ ] **LLMG-02**: BYOK keys resolved server-side per user per provider — never sent to browser after save
-- [ ] **LLMG-03**: Per-provider token counting tracked per execution
+- [x] **LLMG-01**: Single unified adapter layer supports OpenAI and Anthropic via Vercel AI SDK
+- [x] **LLMG-02**: BYOK keys resolved server-side per user per provider — never sent to browser after save
+- [x] **LLMG-03**: Per-provider token counting tracked per execution
 
 ### AI Look-Ahead
 
@@ -195,11 +195,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | EXEC-02 | Phase 3 | Pending |
 | EXEC-03 | Phase 3 | Pending |
 | EXEC-04 | Phase 3 | Pending |
-| EXEC-05 | Phase 3 | Pending |
+| EXEC-05 | Phase 3 | Complete |
 | EXEC-06 | Phase 3 | Pending |
-| LLMG-01 | Phase 3 | Pending |
-| LLMG-02 | Phase 3 | Pending |
-| LLMG-03 | Phase 3 | Pending |
+| LLMG-01 | Phase 3 | Complete |
+| LLMG-02 | Phase 3 | Complete |
+| LLMG-03 | Phase 3 | Complete |
 | TRIG-01 | Phase 3 | Pending |
 | TRIG-02 | Phase 3 | Pending |
 | TRIG-03 | Phase 3 | Pending |

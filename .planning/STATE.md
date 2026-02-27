@@ -5,23 +5,23 @@
 See: .planning/PROJECT.md (updated 2026-02-24)
 
 **Core value:** Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
-**Current focus:** Phase 2 — Canvas Plugin System (complete)
+**Current focus:** Phase 3 — Execution Engine, LLM Gateway, and Triggers (in progress)
 
 ## Current Position
 
-Phase: 2 of 6 (Canvas Plugin System)
-Plan: 5 of 6 in current phase (02-05 complete — Phase 2 done)
-Status: Phase 2 complete — ready for Phase 3 planning
-Last activity: 2026-02-27 — Completed 02-05: Full canvas UI assembly — plugin library sidebar with drag-to-canvas, workflow list with CRUD, canvas toolbar with save/load, complete Phase 2 workspace human-verified
+Phase: 3 of 6 (Execution Engine, LLM Gateway, and Triggers)
+Plan: 2 of 7 in current phase (03-02 complete — LLM gateway built)
+Status: In progress — Phase 3 plans 03-01 and 03-02 complete
+Last activity: 2026-02-27 — Completed 03-02: Unified LLM gateway with BYOK key resolution and streaming via Vercel AI SDK v6
 
-Progress: [████████░░] 42%
+Progress: [████████░░] 44%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 7
-- Average duration: 6.4 minutes
-- Total execution time: 0.75 hours
+- Total plans completed: 9
+- Average duration: 6.3 minutes
+- Total execution time: 0.94 hours
 
 **By Phase:**
 
@@ -29,12 +29,15 @@ Progress: [████████░░] 42%
 |-------|-------|-------|----------|
 | 01-foundation | 6 | 42 min | 7.0 min |
 | 02-canvas-plugin-system | 5 | 27 min | 5.4 min |
+| 03-execution-engine-llm-gateway-and-triggers | 2 | 13 min | 6.5 min |
 
 **Recent Trend:**
-- Last 5 plans: 02-05 (15 min), 02-04 (3 min), 02-03 (3 min), 01-06 (10 min), 01-05 (2 min)
+- Last 5 plans: 03-02 (8 min), 03-01 (5 min), 02-05 (15 min), 02-04 (3 min), 02-03 (3 min)
 - Trend: Establishing baseline
 
 *Updated after each plan completion*
+| Phase 03-execution-engine-llm-gateway-and-triggers P02 | 8 | 1 task | 1 file |
+| Phase 03-execution-engine-llm-gateway-and-triggers P01 | 5 | 1 task | 8 files |
 | Phase 02-canvas-plugin-system P05 | 15 | 3 tasks | 7 files |
 | Phase 02-canvas-plugin-system P04 | 3 | 2 tasks | 3 files |
 | Phase 02-canvas-plugin-system P02 | 2 | 2 tasks | 7 files |
@@ -83,6 +86,10 @@ Recent decisions affecting current work:
 - [02-05]: CanvasSidebar fetches workflow list on Workflows tab click (not on mount) — avoids unnecessary server action call when user only uses Plugins tab
 - [02-05]: Canvas page converted to server component — removed use-client since CanvasShell handles all client-side interactivity
 - [02-05]: Lucide icon lookup map for 4 MVP plugins with fallback colored initial letter — no dynamic icon import complexity
+- [03-02]: AI SDK v6 text-delta chunk field is chunk.text (not chunk.textDelta as in older SDK versions) — verified against installed types
+- [03-02]: AI SDK v6 token fields are inputTokens/outputTokens on LanguageModelUsage — LLMCallResult maps them to promptTokens/completionTokens for interface stability
+- [03-02]: onFinish callback uses totalUsage (aggregated across all steps) not usage (last step only) — critical for multi-step generations
+- [03-02]: callLLM creates fresh createOpenAI/createAnthropic instance per invocation inside function body — never at module level (EXEC-05 isolation)
 
 ### Pending Todos
 
@@ -97,5 +104,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-27
-Stopped at: Completed 02-05-PLAN.md — Full canvas UI assembly (PluginLibrary, WorkflowList, CanvasSidebar, CanvasToolbar, integrated CanvasShell). Phase 2 complete and human-verified.
+Stopped at: Completed 03-02-PLAN.md — Unified LLM gateway with BYOK key resolution, per-call provider isolation, streaming via Vercel AI SDK v6.
 Resume file: None
