@@ -95,6 +95,10 @@ Recent decisions affecting current work:
 - [03-01]: AI SDK v6 installed (confirmed 6.0.104) — uses totalUsage.inputTokens/outputTokens (not promptTokens/completionTokens) and chunk.text (not chunk.textDelta); llm-gateway.ts accounts for v6 field names
 - [03-01]: normalizeError uses dual detection: HTTP status code + message-based fallback — handles cases where Vercel AI SDK wraps errors without exposing HTTP status
 - [03-01]: checkTokenLimit uses >= comparison (not >) so ceiling is enforced when reached, not after — prevents one additional LLM call past the limit
+- [03-03]: BullMQ Worker connection must use host/port config object (not ioredis instance) — BullMQ 5.x bundles its own internal ioredis; passing standalone Redis instance causes TS2322 AbstractConnector type conflict
+- [03-03]: REDIS_URL parsed to host/port via URL constructor for BullMQ connection — more portable than relying on ioredis URL support through BullMQ internals
+- [03-03]: Per-run pub/cancel ioredis clients created inside job processor body — complete isolation between concurrent runs (EXEC-05)
+- [03-03]: Fire-and-forget onChunk publish (void onEvent()) — avoids blocking streaming pipeline; chunk delivery errors are non-fatal
 - [03-04]: SSE route requires both runtime='nodejs' (ioredis TCP) and dynamic='force-dynamic' (no caching) — missing either breaks SSE silently
 - [03-04]: cancel:{runId} Redis key with 5-minute TTL for cross-process cancellation — worker polls after each node, BullMQ job.abort() not used (unreliable cross-process)
 - [03-04]: Optimistic DB status update to 'cancelled' in cancel endpoint — immediate UI feedback before worker detects the cancel key
@@ -112,5 +116,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-27
-Stopped at: Completed 03-04-PLAN.md — Execution API routes: POST enqueue (BullMQ), GET status/logs, GET SSE stream (Redis pub/sub), POST cancel (Redis key). All 4 routes auth-gated and IDOR-protected.
+Stopped at: Completed 03-03-PLAN.md (re-executed) — BullMQ worker process, agent runner (skills-only), shared queue instance, worker service in docker-compose.
 Resume file: None
