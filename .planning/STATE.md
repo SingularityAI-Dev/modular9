@@ -5,32 +5,33 @@
 See: .planning/PROJECT.md (updated 2026-02-24)
 
 **Core value:** Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
-**Current focus:** Phase 1 — Foundation (complete), Phase 2 next
+**Current focus:** Phase 2 — Canvas Plugin System (in progress)
 
 ## Current Position
 
-Phase: 1 of 6 (Foundation)
-Plan: 6 of 6 in current phase (01-01, 01-02, 01-03, 01-04, 01-05, and 01-06 complete)
-Status: Phase complete
-Last activity: 2026-02-26 — Completed 01-06: Platform shell (sidebar + top bar) and /settings page with full BYOK credential UI
+Phase: 2 of 6 (Canvas Plugin System)
+Plan: 3 of 6 in current phase (02-03 complete)
+Status: In progress
+Last activity: 2026-02-27 — Completed 02-03: Workflow persistence server actions (saveWorkflow, getUserWorkflows, loadWorkflow, duplicateWorkflow, deleteWorkflow, renameWorkflow)
 
-Progress: [█████░░░░░] 25%
+Progress: [█████░░░░░] 28%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 6
-- Average duration: 7.0 minutes
-- Total execution time: 0.70 hours
+- Total plans completed: 7
+- Average duration: 6.4 minutes
+- Total execution time: 0.75 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 01-foundation | 6 | 42 min | 7.0 min |
+| 02-canvas-plugin-system | 1 | 3 min | 3.0 min |
 
 **Recent Trend:**
-- Last 5 plans: 01-06 (10 min), 01-05 (2 min), 01-04 (3 min), 01-03 (18 min), 01-02 (15 min)
+- Last 5 plans: 02-03 (3 min), 01-06 (10 min), 01-05 (2 min), 01-04 (3 min), 01-03 (18 min)
 - Trend: Establishing baseline
 
 *Updated after each plan completion*
@@ -64,6 +65,8 @@ Recent decisions affecting current work:
 - [01-06]: Sidebar uses bg-sidebar (not bg-sidebar-background) — CSS token in globals.css is --sidebar; matched actual token
 - [01-06]: DropdownMenuItem uses variant=destructive prop (not className override) — shadcn v3 exposes variant prop for destructive styling
 - [01-06]: Platform shell pattern: layout.tsx calls auth(), redirects if no session, renders Sidebar + TopBar with session.user passed as prop
+- [02-03]: canvas JSONB passed directly to Drizzle insert/update without JSON.stringify — Drizzle handles JSONB serialization internally
+- [02-03]: All workflow queries scope by userId AND id using AND() — prevents IDOR at DB layer
 
 ### Pending Todos
 
@@ -77,6 +80,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-02-26
-Stopped at: Completed 01-06-PLAN.md — Platform shell (sidebar + top bar) and /settings BYOK credential UI. Phase 1 Foundation complete.
+Last session: 2026-02-27
+Stopped at: Completed 02-03-PLAN.md — Workflow persistence server actions (6 CRUD actions auth-gated via Drizzle ORM).
 Resume file: None
