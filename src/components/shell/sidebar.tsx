@@ -7,19 +7,16 @@ const navItems = [
     label: "Plugin Library",
     href: "/canvas",
     icon: Layers,
-    placeholder: true,
   },
   {
     label: "Workflows",
     href: "/canvas",
     icon: GitBranch,
-    placeholder: true,
   },
   {
     label: "Settings",
     href: "/settings",
     icon: Settings,
-    placeholder: false,
   },
 ]
 
@@ -38,16 +35,11 @@ export function Sidebar() {
             href={item.href}
             className={cn(
               "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
-              "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-              item.placeholder && "opacity-50 pointer-events-none cursor-default"
+              "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
             )}
-            aria-disabled={item.placeholder}
           >
             <item.icon className="h-4 w-4 shrink-0" />
             <span>{item.label}</span>
-            {item.placeholder && (
-              <span className="ml-auto text-xs text-muted-foreground">Soon</span>
-            )}
           </Link>
         ))}
       </nav>

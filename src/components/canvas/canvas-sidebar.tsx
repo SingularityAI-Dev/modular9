@@ -1,0 +1,100 @@
+'use client'
+
+import { useCallback, useEffect, useState } from 'react'
+import { X } from 'lucide-react'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+import { Button } from '@/components/ui/button'
+import { PluginLibrary } from './plugin-library'
+import { WorkflowList } from './workflow-list'
+import { getUserWorkflows } from '@/actions/workflows'
+import { cn } from '@/lib/utils'
+
+interface WorkflowItem {
+  id: string
+  name: string
+  updatedAt: Date
+}
+
+interface CanvasSidebarProps {
+  isOpen: boolean
+  onClose: () => void
+}
+
+export function CanvasSidebar({ isOpen, onClose }: CanvasSidebarProps) {
+  const [workflows, setWorkflows] = useState<WorkflowItem[]>([])
+
+  const fetchWorkflows = useCallback(async () => {
+    try {
+      const data = await getUserWorkflows()
+      setWorkflows(data)
+    } catch (err) {
+      console.error('[CanvasSidebar] Failed to fetch workflows:', err)
+    }
+  }, [])
+
+  // Fetch workflows on mount and whenever sidebar opens to the Workflows tab
+  useEffect(() => {
+    fetchWorkflows()
+  }, [fetchWorkflows])
+
+  return (
+    <>
+      {/* Backdrop (subtle, only on mobile; on desktop sidebar overlaps canvas) */}
+      {isOpen && (
+        <div
+          className="absolute inset-0 z-10 bg-background/20 md:hidden"
+          onClick={onClose}
+        />
+      )}
+
+      {/* Slide-out panel */}
+      <div
+        className={cn(
+          'absolute left-0 top-0 z-20 flex h-full w-72 flex-col border-r border-border bg-background shadow-xl',
+          'transition-transform duration-200 ease-in-out',
+          isOpen ? 'translate-x-0' : '-translate-x-full'
+        )}
+      >
+        {/* Header */}
+        <div className="flex h-10 shrink-0 items-center justify-between border-b border-border px-3">
+          <span className="text-xs font-semibold text-foreground uppercase tracking-wide">
+            Sidebar
+          </span>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-6 w-6"
+            onClick={onClose}
+          >
+            <X className="size-3.5" />
+            <span className="sr-only">Close sidebar</span>
+          </Button>
+        </div>
+
+        {/* Tabs */}
+        <Tabs defaultValue="plugins" className="flex flex-1 flex-col overflow-hidden">
+          <TabsList className="mx-3 mt-2 shrink-0">
+            <TabsTrigger value="plugins" className="flex-1 text-xs">
+              Plugins
+            </TabsTrigger>
+            <TabsTrigger
+              value="workflows"
+              className="flex-1 text-xs"
+              onClick={fetchWorkflows}
+            >
+              Workflows
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="plugins" className="flex-1 overflow-y-auto mt-0">
+            <PluginLibrary />
+          </TabsContent>
+
+          <TabsContent value="workflows" className="flex-1 overflow-y-auto mt-0">
+            <WorkflowList workflows={workflows} onRefresh={fetchWorkflows} />
+          </TabsContent>
+        </Tabs>
+      </div>
+    </>
+  )
+}
