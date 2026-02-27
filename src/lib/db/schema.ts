@@ -8,6 +8,7 @@ import {
   primaryKey,
   integer,
   unique,
+  boolean,
 } from "drizzle-orm/pg-core"
 
 // ---------------------------------------------------------------------------
@@ -97,7 +98,8 @@ export const encryptedCredentials = pgTable(
   })
 )
 
-// FNDN-06: Workflows table (stub — canvas content added in Phase 2)
+// FNDN-06: Workflows table (canvas content added in Phase 2)
+// Phase 3 adds tokenCeiling and timeoutMinutes for execution limits
 export const workflows = pgTable("workflows", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: uuid("user_id")
@@ -105,12 +107,15 @@ export const workflows = pgTable("workflows", {
     .references(() => users.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   description: text("description"),
-  canvas: jsonb("canvas"), // Serialized canvas state — null until Phase 2
+  canvas: jsonb("canvas"), // Serialized canvas state
+  tokenCeiling: integer("token_ceiling").default(100000), // EXEC-04: per-workflow max token limit
+  timeoutMinutes: integer("timeout_minutes").default(5), // EXEC-04: per-workflow timeout in minutes
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 })
 
-// FNDN-06: Execution history table (stub — populated in Phase 3)
+// FNDN-06, EXEC-01: Execution history table
+// Phase 3 adds source, tokenCeiling, tokenUsed, nodeLogs, errorMessage columns
 export const executionHistory = pgTable("execution_history", {
   id: uuid("id").primaryKey().defaultRandom(),
   workflowId: uuid("workflow_id")
@@ -119,9 +124,30 @@ export const executionHistory = pgTable("execution_history", {
   userId: uuid("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
-  status: text("status").notNull().default("pending"), // pending|running|complete|error
+  status: text("status").notNull().default("pending"), // pending|running|complete|error|cancelled
+  source: text("source").notNull().default("manual"), // EXEC-01: 'manual' | 'chat' | 'cron' | 'webhook'
+  tokenCeiling: integer("token_ceiling"), // EXEC-04: max tokens allowed for this run
+  tokenUsed: integer("token_used").default(0), // EXEC-04: running total updated at completion
+  nodeLogs: jsonb("node_logs"), // MNTR-03: array of per-node results { nodeId, status, input, output, tokens, durationMs }
+  errorMessage: text("error_message"), // MNTR-05: human-readable error if failed (from error normalizer)
   startedAt: timestamp("started_at"),
   completedAt: timestamp("completed_at"),
   logs: jsonb("logs"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
+})
+
+// TRIG-01..04: Workflow triggers table (cron, webhook, chat triggers)
+export const workflowTriggers = pgTable("workflow_triggers", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  workflowId: uuid("workflow_id")
+    .notNull()
+    .references(() => workflows.id, { onDelete: "cascade" }),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  type: text("type").notNull(), // 'cron' | 'webhook' | 'chat'
+  config: jsonb("config").notNull(), // { pattern?: string, webhookSecret?: string, webhookUrl?: string }
+  enabled: boolean("enabled").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
 })
