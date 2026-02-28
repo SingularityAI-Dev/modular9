@@ -55,16 +55,14 @@ export default function LoginPage({
         </a>
       </p>
 
-      {/* Dev bypass — remove before production */}
-      {process.env.NODE_ENV === "development" && (
-        <div className="border-t border-dashed border-border pt-4">
-          <Link href="/canvas">
-            <Button variant="ghost" className="w-full text-muted-foreground text-xs">
-              Skip auth → Dashboard (dev only)
-            </Button>
-          </Link>
-        </div>
-      )}
+      {/* Quick bypass */}
+      <div className="border-t border-dashed border-border pt-4">
+        <Link href="/canvas">
+          <Button variant="ghost" className="w-full text-muted-foreground text-xs">
+            Skip to Dashboard
+          </Button>
+        </Link>
+      </div>
     </div>
   )
 }
