@@ -14,7 +14,7 @@ export default async function PlatformLayout({
     <div className="flex h-screen bg-background text-foreground overflow-hidden">
       <Sidebar />
       <div className="flex flex-col flex-1 min-w-0">
-        <TopBar user={session?.user ?? { name: "Guest", email: "" }} />
+        <TopBar user={session?.user ?? { id: "guest", name: "Guest", email: "" } as any} />
         <main className="flex-1 overflow-auto">
           {children}
         </main>
