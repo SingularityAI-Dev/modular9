@@ -16,7 +16,7 @@ export const authConfig: NextAuthConfig = {
         nextUrl.pathname.startsWith("/register") ||
         nextUrl.pathname.startsWith("/verify-email")
 
-      if (isPlatformRoute && !isLoggedIn && process.env.NODE_ENV !== "development") {
+      if (isPlatformRoute && !isLoggedIn && process.env.ALLOW_GUEST_ACCESS !== "true" && process.env.NODE_ENV !== "development") {
         return Response.redirect(new URL("/login", nextUrl))
       }
       if (isAuthRoute && isLoggedIn) {
