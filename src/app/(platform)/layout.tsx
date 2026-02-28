@@ -9,13 +9,12 @@ export default async function PlatformLayout({
   children: React.ReactNode
 }) {
   const session = await auth()
-  if (!session?.user) redirect("/login")
 
   return (
     <div className="flex h-screen bg-background text-foreground overflow-hidden">
       <Sidebar />
       <div className="flex flex-col flex-1 min-w-0">
-        <TopBar user={session.user} />
+        <TopBar user={session?.user ?? { name: "Guest", email: "" }} />
         <main className="flex-1 overflow-auto">
           {children}
         </main>
