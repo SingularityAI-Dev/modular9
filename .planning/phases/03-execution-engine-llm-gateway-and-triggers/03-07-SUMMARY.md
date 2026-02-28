@@ -91,7 +91,7 @@ Each task was committed atomically:
 1. **Task 1: Create triggers popover and chat trigger input** - `87cd66c` (feat)
 2. **Task 2: Add node execution animations, auto-pan, and wire triggers to toolbar** - `7fa4ccd` (feat)
 
-**Plan metadata:** [to be added by docs commit]
+**Plan metadata:** `4624dc6` (docs: complete trigger UI and execution animation plan)
 
 ## Files Created/Modified
 - `src/components/canvas/triggers-popover.tsx` - CRUD popover with cron/webhook/chat forms, toggle switch, delete
