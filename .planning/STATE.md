@@ -10,18 +10,18 @@ See: .planning/PROJECT.md (updated 2026-02-24)
 ## Current Position
 
 Phase: 3 of 6 (Execution Engine, LLM Gateway, and Triggers)
-Plan: 4 of 8 in current phase (03-04 complete — execution API routes built)
-Status: In progress — Phase 3 plans 03-01, 03-02, 03-03, 03-04 complete
-Last activity: 2026-02-27 — Completed 03-04: Execution API routes (POST enqueue, GET status, GET SSE stream, POST cancel)
+Plan: 6 of 8 in current phase (03-06 complete — cron/webhook/chat trigger backends)
+Status: In progress — Phase 3 plans 03-01, 03-02, 03-03, 03-04, 03-05, 03-06 complete
+Last activity: 2026-02-27 — Completed 03-06: Trigger backends (BullMQ cron, HMAC webhook, Fuse.js chat) + trigger CRUD API and server actions
 
-Progress: [████████░░] 50%
+Progress: [██████████░░] 75%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 11
-- Average duration: 5.5 minutes
-- Total execution time: 1.01 hours
+- Total plans completed: 12
+- Average duration: 5.9 minutes
+- Total execution time: 1.18 hours
 
 **By Phase:**
 
@@ -29,13 +29,14 @@ Progress: [████████░░] 50%
 |-------|-------|-------|----------|
 | 01-foundation | 6 | 42 min | 7.0 min |
 | 02-canvas-plugin-system | 5 | 27 min | 5.4 min |
-| 03-execution-engine-llm-gateway-and-triggers | 4 | 21 min | 5.25 min |
+| 03-execution-engine-llm-gateway-and-triggers | 5 | 33 min | 6.6 min |
 
 **Recent Trend:**
-- Last 5 plans: 03-04 (3 min), 03-03 (5 min), 03-02 (8 min), 03-01 (5 min), 02-05 (15 min)
-- Trend: Accelerating — simpler plans completing faster
+- Last 5 plans: 03-05 (12 min), 03-04 (3 min), 03-03 (5 min), 03-02 (8 min), 03-01 (5 min)
+- Trend: Stable — UI-heavy plans take slightly longer than API plans
 
 *Updated after each plan completion*
+| Phase 03-execution-engine-llm-gateway-and-triggers P05 | 12 | 2 tasks | 6 files |
 | Phase 03-execution-engine-llm-gateway-and-triggers P04 | 3 | 2 tasks | 4 files |
 | Phase 03-execution-engine-llm-gateway-and-triggers P03 | 5 | 2 tasks | 3 files |
 | Phase 03-execution-engine-llm-gateway-and-triggers P02 | 8 | 1 task | 1 file |
@@ -44,6 +45,7 @@ Progress: [████████░░] 50%
 | Phase 02-canvas-plugin-system P04 | 3 | 2 tasks | 3 files |
 | Phase 02-canvas-plugin-system P02 | 2 | 2 tasks | 7 files |
 | Phase 02-canvas-plugin-system P01 | 7 | 2 tasks | 23 files |
+| Phase 03-execution-engine-llm-gateway-and-triggers P06 | 10 | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -102,6 +104,14 @@ Recent decisions affecting current work:
 - [03-04]: SSE route requires both runtime='nodejs' (ioredis TCP) and dynamic='force-dynamic' (no caching) — missing either breaks SSE silently
 - [03-04]: cancel:{runId} Redis key with 5-minute TTL for cross-process cancellation — worker polls after each node, BullMQ job.abort() not used (unreliable cross-process)
 - [03-04]: Optimistic DB status update to 'cancelled' in cancel endpoint — immediate UI feedback before worker detects the cancel key
+- [03-05]: react-resizable-panels v4 uses orientation prop (not direction) — shadcn wrapper passes GroupProps through; TypeScript enforced correct prop name
+- [03-05]: isExecuting derived from monitorOpen && activeRunId !== null — avoids duplicating execution status tracking; monitor open = execution active in UI
+- [03-05]: ExecutionMonitor calls useExecutionStream internally — runId is only coupling point, no prop drilling of event state through CanvasShell
+- [03-05]: Stop confirmation uses AlertDialog (modal) per locked user decision — "One-click stop with brief confirmation dialog"
+- [Phase 03-execution-engine-llm-gateway-and-triggers]: [03-06]: triggerId as BullMQ scheduler key — idempotent upsert, updating schedule without duplicating
+- [Phase 03-execution-engine-llm-gateway-and-triggers]: [03-06]: Webhook endpoint is PUBLIC (no auth session) — security via HMAC-SHA256 x-vulpin-signature header only
+- [Phase 03-execution-engine-llm-gateway-and-triggers]: [03-06]: timingSafeEqual requires equal-length buffers — explicit length check returns false before comparison
+- [Phase 03-execution-engine-llm-gateway-and-triggers]: [03-06]: runtime='nodejs' required on webhook route — node:crypto HMAC fails on Edge Runtime
 
 ### Pending Todos
 
@@ -116,5 +126,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-02-27
-Stopped at: Completed 03-03-PLAN.md (re-executed) — BullMQ worker process, agent runner (skills-only), shared queue instance, worker service in docker-compose.
+Stopped at: Completed 03-05-PLAN.md — Execution monitor UI: SSE hook, ExecutionCard, ExecutionMonitor, Run/Stop buttons with AlertDialog, ResizablePanelGroup canvas shell
 Resume file: None
