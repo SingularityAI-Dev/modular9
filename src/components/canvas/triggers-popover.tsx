@@ -25,7 +25,7 @@ import {
   type TriggerRecord,
   type TriggerType,
 } from '@/actions/triggers'
-import { CRON_PRESETS } from '@/lib/triggers/cron'
+import { CRON_PRESETS } from '@/lib/triggers/cron-presets'
 import { Zap } from 'lucide-react'
 import { cn } from '@/lib/utils'
 

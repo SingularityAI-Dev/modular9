@@ -10,17 +10,9 @@
 
 import { executionQueue } from "@/lib/execution/queue"
 
-// ---------------------------------------------------------------------------
-// CRON_PRESETS — exported for triggers popover UI (Plan 07)
-// ---------------------------------------------------------------------------
-
-export const CRON_PRESETS = [
-  { label: "Every hour", pattern: "0 * * * *" },
-  { label: "Daily at 9am", pattern: "0 9 * * *" },
-  { label: "Weekly on Monday", pattern: "0 9 * * 1" },
-  { label: "Every 15 minutes", pattern: "*/15 * * * *" },
-  { label: "Twice daily (9am, 5pm)", pattern: "0 9,17 * * *" },
-] as const
+// CRON_PRESETS moved to ./cron-presets.ts so client components can import
+// without pulling BullMQ (Node.js-only) into the browser bundle.
+export { CRON_PRESETS } from "./cron-presets"
 
 // ---------------------------------------------------------------------------
 // Scheduler management
