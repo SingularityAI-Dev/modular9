@@ -82,10 +82,10 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Triggers
 
-- [ ] **TRIG-01**: User can manually run a workflow by clicking a Run button
-- [ ] **TRIG-02**: User can trigger a workflow via chat interface (conversational prompt routes to first node)
-- [ ] **TRIG-03**: User can schedule a workflow to run on a cron/timer
-- [ ] **TRIG-04**: External events can trigger a workflow via webhook (HMAC-verified)
+- [x] **TRIG-01**: User can manually run a workflow by clicking a Run button
+- [x] **TRIG-02**: User can trigger a workflow via chat interface (conversational prompt routes to first node)
+- [x] **TRIG-03**: User can schedule a workflow to run on a cron/timer
+- [x] **TRIG-04**: External events can trigger a workflow via webhook (HMAC-verified)
 
 ### Workflow Manager
 
@@ -95,7 +95,7 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Execution Monitor
 
-- [ ] **MNTR-01**: User can see which node is currently active during execution
+- [x] **MNTR-01**: User can see which node is currently active during execution
 - [x] **MNTR-02**: User can see what data is flowing between nodes in real-time (via SSE)
 - [x] **MNTR-03**: User can view run logs with per-node status and errors
 - [ ] **MNTR-04**: User can see look-ahead filter activity and decisions
@@ -200,14 +200,14 @@ Which phases cover which requirements. Updated during roadmap creation.
 | LLMG-01 | Phase 3 | Complete |
 | LLMG-02 | Phase 3 | Complete |
 | LLMG-03 | Phase 3 | Complete |
-| TRIG-01 | Phase 3 | Pending |
-| TRIG-02 | Phase 3 | Pending |
-| TRIG-03 | Phase 3 | Pending |
-| TRIG-04 | Phase 3 | Pending |
+| TRIG-01 | Phase 3 | Complete |
+| TRIG-02 | Phase 3 | Complete |
+| TRIG-03 | Phase 3 | Complete |
+| TRIG-04 | Phase 3 | Complete |
 | WFLW-01 | Phase 2 | Complete |
 | WFLW-02 | Phase 2 | Complete |
 | WFLW-03 | Phase 2 | Complete |
-| MNTR-01 | Phase 3 | Pending |
+| MNTR-01 | Phase 3 | Complete |
 | MNTR-02 | Phase 3 | Complete |
 | MNTR-03 | Phase 3 | Complete |
 | MNTR-04 | Phase 4 | Pending |
