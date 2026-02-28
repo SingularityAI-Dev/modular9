@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-24)
 ## Current Position
 
 Phase: 3 of 6 (Execution Engine, LLM Gateway, and Triggers)
-Plan: 6 of 8 in current phase (03-06 complete — cron/webhook/chat trigger backends)
-Status: In progress — Phase 3 plans 03-01, 03-02, 03-03, 03-04, 03-05, 03-06 complete
-Last activity: 2026-02-27 — Completed 03-06: Trigger backends (BullMQ cron, HMAC webhook, Fuse.js chat) + trigger CRUD API and server actions
+Plan: 7 of 8 in current phase (03-07 complete — trigger UI, node glow animations, auto-pan)
+Status: In progress — Phase 3 plans 03-01, 03-02, 03-03, 03-04, 03-05, 03-06, 03-07 complete
+Last activity: 2026-02-28 — Completed 03-07: TriggersPopover, ChatTriggerInput, specialist-node glow animations, canvas auto-pan via setCenter
 
-Progress: [██████████░░] 75%
+Progress: [███████████░] 80%
 
 ## Performance Metrics
 
@@ -46,6 +46,7 @@ Progress: [██████████░░] 75%
 | Phase 02-canvas-plugin-system P02 | 2 | 2 tasks | 7 files |
 | Phase 02-canvas-plugin-system P01 | 7 | 2 tasks | 23 files |
 | Phase 03-execution-engine-llm-gateway-and-triggers P06 | 10 | 2 tasks | 7 files |
+| Phase 03-execution-engine-llm-gateway-and-triggers P07 | 7 | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -112,6 +113,9 @@ Recent decisions affecting current work:
 - [Phase 03-execution-engine-llm-gateway-and-triggers]: [03-06]: Webhook endpoint is PUBLIC (no auth session) — security via HMAC-SHA256 x-vulpin-signature header only
 - [Phase 03-execution-engine-llm-gateway-and-triggers]: [03-06]: timingSafeEqual requires equal-length buffers — explicit length check returns false before comparison
 - [Phase 03-execution-engine-llm-gateway-and-triggers]: [03-06]: runtime='nodejs' required on webhook route — node:crypto HMAC fails on Edge Runtime
+- [Phase 03-execution-engine-llm-gateway-and-triggers]: [03-07]: ExecutionMonitor exposes onCurrentNodeChange + onNodeStatusChange callbacks — CanvasShell owns currentNodeId state to drive auto-pan without prop drilling through ReactFlow
+- [Phase 03-execution-engine-llm-gateway-and-triggers]: [03-07]: Triggers popover fetches on popover open (not on mount) — avoids unnecessary getTriggers server action calls
+- [Phase 03-execution-engine-llm-gateway-and-triggers]: [03-07]: Webhook HMAC secret shown in-band at creation time (from TriggerRecord.config.webhookSecret), masked by default with reveal toggle — user must copy before closing
 
 ### Pending Todos
 
@@ -125,6 +129,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-02-27
-Stopped at: Completed 03-05-PLAN.md — Execution monitor UI: SSE hook, ExecutionCard, ExecutionMonitor, Run/Stop buttons with AlertDialog, ResizablePanelGroup canvas shell
+Last session: 2026-02-28
+Stopped at: Completed 03-07-PLAN.md — TriggersPopover CRUD UI, ChatTriggerInput, specialist-node glow border animations, canvas auto-pan to active node
 Resume file: None
