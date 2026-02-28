@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useRef, useEffect } from 'react'
-import { PanelLeft, Save, Play, Square, Zap } from 'lucide-react'
+import { PanelLeft, Save, Play, Square } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -18,6 +18,8 @@ import { useCanvasStore } from '@/lib/canvas/store'
 import { useShallow } from 'zustand/react/shallow'
 import { saveWorkflow } from '@/actions/workflows'
 import { cn } from '@/lib/utils'
+import { TriggersPopover } from './triggers-popover'
+import { ChatTriggerInput } from './chat-trigger-input'
 
 interface CanvasToolbarProps {
   onToggleSidebar: () => void
@@ -29,6 +31,8 @@ interface CanvasToolbarProps {
   isExecuting?: boolean
   /** The active run ID (used for cancel API call) */
   activeRunId?: string | null
+  /** Workflow ID for the triggers popover — null if workflow not yet saved */
+  workflowId?: string | null
 }
 
 export function CanvasToolbar({
@@ -37,6 +41,7 @@ export function CanvasToolbar({
   onStop,
   isExecuting = false,
   activeRunId = null,
+  workflowId = null,
 }: CanvasToolbarProps) {
   const { nodes, edges, workflow, setWorkflow, setWorkflowName, markClean } = useCanvasStore(
     useShallow((s) => ({
@@ -100,11 +105,11 @@ export function CanvasToolbar({
     if (running || isExecuting || nodes.length === 0) return
 
     // Ensure workflow has a saved ID before executing
-    let workflowId = workflow.id
-    if (!workflowId || workflow.isDirty) {
-      workflowId = await handleSave()
+    let savedId = workflow.id
+    if (!savedId || workflow.isDirty) {
+      savedId = await handleSave()
     }
-    if (!workflowId) {
+    if (!savedId) {
       console.error('[CanvasToolbar] Cannot run — workflow save failed')
       return
     }
@@ -114,7 +119,7 @@ export function CanvasToolbar({
       const res = await fetch('/api/executions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ workflowId }),
+        body: JSON.stringify({ workflowId: savedId }),
       })
 
       if (!res.ok) {
@@ -146,8 +151,9 @@ export function CanvasToolbar({
     }
   }
 
-  function handleTriggersClick() {
-    console.log('[CanvasToolbar] Triggers panel coming in Phase 3 Plan 06')
+  // Chat trigger handler: when a workflow match is found, open the execution monitor
+  function handleChatMatch(runId: string) {
+    onRun?.(runId)
   }
 
   const canRun = nodes.length > 0 && !running && !isExecuting
@@ -206,19 +212,16 @@ export function CanvasToolbar({
           )}
         </div>
 
-        {/* Right section: Triggers | Run/Stop | Save */}
+        {/* Right section: Chat trigger | Triggers | Run/Stop | Save */}
         <div className="flex items-center gap-2 shrink-0">
-          {/* Triggers placeholder (Plan 06) */}
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-7 gap-1.5 text-xs text-muted-foreground"
-            onClick={handleTriggersClick}
-            title="Triggers (coming soon)"
-          >
-            <Zap className="size-3.5" />
-            Triggers
-          </Button>
+          {/* Chat trigger input */}
+          <ChatTriggerInput
+            onMatch={handleChatMatch}
+            className="max-w-[220px]"
+          />
+
+          {/* Triggers popover */}
+          <TriggersPopover workflowId={workflowId} />
 
           {/* Stop button — visible only during active execution */}
           {isExecuting && (

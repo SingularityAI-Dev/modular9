@@ -48,6 +48,31 @@ const STATUS_COLORS: Record<SpecialistNodeData['status'], string> = {
   error: 'bg-red-400',
 }
 
+/**
+ * Returns container className based on execution status.
+ * Adds glowing border animations to provide visual feedback during execution:
+ *   - blue + animate-pulse = running
+ *   - green glow = complete
+ *   - red glow = error
+ *   - default = idle/pending with optional selection ring
+ */
+function getStatusClasses(status: SpecialistNodeData['status'], selected: boolean): string {
+  const base = 'w-64 rounded-lg border bg-card shadow-md transition-all duration-300'
+
+  switch (status) {
+    case 'running':
+      return `${base} border-blue-400 ring-2 ring-blue-400/50 animate-pulse shadow-blue-400/20 shadow-lg`
+    case 'complete':
+      return `${base} border-green-400 ring-1 ring-green-400/30 shadow-green-400/10 shadow-md`
+    case 'error':
+      return `${base} border-red-400 ring-2 ring-red-400/50 shadow-red-400/20 shadow-lg`
+    case 'pending':
+      return `${base} border-yellow-400/50 ${selected ? 'ring-2 ring-primary' : ''}`
+    default: // idle
+      return `${base} border-border ${selected ? 'ring-2 ring-primary' : ''}`
+  }
+}
+
 const STATUS_LABELS: Record<SpecialistNodeData['status'], string> = {
   idle: 'Idle',
   pending: 'Pending',
@@ -122,14 +147,7 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
   }
 
   return (
-    <div
-      className={[
-        'w-64 rounded-lg border border-border bg-card shadow-md',
-        selected ? 'ring-2 ring-primary' : '',
-      ]
-        .filter(Boolean)
-        .join(' ')}
-    >
+    <div className={getStatusClasses(status, selected ?? false)}>
       {/* Colored header strip */}
       <div
         className="h-1.5 rounded-t-lg"

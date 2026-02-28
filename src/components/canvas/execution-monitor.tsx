@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect } from 'react'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useExecutionStream } from '@/hooks/use-execution-stream'
@@ -42,6 +43,16 @@ const STATUS_BADGE: Record<string, { label: string; className: string }> = {
 interface ExecutionMonitorProps {
   runId: string | null
   onClose: () => void
+  /**
+   * Called whenever the active (currently-executing) node changes.
+   * Used by CanvasShell to auto-pan the canvas to center the active node.
+   */
+  onCurrentNodeChange?: (nodeId: string | null) => void
+  /**
+   * Called when a node's execution status changes.
+   * Used by CanvasShell to update node data in the canvas store.
+   */
+  onNodeStatusChange?: (nodeId: string, status: 'running' | 'complete' | 'error') => void
 }
 
 // ---------------------------------------------------------------------------
@@ -56,8 +67,28 @@ interface ExecutionMonitorProps {
  *
  * Layout: VS Code terminal-style bottom panel with header + scrollable node log timeline.
  */
-export function ExecutionMonitor({ runId, onClose }: ExecutionMonitorProps) {
+export function ExecutionMonitor({
+  runId,
+  onClose,
+  onCurrentNodeChange,
+  onNodeStatusChange,
+}: ExecutionMonitorProps) {
   const { status, nodeLogsArray, currentNodeId, totalTokens, error } = useExecutionStream(runId)
+
+  // Bubble currentNodeId changes to CanvasShell for auto-pan
+  useEffect(() => {
+    onCurrentNodeChange?.(currentNodeId)
+  }, [currentNodeId, onCurrentNodeChange])
+
+  // Bubble node status changes to CanvasShell to update canvas store
+  useEffect(() => {
+    for (const log of nodeLogsArray) {
+      if (log.status === 'running' || log.status === 'complete' || log.status === 'error') {
+        onNodeStatusChange?.(log.nodeId, log.status)
+      }
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nodeLogsArray, onNodeStatusChange])
 
   const badge = STATUS_BADGE[status] ?? STATUS_BADGE.idle
   const totalCount = totalTokens.prompt + totalTokens.completion

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import { ReactFlow, Background, Controls, BackgroundVariant, useReactFlow } from '@xyflow/react'
 import { useShallow } from 'zustand/react/shallow'
 import { useCanvasStore } from '@/lib/canvas/store'
@@ -24,6 +24,8 @@ function CanvasFlowArea({
   isExecuting,
   activeRunId,
   onStop,
+  currentNodeId,
+  workflowId,
 }: {
   sidebarOpen: boolean
   onToggleSidebar: () => void
@@ -31,6 +33,10 @@ function CanvasFlowArea({
   isExecuting: boolean
   activeRunId: string | null
   onStop: () => void
+  /** Currently executing node ID — drives auto-pan */
+  currentNodeId: string | null
+  /** Workflow ID for triggers popover */
+  workflowId: string | null
 }) {
   const { nodes, edges, onNodesChange, onEdgesChange, onConnect, addNode } = useCanvasStore(
     useShallow((s) => ({
@@ -43,7 +49,19 @@ function CanvasFlowArea({
     }))
   )
 
-  const { screenToFlowPosition } = useReactFlow()
+  const { screenToFlowPosition, setCenter, getNode } = useReactFlow()
+
+  // Auto-pan to center the currently executing node
+  // User can manually pan to override; auto-follow resumes when the next node starts.
+  useEffect(() => {
+    if (!currentNodeId) return
+    const node = getNode(currentNodeId)
+    if (!node) return
+
+    const centerX = node.position.x + (node.measured?.width ?? 256) / 2
+    const centerY = node.position.y + (node.measured?.height ?? 120) / 2
+    setCenter(centerX, centerY, { zoom: 1, duration: 600 })
+  }, [currentNodeId, getNode, setCenter])
 
   const handleDragOver = useCallback((event: React.DragEvent<HTMLDivElement>) => {
     // Only accept vulpin-plugin drags
@@ -103,6 +121,7 @@ function CanvasFlowArea({
         onStop={onStop}
         isExecuting={isExecuting}
         activeRunId={activeRunId}
+        workflowId={workflowId}
       />
       <div className="relative flex-1">
         <CanvasSidebar isOpen={sidebarOpen} onClose={onToggleSidebar} />
@@ -149,6 +168,10 @@ export function CanvasShell() {
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [monitorOpen, setMonitorOpen] = useState(false)
   const [activeRunId, setActiveRunId] = useState<string | null>(null)
+  const [currentNodeId, setCurrentNodeId] = useState<string | null>(null)
+
+  // Reactively subscribe to workflowId for triggers popover
+  const workflowId = useCanvasStore(useShallow((s) => s.workflow.id))
 
   const toggleSidebar = useCallback(() => {
     setSidebarOpen((prev) => !prev)
@@ -167,7 +190,23 @@ export function CanvasShell() {
   const handleMonitorClose = useCallback(() => {
     setMonitorOpen(false)
     setActiveRunId(null)
+    setCurrentNodeId(null)
   }, [])
+
+  // Called by ExecutionMonitor when the active (currently-executing) node changes.
+  // Drives auto-pan in CanvasFlowArea.
+  const handleCurrentNodeChange = useCallback((nodeId: string | null) => {
+    setCurrentNodeId(nodeId)
+  }, [])
+
+  // Called by ExecutionMonitor when a node's status changes via SSE events.
+  // Updates the canvas store so specialist-node glow animations update in real-time.
+  const handleNodeStatusChange = useCallback(
+    (nodeId: string, status: 'running' | 'complete' | 'error') => {
+      useCanvasStore.getState().updateNodeData(nodeId, { status })
+    },
+    []
+  )
 
   // Derive isExecuting from monitor state — true while monitor is open and connected
   // The parent doesn't need to track run status; toolbar uses this for Run/Stop visibility
@@ -184,6 +223,8 @@ export function CanvasShell() {
           isExecuting={isExecuting}
           activeRunId={activeRunId}
           onStop={handleStop}
+          currentNodeId={currentNodeId}
+          workflowId={workflowId}
         />
       </ResizablePanel>
 
@@ -195,6 +236,8 @@ export function CanvasShell() {
             <ExecutionMonitor
               runId={activeRunId}
               onClose={handleMonitorClose}
+              onCurrentNodeChange={handleCurrentNodeChange}
+              onNodeStatusChange={handleNodeStatusChange}
             />
           </ResizablePanel>
         </>
