@@ -12,7 +12,7 @@
  *   - 'chat': Fuzzy-matched from chat messages (no extra config needed)
  */
 
-import { auth } from "@/lib/auth"
+import { getSessionUserId } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { workflowTriggers, workflows } from "@/lib/db/schema"
 import { eq, and } from "drizzle-orm"
@@ -54,13 +54,12 @@ export interface TriggerRecord {
 export async function getTriggers(
   workflowId: string
 ): Promise<TriggerRecord[]> {
-  const session = await auth()
-  if (!session?.user?.id) throw new Error("Unauthorized")
+  const userId = await getSessionUserId()
 
   const rows = await db.query.workflowTriggers.findMany({
     where: and(
       eq(workflowTriggers.workflowId, workflowId),
-      eq(workflowTriggers.userId, session.user.id)
+      eq(workflowTriggers.userId, userId)
     ),
   })
 
@@ -95,10 +94,7 @@ export async function createTrigger(
   type: TriggerType,
   config: Record<string, unknown>
 ): Promise<TriggerRecord> {
-  const session = await auth()
-  if (!session?.user?.id) throw new Error("Unauthorized")
-
-  const userId = session.user.id
+  const userId = await getSessionUserId()
 
   // Verify workflow ownership before creating a trigger for it
   const workflow = await db.query.workflows.findFirst({
@@ -164,14 +160,13 @@ export async function updateTrigger(
   triggerId: string,
   config: Record<string, unknown>
 ): Promise<TriggerRecord> {
-  const session = await auth()
-  if (!session?.user?.id) throw new Error("Unauthorized")
+  const userId = await getSessionUserId()
 
   // Load trigger and verify ownership
   const existing = await db.query.workflowTriggers.findFirst({
     where: and(
       eq(workflowTriggers.id, triggerId),
-      eq(workflowTriggers.userId, session.user.id)
+      eq(workflowTriggers.userId, userId)
     ),
   })
   if (!existing) throw new Error("Trigger not found")
@@ -196,7 +191,7 @@ export async function updateTrigger(
         triggerId,
         pattern,
         existing.workflowId,
-        session.user.id
+        userId
       )
     }
   }
@@ -224,14 +219,13 @@ export async function updateTrigger(
  * Delete a trigger. Removes the BullMQ job scheduler first for cron triggers.
  */
 export async function deleteTrigger(triggerId: string): Promise<void> {
-  const session = await auth()
-  if (!session?.user?.id) throw new Error("Unauthorized")
+  const userId = await getSessionUserId()
 
   // Load trigger and verify ownership
   const existing = await db.query.workflowTriggers.findFirst({
     where: and(
       eq(workflowTriggers.id, triggerId),
-      eq(workflowTriggers.userId, session.user.id)
+      eq(workflowTriggers.userId, userId)
     ),
   })
   if (!existing) throw new Error("Trigger not found")
@@ -258,14 +252,13 @@ export async function toggleTrigger(
   triggerId: string,
   enabled: boolean
 ): Promise<void> {
-  const session = await auth()
-  if (!session?.user?.id) throw new Error("Unauthorized")
+  const userId = await getSessionUserId()
 
   // Load trigger and verify ownership
   const existing = await db.query.workflowTriggers.findFirst({
     where: and(
       eq(workflowTriggers.id, triggerId),
-      eq(workflowTriggers.userId, session.user.id)
+      eq(workflowTriggers.userId, userId)
     ),
   })
   if (!existing) throw new Error("Trigger not found")
@@ -285,7 +278,7 @@ export async function toggleTrigger(
           triggerId,
           pattern,
           existing.workflowId,
-          session.user.id
+          userId
         )
       }
     } else {

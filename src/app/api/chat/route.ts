@@ -15,7 +15,7 @@
 
 import { NextResponse } from "next/server"
 import { eq } from "drizzle-orm"
-import { auth } from "@/lib/auth"
+import { getSessionUserId } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { workflows, executionHistory } from "@/lib/db/schema"
 import { executionQueue } from "@/lib/execution/queue"
@@ -26,13 +26,8 @@ import { matchWorkflow } from "@/lib/triggers/chat-matcher"
 // ---------------------------------------------------------------------------
 
 export async function POST(request: Request) {
-  // Step 1: Auth gate — chat requires an authenticated user
-  const session = await auth()
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
-
-  const userId = session.user.id
+  // Step 1: Auth gate — chat requires an authenticated user (falls back to guest)
+  const userId = await getSessionUserId()
 
   // Step 2: Parse and validate request body
   let body: unknown

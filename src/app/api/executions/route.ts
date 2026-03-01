@@ -13,7 +13,7 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
 import { eq, and } from "drizzle-orm"
-import { auth } from "@/lib/auth"
+import { getSessionUserId } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { workflows, executionHistory } from "@/lib/db/schema"
 import { executionQueue } from "@/lib/execution/queue"
@@ -32,13 +32,7 @@ const enqueueSchema = z.object({
 // ---------------------------------------------------------------------------
 
 export async function POST(request: Request) {
-  // Step 1: Auth gate — reject unauthenticated requests
-  const session = await auth()
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
-
-  const userId = session.user.id
+  const userId = await getSessionUserId()
 
   // Step 2: Parse and validate request body
   let body: unknown

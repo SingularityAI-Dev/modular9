@@ -1,5 +1,5 @@
 "use server"
-import { auth } from "@/lib/auth"
+import { getSessionUserId } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { workflows } from "@/lib/db/schema"
 import { eq, and, desc } from "drizzle-orm"
@@ -13,8 +13,7 @@ export async function saveWorkflow(
   name: string,
   canvas: { nodes: unknown[]; edges: unknown[] }
 ): Promise<string> {
-  const session = await auth()
-  if (!session?.user?.id) throw new Error("Unauthorized")
+  const userId = await getSessionUserId()
 
   if (workflowId) {
     await db
@@ -23,7 +22,7 @@ export async function saveWorkflow(
       .where(
         and(
           eq(workflows.id, workflowId),
-          eq(workflows.userId, session.user.id)
+          eq(workflows.userId, userId)
         )
       )
     return workflowId
@@ -31,7 +30,7 @@ export async function saveWorkflow(
 
   const [inserted] = await db
     .insert(workflows)
-    .values({ userId: session.user.id, name, canvas })
+    .values({ userId, name, canvas })
     .returning({ id: workflows.id })
 
   return inserted.id
@@ -43,8 +42,7 @@ export async function saveWorkflow(
 export async function getUserWorkflows(): Promise<
   { id: string; name: string; updatedAt: Date }[]
 > {
-  const session = await auth()
-  if (!session?.user?.id) throw new Error("Unauthorized")
+  const userId = await getSessionUserId()
 
   return db
     .select({
@@ -53,7 +51,7 @@ export async function getUserWorkflows(): Promise<
       updatedAt: workflows.updatedAt,
     })
     .from(workflows)
-    .where(eq(workflows.userId, session.user.id))
+    .where(eq(workflows.userId, userId))
     .orderBy(desc(workflows.updatedAt))
 }
 
@@ -66,8 +64,7 @@ export async function loadWorkflow(workflowId: string): Promise<{
   name: string
   canvas: { nodes: unknown[]; edges: unknown[] } | null
 }> {
-  const session = await auth()
-  if (!session?.user?.id) throw new Error("Unauthorized")
+  const userId = await getSessionUserId()
 
   const [workflow] = await db
     .select({
@@ -79,7 +76,7 @@ export async function loadWorkflow(workflowId: string): Promise<{
     .where(
       and(
         eq(workflows.id, workflowId),
-        eq(workflows.userId, session.user.id)
+        eq(workflows.userId, userId)
       )
     )
     .limit(1)
@@ -98,8 +95,7 @@ export async function loadWorkflow(workflowId: string): Promise<{
  * Returns the new workflow ID.
  */
 export async function duplicateWorkflow(workflowId: string): Promise<string> {
-  const session = await auth()
-  if (!session?.user?.id) throw new Error("Unauthorized")
+  const userId = await getSessionUserId()
 
   const [source] = await db
     .select({
@@ -111,7 +107,7 @@ export async function duplicateWorkflow(workflowId: string): Promise<string> {
     .where(
       and(
         eq(workflows.id, workflowId),
-        eq(workflows.userId, session.user.id)
+        eq(workflows.userId, userId)
       )
     )
     .limit(1)
@@ -121,7 +117,7 @@ export async function duplicateWorkflow(workflowId: string): Promise<string> {
   const [inserted] = await db
     .insert(workflows)
     .values({
-      userId: session.user.id,
+      userId,
       name: `${source.name} (copy)`,
       canvas: source.canvas,
     })
@@ -134,15 +130,14 @@ export async function duplicateWorkflow(workflowId: string): Promise<string> {
  * Delete a workflow. Only deletes workflows owned by the authenticated user.
  */
 export async function deleteWorkflow(workflowId: string): Promise<void> {
-  const session = await auth()
-  if (!session?.user?.id) throw new Error("Unauthorized")
+  const userId = await getSessionUserId()
 
   await db
     .delete(workflows)
     .where(
       and(
         eq(workflows.id, workflowId),
-        eq(workflows.userId, session.user.id)
+        eq(workflows.userId, userId)
       )
     )
 }
@@ -154,8 +149,7 @@ export async function renameWorkflow(
   workflowId: string,
   name: string
 ): Promise<void> {
-  const session = await auth()
-  if (!session?.user?.id) throw new Error("Unauthorized")
+  const userId = await getSessionUserId()
 
   await db
     .update(workflows)
@@ -163,7 +157,7 @@ export async function renameWorkflow(
     .where(
       and(
         eq(workflows.id, workflowId),
-        eq(workflows.userId, session.user.id)
+        eq(workflows.userId, userId)
       )
     )
 }

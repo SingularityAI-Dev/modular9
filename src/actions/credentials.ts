@@ -1,5 +1,5 @@
 "use server"
-import { auth } from "@/lib/auth"
+import { getSessionUserId } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { encryptedCredentials, users } from "@/lib/db/schema"
 import { encryptApiKey, decryptApiKey, maskApiKey } from "@/lib/crypto"
@@ -24,8 +24,7 @@ const SUPPORTED_MODELS = [
  * Returns masked key for immediate display — never returns plaintext.
  */
 export async function saveApiKey(provider: string, rawKey: string) {
-  const session = await auth()
-  if (!session?.user?.id) throw new Error("Unauthorized")
+  const userId = await getSessionUserId()
 
   if (!SUPPORTED_PROVIDERS.includes(provider as Provider)) {
     throw new Error(`Unsupported provider: ${provider}`)
@@ -40,7 +39,7 @@ export async function saveApiKey(provider: string, rawKey: string) {
   await db
     .insert(encryptedCredentials)
     .values({
-      userId: session.user.id,
+      userId,
       provider,
       encryptedKey: encrypted,
       maskedKey: masked,
@@ -62,8 +61,7 @@ export async function saveApiKey(provider: string, rawKey: string) {
  * NEVER returns encryptedKey or decrypted plaintext.
  */
 export async function getApiKeys() {
-  const session = await auth()
-  if (!session?.user?.id) return []
+  const userId = await getSessionUserId()
 
   return db
     .select({
@@ -73,21 +71,20 @@ export async function getApiKeys() {
       updatedAt: encryptedCredentials.updatedAt,
     })
     .from(encryptedCredentials)
-    .where(eq(encryptedCredentials.userId, session.user.id))
+    .where(eq(encryptedCredentials.userId, userId))
 }
 
 /**
  * Delete a saved API key for a provider.
  */
 export async function deleteApiKey(provider: string) {
-  const session = await auth()
-  if (!session?.user?.id) throw new Error("Unauthorized")
+  const userId = await getSessionUserId()
 
   await db
     .delete(encryptedCredentials)
     .where(
       and(
-        eq(encryptedCredentials.userId, session.user.id),
+        eq(encryptedCredentials.userId, userId),
         eq(encryptedCredentials.provider, provider)
       )
     )
@@ -100,8 +97,7 @@ export async function deleteApiKey(provider: string) {
 export async function testConnection(
   provider: string
 ): Promise<{ success: boolean; message: string }> {
-  const session = await auth()
-  if (!session?.user?.id) throw new Error("Unauthorized")
+  const userId = await getSessionUserId()
 
   const [credential] = await db
     .select({
@@ -110,7 +106,7 @@ export async function testConnection(
     .from(encryptedCredentials)
     .where(
       and(
-        eq(encryptedCredentials.userId, session.user.id),
+        eq(encryptedCredentials.userId, userId),
         eq(encryptedCredentials.provider, provider)
       )
     )
@@ -202,8 +198,7 @@ export async function testConnection(
  * Phase 1 uses a hardcoded list; Phase 3 will formalize supported models.
  */
 export async function saveDefaultModel(model: string) {
-  const session = await auth()
-  if (!session?.user?.id) throw new Error("Unauthorized")
+  const userId = await getSessionUserId()
 
   if (!SUPPORTED_MODELS.includes(model as (typeof SUPPORTED_MODELS)[number])) {
     throw new Error(`Unsupported model: ${model}`)
@@ -212,20 +207,19 @@ export async function saveDefaultModel(model: string) {
   await db
     .update(users)
     .set({ defaultModel: model, updatedAt: new Date() })
-    .where(eq(users.id, session.user.id))
+    .where(eq(users.id, userId))
 }
 
 /**
  * Get the user's saved default model preference.
  */
 export async function getDefaultModel(): Promise<string> {
-  const session = await auth()
-  if (!session?.user?.id) return "gpt-4o-mini"
+  const userId = await getSessionUserId()
 
   const [user] = await db
     .select({ defaultModel: users.defaultModel })
     .from(users)
-    .where(eq(users.id, session.user.id))
+    .where(eq(users.id, userId))
     .limit(1)
 
   return user?.defaultModel ?? "gpt-4o-mini"

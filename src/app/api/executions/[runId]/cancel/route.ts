@@ -19,7 +19,7 @@
 import { NextResponse } from "next/server"
 import { Redis } from "ioredis"
 import { eq, and } from "drizzle-orm"
-import { auth } from "@/lib/auth"
+import { getSessionUserId } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { executionHistory } from "@/lib/db/schema"
 
@@ -31,13 +31,7 @@ export async function POST(
   _request: Request,
   { params }: { params: Promise<{ runId: string }> }
 ) {
-  // Step 1: Auth gate
-  const session = await auth()
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
-
-  const userId = session.user.id
+  const userId = await getSessionUserId()
   const { runId } = await params
 
   // Step 2: Verify run ownership — IDOR protection

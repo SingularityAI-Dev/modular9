@@ -12,7 +12,7 @@
  */
 
 import { NextResponse } from "next/server"
-import { auth } from "@/lib/auth"
+import { getSessionUserId } from "@/lib/auth"
 import {
   getTriggers,
   createTrigger,
@@ -25,10 +25,7 @@ import {
 // ---------------------------------------------------------------------------
 
 export async function GET(request: Request) {
-  const session = await auth()
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
+  await getSessionUserId()
 
   const { searchParams } = new URL(request.url)
   const workflowId = searchParams.get("workflowId")
@@ -54,10 +51,7 @@ export async function GET(request: Request) {
 // ---------------------------------------------------------------------------
 
 export async function POST(request: Request) {
-  const session = await auth()
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
+  await getSessionUserId()
 
   let body: unknown
   try {
@@ -101,10 +95,7 @@ export async function POST(request: Request) {
 // ---------------------------------------------------------------------------
 
 export async function DELETE(request: Request) {
-  const session = await auth()
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-  }
+  await getSessionUserId()
 
   let body: unknown
   try {

@@ -15,6 +15,18 @@ async function getUserByEmail(email: string) {
   return result[0] ?? null
 }
 
+/** Deterministic guest user ID — used when auth is bypassed for demo access */
+export const GUEST_USER_ID = "00000000-0000-0000-0000-000000000000"
+
+/**
+ * Get the session user ID, falling back to GUEST_USER_ID when no session exists.
+ * Use this instead of `auth()` + manual null check in server actions and API routes.
+ */
+export async function getSessionUserId(): Promise<string> {
+  const session = await auth()
+  return session?.user?.id ?? GUEST_USER_ID
+}
+
 export const { auth, handlers, signIn, signOut } = NextAuth({
   ...authConfig,
   adapter: DrizzleAdapter(db, {
