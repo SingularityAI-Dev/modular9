@@ -36,7 +36,8 @@ services:
       NODE_ENV: production
       SELF_HOST_MODE: "true"
     env_file:
-      - .env
+      - path: .env
+        required: false
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -62,7 +63,8 @@ services:
       ENCRYPTION_KEY: ${ENCRYPTION_KEY}
       NODE_ENV: production
     env_file:
-      - .env
+      - path: .env
+        required: false
     depends_on:
       migrate:
         condition: service_completed_successfully
