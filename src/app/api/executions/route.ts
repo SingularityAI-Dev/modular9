@@ -16,7 +16,9 @@ import { eq, and } from "drizzle-orm"
 import { getSessionUserId } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { workflows, executionHistory } from "@/lib/db/schema"
-import { executionQueue } from "@/lib/execution/queue"
+import { getExecutionQueue } from "@/lib/execution/queue"
+
+export const runtime = "nodejs" // BullMQ requires Node.js TCP for Redis
 
 // ---------------------------------------------------------------------------
 // Request validation
@@ -85,7 +87,7 @@ export async function POST(request: Request) {
   const runId = record.id
 
   // Step 6: Enqueue BullMQ job — worker will pick this up and process it
-  await executionQueue.add("workflow-execution", {
+  await getExecutionQueue().add("workflow-execution", {
     runId,
     workflowId,
     userId,

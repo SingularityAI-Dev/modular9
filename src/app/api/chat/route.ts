@@ -18,8 +18,10 @@ import { eq } from "drizzle-orm"
 import { getSessionUserId } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { workflows, executionHistory } from "@/lib/db/schema"
-import { executionQueue } from "@/lib/execution/queue"
+import { getExecutionQueue } from "@/lib/execution/queue"
 import { matchWorkflow } from "@/lib/triggers/chat-matcher"
+
+export const runtime = "nodejs" // BullMQ requires Node.js TCP for Redis
 
 // ---------------------------------------------------------------------------
 // POST handler
@@ -95,7 +97,7 @@ export async function POST(request: Request) {
     .returning({ id: executionHistory.id })
 
   // Step 7: Enqueue BullMQ job with chat message as payload
-  await executionQueue.add("workflow-execution", {
+  await getExecutionQueue().add("workflow-execution", {
     runId: run.id,
     workflowId: match.workflowId,
     userId,

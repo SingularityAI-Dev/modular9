@@ -8,7 +8,7 @@
  * SERVER-SIDE ONLY — never import from client components.
  */
 
-import { executionQueue } from "@/lib/execution/queue"
+import { getExecutionQueue } from "@/lib/execution/queue"
 
 // CRON_PRESETS moved to ./cron-presets.ts so client components can import
 // without pulling BullMQ (Node.js-only) into the browser bundle.
@@ -33,7 +33,7 @@ export async function upsertCronTrigger(
   workflowId: string,
   userId: string
 ): Promise<void> {
-  await executionQueue.upsertJobScheduler(
+  await getExecutionQueue().upsertJobScheduler(
     triggerId, // stable ID — idempotent upsert
     { pattern: cronPattern },
     {
@@ -60,5 +60,5 @@ export async function upsertCronTrigger(
  * Safe to call even if the scheduler doesn't exist — BullMQ handles gracefully.
  */
 export async function removeCronTrigger(triggerId: string): Promise<void> {
-  await executionQueue.removeJobScheduler(triggerId)
+  await getExecutionQueue().removeJobScheduler(triggerId)
 }

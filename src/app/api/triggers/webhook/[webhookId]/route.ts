@@ -23,7 +23,7 @@ import { NextResponse } from "next/server"
 import { eq, and } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { workflowTriggers, workflows, executionHistory } from "@/lib/db/schema"
-import { executionQueue } from "@/lib/execution/queue"
+import { getExecutionQueue } from "@/lib/execution/queue"
 import { verifyHmacSignature } from "@/lib/triggers/webhook"
 
 export const runtime = "nodejs" // crypto module needed for HMAC verification
@@ -104,7 +104,7 @@ export async function POST(
     .returning({ id: executionHistory.id })
 
   // Step 7: Enqueue BullMQ job for the worker to process
-  await executionQueue.add("workflow-execution", {
+  await getExecutionQueue().add("workflow-execution", {
     runId: run.id,
     workflowId: trigger.workflowId,
     userId: trigger.userId,

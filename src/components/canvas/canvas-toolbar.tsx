@@ -61,6 +61,7 @@ export function CanvasToolbar({
   const [running, setRunning] = useState(false)
   const [stopping, setStopping] = useState(false)
   const [stopDialogOpen, setStopDialogOpen] = useState(false)
+  const [errorFlash, setErrorFlash] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
   // Sync local name value when workflow changes externally (e.g. load from sidebar)
@@ -95,6 +96,8 @@ export function CanvasToolbar({
       return id
     } catch (err) {
       console.error('[CanvasToolbar] Failed to save workflow:', err)
+      setErrorFlash('Failed to save')
+      setTimeout(() => setErrorFlash(null), 4000)
       return null
     } finally {
       setSaving(false)
@@ -110,7 +113,8 @@ export function CanvasToolbar({
       savedId = await handleSave()
     }
     if (!savedId) {
-      console.error('[CanvasToolbar] Cannot run — workflow save failed')
+      setErrorFlash('Cannot run — save failed')
+      setTimeout(() => setErrorFlash(null), 4000)
       return
     }
 
@@ -125,6 +129,8 @@ export function CanvasToolbar({
       if (!res.ok) {
         const text = await res.text()
         console.error('[CanvasToolbar] Failed to start execution:', res.status, text)
+        setErrorFlash('Failed to start execution')
+        setTimeout(() => setErrorFlash(null), 4000)
         return
       }
 
@@ -132,6 +138,8 @@ export function CanvasToolbar({
       onRun?.(data.runId)
     } catch (err) {
       console.error('[CanvasToolbar] Run request failed:', err)
+      setErrorFlash('Run request failed')
+      setTimeout(() => setErrorFlash(null), 4000)
     } finally {
       setRunning(false)
     }
@@ -257,9 +265,12 @@ export function CanvasToolbar({
             </Button>
           )}
 
-          {/* Save status flash */}
+          {/* Status flash */}
           {savedFlash && (
             <span className="text-xs text-green-400 transition-opacity">Saved</span>
+          )}
+          {errorFlash && (
+            <span className="text-xs text-red-400 transition-opacity">{errorFlash}</span>
           )}
 
           <Button

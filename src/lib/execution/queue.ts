@@ -45,13 +45,29 @@ function parseRedisConnection(): { host: string; port: number } {
 // ---------------------------------------------------------------------------
 
 /**
- * Shared BullMQ Queue for workflow execution jobs.
- * Enqueue with: executionQueue.add('run', jobData)
+ * Lazy-loaded BullMQ Queue for workflow execution jobs.
+ * Deferred initialization avoids crashing at module import time
+ * when Redis is unavailable (e.g. Vercel serverless cold start).
+ *
+ * Enqueue with: getExecutionQueue().add('workflow-execution', jobData)
  */
-export const executionQueue = new Queue<ExecutionJobData>("workflow-executions", {
-  connection: parseRedisConnection(),
-  defaultJobOptions: {
-    removeOnComplete: { count: 100 },
-    removeOnFail: { count: 50 },
-  },
-})
+let _queue: Queue<ExecutionJobData> | null = null
+
+export function getExecutionQueue(): Queue<ExecutionJobData> {
+  if (!_queue) {
+    _queue = new Queue<ExecutionJobData>("workflow-executions", {
+      connection: parseRedisConnection(),
+      defaultJobOptions: {
+        removeOnComplete: { count: 100 },
+        removeOnFail: { count: 50 },
+      },
+    })
+  }
+  return _queue
+}
+
+/** @deprecated Use getExecutionQueue() instead */
+export const executionQueue = {
+  add: (...args: Parameters<Queue<ExecutionJobData>["add"]>) =>
+    getExecutionQueue().add(...args),
+}

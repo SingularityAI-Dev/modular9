@@ -18,6 +18,8 @@
 
 import { NextResponse } from "next/server"
 import { Redis } from "ioredis"
+
+export const runtime = "nodejs" // ioredis requires Node.js TCP
 import { eq, and } from "drizzle-orm"
 import { getSessionUserId } from "@/lib/auth"
 import { db } from "@/lib/db"
