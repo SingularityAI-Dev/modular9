@@ -8,10 +8,12 @@
  * Responsibilities:
  * - Picks up jobs from the 'workflow-executions' BullMQ queue
  * - Traverses the workflow DAG in topological sort order (EXEC-01, EXEC-06)
+ * - For each edge with a filter instruction or downstream inputSchema, calls
+ *   runLookAheadFilter() to reshape data before passing to the next node (Phase 4)
  * - Calls runAgentNode() for each node: loads skill, calls LLM (EXEC-03 partial)
  * - Publishes ExecutionEvent objects to Redis pub/sub channel run:{runId} (EXEC-02)
  * - Enforces wall-clock timeout via AbortController (EXEC-04)
- * - Checks token ceiling after each node (EXEC-04)
+ * - Checks token ceiling after each node (EXEC-04) — look-ahead tokens tracked separately
  * - Polls cancel:{runId} Redis key for user-initiated cancellation
  * - Each run gets its own AbortController and ioredis clients (EXEC-05 isolation)
  * - Updates executionHistory status in PostgreSQL on start, complete, and error
@@ -28,9 +30,12 @@ import { db } from "@/lib/db"
 import { executionHistory } from "@/lib/db/schema"
 import { topologicalSort } from "@/lib/execution/dag"
 import { runAgentNode } from "@/lib/execution/agent-runner"
+import { runLookAheadFilter } from "@/lib/execution/look-ahead-filter"
+import type { LookAheadEdgeData } from "@/lib/execution/look-ahead-filter"
+import { loadSkillContent } from "@/lib/plugins/registry"
 import { checkTokenLimit } from "@/lib/execution/limits"
 import { normalizeError } from "@/lib/execution/error-normalizer"
-import type { ExecutionJobData, ExecutionEvent, NodeLog } from "@/types/execution"
+import type { ExecutionJobData, ExecutionEvent, NodeLog, EdgeFilterLog } from "@/types/execution"
 
 // ---------------------------------------------------------------------------
 // Redis connection factory
@@ -134,13 +139,33 @@ async function updateRunError(
 }
 
 // ---------------------------------------------------------------------------
+// DAG topology helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Returns all edges whose source matches the given node ID.
+ * Used to find outgoing edges for look-ahead filter calls (fan-out support).
+ */
+function getOutgoingEdges(nodeId: string, edges: Edge[]): Edge[] {
+  return edges.filter((e) => e.source === nodeId)
+}
+
+/**
+ * Returns all edges whose target matches the given node ID.
+ * Used to resolve which predecessor nodes feed input to this node.
+ */
+function getIncomingEdges(nodeId: string, edges: Edge[]): Edge[] {
+  return edges.filter((e) => e.target === nodeId)
+}
+
+// ---------------------------------------------------------------------------
 // BullMQ Worker
 // ---------------------------------------------------------------------------
 
 const worker = new Worker<ExecutionJobData>(
   "workflow-executions",
   async (job: Job<ExecutionJobData>) => {
-    const { runId, userId, nodes, edges, tokenCeiling, timeoutMinutes } = job.data
+    const { runId, userId, nodes, edges, tokenCeiling, timeoutMinutes, payload } = job.data
 
     // Each run gets its own Redis clients — isolated, no cross-run state (EXEC-05)
     const pubClient = createRedisClient()
@@ -159,16 +184,32 @@ const worker = new Worker<ExecutionJobData>(
 
     // Running totals (reset per run — no shared state)
     const totalTokens = { prompt: 0, completion: 0 }
+
+    // Look-ahead tokens tracked SEPARATELY — NOT fed to checkTokenLimit (Pitfall 7)
+    // Node token ceiling governs node execution; look-ahead is per-edge utility cost
+    const totalLookAheadTokens = { prompt: 0, completion: 0 }
+
     const nodeLogs: NodeLog[] = []
+    const edgeFilterLogs: EdgeFilterLog[] = []
+
+    // Phase 4: nodeOutputs Map replaces linear previousOutput (Pitfall 1 / fan-out support)
+    // Maps nodeId → full output text from that node's LLM call
+    const nodeOutputs = new Map<string, string>()
+
+    // Phase 4: filteredInputs Map stores the look-ahead-filtered input for each node
+    // Maps nodeId → input text after filtering (what the node actually receives)
+    // Built by iterating outgoing edges after each node completes
+    const filteredInputs = new Map<string, string>()
+
+    // Type the edges array for React Flow operations
+    const typedEdges = edges as Edge[]
 
     try {
       // Mark run as running in DB before any node execution
       await updateRunStatus(runId, "running")
 
       // Topological sort — deterministic execution order (EXEC-01, EXEC-06)
-      const sortedNodes = topologicalSort(nodes as Node[], edges as Edge[])
-
-      let previousOutput: string | null = null
+      const sortedNodes = topologicalSort(nodes as Node[], typedEdges)
 
       for (const node of sortedNodes) {
         // Bail out immediately if the run was already aborted (timeout hit)
@@ -184,19 +225,57 @@ const worker = new Worker<ExecutionJobData>(
 
         const nodeName = (node.data as { pluginName?: string }).pluginName ?? "Unknown"
 
+        // Resolve this node's input:
+        // - Root nodes (no incoming edges): use job payload (if any) or start prompt
+        // - Non-root nodes: use look-ahead-filtered outputs from predecessor nodes
+        const incomingEdges = getIncomingEdges(node.id, typedEdges)
+
+        let nodeInput: string | null = null
+
+        if (incomingEdges.length === 0) {
+          // Root node: use the job payload from webhook/chat trigger (if present)
+          // The agent-runner will substitute a start prompt if this is null
+          nodeInput = payload != null ? JSON.stringify(payload) : null
+        } else if (incomingEdges.length === 1) {
+          // Single predecessor — use its filtered output (or raw output if no filter)
+          const inEdge = incomingEdges[0]!
+          // filteredInputs is populated after each node's outgoing edges are processed
+          // Fall back to raw nodeOutput if filter step hasn't populated it yet (shouldn't happen)
+          nodeInput =
+            filteredInputs.get(node.id) ??
+            nodeOutputs.get(inEdge.source) ??
+            null
+        } else {
+          // Join node: multiple predecessors — concatenate all filtered inputs with newline separator
+          const parts: string[] = []
+          for (const inEdge of incomingEdges) {
+            const filteredForThisTarget = filteredInputs.get(node.id)
+            const rawFromSource = nodeOutputs.get(inEdge.source)
+            if (filteredForThisTarget != null) {
+              parts.push(filteredForThisTarget)
+            } else if (rawFromSource != null) {
+              parts.push(rawFromSource)
+            }
+          }
+          nodeInput = parts.length > 0 ? parts.join("\n\n") : null
+        }
+
         // Notify monitor that this node is starting
         await publish({ event: "node:start", nodeId: node.id, nodeName })
 
         try {
           const result = await runAgentNode({
             node,
-            previousOutput,
+            previousOutput: nodeInput,
             userId,
             signal: controller.signal,
             onEvent: publish,
           })
 
-          // Accumulate token usage
+          // Store this node's output for use by downstream nodes (fan-out support)
+          nodeOutputs.set(node.id, result.text)
+
+          // Accumulate token usage (node tokens only — separate from look-ahead)
           totalTokens.prompt += result.usage.promptTokens
           totalTokens.completion += result.usage.completionTokens
 
@@ -205,7 +284,7 @@ const worker = new Worker<ExecutionJobData>(
             nodeId: node.id,
             nodeName,
             status: "complete",
-            input: previousOutput,
+            input: nodeInput,
             output: result.text,
             tokens: {
               prompt: result.usage.promptTokens,
@@ -227,15 +306,84 @@ const worker = new Worker<ExecutionJobData>(
             durationMs: result.durationMs,
           })
 
-          // Pass this node's output to the next node in the DAG
-          previousOutput = result.text
-
           // Token ceiling check after each node (EXEC-04)
-          // Throws TokenLimitExceededError if ceiling reached — caught below
+          // Only node tokens count toward the ceiling — look-ahead tokens excluded (Pitfall 7)
           checkTokenLimit(
             totalTokens.prompt + totalTokens.completion,
             tokenCeiling
           )
+
+          // Phase 4: Run look-ahead filter for each OUTGOING edge from this node
+          // Each edge gets its own filter call (fan-out: independent filter per downstream node)
+          // This must happen AFTER node completes so result.text is available
+          const outgoingEdges = getOutgoingEdges(node.id, typedEdges)
+
+          for (const outEdge of outgoingEdges) {
+            // Check abort state before each filter call
+            if (controller.signal.aborted) break
+
+            const edgeData = (outEdge.data as LookAheadEdgeData | undefined)
+
+            // Extract filter instruction — null if not configured or filter is disabled
+            const filterInstruction =
+              edgeData?.filterEnabled && edgeData?.filterInstruction
+                ? edgeData.filterInstruction
+                : null
+
+            // Load downstream node's skill inputSchema for schema normalization (LOOK-05)
+            let downstreamSchema: string | null = null
+            const targetNode = sortedNodes.find((n) => n.id === outEdge.target)
+            if (targetNode) {
+              const targetData = targetNode.data as { pluginId?: string; selectedSkill?: string }
+              if (targetData.pluginId && targetData.selectedSkill) {
+                try {
+                  const skill = await loadSkillContent(
+                    targetData.pluginId,
+                    targetData.selectedSkill
+                  )
+                  downstreamSchema = skill.inputSchema ?? null
+                } catch {
+                  // Skill load failure is non-fatal for filter — pass through raw if schema unavailable
+                  downstreamSchema = null
+                }
+              }
+            }
+
+            // Run the look-ahead filter (or fast-path skip if no filter/schema)
+            const filterResult = await runLookAheadFilter({
+              edgeId: outEdge.id,
+              sourceNodeId: node.id,
+              targetNodeId: outEdge.target,
+              upstreamOutput: result.text,
+              filterInstruction,
+              downstreamSchema,
+              userId,
+              redisClient: pubClient,
+              onEvent: publish,
+            })
+
+            // Store filtered output as the target node's input
+            // If multiple edges target the same node (join), last writer wins — join handling
+            // happens in the nodeInput resolution block above via filteredInputs
+            filteredInputs.set(outEdge.target, filterResult.filteredOutput)
+
+            // Accumulate look-ahead tokens SEPARATELY (Pitfall 7)
+            totalLookAheadTokens.prompt += filterResult.tokens.prompt
+            totalLookAheadTokens.completion += filterResult.tokens.completion
+
+            // Log edge filter activity alongside node logs
+            if (filterInstruction || downstreamSchema) {
+              edgeFilterLogs.push({
+                edgeId: outEdge.id,
+                sourceNodeId: node.id,
+                targetNodeId: outEdge.target,
+                rawInput: result.text,
+                filteredOutput: filterResult.filteredOutput,
+                tokens: filterResult.tokens,
+                fromCache: filterResult.fromCache,
+              })
+            }
+          }
         } catch (nodeErr) {
           // Normalize the error before surfacing it (MNTR-05)
           const errorMsg = normalizeError(nodeErr)
@@ -244,7 +392,7 @@ const worker = new Worker<ExecutionJobData>(
             nodeId: node.id,
             nodeName,
             status: "error",
-            input: previousOutput,
+            input: nodeInput,
             output: null,
             tokens: { prompt: 0, completion: 0 },
             durationMs: 0,
@@ -266,6 +414,10 @@ const worker = new Worker<ExecutionJobData>(
         totalTokens: {
           prompt: totalTokens.prompt,
           completion: totalTokens.completion,
+        },
+        lookAheadTokens: {
+          prompt: totalLookAheadTokens.prompt,
+          completion: totalLookAheadTokens.completion,
         },
       })
       await updateRunComplete(runId, totalTokens, nodeLogs)
