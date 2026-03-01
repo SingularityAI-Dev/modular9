@@ -5,6 +5,7 @@ import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useExecutionStream } from '@/hooks/use-execution-stream'
 import { ExecutionCard } from './execution-card'
+import { EdgeFilterCard } from './edges/edge-filter-card'
 
 // ---------------------------------------------------------------------------
 // Token cost estimation (approximate — for UI display only)
@@ -65,6 +66,9 @@ interface ExecutionMonitorProps {
  * Bottom resizable panel showing a real-time timeline of execution cards.
  * Connects to the SSE stream via useExecutionStream when runId is provided.
  *
+ * Timeline interleaves node cards and edge filter cards in SSE event order,
+ * so filter activity appears between the upstream and downstream node cards.
+ *
  * Layout: VS Code terminal-style bottom panel with header + scrollable node log timeline.
  */
 export function ExecutionMonitor({
@@ -73,7 +77,17 @@ export function ExecutionMonitor({
   onCurrentNodeChange,
   onNodeStatusChange,
 }: ExecutionMonitorProps) {
-  const { status, nodeLogsArray, currentNodeId, totalTokens, error } = useExecutionStream(runId)
+  const {
+    status,
+    nodeLogsArray,
+    nodeLogs,
+    edgeFilterLogs,
+    timelineOrder,
+    currentNodeId,
+    totalTokens,
+    lookAheadTokens,
+    error,
+  } = useExecutionStream(runId)
 
   // Bubble currentNodeId changes to CanvasShell for auto-pan
   useEffect(() => {
@@ -91,8 +105,34 @@ export function ExecutionMonitor({
   }, [nodeLogsArray, onNodeStatusChange])
 
   const badge = STATUS_BADGE[status] ?? STATUS_BADGE.idle
-  const totalCount = totalTokens.prompt + totalTokens.completion
-  const costEstimate = estimateCost(totalTokens.prompt, totalTokens.completion)
+
+  // Combined token counts: node tokens + look-ahead filter tokens
+  const nodeTotalCount = totalTokens.prompt + totalTokens.completion
+  const filterTotalCount = lookAheadTokens.prompt + lookAheadTokens.completion
+  const combinedTotalCount = nodeTotalCount + filterTotalCount
+
+  // Build cost display string
+  let costDisplay = ''
+  if (combinedTotalCount > 0) {
+    const nodeCost = estimateCost(totalTokens.prompt, totalTokens.completion)
+    const filterCost = estimateCost(lookAheadTokens.prompt, lookAheadTokens.completion)
+    if (filterTotalCount > 0) {
+      costDisplay = `${nodeTotalCount.toLocaleString()} node + ${filterTotalCount.toLocaleString()} filter = ${combinedTotalCount.toLocaleString()} tokens`
+      const hasNodeCost = nodeCost !== ''
+      const hasFilterCost = filterCost !== ''
+      if (hasNodeCost || hasFilterCost) {
+        const parts: string[] = []
+        if (hasNodeCost) parts.push(nodeCost)
+        if (hasFilterCost) parts.push(`${filterCost} filter`)
+        costDisplay += ` (${parts.join(', ')})`
+      }
+    } else {
+      costDisplay = `Total: ${nodeTotalCount.toLocaleString()} tokens${nodeCost ? ` (${nodeCost})` : ''}`
+    }
+  }
+
+  // Whether the timeline has any items to render
+  const hasTimelineItems = timelineOrder.length > 0
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-background">
@@ -111,11 +151,9 @@ export function ExecutionMonitor({
           </span>
         </div>
 
-        {/* Center: running total tokens */}
-        {totalCount > 0 && (
-          <span className="text-xs text-muted-foreground">
-            Total: {totalCount.toLocaleString()} tokens{costEstimate ? ` (${costEstimate})` : ''}
-          </span>
+        {/* Center: running total tokens (node + filter) */}
+        {combinedTotalCount > 0 && (
+          <span className="text-xs text-muted-foreground">{costDisplay}</span>
         )}
 
         {/* Right: close button */}
@@ -132,7 +170,7 @@ export function ExecutionMonitor({
 
       {/* Timeline body */}
       <div className="flex-1 overflow-y-auto p-2 space-y-1">
-        {nodeLogsArray.length === 0 ? (
+        {!hasTimelineItems ? (
           <div className="flex h-full items-center justify-center">
             <p className="text-xs text-muted-foreground select-none">
               {status === 'idle' || status === 'connecting'
@@ -141,13 +179,36 @@ export function ExecutionMonitor({
             </p>
           </div>
         ) : (
-          nodeLogsArray.map((log) => (
-            <ExecutionCard
-              key={log.nodeId}
-              nodeLog={log}
-              isActive={log.nodeId === currentNodeId}
-            />
-          ))
+          timelineOrder.map((item) => {
+            if (item.type === 'node') {
+              const log = nodeLogs.get(item.nodeId)
+              if (!log) return null
+              return (
+                <ExecutionCard
+                  key={`node-${item.nodeId}`}
+                  nodeLog={log}
+                  isActive={item.nodeId === currentNodeId}
+                />
+              )
+            }
+            if (item.type === 'edge') {
+              const log = edgeFilterLogs.get(item.edgeId)
+              if (!log) return null
+              return (
+                <EdgeFilterCard
+                  key={`edge-${item.edgeId}`}
+                  edgeId={log.edgeId}
+                  sourceNodeId={log.sourceNodeId}
+                  targetNodeId={log.targetNodeId}
+                  rawInput={log.rawInput}
+                  filteredOutput={log.filteredOutput}
+                  tokens={log.tokens}
+                  fromCache={log.fromCache}
+                />
+              )
+            }
+            return null
+          })
         )}
 
         {/* Run-level error */}
