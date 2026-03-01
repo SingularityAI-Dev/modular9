@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-02-24)
 ## Current Position
 
 Phase: 4 of 6 (AI Look-Ahead System)
-Plan: 1 of 4 in current phase (04-01 complete — look-ahead filter engine, worker integration)
-Status: In progress — Phase 4 plan 04-01 complete
-Last activity: 2026-03-01 — Completed 04-01: look-ahead filter module, ExecutionEvent edge:filter:complete, nodeOutputs Map, worker per-edge filter loop
+Plan: 2 of 4 in current phase (04-02 complete — LookAheadEdge, EdgeFilterPopover, updateEdgeData, edgeTypes registration)
+Status: In progress — Phase 4 plan 04-02 complete
+Last activity: 2026-03-01 — Completed 04-02: LookAheadEdge custom edge with funnel icon, EdgeFilterPopover with textarea and switch, updateEdgeData store action, edgeTypes at module scope in canvas-shell
 
 Progress: [████████████░] 85%
 
@@ -48,6 +48,7 @@ Progress: [████████████░] 85%
 | Phase 03-execution-engine-llm-gateway-and-triggers P06 | 10 | 2 tasks | 7 files |
 | Phase 03-execution-engine-llm-gateway-and-triggers P07 | 7 | 2 tasks | 8 files |
 | Phase 04-ai-look-ahead-system P01 | 4 | 2 tasks | 5 files |
+| Phase 04-ai-look-ahead-system P02 | 2 | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -122,6 +123,9 @@ Recent decisions affecting current work:
 - [Phase 04-ai-look-ahead-system]: [04-01]: filteredInputs Map<string, string> carries post-filter output to downstream nodes separately from nodeOutputs (raw outputs preserved for outgoing edge processing)
 - [Phase 04-ai-look-ahead-system]: [04-01]: No TTL on look-ahead Redis cache — redis.set(key, value) without NX/EX flags avoids ioredis TypeScript overload conflict; content hash guarantees correctness
 - [Phase 04-ai-look-ahead-system]: [04-01]: inputSchema stored as JSON string literal in skill frontmatter — JSON.parse validation at load time; invalid JSON silently becomes null (non-fatal)
+- [Phase 04-ai-look-ahead-system]: [04-02]: edgeTypes={lookahead:LookAheadEdge} at module scope in canvas-shell.tsx — prevents React Flow re-mounting all edges on every render (Pitfall 2)
+- [Phase 04-ai-look-ahead-system]: [04-02]: updateEdgeData merges partial data into edge.data and marks isDirty — same pattern as updateNodeData, filter config auto-persists with next workflow save
+- [Phase 04-ai-look-ahead-system]: [04-02]: Auto-enable on typing: EdgeFilterPopover automatically sets filterEnabled=true when user types non-empty instruction — zero extra clicks for common flow
 
 ### Pending Todos
 
@@ -136,5 +140,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-01
-Stopped at: Completed 04-01-PLAN.md — look-ahead filter engine, edge:filter:complete SSE event, nodeOutputs Map for fan-out, per-edge filter loop in worker
+Stopped at: Completed 04-02-PLAN.md — LookAheadEdge, EdgeFilterPopover, updateEdgeData store action, edgeTypes in canvas shell
 Resume file: None
