@@ -16,7 +16,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 2: Canvas, Plugin System, and Workflow Manager** - Visual canvas with specialist nodes, plugin registry, 4 MVP plugins, plugin library sidebar, and workflow save/load (completed 2026-02-27)
 - [ ] **Phase 3: Execution Engine, LLM Gateway, and Triggers** - Queue-backed DAG execution, multi-provider LLM calls, all four trigger types, and live execution monitor
 - [ ] **Phase 4: AI Look-Ahead System** - LLM-powered inter-node filter with token ceiling, caching, schema normalization, and per-edge cost visibility
-- [ ] **Phase 5: Docker Self-Host Packaging and Deployment** - Production Docker Compose, first-run secret bootstrap, Traefik HTTPS, and SaaS/self-host parity verification
+- [x] **Phase 5: Docker Self-Host Packaging and Deployment** - Production Docker Compose, first-run secret bootstrap, Traefik HTTPS, and SaaS/self-host parity verification (completed 2026-03-01)
 - [ ] **Phase 6: Launch Hardening and Validation** - Security audit, performance profiling, execution engine correctness tests, and human-readable error mapping
 
 ## Phase Details
@@ -140,7 +140,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 2. Canvas, Plugin System, and Workflow Manager | 5/5 | Complete    | 2026-02-27 |
 | 3. Execution Engine, LLM Gateway, and Triggers | 7/8 | In Progress|  |
 | 4. AI Look-Ahead System | 2/4 | In Progress|  |
-| 5. Docker Self-Host Packaging and Deployment | 3/4 | In Progress|  |
+| 5. Docker Self-Host Packaging and Deployment | 4/4 | Complete   | 2026-03-01 |
 | 6. Launch Hardening and Validation | 0/TBD | Not started | - |
 
 ---

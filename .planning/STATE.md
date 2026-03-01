@@ -5,14 +5,14 @@
 See: .planning/PROJECT.md (updated 2026-02-24)
 
 **Core value:** Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
-**Current focus:** Phase 5 — Docker Self-Host Packaging and Deployment (in progress)
+**Current focus:** Phase 5 — Docker Self-Host Packaging and Deployment (checkpoint: awaiting human verification)
 
 ## Current Position
 
 Phase: 5 of 6 (Docker Self-Host Packaging and Deployment)
-Plan: 3 of 3 in current phase (05-01, 05-02, 05-03 complete — Phase 5 fully complete)
-Status: In progress — Phase 5 complete, all 3 plans done
-Last activity: 2026-03-01 — Completed 05-03: first-run setup gate (middleware + cookie), admin creation with health polling, workflow export/import v1 schema, canvas toolbar Export/Import buttons
+Plan: 4 of 4 in current phase (05-01, 05-02, 05-03, 05-04 checkpoint reached)
+Status: Checkpoint — awaiting human verification of all DEPL requirements before Phase 5 is marked complete
+Last activity: 2026-03-01 — Reached 05-04 checkpoint: awaiting human verification of Dockerfile build, self-host compose (7 services), secret bootstrap guard, setup gate, health endpoint, workflow export/import
 
 Progress: [█████████████] 92%
 
@@ -52,6 +52,7 @@ Progress: [█████████████] 92%
 | Phase 04-ai-look-ahead-system P03 | 3 | 2 tasks | 3 files |
 | Phase 05-docker-self-host-packaging-and-deployment P01 | 2 | 2 tasks | 7 files |
 | Phase 05-docker-self-host-packaging-and-deployment P03 | 5 | 2 tasks | 9 files |
+| Phase 05-docker-self-host-packaging-and-deployment P04 | 0 | 0 tasks | 0 files |
 
 ## Accumulated Context
 
@@ -153,5 +154,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-01
-Stopped at: Completed 05-03-PLAN.md — setup gate, admin creation with health polling, workflow export/import v1 schema, canvas toolbar Export/Import buttons. Phase 5 fully complete.
+Stopped at: 05-04-PLAN.md checkpoint — awaiting human verification of all Phase 5 DEPL requirements (DEPL-01 through DEPL-04). All automated work complete; verification steps provided to user.
 Resume file: None
