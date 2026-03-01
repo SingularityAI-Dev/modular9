@@ -5,6 +5,7 @@ import { ReactFlow, Background, Controls, BackgroundVariant, useReactFlow } from
 import { useShallow } from 'zustand/react/shallow'
 import { useCanvasStore } from '@/lib/canvas/store'
 import { SpecialistNode } from './nodes/specialist-node'
+import { LookAheadEdge } from './edges/look-ahead-edge'
 import { CanvasSidebar } from './canvas-sidebar'
 import { CanvasToolbar } from './canvas-toolbar'
 import { ExecutionMonitor } from './execution-monitor'
@@ -12,10 +13,11 @@ import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from '@/componen
 import type { SpecialistNodeData } from './nodes/specialist-node'
 import type { PluginManifest } from '@/types/plugin'
 
-// CRITICAL: nodeTypes defined at MODULE SCOPE — NOT inside the component.
+// CRITICAL: nodeTypes and edgeTypes defined at MODULE SCOPE — NOT inside the component.
 // Defining inside the component creates a new object reference on every render,
-// causing React Flow to re-mount all nodes (see RESEARCH.md Pitfall 2).
+// causing React Flow to re-mount all nodes/edges (see RESEARCH.md Pitfall 2).
 const nodeTypes = { specialist: SpecialistNode }
+const edgeTypes = { lookahead: LookAheadEdge }
 
 function CanvasFlowArea({
   sidebarOpen,
@@ -132,9 +134,10 @@ function CanvasFlowArea({
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}
           nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
           snapToGrid
           snapGrid={[16, 16]}
-          defaultEdgeOptions={{ type: 'smoothstep', animated: false }}
+          defaultEdgeOptions={{ type: 'lookahead', animated: false }}
           colorMode="dark"
           fitView
           onNodeDragStop={() => useCanvasStore.getState().markDirty()}

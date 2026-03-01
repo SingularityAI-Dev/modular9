@@ -23,6 +23,9 @@ export interface CanvasStore {
   removeNodes: (ids: string[]) => void
   updateNodeData: (id: string, data: Partial<Record<string, unknown>>) => void
 
+  // Edge mutation actions
+  updateEdgeData: (id: string, data: Partial<Record<string, unknown>>) => void
+
   // Bulk set (for workflow load)
   setNodes: (nodes: Node[]) => void
   setEdges: (edges: Edge[]) => void
@@ -68,8 +71,14 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
   },
 
   onConnect: (connection) => {
+    const newEdge: Edge = {
+      ...connection,
+      id: `${connection.source}-${connection.target}`,
+      type: 'lookahead',
+      data: { filterInstruction: null, filterEnabled: false },
+    }
     set({
-      edges: addEdge(connection, get().edges),
+      edges: addEdge(newEdge, get().edges),
       workflow: { ...get().workflow, isDirty: true },
     })
   },
@@ -92,6 +101,15 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
     set({
       nodes: get().nodes.map((n) =>
         n.id === id ? { ...n, data: { ...n.data, ...data } } : n
+      ),
+      workflow: { ...get().workflow, isDirty: true },
+    })
+  },
+
+  updateEdgeData: (id, data) => {
+    set({
+      edges: get().edges.map((e) =>
+        e.id === id ? { ...e, data: { ...e.data, ...data } } : e
       ),
       workflow: { ...get().workflow, isDirty: true },
     })
