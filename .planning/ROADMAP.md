@@ -127,7 +127,13 @@ Plans:
   3. A workflow run that hits the max-iteration limit terminates cleanly and displays a human-readable error message — not a raw stack trace
   4. A webhook sent without a valid HMAC signature is rejected with a 403 response — it never triggers a workflow execution
   5. An API key stored via the settings panel never appears in any browser network request, application log, or database column in plaintext after the initial save request
-**Plans**: TBD
+**Plans**: 4 plans
+
+Plans:
+- [ ] 06-01-PLAN.md -- Security fixes (webhook 403, HTTP headers, path traversal) and Phase 6 dev tooling setup
+- [ ] 06-02-PLAN.md -- Performance profiling infrastructure (canvas stress test page, k6 API latency scripts)
+- [ ] 06-03-PLAN.md -- Automated security and correctness test suite (SC-01 through SC-05)
+- [ ] 06-04-PLAN.md -- Combined audit report, launch checklist, and human verification checkpoint
 
 ## Progress
 
@@ -141,7 +147,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 3. Execution Engine, LLM Gateway, and Triggers | 7/8 | In Progress|  |
 | 4. AI Look-Ahead System | 2/4 | In Progress|  |
 | 5. Docker Self-Host Packaging and Deployment | 4/4 | Complete   | 2026-03-01 |
-| 6. Launch Hardening and Validation | 0/TBD | Not started | - |
+| 6. Launch Hardening and Validation | 0/4 | Not started | - |
 
 ---
 *Roadmap created: 2026-02-24*
