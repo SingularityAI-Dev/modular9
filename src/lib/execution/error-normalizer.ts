@@ -93,6 +93,35 @@ export function normalizeError(err: unknown): string {
 
   // Network errors: ECONNREFUSED, ENOTFOUND, fetch failed, etc.
   const msg = getErrorMessage(err).toLowerCase()
+
+  // Redis/BullMQ connection errors — detected before generic network errors
+  // so the message can be more specific about the job queue
+  if (
+    msg.includes("redis") ||
+    msg.includes("bullmq") ||
+    msg.includes("job queue")
+  ) {
+    return "Job queue unavailable. Please try again in a moment."
+  }
+
+  // Database connection errors — separate from LLM network errors
+  if (
+    msg.includes("database") ||
+    (msg.includes("econnrefused") && msg.includes("5432")) ||
+    msg.includes("pg connection") ||
+    msg.includes("connection pool")
+  ) {
+    return "Database connection failed. Please check your configuration."
+  }
+
+  // Zod validation errors from plugin loading
+  if (
+    err instanceof Error &&
+    err.name === "ZodError"
+  ) {
+    return "Plugin configuration error: invalid plugin settings. Check the plugin configuration."
+  }
+
   if (
     msg.includes("econnrefused") ||
     msg.includes("enotfound") ||
