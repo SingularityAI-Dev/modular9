@@ -8,6 +8,7 @@ out/
 # environment files
 .env
 .env.local
+.env.vercel
 .env.development.local
 .env.test.local
 .env.production.local
@@ -20,6 +21,12 @@ yarn-error.log*
 # macOS
 .DS_Store
 .vercel
+
+# Claude Code
+.claude/
+
+# Build artifacts
+tsconfig.tsbuildinfo
 
 # Self-host
 letsencrypt/

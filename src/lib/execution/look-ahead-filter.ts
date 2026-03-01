@@ -9,7 +9,7 @@
  * - LOOK-02: Hard-truncates upstream output at 8K token ceiling before LLM call
  * - LOOK-03: Content-hash cache in Redis (no TTL — content hash guarantees correctness)
  * - LOOK-05: Schema normalization via plugin skill inputSchema field
- * - Cheapest available BYOK model is auto-selected (gpt-4o-mini → claude-3-5-haiku)
+ * - Best available BYOK model is auto-selected (NVIDIA free → OpenAI → Anthropic)
  * - Skipped entirely when neither filterInstruction nor downstreamSchema is set
  *
  * SERVER-SIDE ONLY — runs inside BullMQ worker process. Never import from UI.
@@ -34,8 +34,9 @@ const LOOK_AHEAD_TOKEN_CEILING = 8000
 /** Characters-per-token approximation (÷4 heuristic — safe over-estimate) */
 const CHARS_PER_TOKEN_ESTIMATE = 4
 
-/** Cheapest known model per provider for look-ahead (utility work — cost > quality) */
-const CHEAP_MODELS: Record<string, string> = {
+/** Preferred filter model per provider — NVIDIA is free, so it's first choice */
+const FILTER_MODELS: Record<string, string> = {
+  nvidia: "meta/llama-3.3-70b-instruct",
   openai: "gpt-4o-mini",
   anthropic: "claude-3-5-haiku-20241022",
 }
@@ -159,13 +160,13 @@ export async function runLookAheadFilter(params: LookAheadParams): Promise<LookA
     return { ...cachedResult, fromCache: true, tokens: { prompt: 0, completion: 0 } }
   }
 
-  // Cache miss — resolve cheapest model and call LLM
-  const cheapestModel = await resolveCheapestModel(userId)
+  // Cache miss — resolve best available model and call LLM
+  const filterModel = await resolveFilterModel(userId)
   const systemPrompt = buildFilterSystemPrompt(filterInstruction, downstreamSchema)
 
   const llmResult = await callLLM({
     userId,
-    model: cheapestModel,
+    model: filterModel,
     system: systemPrompt,
     prompt: truncatedInput,
     // No onChunk — filter calls are final-result only (locked decision: no streaming for filter)
@@ -265,19 +266,19 @@ export function buildFilterSystemPrompt(
 }
 
 // ---------------------------------------------------------------------------
-// Cheapest model resolver
+// Filter model resolver
 // ---------------------------------------------------------------------------
 
 /**
- * Queries the user's BYOK credentials to select the cheapest available model.
+ * Queries the user's BYOK credentials to select the best available filter model.
  *
- * Priority: OpenAI (gpt-4o-mini) → Anthropic (claude-3-5-haiku) → gpt-4o-mini fallback.
+ * Priority: NVIDIA (free) → OpenAI (gpt-4o-mini) → Anthropic (claude-3-5-haiku).
  * Only reads provider column — no key decryption needed for model selection.
  *
  * Falls back to gpt-4o-mini if no keys found (callLLM will fail gracefully with
  * a user-facing error about missing credentials).
  */
-export async function resolveCheapestModel(userId: string): Promise<string> {
+export async function resolveFilterModel(userId: string): Promise<string> {
   const credentials = await db
     .select({ provider: encryptedCredentials.provider })
     .from(encryptedCredentials)
@@ -285,11 +286,11 @@ export async function resolveCheapestModel(userId: string): Promise<string> {
 
   const providers = new Set(credentials.map((c) => c.provider))
 
-  // Prefer OpenAI (cheaper per token), fall back to Anthropic
-  for (const preferred of ["openai", "anthropic"] as const) {
+  // Prefer NVIDIA (free tier), then OpenAI, then Anthropic
+  for (const preferred of ["nvidia", "openai", "anthropic"] as const) {
     if (providers.has(preferred)) {
-      // eslint-disable-next-line security/detect-object-injection -- preferred is a const literal ("openai"|"anthropic"), not user input
-      return CHEAP_MODELS[preferred]!
+      // eslint-disable-next-line security/detect-object-injection -- preferred is a const literal, not user input
+      return FILTER_MODELS[preferred]!
     }
   }
 

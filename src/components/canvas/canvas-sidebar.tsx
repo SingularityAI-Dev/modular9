@@ -18,10 +18,20 @@ interface WorkflowItem {
 interface CanvasSidebarProps {
   isOpen: boolean
   onClose: () => void
+  /** Active tab — controlled from parent (e.g. "plugins" or "workflows") */
+  initialTab?: string | null
 }
 
-export function CanvasSidebar({ isOpen, onClose }: CanvasSidebarProps) {
+export function CanvasSidebar({ isOpen, onClose, initialTab }: CanvasSidebarProps) {
   const [workflows, setWorkflows] = useState<WorkflowItem[]>([])
+  const [activeTab, setActiveTab] = useState(initialTab === 'workflows' ? 'workflows' : 'plugins')
+
+  // Sync tab when parent changes it (e.g. from platform sidebar event)
+  useEffect(() => {
+    if (initialTab === 'plugins' || initialTab === 'workflows') {
+      setActiveTab(initialTab)
+    }
+  }, [initialTab])
 
   const fetchWorkflows = useCallback(async () => {
     try {
@@ -36,6 +46,14 @@ export function CanvasSidebar({ isOpen, onClose }: CanvasSidebarProps) {
   useEffect(() => {
     fetchWorkflows()
   }, [fetchWorkflows])
+
+  // Refetch workflows when switching to the workflows tab
+  function handleTabChange(value: string) {
+    setActiveTab(value)
+    if (value === 'workflows') {
+      fetchWorkflows()
+    }
+  }
 
   return (
     <>
@@ -72,16 +90,12 @@ export function CanvasSidebar({ isOpen, onClose }: CanvasSidebarProps) {
         </div>
 
         {/* Tabs */}
-        <Tabs defaultValue="plugins" className="flex flex-1 flex-col overflow-hidden">
+        <Tabs value={activeTab} onValueChange={handleTabChange} className="flex flex-1 flex-col overflow-hidden">
           <TabsList className="mx-3 mt-2 shrink-0">
             <TabsTrigger value="plugins" className="flex-1 text-xs">
               Plugins
             </TabsTrigger>
-            <TabsTrigger
-              value="workflows"
-              className="flex-1 text-xs"
-              onClick={fetchWorkflows}
-            >
+            <TabsTrigger value="workflows" className="flex-1 text-xs">
               Workflows
             </TabsTrigger>
           </TabsList>

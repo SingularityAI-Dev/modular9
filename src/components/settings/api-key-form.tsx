@@ -1,6 +1,7 @@
 "use client"
 import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
+import { Check } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { saveApiKey } from "@/actions/credentials"
@@ -14,6 +15,7 @@ export function ApiKeyForm({ provider, hasExisting }: ApiKeyFormProps) {
   const router = useRouter()
   const [value, setValue] = useState("")
   const [error, setError] = useState<string | null>(null)
+  const [saved, setSaved] = useState(false)
   const [isPending, startTransition] = useTransition()
 
   function handleSubmit(e: React.FormEvent) {
@@ -23,10 +25,13 @@ export function ApiKeyForm({ provider, hasExisting }: ApiKeyFormProps) {
       return
     }
     setError(null)
+    setSaved(false)
     startTransition(async () => {
       try {
         await saveApiKey(provider, value.trim())
         setValue("")
+        setSaved(true)
+        setTimeout(() => setSaved(false), 3000)
         router.refresh()
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to save key.")
@@ -54,6 +59,12 @@ export function ApiKeyForm({ provider, hasExisting }: ApiKeyFormProps) {
       >
         {isPending ? "Saving..." : hasExisting ? "Update" : "Save"}
       </Button>
+      {saved && (
+        <span className="flex items-center gap-1 text-xs text-green-400">
+          <Check className="h-3 w-3" />
+          Saved
+        </span>
+      )}
       {error && <p className="text-xs text-destructive">{error}</p>}
     </form>
   )

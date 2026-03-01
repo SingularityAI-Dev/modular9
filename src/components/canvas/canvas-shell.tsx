@@ -1,15 +1,16 @@
 'use client'
 
-import { useState, useCallback, useEffect } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { ReactFlow, Background, Controls, BackgroundVariant, useReactFlow } from '@xyflow/react'
 import { useShallow } from 'zustand/react/shallow'
+import { GripHorizontal } from 'lucide-react'
 import { useCanvasStore } from '@/lib/canvas/store'
 import { SpecialistNode } from './nodes/specialist-node'
 import { LookAheadEdge } from './edges/look-ahead-edge'
 import { CanvasSidebar } from './canvas-sidebar'
 import { CanvasToolbar } from './canvas-toolbar'
 import { ExecutionMonitor } from './execution-monitor'
-import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from '@/components/ui/resizable'
 import type { SpecialistNodeData } from './nodes/specialist-node'
 import type { PluginManifest } from '@/types/plugin'
 
@@ -28,6 +29,7 @@ function CanvasFlowArea({
   onStop,
   currentNodeId,
   workflowId,
+  initialSidebarTab,
 }: {
   sidebarOpen: boolean
   onToggleSidebar: () => void
@@ -39,6 +41,8 @@ function CanvasFlowArea({
   currentNodeId: string | null
   /** Workflow ID for triggers popover */
   workflowId: string | null
+  /** Initial sidebar tab from URL query param */
+  initialSidebarTab?: string | null
 }) {
   const { nodes, edges, onNodesChange, onEdgesChange, onConnect, addNode } = useCanvasStore(
     useShallow((s) => ({
@@ -126,7 +130,7 @@ function CanvasFlowArea({
         workflowId={workflowId}
       />
       <div className="relative flex-1">
-        <CanvasSidebar isOpen={sidebarOpen} onClose={onToggleSidebar} />
+        <CanvasSidebar isOpen={sidebarOpen} onClose={onToggleSidebar} initialTab={initialSidebarTab} />
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -167,16 +171,88 @@ function CanvasFlowArea({
   )
 }
 
+// ---------------------------------------------------------------------------
+// Drag-to-resize handle for the execution monitor
+// ---------------------------------------------------------------------------
+
+function DragHandle({ onDrag }: { onDrag: (deltaY: number) => void }) {
+  const dragging = useRef(false)
+  const lastY = useRef(0)
+
+  const handlePointerDown = useCallback((e: React.PointerEvent) => {
+    dragging.current = true
+    lastY.current = e.clientY
+    ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
+  }, [])
+
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent) => {
+      if (!dragging.current) return
+      const delta = lastY.current - e.clientY // negative = drag up = grow monitor
+      lastY.current = e.clientY
+      onDrag(delta)
+    },
+    [onDrag]
+  )
+
+  const handlePointerUp = useCallback(() => {
+    dragging.current = false
+  }, [])
+
+  return (
+    <div
+      className="h-2 shrink-0 flex items-center justify-center cursor-row-resize bg-border/40 hover:bg-primary/30 active:bg-primary/40 transition-colors select-none touch-none"
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+    >
+      <GripHorizontal className="size-4 text-muted-foreground" />
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// CanvasShell
+// ---------------------------------------------------------------------------
+
+const MIN_MONITOR_HEIGHT = 80
+const MAX_MONITOR_RATIO = 0.75
+const DEFAULT_MONITOR_HEIGHT = 280
+
 export function CanvasShell() {
-  // Sidebar open by default (per locked decision: opens on empty canvas)
+  const searchParams = useSearchParams()
+  const sidebarParam = searchParams.get('sidebar')
+
+  // Open sidebar if query param is present, otherwise default open
   const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [sidebarTab, setSidebarTab] = useState<string | null>(sidebarParam)
   const [monitorOpen, setMonitorOpen] = useState(false)
+  const [monitorHeight, setMonitorHeight] = useState(DEFAULT_MONITOR_HEIGHT)
   const [activeRunId, setActiveRunId] = useState<string | null>(null)
   const [runActive, setRunActive] = useState(false)
   const [currentNodeId, setCurrentNodeId] = useState<string | null>(null)
+  const shellRef = useRef<HTMLDivElement>(null)
 
   // Reactively subscribe to workflowId for triggers popover
   const workflowId = useCanvasStore(useShallow((s) => s.workflow.id))
+
+  // Listen for sidebar navigation events from the platform sidebar
+  useEffect(() => {
+    function handlePlugins() {
+      setSidebarTab('plugins')
+      setSidebarOpen(true)
+    }
+    function handleWorkflows() {
+      setSidebarTab('workflows')
+      setSidebarOpen(true)
+    }
+    window.addEventListener('vulpin:sidebar:plugins', handlePlugins)
+    window.addEventListener('vulpin:sidebar:workflows', handleWorkflows)
+    return () => {
+      window.removeEventListener('vulpin:sidebar:plugins', handlePlugins)
+      window.removeEventListener('vulpin:sidebar:workflows', handleWorkflows)
+    }
+  }, [])
 
   const toggleSidebar = useCallback(() => {
     setSidebarOpen((prev) => !prev)
@@ -223,14 +299,24 @@ export function CanvasShell() {
     []
   )
 
+  // Drag-to-resize handler: deltaY > 0 means drag up = grow monitor
+  const handleDrag = useCallback((deltaY: number) => {
+    setMonitorHeight((prev) => {
+      const shellHeight = shellRef.current?.clientHeight ?? 600
+      const maxHeight = shellHeight * MAX_MONITOR_RATIO
+      const next = prev + deltaY
+      return Math.max(MIN_MONITOR_HEIGHT, Math.min(maxHeight, next))
+    })
+  }, [])
+
   // Derive isExecuting from runActive flag — true while execution is in progress
   // Toolbar uses this for Run/Stop visibility
   const isExecuting = monitorOpen && runActive
 
   return (
-    <ResizablePanelGroup orientation="vertical" className="h-full">
-      {/* Main canvas panel */}
-      <ResizablePanel defaultSize={70} minSize={30}>
+    <div ref={shellRef} className="flex h-full flex-col overflow-hidden">
+      {/* Main canvas area — fills remaining space */}
+      <div className="flex-1 min-h-0">
         <CanvasFlowArea
           sidebarOpen={sidebarOpen}
           onToggleSidebar={toggleSidebar}
@@ -240,14 +326,15 @@ export function CanvasShell() {
           onStop={handleStop}
           currentNodeId={currentNodeId}
           workflowId={workflowId}
+          initialSidebarTab={sidebarTab}
         />
-      </ResizablePanel>
+      </div>
 
-      {/* Execution monitor panel — conditionally rendered */}
+      {/* Execution monitor panel — drag handle + fixed-height panel */}
       {monitorOpen && (
         <>
-          <ResizableHandle withHandle />
-          <ResizablePanel defaultSize={30} minSize={10} maxSize={60} collapsible>
+          <DragHandle onDrag={handleDrag} />
+          <div className="shrink-0 overflow-hidden" style={{ height: monitorHeight }}>
             <ExecutionMonitor
               runId={activeRunId}
               onClose={handleMonitorClose}
@@ -255,9 +342,9 @@ export function CanvasShell() {
               onNodeStatusChange={handleNodeStatusChange}
               onRunEnd={handleRunEnd}
             />
-          </ResizablePanel>
+          </div>
         </>
       )}
-    </ResizablePanelGroup>
+    </div>
   )
 }

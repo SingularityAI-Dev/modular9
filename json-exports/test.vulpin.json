@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "exportedAt": "2026-03-01T08:21:46.771Z",
+  "workflow": {
+    "name": "Test",
+    "canvas": {
+      "edges": [
+        {
+          "id": "8b30d827-2b9a-4694-9379-b6271446aad5-0dd72257-6d65-4f46-8132-17a809d99aef",
+          "data": {
+            "filterEnabled": true,
+            "filterInstruction": "Extract only email addresses and names"
+          },
+          "type": "lookahead",
+          "source": "8b30d827-2b9a-4694-9379-b6271446aad5",
+          "target": "0dd72257-6d65-4f46-8132-17a809d99aef",
+          "animated": false,
+          "selected": false,
+          "sourceHandle": "out",
+          "targetHandle": "in"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "8b30d827-2b9a-4694-9379-b6271446aad5",
+          "data": {
+            "skills": [
+              "query-writing",
+              "data-profiling",
+              "visualization",
+              "validation"
+            ],
+            "status": "idle",
+            "pluginId": "data-analyst",
+            "pluginIcon": "bar-chart-3",
+            "pluginName": "Data Analyst",
+            "pluginColor": "#10b981",
+            "selectedModel": null,
+            "selectedSkill": null
+          },
+          "type": "specialist",
+          "measured": {
+            "width": 256,
+            "height": 130
+          },
+          "position": {
+            "x": 384,
+            "y": 176
+          }
+        },
+        {
+          "id": "0dd72257-6d65-4f46-8132-17a809d99aef",
+          "data": {
+            "skills": [
+              "content-drafting",
+              "campaign-planning",
+              "brand-review",
+              "seo-audit"
+            ],
+            "status": "idle",
+            "pluginId": "marketing",
+            "pluginIcon": "megaphone",
+            "pluginName": "Marketing",
+            "pluginColor": "#8b5cf6",
+            "selectedModel": null,
+            "selectedSkill": null
+          },
+          "type": "specialist",
+          "measured": {
+            "width": 256,
+            "height": 130
+          },
+          "position": {
+            "x": 864,
+            "y": 208
+          }
+        }
+      ]
+    }
+  }
+}

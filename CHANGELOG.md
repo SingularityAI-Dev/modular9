@@ -4,6 +4,45 @@ All notable changes to Vulpin Modular are documented here.
 
 ## [Unreleased]
 
+### Post-Phase Improvements (2026-03-01)
+
+**NVIDIA NIM Provider**
+- Added NVIDIA NIM as a third LLM provider via OpenAI-compatible `/chat/completions` endpoint
+- Model routing: `nvidia/`, `deepseek`, `meta/`, `mistralai/`, `qwen/` prefixes → NVIDIA NIM
+- 6 NVIDIA models in specialist node selector: DeepSeek R1, Nemotron Ultra 253B, Llama 3.3 70B, Mistral Large 2, Qwen 2.5 72B, Nemotron 70B
+- Uses `.chat()` explicitly to avoid AI SDK v6 Responses API incompatibility
+- Added all 6 NVIDIA NIM models to Default Model selector on Settings page
+
+**Look-Ahead Filter**
+- Renamed `resolveCheapestModel` → `resolveFilterModel` with NVIDIA first priority (free tier)
+- Provider priority order: NVIDIA → OpenAI → Anthropic (NVIDIA models are free)
+
+**Execution Bug Fixes**
+- Fixed cancel flow: error normalizer, worker `run:cancelled` event, SSE listener, monitor state
+- Fixed SSE race condition: DB catch-up check after Redis subscription for fast-completing jobs
+- Fixed execution monitor state: separate `runActive` flag prevents premature state reset
+- Added 2-second cancel key polling interval for mid-LLM-call abort
+- Fixed AlertDialog stop button preventing premature dialog close
+
+**Canvas UX**
+- Capped `fitView` maxZoom at 0.8 with 30% padding for comfortable default zoom
+- Replaced `react-resizable-panels` with custom drag-to-resize for execution monitor (pointer events + `setPointerCapture`)
+- Widened chat trigger input from 220px to 320px so hint text is fully visible
+
+**Platform Shell**
+- Collapsible left sidebar: collapsed with icons by default (w-12), expanded with labels (w-48)
+- Tooltip hints on hover when sidebar is collapsed
+- Sidebar Plugin Library and Workflows buttons dispatch custom events when already on canvas page
+- Canvas sidebar responds to custom events for cross-component tab switching
+
+**Settings UX**
+- Visual "Saved" confirmation flash (green check icon, 3s timeout) on API key save and default model change
+
+### Phase 6: Launch Hardening and Validation (2026-03-01)
+
+**Security and Performance Audits**
+- Combined audit report covering security, performance, and launch readiness
+
 ### Phase 5: Docker Self-Host Packaging and Deployment (2026-03-01)
 
 **Self-Host Infrastructure**
