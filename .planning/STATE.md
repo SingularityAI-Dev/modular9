@@ -155,6 +155,10 @@ Recent decisions affecting current work:
 - [Phase 06-03]: [06-03]: ZodError detected by err.name === 'ZodError' in normalizeError — avoids importing zod into error-normalizer module
 - [Phase 06-03]: [06-03]: Access control test is static file analysis (reads route files from disk) — no live server, deterministic, fast
 - [Phase 06-launch-hardening-and-validation]: Single combined audit report covers all four tracks — no separate reports; coordination overhead exceeds benefit at v1 scale
+- [03-08]: Phase 3 approved with notes — BullMQ worker requires Docker self-host (not Vercel serverless); execution engine correctly implemented but needs docker compose up -d + npm run worker:dev to run
+- [03-08]: NEXTAUTH_URL was missing on Vercel deployment causing webhook URLs to show localhost:3000 — added to Vercel env vars, redeploy required
+- [03-08]: Chat trigger send button non-responsive for certain inputs — deferred to post-launch bug triage
+- [03-08]: Cron trigger lacks inline validation feedback for invalid expressions — deferred UX improvement
 
 ### Pending Todos
 
@@ -169,5 +173,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-01
-Stopped at: 06-04-PLAN.md Task 1 complete (checkpoint:human-verify) — audit report and launch checklist created. Awaiting human verification of SC-02 canvas profiling via React DevTools Profiler and LAUNCH-CHECKLIST.md sign-off to complete Phase 6.
+Stopped at: 03-08-PLAN.md Task 1 complete (checkpoint:human-verify approved with notes) — Phase 3 human verification complete. Phase 3 is fully done. All phases (1, 2, 3, 5, 6) complete; Phase 4 (AI Look-Ahead System) partial (2/4 plans). Previous session context: 06-04-PLAN.md audit report and launch checklist created; Phase 6 complete.
 Resume file: None
