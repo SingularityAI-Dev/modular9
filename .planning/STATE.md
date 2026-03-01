@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-02-24)
 
 **Core value:** Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
-**Current focus:** Phase 5 — Docker Self-Host Packaging and Deployment (checkpoint: awaiting human verification)
+**Current focus:** Phase 6 — Launch Hardening and Validation (executing)
 
 ## Current Position
 
-Phase: 5 of 6 (Docker Self-Host Packaging and Deployment)
-Plan: 4 of 4 in current phase (05-01, 05-02, 05-03, 05-04 checkpoint reached)
-Status: Checkpoint — awaiting human verification of all DEPL requirements before Phase 5 is marked complete
-Last activity: 2026-03-01 — Reached 05-04 checkpoint: awaiting human verification of Dockerfile build, self-host compose (7 services), secret bootstrap guard, setup gate, health endpoint, workflow export/import
+Phase: 6 of 6 (Launch Hardening and Validation)
+Plan: 2 of 4 in current phase (06-01 complete, 06-02 complete, 06-03 and 06-04 remain)
+Status: Executing — Phase 6 plans in progress; 06-01 (security hardening) and 06-02 (performance profiling infrastructure) complete
+Last activity: 2026-03-01 — Completed 06-02: canvas stress test page, seed script, and k6 API latency assertion script
 
-Progress: [█████████████] 92%
+Progress: [██████████████] 96%
 
 ## Performance Metrics
 
@@ -53,6 +53,7 @@ Progress: [█████████████] 92%
 | Phase 05-docker-self-host-packaging-and-deployment P01 | 2 | 2 tasks | 7 files |
 | Phase 05-docker-self-host-packaging-and-deployment P03 | 5 | 2 tasks | 9 files |
 | Phase 05-docker-self-host-packaging-and-deployment P04 | 0 | 0 tasks | 0 files |
+| Phase 06-launch-hardening-and-validation P02 | 2 | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -140,6 +141,9 @@ Recent decisions affecting current work:
 - [Phase 05-docker-self-host-packaging-and-deployment]: [05-03]: Setup gate is cookie-based sentinel (vulpin-setup-complete, non-HttpOnly) — middleware reads it directly, not a security token; avoids DB lookup on every request
 - [Phase 05-docker-self-host-packaging-and-deployment]: [05-03]: export const dynamic=force-dynamic on setup page — prevents build-time prerender failure when no database is available at build time
 - [Phase 05-docker-self-host-packaging-and-deployment]: [05-03]: Export v1 schema includes only name + canvas (nodes/edges/viewport) — no user IDs, workflow IDs, API keys, or run history; locked portability decision
+- [Phase 06-launch-hardening-and-validation]: [06-02]: Stress test page uses own ReactFlowProvider (not shared canvas store) — isolates profiling from application state; no Zustand subscriptions in measurement context
+- [Phase 06-launch-hardening-and-validation]: [06-02]: Seed script cross-connection edge pairs are deterministic (hardcoded list) — reproducible test topology for consistent profiling comparison across runs
+- [Phase 06-launch-hardening-and-validation]: [06-02]: k6 does NOT implement authenticated endpoint testing — session cookie capture is deployment-specific; documented approach for future extension
 
 ### Pending Todos
 
@@ -154,5 +158,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-01
-Stopped at: 05-04-PLAN.md checkpoint — awaiting human verification of all Phase 5 DEPL requirements (DEPL-01 through DEPL-04). All automated work complete; verification steps provided to user.
+Stopped at: 06-02-PLAN.md complete — canvas stress test page, seed script, and k6 API latency script created. Next: 06-03 (error surface mapping) or 06-04 (checkpoint/profiling sign-off).
 Resume file: None
