@@ -1,0 +1,297 @@
+/**
+ * Look-ahead filter engine for Vulpin workflows.
+ *
+ * Runs between connected nodes during execution. Applies LLM-powered data
+ * filtering and schema normalization to upstream node output before passing
+ * it to the downstream node.
+ *
+ * Key behaviors:
+ * - LOOK-02: Hard-truncates upstream output at 8K token ceiling before LLM call
+ * - LOOK-03: Content-hash cache in Redis (no TTL — content hash guarantees correctness)
+ * - LOOK-05: Schema normalization via plugin skill inputSchema field
+ * - Cheapest available BYOK model is auto-selected (gpt-4o-mini → claude-3-5-haiku)
+ * - Skipped entirely when neither filterInstruction nor downstreamSchema is set
+ *
+ * SERVER-SIDE ONLY — runs inside BullMQ worker process. Never import from UI.
+ */
+
+import { createHash } from "node:crypto"
+import { Redis } from "ioredis"
+import { eq } from "drizzle-orm"
+
+import { callLLM } from "@/lib/execution/llm-gateway"
+import { db } from "@/lib/db"
+import { encryptedCredentials } from "@/lib/db/schema"
+import type { ExecutionEvent } from "@/types/execution"
+
+// ---------------------------------------------------------------------------
+// Constants
+// ---------------------------------------------------------------------------
+
+/** Hard token ceiling for upstream payload entering any look-ahead call (LOOK-02) */
+const LOOK_AHEAD_TOKEN_CEILING = 8000
+
+/** Characters-per-token approximation (÷4 heuristic — safe over-estimate) */
+const CHARS_PER_TOKEN_ESTIMATE = 4
+
+/** Cheapest known model per provider for look-ahead (utility work — cost > quality) */
+const CHEAP_MODELS: Record<string, string> = {
+  openai: "gpt-4o-mini",
+  anthropic: "claude-3-5-haiku-20241022",
+}
+
+// ---------------------------------------------------------------------------
+// Interfaces
+// ---------------------------------------------------------------------------
+
+/**
+ * Shape of `edge.data` for React Flow edges with look-ahead filter configuration.
+ * Stored in the canvas JSONB blob — no separate DB table needed.
+ */
+export interface LookAheadEdgeData {
+  /** Natural-language instruction for the filter LLM call. null = no instruction. */
+  filterInstruction: string | null
+  /** If false, the filter is disabled even when filterInstruction is set. */
+  filterEnabled: boolean
+}
+
+/** Parameters for a single look-ahead filter call */
+export interface LookAheadParams {
+  /** React Flow edge ID (sourceNodeId-targetNodeId) */
+  edgeId: string
+  sourceNodeId: string
+  targetNodeId: string
+  /** Raw output text from the upstream node */
+  upstreamOutput: string
+  /** From edge.data.filterInstruction — null if no instruction configured */
+  filterInstruction: string | null
+  /** From downstream plugin skill inputSchema — null if skill has no schema */
+  downstreamSchema: string | null
+  /** User ID for BYOK credential lookup and cache key namespacing */
+  userId: string
+  /** ioredis client for cache get/set — caller owns the lifecycle */
+  redisClient: Redis
+  /** SSE publish callback — called once after filter completes */
+  onEvent: (event: ExecutionEvent) => Promise<void>
+}
+
+/** Result from a look-ahead filter call */
+export interface LookAheadResult {
+  /** Filtered (or pass-through) output to pass to the downstream node */
+  filteredOutput: string
+  /** true if result came from Redis cache (zero LLM cost), false if LLM was called */
+  fromCache: boolean
+  /** Token usage — both 0 on cache hit or pass-through */
+  tokens: { prompt: number; completion: number }
+}
+
+// ---------------------------------------------------------------------------
+// Main filter function
+// ---------------------------------------------------------------------------
+
+/**
+ * Runs the look-ahead filter for a single edge.
+ *
+ * Returns immediately with pass-through (no LLM call, no event) when BOTH
+ * filterInstruction and downstreamSchema are absent — zero-cost fast path.
+ *
+ * On cache hit: publishes edge:filter:complete with fromCache: true, returns
+ * cached result with tokens: {prompt: 0, completion: 0}.
+ *
+ * On cache miss: calls LLM with cheapest available model, caches result,
+ * publishes edge:filter:complete event.
+ */
+export async function runLookAheadFilter(params: LookAheadParams): Promise<LookAheadResult> {
+  const {
+    edgeId,
+    sourceNodeId,
+    targetNodeId,
+    upstreamOutput,
+    filterInstruction,
+    downstreamSchema,
+    userId,
+    redisClient,
+    onEvent,
+  } = params
+
+  // Fast path: nothing to filter — skip entirely (no LLM, no event, no cost)
+  if (!filterInstruction && !downstreamSchema) {
+    return {
+      filteredOutput: upstreamOutput,
+      fromCache: false,
+      tokens: { prompt: 0, completion: 0 },
+    }
+  }
+
+  // LOOK-02: Hard-truncate upstream output at 8K token ceiling
+  const maxChars = LOOK_AHEAD_TOKEN_CEILING * CHARS_PER_TOKEN_ESTIMATE
+  const truncatedInput =
+    upstreamOutput.length > maxChars
+      ? upstreamOutput.slice(0, maxChars) + "\n\n[TRUNCATED — input exceeded 8K token ceiling]"
+      : upstreamOutput
+
+  // LOOK-03: Build content-hash cache key (userId-namespaced, no TTL)
+  const cacheKey = buildCacheKey(userId, truncatedInput, filterInstruction, downstreamSchema)
+
+  // Cache lookup — hit = skip LLM entirely
+  const cached = await redisClient.get(cacheKey)
+  if (cached) {
+    let cachedResult: LookAheadResult
+    try {
+      cachedResult = JSON.parse(cached) as LookAheadResult
+    } catch {
+      // Corrupted cache entry — fall through to LLM call
+      cachedResult = { filteredOutput: truncatedInput, fromCache: true, tokens: { prompt: 0, completion: 0 } }
+    }
+
+    // Publish cache-hit event for monitor display
+    await onEvent({
+      event: "edge:filter:complete",
+      edgeId,
+      sourceNodeId,
+      targetNodeId,
+      rawInput: truncatedInput,
+      filteredOutput: cachedResult.filteredOutput,
+      tokens: { prompt: 0, completion: 0 },
+      fromCache: true,
+    })
+
+    return { ...cachedResult, fromCache: true, tokens: { prompt: 0, completion: 0 } }
+  }
+
+  // Cache miss — resolve cheapest model and call LLM
+  const cheapestModel = await resolveCheapestModel(userId)
+  const systemPrompt = buildFilterSystemPrompt(filterInstruction, downstreamSchema)
+
+  const llmResult = await callLLM({
+    userId,
+    model: cheapestModel,
+    system: systemPrompt,
+    prompt: truncatedInput,
+    // No onChunk — filter calls are final-result only (locked decision: no streaming for filter)
+  })
+
+  const result: LookAheadResult = {
+    filteredOutput: llmResult.text,
+    fromCache: false,
+    tokens: {
+      prompt: llmResult.usage.promptTokens,
+      completion: llmResult.usage.completionTokens,
+    },
+  }
+
+  // Cache result (no TTL — content hash guarantees correctness across re-runs)
+  // Simple set without NX/EX flags to avoid ioredis TypeScript overload issues (Pitfall 6)
+  await redisClient.set(cacheKey, JSON.stringify(result))
+
+  // Publish completed filter event AFTER callLLM returns (Pitfall 5 — avoid onFinish race)
+  await onEvent({
+    event: "edge:filter:complete",
+    edgeId,
+    sourceNodeId,
+    targetNodeId,
+    rawInput: truncatedInput,
+    filteredOutput: llmResult.text,
+    tokens: {
+      prompt: llmResult.usage.promptTokens,
+      completion: llmResult.usage.completionTokens,
+    },
+    fromCache: false,
+  })
+
+  return result
+}
+
+// ---------------------------------------------------------------------------
+// Cache key builder
+// ---------------------------------------------------------------------------
+
+/**
+ * Builds a content-hash Redis cache key for look-ahead results.
+ *
+ * Key format: `lookahead:{userId}:{sha256hex}`
+ * - userId namespaces cache per user (different BYOK keys = different model outputs)
+ * - SHA-256 of (input + instruction + schema) ensures cache correctness
+ * - No runId or timestamp — content hash is the only identifier (Pitfall 4)
+ */
+export function buildCacheKey(
+  userId: string,
+  input: string,
+  instruction: string | null,
+  schema: string | null
+): string {
+  const hash = createHash("sha256")
+    .update(userId)
+    .update(input)
+    .update(instruction ?? "")
+    .update(schema ?? "")
+    .digest("hex")
+  return `lookahead:${userId}:${hash}`
+}
+
+// ---------------------------------------------------------------------------
+// System prompt builder
+// ---------------------------------------------------------------------------
+
+/**
+ * Builds the combined system prompt for the filter LLM call.
+ *
+ * Combines user filter instruction + schema normalization into a single call
+ * (one LLM call per edge, not two — locked decision).
+ */
+export function buildFilterSystemPrompt(
+  instruction: string | null,
+  schema: string | null
+): string {
+  const parts: string[] = [
+    "You are a data filter. Transform the input text as instructed.",
+    "Return ONLY the transformed output — no explanation, no preamble.",
+  ]
+
+  if (instruction) {
+    parts.push(`\nUser instruction: ${instruction}`)
+  }
+
+  if (schema) {
+    parts.push(`\nOutput schema (JSON): ${schema}`)
+    parts.push("Ensure your output matches this schema exactly. Fill missing fields with null.")
+  }
+
+  if (!instruction && !schema) {
+    parts.push("\nPass through the most relevant context for the next agent.")
+  }
+
+  return parts.join("\n")
+}
+
+// ---------------------------------------------------------------------------
+// Cheapest model resolver
+// ---------------------------------------------------------------------------
+
+/**
+ * Queries the user's BYOK credentials to select the cheapest available model.
+ *
+ * Priority: OpenAI (gpt-4o-mini) → Anthropic (claude-3-5-haiku) → gpt-4o-mini fallback.
+ * Only reads provider column — no key decryption needed for model selection.
+ *
+ * Falls back to gpt-4o-mini if no keys found (callLLM will fail gracefully with
+ * a user-facing error about missing credentials).
+ */
+export async function resolveCheapestModel(userId: string): Promise<string> {
+  const credentials = await db
+    .select({ provider: encryptedCredentials.provider })
+    .from(encryptedCredentials)
+    .where(eq(encryptedCredentials.userId, userId))
+
+  const providers = new Set(credentials.map((c) => c.provider))
+
+  // Prefer OpenAI (cheaper per token), fall back to Anthropic
+  for (const preferred of ["openai", "anthropic"] as const) {
+    if (providers.has(preferred)) {
+      return CHEAP_MODELS[preferred]!
+    }
+  }
+
+  // No BYOK keys at all — return default (callLLM will surface the error to the user)
+  return "gpt-4o-mini"
+}

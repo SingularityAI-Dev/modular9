@@ -84,9 +84,30 @@ export async function loadSkillContent(
   const nameMatch = frontmatter.match(/^name:\s*(.+)$/m)
   const descriptionMatch = frontmatter.match(/^description:\s*(.+)$/m)
 
+  // Extract optional inputSchema field — a JSON string literal in YAML
+  // Format: inputSchema: '{"field": "type"}' or inputSchema: "{\"field\": \"type\"}"
+  // We accept both single-quoted and double-quoted YAML string values.
+  // On invalid JSON, we silently set null — inputSchema is optional (LOOK-05)
+  let inputSchema: string | null = null
+  const inputSchemaMatch = frontmatter.match(/^inputSchema:\s*['"]?(.*?)['"]?\s*$/m)
+  if (inputSchemaMatch) {
+    const rawSchema = inputSchemaMatch[1].trim()
+    // Validate it is parseable JSON before accepting
+    try {
+      JSON.parse(rawSchema)
+      inputSchema = rawSchema
+    } catch {
+      console.warn(
+        `[registry] inputSchema for skill "${skillName}" is not valid JSON — ignoring`
+      )
+      inputSchema = null
+    }
+  }
+
   return {
     name: nameMatch ? nameMatch[1].trim() : skillName,
     description: descriptionMatch ? descriptionMatch[1].trim() : "",
     content,
+    inputSchema,
   }
 }

@@ -85,6 +85,11 @@ export type ExecutionEvent =
         prompt: number
         completion: number
       }
+      /** Look-ahead filter tokens tracked separately — NOT counted toward tokenCeiling (Pitfall 7) */
+      lookAheadTokens?: {
+        prompt: number
+        completion: number
+      }
     }
   | {
       event: "run:error"
@@ -92,6 +97,47 @@ export type ExecutionEvent =
       /** Human-readable error message for the overall run failure */
       error: string
     }
+  | {
+      event: "edge:filter:complete"
+      /** React Flow edge ID */
+      edgeId: string
+      sourceNodeId: string
+      targetNodeId: string
+      /** Upstream output before filtering (may be truncated at 8K token ceiling) */
+      rawInput: string
+      /** Output after LLM filter (or raw input when no filter/schema) */
+      filteredOutput: string
+      tokens: {
+        prompt: number
+        completion: number
+      }
+      /** true = Redis cache hit (no LLM call made), false = LLM was called */
+      fromCache: boolean
+    }
+
+// ---------------------------------------------------------------------------
+// Per-edge filter log record (Phase 4 — look-ahead filter)
+// ---------------------------------------------------------------------------
+
+/**
+ * Persisted log entry for a single edge's look-ahead filter execution.
+ * Stored alongside NodeLog entries for full execution history.
+ */
+export interface EdgeFilterLog {
+  edgeId: string
+  sourceNodeId: string
+  targetNodeId: string
+  /** Upstream output received (may be truncated at 8K token ceiling) */
+  rawInput: string
+  /** Filtered output passed to the downstream node */
+  filteredOutput: string
+  tokens: {
+    prompt: number
+    completion: number
+  }
+  /** true = served from Redis cache (zero LLM cost), false = LLM was called */
+  fromCache: boolean
+}
 
 // ---------------------------------------------------------------------------
 // BullMQ job data payload

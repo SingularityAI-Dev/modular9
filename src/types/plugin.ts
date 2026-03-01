@@ -24,4 +24,9 @@ export type SkillDefinition = {
   name: string
   description: string
   content: string
+  /** Optional JSON string declaring the expected input shape for this skill.
+   *  Extracted from skill frontmatter (inputSchema field).
+   *  Used by the look-ahead filter for schema normalization (LOOK-05).
+   *  null when absent from frontmatter or when frontmatter value is invalid JSON. */
+  inputSchema?: string | null
 }
