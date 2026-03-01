@@ -171,6 +171,7 @@ export function CanvasShell() {
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [monitorOpen, setMonitorOpen] = useState(false)
   const [activeRunId, setActiveRunId] = useState<string | null>(null)
+  const [runActive, setRunActive] = useState(false)
   const [currentNodeId, setCurrentNodeId] = useState<string | null>(null)
 
   // Reactively subscribe to workflowId for triggers popover
@@ -182,17 +183,27 @@ export function CanvasShell() {
 
   const handleRun = useCallback((runId: string) => {
     setActiveRunId(runId)
+    setRunActive(true)
     setMonitorOpen(true)
   }, [])
 
   const handleStop = useCallback(() => {
-    // Monitor will update via SSE when run terminates (cancelled event)
-    // No local state change needed here — SSE stream handles status update
+    // Cancel API is called by toolbar. SSE stream will deliver run:cancelled,
+    // which triggers onRunEnd below to clear the executing state.
+  }, [])
+
+  // Called by ExecutionMonitor when the run reaches a terminal state.
+  // Clears runActive so the toolbar switches from Stop back to Run.
+  // activeRunId is kept so the monitor can still display results.
+  const handleRunEnd = useCallback(() => {
+    setRunActive(false)
+    setCurrentNodeId(null)
   }, [])
 
   const handleMonitorClose = useCallback(() => {
     setMonitorOpen(false)
     setActiveRunId(null)
+    setRunActive(false)
     setCurrentNodeId(null)
   }, [])
 
@@ -211,9 +222,9 @@ export function CanvasShell() {
     []
   )
 
-  // Derive isExecuting from monitor state — true while monitor is open and connected
-  // The parent doesn't need to track run status; toolbar uses this for Run/Stop visibility
-  const isExecuting = monitorOpen && activeRunId !== null
+  // Derive isExecuting from runActive flag — true while execution is in progress
+  // Toolbar uses this for Run/Stop visibility
+  const isExecuting = monitorOpen && runActive
 
   return (
     <ResizablePanelGroup orientation="vertical" className="h-full">
@@ -241,6 +252,7 @@ export function CanvasShell() {
               onClose={handleMonitorClose}
               onCurrentNodeChange={handleCurrentNodeChange}
               onNodeStatusChange={handleNodeStatusChange}
+              onRunEnd={handleRunEnd}
             />
           </ResizablePanel>
         </>

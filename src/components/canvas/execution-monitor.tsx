@@ -54,6 +54,11 @@ interface ExecutionMonitorProps {
    * Used by CanvasShell to update node data in the canvas store.
    */
   onNodeStatusChange?: (nodeId: string, status: 'running' | 'complete' | 'error') => void
+  /**
+   * Called when the run reaches a terminal state (complete, error, cancelled).
+   * Used by CanvasShell to clear the executing state so the toolbar shows Run again.
+   */
+  onRunEnd?: () => void
 }
 
 // ---------------------------------------------------------------------------
@@ -76,6 +81,7 @@ export function ExecutionMonitor({
   onClose,
   onCurrentNodeChange,
   onNodeStatusChange,
+  onRunEnd,
 }: ExecutionMonitorProps) {
   const {
     status,
@@ -102,6 +108,13 @@ export function ExecutionMonitor({
       }
     }
   }, [nodeLogsArray, onNodeStatusChange])
+
+  // Notify parent when run reaches a terminal state
+  useEffect(() => {
+    if (status === 'complete' || status === 'error' || status === 'cancelled') {
+      onRunEnd?.()
+    }
+  }, [status, onRunEnd])
 
   // eslint-disable-next-line security/detect-object-injection -- status is a typed string from server events, not user-controlled
   const badge = STATUS_BADGE[status] ?? STATUS_BADGE.idle

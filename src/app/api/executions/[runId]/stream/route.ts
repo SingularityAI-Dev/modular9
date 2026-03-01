@@ -102,7 +102,39 @@ export async function GET(
         if (err) {
           send("error", { error: "Failed to subscribe to run channel" })
           cleanup()
+          return
         }
+
+        // Race condition guard: the worker may finish BEFORE this subscription
+        // is ready (e.g. fast error like missing skill/model). Re-check DB status
+        // after subscribing — if already terminal, send the final event and close.
+        db.query.executionHistory
+          .findFirst({
+            where: eq(executionHistory.id, runId),
+            columns: { status: true, errorMessage: true, tokenUsed: true },
+          })
+          .then((current) => {
+            if (!current || closed) return
+            if (current.status === "complete") {
+              send("run:complete", {
+                runId,
+                totalTokens: { prompt: 0, completion: current.tokenUsed ?? 0 },
+              })
+              cleanup()
+            } else if (current.status === "error") {
+              send("run:error", {
+                runId,
+                error: current.errorMessage ?? "Execution failed",
+              })
+              cleanup()
+            } else if (current.status === "cancelled") {
+              send("run:cancelled", { runId })
+              cleanup()
+            }
+          })
+          .catch(() => {
+            // DB check failure is non-fatal — stream will still work via pub/sub
+          })
       })
 
       subscriber.on("message", (channel, message) => {
@@ -119,7 +151,7 @@ export async function GET(
         send(event, data)
 
         // On terminal events, close the SSE stream
-        if (event === "run:complete" || event === "run:error") {
+        if (event === "run:complete" || event === "run:error" || event === "run:cancelled") {
           cleanup()
         }
       })

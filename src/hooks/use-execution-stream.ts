@@ -223,6 +223,15 @@ export function useExecutionStream(runId: string | null): ExecutionStreamResult 
       close()
     })
 
+    es.addEventListener('run:cancelled', () => {
+      setState((prev) => ({
+        ...prev,
+        status: 'cancelled',
+        currentNodeId: null,
+      }))
+      close()
+    })
+
     es.onerror = () => {
       // Only mark as error if we haven't already reached a terminal state
       setState((prev) => {

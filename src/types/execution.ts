@@ -98,6 +98,10 @@ export type ExecutionEvent =
       error: string
     }
   | {
+      event: "run:cancelled"
+      runId: string
+    }
+  | {
       event: "edge:filter:complete"
       /** React Flow edge ID */
       edgeId: string

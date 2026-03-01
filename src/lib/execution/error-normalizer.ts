@@ -83,7 +83,15 @@ export function normalizeError(err: unknown): string {
     return err.message
   }
 
-  // AbortError: triggered by AbortController timeout or manual cancellation
+  // User-initiated cancellation — must be checked BEFORE generic AbortError
+  if (
+    err instanceof Error &&
+    err.message.includes("cancelled by user")
+  ) {
+    return "Execution cancelled by user."
+  }
+
+  // AbortError: triggered by AbortController timeout
   if (
     err instanceof Error &&
     (err.name === "AbortError" || err.message.includes("aborted"))

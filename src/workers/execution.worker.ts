@@ -182,6 +182,19 @@ const worker = new Worker<ExecutionJobData>(
       controller.abort(new Error(`Workflow timed out after ${timeoutMinutes} minutes`))
     }, timeoutMinutes * 60 * 1000)
 
+    // Poll Redis cancel key every 2s — aborts the controller mid-LLM-call
+    // so the user doesn't have to wait for a node to finish before stop takes effect
+    const cancelPollHandle = setInterval(async () => {
+      try {
+        const cancelled = await cancelCheckClient.get(`cancel:${runId}`)
+        if (cancelled && !controller.signal.aborted) {
+          controller.abort(new Error("Execution cancelled by user"))
+        }
+      } catch {
+        // Redis read failure during polling is non-fatal
+      }
+    }, 2000)
+
     // Running totals (reset per run — no shared state)
     const totalTokens = { prompt: 0, completion: 0 }
 
@@ -424,10 +437,29 @@ const worker = new Worker<ExecutionJobData>(
     } catch (err) {
       // Top-level error handler: timeout, cancellation, node failure, or unexpected error
       const errorMsg = normalizeError(err)
-      await publish({ event: "run:error", runId, error: errorMsg })
-      await updateRunError(runId, errorMsg, nodeLogs)
+
+      // Distinguish user cancellation from real errors
+      const isCancelled =
+        err instanceof Error && err.message.includes("cancelled by user")
+
+      if (isCancelled) {
+        await publish({ event: "run:cancelled", runId })
+        await db
+          .update(executionHistory)
+          .set({
+            status: "cancelled",
+            completedAt: new Date(),
+            errorMessage: errorMsg,
+            nodeLogs: nodeLogs as unknown as typeof executionHistory.$inferInsert["nodeLogs"],
+          })
+          .where(eq(executionHistory.id, runId))
+      } else {
+        await publish({ event: "run:error", runId, error: errorMsg })
+        await updateRunError(runId, errorMsg, nodeLogs)
+      }
     } finally {
       clearTimeout(timeoutHandle)
+      clearInterval(cancelPollHandle)
       await pubClient.disconnect()
       await cancelCheckClient.disconnect()
     }
