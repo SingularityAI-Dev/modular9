@@ -7,7 +7,7 @@
  * Callers must include the `x-vulpin-signature` header with:
  *   HMAC-SHA256(requestBody, webhookSecret).hexdigest()
  *
- * Invalid or missing signatures are rejected with 401.
+ * Invalid or missing signatures are rejected with 403.
  *
  * On success:
  *   1. Creates an executionHistory record with source='webhook'
@@ -60,12 +60,12 @@ export async function POST(
 
   if (!config.webhookSecret) {
     // Misconfigured trigger — no secret stored
-    return new Response("Unauthorized", { status: 401 })
+    return new Response("Forbidden", { status: 403 })
   }
 
-  // Step 3: Verify HMAC signature — rejects with 401 if invalid or missing
+  // Step 3: Verify HMAC signature — rejects with 403 if invalid or missing
   if (!verifyHmacSignature(body, signature, config.webhookSecret)) {
-    return new Response("Unauthorized", { status: 401 })
+    return new Response("Forbidden", { status: 403 })
   }
 
   // Step 4: Load workflow to get tokenCeiling, timeoutMinutes, and canvas

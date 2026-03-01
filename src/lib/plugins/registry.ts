@@ -70,7 +70,11 @@ export async function loadSkillContent(
   pluginId: string,
   skillName: string
 ): Promise<SkillDefinition> {
-  const skillPath = path.join(PLUGINS_DIR, pluginId, "skills", `${skillName}.md`)
+  // Sanitize inputs to prevent path traversal attacks (../../etc/passwd style)
+  const safePluginId = path.basename(pluginId)
+  const safeSkillName = path.basename(skillName)
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- sanitized via path.basename
+  const skillPath = path.join(PLUGINS_DIR, safePluginId, "skills", `${safeSkillName}.md`)
   const raw = await fs.promises.readFile(skillPath, "utf-8")
 
   // Split on --- frontmatter delimiters
