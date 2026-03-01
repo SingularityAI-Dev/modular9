@@ -450,17 +450,40 @@ const worker = new Worker<ExecutionJobData>(
 console.log("[worker] Execution worker started, waiting for jobs...")
 
 // ---------------------------------------------------------------------------
+// Worker heartbeat — written to Redis every 30 seconds
+// The /api/health endpoint reads this key to determine if the worker is alive.
+// ---------------------------------------------------------------------------
+
+const HEARTBEAT_KEY = "vulpin:worker:heartbeat"
+const HEARTBEAT_INTERVAL = 30_000
+
+// Create a dedicated Redis client for heartbeat (not the BullMQ internal one)
+const heartbeatClient = createRedisClient()
+
+// Set heartbeat immediately on startup so /api/health passes from the first request
+heartbeatClient.hset(HEARTBEAT_KEY, "last_seen", String(Date.now())).catch(() => {})
+
+// Update heartbeat every 30 seconds to signal the worker is still alive
+const heartbeatTimer = setInterval(() => {
+  heartbeatClient.hset(HEARTBEAT_KEY, "last_seen", String(Date.now())).catch(() => {})
+}, HEARTBEAT_INTERVAL)
+
+// ---------------------------------------------------------------------------
 // Graceful shutdown
 // ---------------------------------------------------------------------------
 
 process.on("SIGTERM", async () => {
   console.log("[worker] Received SIGTERM — shutting down gracefully")
+  clearInterval(heartbeatTimer)
+  await heartbeatClient.disconnect()
   await worker.close()
   process.exit(0)
 })
 
 process.on("SIGINT", async () => {
   console.log("[worker] Received SIGINT — shutting down gracefully")
+  clearInterval(heartbeatTimer)
+  await heartbeatClient.disconnect()
   await worker.close()
   process.exit(0)
 })
