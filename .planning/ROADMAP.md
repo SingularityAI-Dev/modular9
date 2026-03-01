@@ -109,7 +109,13 @@ Plans:
   2. A self-host deployment started with default secrets in the env file refuses to launch and prints a clear error explaining what secrets must be changed
   3. A workflow created on the hosted SaaS version can be exported and imported into a self-host deployment and executes identically
   4. The hosted SaaS deployment and the self-host Docker deployment use the same application image and differ only in env configuration
-**Plans**: TBD
+**Plans**: 4 plans
+
+Plans:
+- [ ] 05-01-PLAN.md -- Production Dockerfile (standalone), self-host Docker Compose (Traefik HTTPS), bootstrap script, env template
+- [ ] 05-02-PLAN.md -- Startup guard (default-secret detection), health endpoint, worker heartbeat, version check and banner
+- [ ] 05-03-PLAN.md -- First-run setup page with middleware gate, workflow export/import for cross-deployment portability
+- [ ] 05-04-PLAN.md -- Human verification checkpoint for complete Phase 5
 
 ### Phase 6: Launch Hardening and Validation
 **Goal**: The platform passes a systematic security, performance, and correctness checklist — every known pre-launch risk is verified before external users access the system
@@ -134,7 +140,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 2. Canvas, Plugin System, and Workflow Manager | 5/5 | Complete    | 2026-02-27 |
 | 3. Execution Engine, LLM Gateway, and Triggers | 7/8 | In Progress|  |
 | 4. AI Look-Ahead System | 2/4 | In Progress|  |
-| 5. Docker Self-Host Packaging and Deployment | 0/TBD | Not started | - |
+| 5. Docker Self-Host Packaging and Deployment | 0/4 | Not started | - |
 | 6. Launch Hardening and Validation | 0/TBD | Not started | - |
 
 ---
