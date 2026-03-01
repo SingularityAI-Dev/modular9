@@ -140,7 +140,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 2. Canvas, Plugin System, and Workflow Manager | 5/5 | Complete    | 2026-02-27 |
 | 3. Execution Engine, LLM Gateway, and Triggers | 7/8 | In Progress|  |
 | 4. AI Look-Ahead System | 2/4 | In Progress|  |
-| 5. Docker Self-Host Packaging and Deployment | 2/4 | In Progress|  |
+| 5. Docker Self-Host Packaging and Deployment | 3/4 | In Progress|  |
 | 6. Launch Hardening and Validation | 0/TBD | Not started | - |
 
 ---

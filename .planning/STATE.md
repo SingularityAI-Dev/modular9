@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-24)
 ## Current Position
 
 Phase: 5 of 6 (Docker Self-Host Packaging and Deployment)
-Plan: 1 of N in current phase (05-01 complete — standalone Dockerfile, self-host compose with Traefik ACME TLS, setup.sh bootstrap script)
-Status: In progress — Phase 5 plan 05-01 complete
-Last activity: 2026-03-01 — Completed 05-01: 3-stage standalone Dockerfile (node server.js), docker-compose.self-host.yml with Traefik v3.3 ACME TLS + 7 services + internal network isolation, setup.sh with openssl secret generation, .env.self-host.example
+Plan: 3 of 3 in current phase (05-01, 05-02, 05-03 complete — Phase 5 fully complete)
+Status: In progress — Phase 5 complete, all 3 plans done
+Last activity: 2026-03-01 — Completed 05-03: first-run setup gate (middleware + cookie), admin creation with health polling, workflow export/import v1 schema, canvas toolbar Export/Import buttons
 
-Progress: [████████████░] 87%
+Progress: [█████████████] 92%
 
 ## Performance Metrics
 
@@ -51,6 +51,7 @@ Progress: [████████████░] 87%
 | Phase 04-ai-look-ahead-system P02 | 2 | 2 tasks | 4 files |
 | Phase 04-ai-look-ahead-system P03 | 3 | 2 tasks | 3 files |
 | Phase 05-docker-self-host-packaging-and-deployment P01 | 2 | 2 tasks | 7 files |
+| Phase 05-docker-self-host-packaging-and-deployment P03 | 5 | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -135,6 +136,9 @@ Recent decisions affecting current work:
 - [Phase 05-docker-self-host-packaging-and-deployment]: [05-01]: migrate command is npx tsx scripts/migrate.ts (not npm run db:migrate) — drizzle-kit stays devDep, migration only needs drizzle-orm + postgres + tsx
 - [Phase 05-docker-self-host-packaging-and-deployment]: [05-01]: Traefik exposedbydefault=false + explicit traefik.enable=true labels on app service only — only ports 80/443 exposed, all backend services on internal network
 - [Phase 05-docker-self-host-packaging-and-deployment]: [05-01]: SELF_HOST_MODE=true set on app service only — worker/migrate/backup do not need it; setup gate reads it in middleware
+- [Phase 05-docker-self-host-packaging-and-deployment]: [05-03]: Setup gate is cookie-based sentinel (vulpin-setup-complete, non-HttpOnly) — middleware reads it directly, not a security token; avoids DB lookup on every request
+- [Phase 05-docker-self-host-packaging-and-deployment]: [05-03]: export const dynamic=force-dynamic on setup page — prevents build-time prerender failure when no database is available at build time
+- [Phase 05-docker-self-host-packaging-and-deployment]: [05-03]: Export v1 schema includes only name + canvas (nodes/edges/viewport) — no user IDs, workflow IDs, API keys, or run history; locked portability decision
 
 ### Pending Todos
 
@@ -149,5 +153,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-01
-Stopped at: Completed 05-01-PLAN.md — standalone Dockerfile, docker-compose.self-host.yml with Traefik v3.3 ACME TLS, setup.sh bootstrap script, .env.self-host.example
+Stopped at: Completed 05-03-PLAN.md — setup gate, admin creation with health polling, workflow export/import v1 schema, canvas toolbar Export/Import buttons. Phase 5 fully complete.
 Resume file: None
