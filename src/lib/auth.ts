@@ -21,10 +21,29 @@ export const GUEST_USER_ID = "00000000-0000-0000-0000-000000000000"
 /**
  * Get the session user ID, falling back to GUEST_USER_ID when no session exists.
  * Use this instead of `auth()` + manual null check in server actions and API routes.
+ *
+ * When falling back to guest, ensures the guest user row exists in the DB
+ * (required by foreign key constraints on workflows, credentials, etc.).
  */
+let guestEnsured = false
 export async function getSessionUserId(): Promise<string> {
   const session = await auth()
-  return session?.user?.id ?? GUEST_USER_ID
+  if (session?.user?.id) return session.user.id
+
+  // Ensure guest user row exists (once per process lifetime)
+  if (!guestEnsured) {
+    await db
+      .insert(users)
+      .values({
+        id: GUEST_USER_ID,
+        email: "guest@vulpin.local",
+        name: "Guest",
+      })
+      .onConflictDoNothing()
+    guestEnsured = true
+  }
+
+  return GUEST_USER_ID
 }
 
 export const { auth, handlers, signIn, signOut } = NextAuth({
