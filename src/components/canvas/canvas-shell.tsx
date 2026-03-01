@@ -140,6 +140,7 @@ function CanvasFlowArea({
           defaultEdgeOptions={{ type: 'lookahead', animated: false }}
           colorMode="dark"
           fitView
+          fitViewOptions={{ maxZoom: 0.8, padding: 0.3 }}
           onNodeDragStop={() => useCanvasStore.getState().markDirty()}
           deleteKeyCode={['Backspace', 'Delete']}
           onDragOver={handleDragOver}

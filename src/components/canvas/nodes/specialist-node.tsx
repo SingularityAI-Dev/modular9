@@ -30,14 +30,19 @@ export interface SpecialistNodeData {
 // ---- Constants ----
 
 const SUPPORTED_MODELS = [
+  // NVIDIA NIM (via integrate.api.nvidia.com)
+  { value: 'deepseek-ai/deepseek-r1', label: 'DeepSeek R1' },
+  { value: 'nvidia/llama-3.1-nemotron-ultra-253b-v1', label: 'Nemotron Ultra 253B' },
+  { value: 'meta/llama-3.3-70b-instruct', label: 'Llama 3.3 70B' },
+  { value: 'mistralai/mistral-large-2-instruct', label: 'Mistral Large 2' },
+  { value: 'qwen/qwen2.5-72b-instruct', label: 'Qwen 2.5 72B' },
+  { value: 'nvidia/llama-3.1-nemotron-70b-instruct', label: 'Nemotron 70B' },
+  // OpenAI
   { value: 'gpt-4o-mini', label: 'GPT-4o mini' },
   { value: 'gpt-4o', label: 'GPT-4o' },
+  // Anthropic
   { value: 'claude-3-5-haiku-20241022', label: 'Claude 3.5 Haiku' },
   { value: 'claude-3-5-sonnet-20241022', label: 'Claude 3.5 Sonnet' },
-  { value: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash' },
-  { value: 'gemini-1.5-pro', label: 'Gemini 1.5 Pro' },
-  { value: 'openrouter/auto', label: 'OpenRouter (auto)' },
-  { value: 'nvidia/llama-3.1-nemotron-70b-instruct', label: 'NVIDIA Llama 3.1' },
 ] as const
 
 const STATUS_COLORS: Record<SpecialistNodeData['status'], string> = {

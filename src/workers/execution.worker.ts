@@ -166,6 +166,7 @@ const worker = new Worker<ExecutionJobData>(
   "workflow-executions",
   async (job: Job<ExecutionJobData>) => {
     const { runId, userId, nodes, edges, tokenCeiling, timeoutMinutes, payload } = job.data
+    console.log(`[worker] processing job for run ${runId}`)
 
     // Each run gets its own Redis clients — isolated, no cross-run state (EXEC-05)
     const pubClient = createRedisClient()
@@ -173,6 +174,7 @@ const worker = new Worker<ExecutionJobData>(
 
     // Publish helper — serialises event to Redis channel keyed by runId
     const publish = async (event: ExecutionEvent): Promise<void> => {
+      console.log(`[worker] publish ${event.event} for run ${runId}`)
       await pubClient.publish(`run:${runId}`, JSON.stringify(event))
     }
 
@@ -188,6 +190,7 @@ const worker = new Worker<ExecutionJobData>(
       try {
         const cancelled = await cancelCheckClient.get(`cancel:${runId}`)
         if (cancelled && !controller.signal.aborted) {
+          console.log(`[worker] cancel key detected for run ${runId}, aborting`)
           controller.abort(new Error("Execution cancelled by user"))
         }
       } catch {
@@ -443,6 +446,7 @@ const worker = new Worker<ExecutionJobData>(
         err instanceof Error && err.message.includes("cancelled by user")
 
       if (isCancelled) {
+        console.log(`[worker] run ${runId} cancelled — publishing run:cancelled`)
         await publish({ event: "run:cancelled", runId })
         await db
           .update(executionHistory)

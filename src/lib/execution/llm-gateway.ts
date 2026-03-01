@@ -24,7 +24,7 @@ import { encryptedCredentials } from "@/lib/db/schema"
  * Infers the LLM provider from a model string.
  * Defaults to OpenAI for unrecognised models (future extensibility).
  */
-export function inferProvider(model: string): "openai" | "anthropic" {
+export function inferProvider(model: string): "openai" | "anthropic" | "nvidia" {
   if (model.startsWith("claude")) return "anthropic"
   if (
     model.startsWith("gpt") ||
@@ -32,6 +32,14 @@ export function inferProvider(model: string): "openai" | "anthropic" {
     model.startsWith("o3")
   )
     return "openai"
+  if (
+    model.startsWith("nvidia/") ||
+    model.startsWith("deepseek") ||
+    model.startsWith("meta/") ||
+    model.startsWith("mistralai/") ||
+    model.startsWith("qwen/")
+  )
+    return "nvidia"
   // Default to OpenAI for unknown models
   return "openai"
 }
@@ -60,7 +68,7 @@ export interface LLMCallResult {
 // Credential resolution (server-side only)
 // ---------------------------------------------------------------------------
 
-async function resolveCredential(userId: string, provider: "openai" | "anthropic") {
+async function resolveCredential(userId: string, provider: "openai" | "anthropic" | "nvidia") {
   const credential = await db.query.encryptedCredentials.findFirst({
     where: and(
       eq(encryptedCredentials.userId, userId),
@@ -109,10 +117,20 @@ export async function callLLM({
   const apiKey = decryptApiKey(credential.encryptedKey)
 
   // Step 3: Create a FRESH provider instance per call — never cache (EXEC-05)
-  const modelInstance =
-    provider === "openai"
-      ? createOpenAI({ apiKey })(model)
-      : createAnthropic({ apiKey })(model)
+  let modelInstance
+  if (provider === "nvidia") {
+    // NVIDIA NIM is OpenAI-compatible but only supports /chat/completions.
+    // The default callable uses the Responses API (/responses) in AI SDK v6,
+    // so we must use .chat() explicitly to hit /chat/completions instead.
+    modelInstance = createOpenAI({
+      apiKey,
+      baseURL: "https://integrate.api.nvidia.com/v1",
+    }).chat(model)
+  } else if (provider === "anthropic") {
+    modelInstance = createAnthropic({ apiKey })(model)
+  } else {
+    modelInstance = createOpenAI({ apiKey })(model)
+  }
 
   // Step 4: Call streamText with chunk and finish callbacks
   const result = streamText({

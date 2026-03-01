@@ -375,9 +375,13 @@ export function CanvasToolbar({
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={handleStopConfirm}
+              onClick={(e) => {
+                e.preventDefault()
+                handleStopConfirm()
+              }}
+              disabled={stopping}
             >
-              Stop Execution
+              {stopping ? 'Stopping…' : 'Stop Execution'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
