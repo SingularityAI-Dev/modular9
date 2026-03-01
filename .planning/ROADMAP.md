@@ -92,7 +92,13 @@ Plans:
   3. Running the same workflow twice with identical inputs produces a cached look-ahead result on the second run — no duplicate LLM call is made
   4. The execution monitor shows per-edge token cost for look-ahead calls so users can see what each filter is spending
   5. Upstream node output is mapped to the downstream node's declared input schema — the downstream agent receives structured input matching what its plugin expects
-**Plans**: TBD
+**Plans**: 4 plans
+
+Plans:
+- [x] 04-01-PLAN.md — Look-ahead filter engine (runLookAheadFilter, Redis cache, nodeOutputs Map, worker integration)
+- [ ] 04-02-PLAN.md — Monitor UI extension (edge:filter:complete event handling, EdgeFilterCard, timeline)
+- [ ] 04-03-PLAN.md — Custom React Flow edge (LookAheadEdge, EdgeLabelRenderer, filter popover)
+- [ ] 04-04-PLAN.md — Human verification checkpoint for complete Phase 4
 
 ### Phase 5: Docker Self-Host Packaging and Deployment
 **Goal**: Anyone can deploy Vulpin Modular on their own infrastructure with a single command, and the self-host deployment is functionally identical to the hosted SaaS version
@@ -127,10 +133,10 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 1. Foundation | 6/6 | Complete    | 2026-02-26 |
 | 2. Canvas, Plugin System, and Workflow Manager | 5/5 | Complete    | 2026-02-27 |
 | 3. Execution Engine, LLM Gateway, and Triggers | 7/8 | In Progress|  |
-| 4. AI Look-Ahead System | 0/TBD | Not started | - |
+| 4. AI Look-Ahead System | 1/4 | In Progress | - |
 | 5. Docker Self-Host Packaging and Deployment | 0/TBD | Not started | - |
 | 6. Launch Hardening and Validation | 0/TBD | Not started | - |
 
 ---
 *Roadmap created: 2026-02-24*
-*Last updated: 2026-02-27 after 02-05 completion (Canvas UI assembly — Phase 2 complete)*
+*Last updated: 2026-03-01 after 04-01 completion (Look-ahead filter engine and worker integration)*

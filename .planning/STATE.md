@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-02-24)
 
 **Core value:** Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
-**Current focus:** Phase 3 — Execution Engine, LLM Gateway, and Triggers (in progress)
+**Current focus:** Phase 4 — AI Look-Ahead System (in progress)
 
 ## Current Position
 
-Phase: 3 of 6 (Execution Engine, LLM Gateway, and Triggers)
-Plan: 7 of 8 in current phase (03-07 complete — trigger UI, node glow animations, auto-pan)
-Status: In progress — Phase 3 plans 03-01, 03-02, 03-03, 03-04, 03-05, 03-06, 03-07 complete
-Last activity: 2026-02-28 — Completed 03-07: TriggersPopover, ChatTriggerInput, specialist-node glow animations, canvas auto-pan via setCenter
+Phase: 4 of 6 (AI Look-Ahead System)
+Plan: 1 of 4 in current phase (04-01 complete — look-ahead filter engine, worker integration)
+Status: In progress — Phase 4 plan 04-01 complete
+Last activity: 2026-03-01 — Completed 04-01: look-ahead filter module, ExecutionEvent edge:filter:complete, nodeOutputs Map, worker per-edge filter loop
 
-Progress: [███████████░] 80%
+Progress: [████████████░] 85%
 
 ## Performance Metrics
 
@@ -47,6 +47,7 @@ Progress: [███████████░] 80%
 | Phase 02-canvas-plugin-system P01 | 7 | 2 tasks | 23 files |
 | Phase 03-execution-engine-llm-gateway-and-triggers P06 | 10 | 2 tasks | 7 files |
 | Phase 03-execution-engine-llm-gateway-and-triggers P07 | 7 | 2 tasks | 8 files |
+| Phase 04-ai-look-ahead-system P01 | 4 | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -116,6 +117,11 @@ Recent decisions affecting current work:
 - [Phase 03-execution-engine-llm-gateway-and-triggers]: [03-07]: ExecutionMonitor exposes onCurrentNodeChange + onNodeStatusChange callbacks — CanvasShell owns currentNodeId state to drive auto-pan without prop drilling through ReactFlow
 - [Phase 03-execution-engine-llm-gateway-and-triggers]: [03-07]: Triggers popover fetches on popover open (not on mount) — avoids unnecessary getTriggers server action calls
 - [Phase 03-execution-engine-llm-gateway-and-triggers]: [03-07]: Webhook HMAC secret shown in-band at creation time (from TriggerRecord.config.webhookSecret), masked by default with reveal toggle — user must copy before closing
+- [Phase 04-ai-look-ahead-system]: [04-01]: nodeOutputs Map<string, string> replaces linear previousOutput — required for fan-out topologies where one node feeds multiple downstream nodes via separate edges
+- [Phase 04-ai-look-ahead-system]: [04-01]: totalLookAheadTokens tracked separately — look-ahead filter tokens do NOT count toward per-workflow tokenCeiling enforced by checkTokenLimit (Pitfall 7)
+- [Phase 04-ai-look-ahead-system]: [04-01]: filteredInputs Map<string, string> carries post-filter output to downstream nodes separately from nodeOutputs (raw outputs preserved for outgoing edge processing)
+- [Phase 04-ai-look-ahead-system]: [04-01]: No TTL on look-ahead Redis cache — redis.set(key, value) without NX/EX flags avoids ioredis TypeScript overload conflict; content hash guarantees correctness
+- [Phase 04-ai-look-ahead-system]: [04-01]: inputSchema stored as JSON string literal in skill frontmatter — JSON.parse validation at load time; invalid JSON silently becomes null (non-fatal)
 
 ### Pending Todos
 
@@ -129,6 +135,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-02-28
-Stopped at: Completed 03-07-PLAN.md — TriggersPopover CRUD UI, ChatTriggerInput, specialist-node glow border animations, canvas auto-pan to active node
+Last session: 2026-03-01
+Stopped at: Completed 04-01-PLAN.md — look-ahead filter engine, edge:filter:complete SSE event, nodeOutputs Map for fan-out, per-edge filter loop in worker
 Resume file: None

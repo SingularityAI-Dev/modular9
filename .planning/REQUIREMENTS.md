@@ -74,11 +74,11 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### AI Look-Ahead
 
-- [ ] **LOOK-01**: LLM-powered filter between connected nodes summarizes/filters upstream output for downstream needs
-- [ ] **LOOK-02**: Hard token ceiling (default 8K) on payload entering any look-ahead call
-- [ ] **LOOK-03**: Look-ahead results cached by content hash + user namespace in Redis
+- [x] **LOOK-01**: LLM-powered filter between connected nodes summarizes/filters upstream output for downstream needs
+- [x] **LOOK-02**: Hard token ceiling (default 8K) on payload entering any look-ahead call
+- [x] **LOOK-03**: Look-ahead results cached by content hash + user namespace in Redis
 - [ ] **LOOK-04**: Per-edge token cost surfaced in execution monitor
-- [ ] **LOOK-05**: Look-ahead performs schema normalization — maps upstream output to downstream input schema
+- [x] **LOOK-05**: Look-ahead performs schema normalization — maps upstream output to downstream input schema
 
 ### Triggers
 
@@ -215,11 +215,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SETT-01 | Phase 1 | Complete (01-06) |
 | SETT-02 | Phase 1 | Complete |
 | SETT-03 | Phase 1 | Complete |
-| LOOK-01 | Phase 4 | Pending |
-| LOOK-02 | Phase 4 | Pending |
-| LOOK-03 | Phase 4 | Pending |
+| LOOK-01 | Phase 4 | Complete |
+| LOOK-02 | Phase 4 | Complete |
+| LOOK-03 | Phase 4 | Complete |
 | LOOK-04 | Phase 4 | Pending |
-| LOOK-05 | Phase 4 | Pending |
+| LOOK-05 | Phase 4 | Complete |
 | DEPL-01 | Phase 5 | Pending |
 | DEPL-02 | Phase 5 | Pending |
 | DEPL-03 | Phase 5 | Pending |
