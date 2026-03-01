@@ -11,9 +11,11 @@
 
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
-    // Guard must run first — if secrets are insecure, exit before the server accepts requests
-    const { assertSecureSecrets } = await import("./lib/startup-guard")
-    assertSecureSecrets()
+    // Guard runs only in self-host mode — SaaS (Vercel) manages secrets differently
+    if (process.env.SELF_HOST_MODE === "true") {
+      const { assertSecureSecrets } = await import("./lib/startup-guard")
+      assertSecureSecrets()
+    }
 
     // Version check runs only in self-host mode (SELF_HOST_MODE=true)
     // SaaS deployments never set this variable
