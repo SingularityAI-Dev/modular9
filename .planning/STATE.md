@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-24)
 ## Current Position
 
 Phase: 6 of 6 (Launch Hardening and Validation)
-Plan: 2 of 4 in current phase (06-01 complete, 06-02 complete, 06-03 and 06-04 remain)
-Status: Executing — Phase 6 plans in progress; 06-01 (security hardening) and 06-02 (performance profiling infrastructure) complete
-Last activity: 2026-03-01 — Completed 06-02: canvas stress test page, seed script, and k6 API latency assertion script
+Plan: 3 of 4 in current phase (06-01, 06-02, 06-03 complete; 06-04 remains)
+Status: Executing — Phase 6 plans in progress; 06-01 (security hardening), 06-02 (performance profiling infrastructure), 06-03 (security/correctness regression tests) complete
+Last activity: 2026-03-01 — Completed 06-03: vitest regression suite (66 tests), error normalizer gap fixes
 
-Progress: [██████████████] 96%
+Progress: [███████████████] 98%
 
 ## Performance Metrics
 
@@ -55,6 +55,7 @@ Progress: [██████████████] 96%
 | Phase 05-docker-self-host-packaging-and-deployment P04 | 0 | 0 tasks | 0 files |
 | Phase 06-launch-hardening-and-validation P01 | 9 | 2 tasks | 17 files |
 | Phase 06-launch-hardening-and-validation P02 | 2 | 2 tasks | 3 files |
+| Phase 06-launch-hardening-and-validation P03 | 6 | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -148,6 +149,10 @@ Recent decisions affecting current work:
 - [Phase 06-launch-hardening-and-validation]: [06-02]: Stress test page uses own ReactFlowProvider (not shared canvas store) — isolates profiling from application state; no Zustand subscriptions in measurement context
 - [Phase 06-launch-hardening-and-validation]: [06-02]: Seed script cross-connection edge pairs are deterministic (hardcoded list) — reproducible test topology for consistent profiling comparison across runs
 - [Phase 06-launch-hardening-and-validation]: [06-02]: k6 does NOT implement authenticated endpoint testing — session cookie capture is deployment-specific; documented approach for future extension
+- [Phase 06-03]: [06-03]: vitest globals:true and node environment chosen — tests are server-side only, no browser env needed
+- [Phase 06-03]: [06-03]: checkTokenLimit(runTokensUsed, tokenCeiling) argument order — (used, ceiling) not (ceiling, used)
+- [Phase 06-03]: [06-03]: ZodError detected by err.name === 'ZodError' in normalizeError — avoids importing zod into error-normalizer module
+- [Phase 06-03]: [06-03]: Access control test is static file analysis (reads route files from disk) — no live server, deterministic, fast
 
 ### Pending Todos
 
@@ -162,5 +167,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-01
-Stopped at: 06-01-PLAN.md complete — security hardening (webhook 403, HTTP headers, path traversal), Phase 6 tooling installed, eslint-plugin-security passing. Next: 06-03 (error surface mapping) or 06-04 (checkpoint/profiling sign-off).
+Stopped at: 06-03-PLAN.md complete — vitest regression suite (66 tests: 32 security + 34 correctness), error normalizer gaps fixed (Redis, DB, Zod). Next: 06-04 (final checkpoint/profiling sign-off).
 Resume file: None
