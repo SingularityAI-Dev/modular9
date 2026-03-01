@@ -53,6 +53,7 @@ Progress: [██████████████] 96%
 | Phase 05-docker-self-host-packaging-and-deployment P01 | 2 | 2 tasks | 7 files |
 | Phase 05-docker-self-host-packaging-and-deployment P03 | 5 | 2 tasks | 9 files |
 | Phase 05-docker-self-host-packaging-and-deployment P04 | 0 | 0 tasks | 0 files |
+| Phase 06-launch-hardening-and-validation P01 | 9 | 2 tasks | 17 files |
 | Phase 06-launch-hardening-and-validation P02 | 2 | 2 tasks | 3 files |
 
 ## Accumulated Context
@@ -141,6 +142,9 @@ Recent decisions affecting current work:
 - [Phase 05-docker-self-host-packaging-and-deployment]: [05-03]: Setup gate is cookie-based sentinel (vulpin-setup-complete, non-HttpOnly) — middleware reads it directly, not a security token; avoids DB lookup on every request
 - [Phase 05-docker-self-host-packaging-and-deployment]: [05-03]: export const dynamic=force-dynamic on setup page — prevents build-time prerender failure when no database is available at build time
 - [Phase 05-docker-self-host-packaging-and-deployment]: [05-03]: Export v1 schema includes only name + canvas (nodes/edges/viewport) — no user IDs, workflow IDs, API keys, or run history; locked portability decision
+- [Phase 06-launch-hardening-and-validation]: [06-01]: next lint removed from Next.js 16 CLI — switched npm run lint to eslint src/ --max-warnings 0 with ESLint 9 flat config (eslint.config.mjs)
+- [Phase 06-launch-hardening-and-validation]: [06-01]: CSP includes unsafe-inline/unsafe-eval for React 19 hydration and React Flow styles — nonce-based CSP deferred to v2 per research decision
+- [Phase 06-launch-hardening-and-validation]: [06-01]: 4 moderate esbuild vulnerabilities in drizzle-kit dev dep not fixed — npm audit fix --force would downgrade drizzle-kit to breaking 0.18.1; audit --audit-level=high exits 0 (no HIGH/CRITICAL)
 - [Phase 06-launch-hardening-and-validation]: [06-02]: Stress test page uses own ReactFlowProvider (not shared canvas store) — isolates profiling from application state; no Zustand subscriptions in measurement context
 - [Phase 06-launch-hardening-and-validation]: [06-02]: Seed script cross-connection edge pairs are deterministic (hardcoded list) — reproducible test topology for consistent profiling comparison across runs
 - [Phase 06-launch-hardening-and-validation]: [06-02]: k6 does NOT implement authenticated endpoint testing — session cookie capture is deployment-specific; documented approach for future extension
@@ -158,5 +162,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-01
-Stopped at: 06-02-PLAN.md complete — canvas stress test page, seed script, and k6 API latency script created. Next: 06-03 (error surface mapping) or 06-04 (checkpoint/profiling sign-off).
+Stopped at: 06-01-PLAN.md complete — security hardening (webhook 403, HTTP headers, path traversal), Phase 6 tooling installed, eslint-plugin-security passing. Next: 06-03 (error surface mapping) or 06-04 (checkpoint/profiling sign-off).
 Resume file: None
