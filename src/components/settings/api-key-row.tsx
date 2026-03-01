@@ -12,7 +12,7 @@ interface ApiKeyRowProps {
   keyId: string
 }
 
-export function ApiKeyRow({ provider, maskedKey, keyId }: ApiKeyRowProps) {
+export function ApiKeyRow({ provider, maskedKey, keyId: _keyId }: ApiKeyRowProps) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
 

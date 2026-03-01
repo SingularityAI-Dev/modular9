@@ -181,7 +181,9 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
             </button>
             {/* Status dot */}
             <div
+              /* eslint-disable-next-line security/detect-object-injection -- status is a typed string from server events, not user-controlled */
               className={['size-2 rounded-full', STATUS_COLORS[status]].join(' ')}
+              /* eslint-disable-next-line security/detect-object-injection -- status is a typed string from server events, not user-controlled */
               title={STATUS_LABELS[status]}
             />
           </div>

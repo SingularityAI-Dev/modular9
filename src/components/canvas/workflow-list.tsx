@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { MoreHorizontal, Check, Pencil, Copy, Trash2, Upload } from 'lucide-react'
+import { MoreHorizontal, Pencil, Copy, Trash2, Upload } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,

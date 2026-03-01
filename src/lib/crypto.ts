@@ -3,7 +3,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from "crypto"
 const ALGORITHM = "aes-256-gcm"
 const KEY_LENGTH = 32 // 256 bits
 const IV_LENGTH = 12 // 96 bits — GCM standard
-const TAG_LENGTH = 16 // 128-bit auth tag
+const _TAG_LENGTH = 16 // 128-bit auth tag (GCM default, kept for documentation)
 
 function getMasterKey(): Buffer {
   const key = process.env.ENCRYPTION_KEY

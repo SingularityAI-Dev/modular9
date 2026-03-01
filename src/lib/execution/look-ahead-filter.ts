@@ -288,6 +288,7 @@ export async function resolveCheapestModel(userId: string): Promise<string> {
   // Prefer OpenAI (cheaper per token), fall back to Anthropic
   for (const preferred of ["openai", "anthropic"] as const) {
     if (providers.has(preferred)) {
+      // eslint-disable-next-line security/detect-object-injection -- preferred is a const literal ("openai"|"anthropic"), not user input
       return CHEAP_MODELS[preferred]!
     }
   }

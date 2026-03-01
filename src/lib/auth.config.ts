@@ -8,7 +8,7 @@ export const authConfig: NextAuthConfig = {
   callbacks: {
     authorized({ auth, request: { nextUrl } }) {
       const isLoggedIn = !!auth?.user
-      const isPlatformRoute =
+      const _isPlatformRoute =
         nextUrl.pathname.startsWith("/canvas") ||
         nextUrl.pathname.startsWith("/settings")
       const isAuthRoute =
@@ -17,7 +17,7 @@ export const authConfig: NextAuthConfig = {
         nextUrl.pathname.startsWith("/verify-email")
 
       // Auth guard disabled — re-enable when auth is required
-      // if (isPlatformRoute && !isLoggedIn) {
+      // if (_isPlatformRoute && !isLoggedIn) {
       //   return Response.redirect(new URL("/login", nextUrl))
       // }
       if (isAuthRoute && isLoggedIn) {

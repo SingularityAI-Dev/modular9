@@ -101,9 +101,9 @@ export function ExecutionMonitor({
         onNodeStatusChange?.(log.nodeId, log.status)
       }
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nodeLogsArray, onNodeStatusChange])
 
+  // eslint-disable-next-line security/detect-object-injection -- status is a typed string from server events, not user-controlled
   const badge = STATUS_BADGE[status] ?? STATUS_BADGE.idle
 
   // Combined token counts: node tokens + look-ahead filter tokens

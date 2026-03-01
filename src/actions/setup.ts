@@ -2,7 +2,7 @@
 
 import { db } from "@/lib/db"
 import { users } from "@/lib/db/schema"
-import { count, eq } from "drizzle-orm"
+import { count } from "drizzle-orm"
 import { hash } from "bcrypt"
 
 /**

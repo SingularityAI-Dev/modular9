@@ -20,6 +20,7 @@ const STATUS_DOT: Record<string, string> = {
 }
 
 function statusDotClass(status: string): string {
+  // eslint-disable-next-line security/detect-object-injection -- status is a typed string key from server events, not user-controlled object property
   return STATUS_DOT[status] ?? 'bg-muted-foreground/40'
 }
 

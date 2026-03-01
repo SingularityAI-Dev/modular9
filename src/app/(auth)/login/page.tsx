@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import Link from "next/link"
 
 export default function LoginPage({
-  searchParams,
+  searchParams: _searchParams,
 }: {
   searchParams: Promise<{ error?: string; callbackUrl?: string }>
 }) {

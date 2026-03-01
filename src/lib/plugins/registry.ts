@@ -14,6 +14,7 @@ export async function loadPlugins(): Promise<PluginManifest[]> {
   let entries: fs.Dirent[]
 
   try {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- PLUGINS_DIR is a server-side constant derived from process.cwd(), not user input
     entries = await fs.promises.readdir(PLUGINS_DIR, { withFileTypes: true })
   } catch (err) {
     console.error("[registry] Failed to read plugins directory:", err)
@@ -30,6 +31,7 @@ export async function loadPlugins(): Promise<PluginManifest[]> {
 
     let raw: string
     try {
+      // eslint-disable-next-line security/detect-non-literal-fs-filename -- path built from fs.Dirent.name (filesystem listing, not user input)
       raw = await fs.promises.readFile(manifestPath, "utf-8")
     } catch (err) {
       console.error(`[registry] Could not read plugin.json for "${entry.name}":`, err)
@@ -73,8 +75,8 @@ export async function loadSkillContent(
   // Sanitize inputs to prevent path traversal attacks (../../etc/passwd style)
   const safePluginId = path.basename(pluginId)
   const safeSkillName = path.basename(skillName)
-  // eslint-disable-next-line security/detect-non-literal-fs-filename -- sanitized via path.basename
   const skillPath = path.join(PLUGINS_DIR, safePluginId, "skills", `${safeSkillName}.md`)
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- sanitized via path.basename above
   const raw = await fs.promises.readFile(skillPath, "utf-8")
 
   // Split on --- frontmatter delimiters

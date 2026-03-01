@@ -29,7 +29,9 @@ function isNewerVersion(current: string, latest: string): boolean {
   const latestParts = parseParts(latest)
   const len = Math.max(currentParts.length, latestParts.length)
   for (let i = 0; i < len; i++) {
+    // eslint-disable-next-line security/detect-object-injection -- i is a numeric loop index bounded by array length, not user input
     const c = currentParts[i] ?? 0
+    // eslint-disable-next-line security/detect-object-injection -- i is a numeric loop index bounded by array length, not user input
     const l = latestParts[i] ?? 0
     if (l > c) return true
     if (l < c) return false
