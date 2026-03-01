@@ -109,8 +109,8 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Deployment
 
-- [ ] **DEPL-01**: Platform deploys as hosted SaaS
-- [ ] **DEPL-02**: Platform deploys via Docker Compose for self-hosting (single `docker compose up`)
+- [x] **DEPL-01**: Platform deploys as hosted SaaS
+- [x] **DEPL-02**: Platform deploys via Docker Compose for self-hosting (single `docker compose up`)
 - [x] **DEPL-03**: Self-host generates random secrets on first run — refuses to start with defaults
 - [x] **DEPL-04**: Environment parity maintained between SaaS and self-host deployments
 
@@ -220,8 +220,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | LOOK-03 | Phase 4 | Complete |
 | LOOK-04 | Phase 4 | Complete |
 | LOOK-05 | Phase 4 | Complete |
-| DEPL-01 | Phase 5 | Pending |
-| DEPL-02 | Phase 5 | Pending |
+| DEPL-01 | Phase 5 | Complete |
+| DEPL-02 | Phase 5 | Complete |
 | DEPL-03 | Phase 5 | Complete |
 | DEPL-04 | Phase 5 | Complete |
 

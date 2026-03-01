@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-02-24)
 ## Current Position
 
 Phase: 5 of 6 (Docker Self-Host Packaging and Deployment)
-Plan: 2 of N in current phase (05-02 complete — startup guard, health endpoint, worker heartbeat, version check)
-Status: In progress — Phase 5 plan 05-02 complete
-Last activity: 2026-03-01 — Completed 05-02: assertSecureSecrets() guard, /api/health with db/redis/worker checks, worker heartbeat every 30s, non-fatal GitHub version check, dismissable version banner
+Plan: 1 of N in current phase (05-01 complete — standalone Dockerfile, self-host compose with Traefik ACME TLS, setup.sh bootstrap script)
+Status: In progress — Phase 5 plan 05-01 complete
+Last activity: 2026-03-01 — Completed 05-01: 3-stage standalone Dockerfile (node server.js), docker-compose.self-host.yml with Traefik v3.3 ACME TLS + 7 services + internal network isolation, setup.sh with openssl secret generation, .env.self-host.example
 
 Progress: [████████████░] 87%
 
@@ -50,7 +50,7 @@ Progress: [████████████░] 87%
 | Phase 04-ai-look-ahead-system P01 | 4 | 2 tasks | 5 files |
 | Phase 04-ai-look-ahead-system P02 | 2 | 2 tasks | 4 files |
 | Phase 04-ai-look-ahead-system P03 | 3 | 2 tasks | 3 files |
-| Phase 05-docker-self-host-packaging-and-deployment P02 | 2 | 2 tasks | 7 files |
+| Phase 05-docker-self-host-packaging-and-deployment P01 | 2 | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -130,11 +130,11 @@ Recent decisions affecting current work:
 - [Phase 04-ai-look-ahead-system]: [04-02]: Auto-enable on typing: EdgeFilterPopover automatically sets filterEnabled=true when user types non-empty instruction — zero extra clicks for common flow
 - [Phase 04-ai-look-ahead-system]: [04-03]: timelineOrder as ordered array of id references — Maps hold actual data; avoids stale closures from direct object references
 - [Phase 04-ai-look-ahead-system]: [04-03]: EdgeFilterCard defaults to collapsed state — reduces visual noise for large graphs with many filter edges
-- [Phase 05-docker-self-host-packaging-and-deployment]: [05-02]: isInsecure() checks known defaults AND length < 32 — covers placeholder values and weak secrets
-- [Phase 05-docker-self-host-packaging-and-deployment]: [05-02]: Health Redis clients use lazyConnect: true, maxRetriesPerRequest: 0 — fail fast without hanging the request
-- [Phase 05-docker-self-host-packaging-and-deployment]: [05-02]: Worker heartbeat uses dedicated ioredis client separate from per-run pub/sub clients — heartbeat lifecycle decoupled from job execution
-- [Phase 05-docker-self-host-packaging-and-deployment]: [05-02]: checkVersion() wraps entire body in try/catch with safe fallback — app starts regardless of GitHub API availability
-- [Phase 05-docker-self-host-packaging-and-deployment]: [05-02]: VersionBanner uses NEXT_PUBLIC_SELF_HOST_MODE (public prefix required for client) vs server-side SELF_HOST_MODE in instrumentation.ts
+- [Phase 05-docker-self-host-packaging-and-deployment]: [05-01]: tsx moved from devDependencies to dependencies — worker and migrate containers run npx tsx at runtime outside Next.js standalone bundle
+- [Phase 05-docker-self-host-packaging-and-deployment]: [05-01]: Runner stage copies full node_modules from deps stage — worker/migrate are separate processes needing full dep access; Next.js app uses standalone traced files only
+- [Phase 05-docker-self-host-packaging-and-deployment]: [05-01]: migrate command is npx tsx scripts/migrate.ts (not npm run db:migrate) — drizzle-kit stays devDep, migration only needs drizzle-orm + postgres + tsx
+- [Phase 05-docker-self-host-packaging-and-deployment]: [05-01]: Traefik exposedbydefault=false + explicit traefik.enable=true labels on app service only — only ports 80/443 exposed, all backend services on internal network
+- [Phase 05-docker-self-host-packaging-and-deployment]: [05-01]: SELF_HOST_MODE=true set on app service only — worker/migrate/backup do not need it; setup gate reads it in middleware
 
 ### Pending Todos
 
@@ -149,5 +149,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-01
-Stopped at: Completed 05-02-PLAN.md — startup guard, /api/health with db/redis/worker checks, worker heartbeat every 30s, non-fatal version check, dismissable version banner
+Stopped at: Completed 05-01-PLAN.md — standalone Dockerfile, docker-compose.self-host.yml with Traefik v3.3 ACME TLS, setup.sh bootstrap script, .env.self-host.example
 Resume file: None
