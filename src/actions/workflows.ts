@@ -161,3 +161,84 @@ export async function renameWorkflow(
       )
     )
 }
+
+// ---------------------------------------------------------------------------
+// Export / Import (cross-deployment portability — DEPL-04)
+// ---------------------------------------------------------------------------
+
+/**
+ * Export a workflow as a self-contained JSON blob.
+ *
+ * The export contains ONLY structural data (name, nodes, edges, viewport).
+ * No user IDs, workflow IDs, API keys, or run history are included —
+ * this is a locked design decision to ensure safe cross-deployment portability.
+ */
+export async function exportWorkflow(workflowId: string): Promise<{
+  version: 1
+  exportedAt: string
+  workflow: { name: string; canvas: { nodes: unknown[]; edges: unknown[]; viewport?: unknown } }
+}> {
+  const userId = await getSessionUserId()
+
+  const [workflow] = await db
+    .select({ name: workflows.name, canvas: workflows.canvas })
+    .from(workflows)
+    .where(and(eq(workflows.id, workflowId), eq(workflows.userId, userId)))
+    .limit(1)
+
+  if (!workflow) throw new Error("Workflow not found")
+
+  const canvas = workflow.canvas as {
+    nodes: unknown[]
+    edges: unknown[]
+    viewport?: unknown
+  } | null
+
+  return {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    workflow: {
+      name: workflow.name,
+      canvas: canvas ?? { nodes: [], edges: [] },
+    },
+  }
+}
+
+/**
+ * Import a workflow from a previously exported JSON string.
+ *
+ * Validates the export format (version 1) and creates a new workflow owned by
+ * the current user with "(imported)" appended to the name.
+ * Returns the new workflow ID.
+ */
+export async function importWorkflow(exportJson: string): Promise<string> {
+  const userId = await getSessionUserId()
+
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(exportJson)
+  } catch {
+    throw new Error("Invalid JSON format")
+  }
+
+  // Validate structure
+  const data = parsed as {
+    version?: number
+    workflow?: { name?: string; canvas?: unknown }
+  }
+  if (data.version !== 1) throw new Error("Unsupported export version")
+  if (!data.workflow?.name) throw new Error("Missing workflow name")
+
+  const canvas = data.workflow.canvas ?? { nodes: [], edges: [] }
+
+  const [inserted] = await db
+    .insert(workflows)
+    .values({
+      userId,
+      name: `${data.workflow.name} (imported)`,
+      canvas: canvas as (typeof workflows.$inferInsert)["canvas"],
+    })
+    .returning({ id: workflows.id })
+
+  return inserted.id
+}

@@ -2,6 +2,10 @@ import { redirect } from "next/navigation"
 import { isSetupComplete } from "@/actions/setup"
 import { SetupForm } from "./setup-form"
 
+// Force dynamic rendering — this page queries the database at request time
+// and cannot be prerendered as a static page.
+export const dynamic = "force-dynamic"
+
 export default async function SetupPage() {
   const complete = await isSetupComplete()
   if (complete) {

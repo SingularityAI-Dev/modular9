@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useRef, useEffect } from 'react'
-import { PanelLeft, Save, Play, Square } from 'lucide-react'
+import { PanelLeft, Save, Play, Square, Download, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -16,7 +16,8 @@ import {
 } from '@/components/ui/alert-dialog'
 import { useCanvasStore } from '@/lib/canvas/store'
 import { useShallow } from 'zustand/react/shallow'
-import { saveWorkflow } from '@/actions/workflows'
+import { saveWorkflow, exportWorkflow } from '@/actions/workflows'
+import { WorkflowImportDialog } from './workflow-import-dialog'
 import { cn } from '@/lib/utils'
 import { TriggersPopover } from './triggers-popover'
 import { ChatTriggerInput } from './chat-trigger-input'
@@ -62,6 +63,8 @@ export function CanvasToolbar({
   const [stopping, setStopping] = useState(false)
   const [stopDialogOpen, setStopDialogOpen] = useState(false)
   const [errorFlash, setErrorFlash] = useState<string | null>(null)
+  const [exporting, setExporting] = useState(false)
+  const [importDialogOpen, setImportDialogOpen] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
   // Sync local name value when workflow changes externally (e.g. load from sidebar)
@@ -162,6 +165,38 @@ export function CanvasToolbar({
   // Chat trigger handler: when a workflow match is found, open the execution monitor
   function handleChatMatch(runId: string) {
     onRun?.(runId)
+  }
+
+  async function handleExport() {
+    if (!workflow.id || exporting) return
+    setExporting(true)
+    try {
+      const data = await exportWorkflow(workflow.id)
+      const json = JSON.stringify(data, null, 2)
+      const blob = new Blob([json], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      // Slugify workflow name for the filename
+      const slug = workflow.name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+      a.href = url
+      a.download = `${slug || 'workflow'}.vulpin.json`
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      console.error('[CanvasToolbar] Export failed:', err)
+      setErrorFlash('Export failed')
+      setTimeout(() => setErrorFlash(null), 4000)
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  function handleImported(newWorkflowId: string) {
+    // Navigate to the imported workflow
+    window.location.href = `/canvas?workflowId=${newWorkflowId}`
   }
 
   const canRun = nodes.length > 0 && !running && !isExecuting
@@ -273,6 +308,37 @@ export function CanvasToolbar({
             <span className="text-xs text-red-400 transition-opacity">{errorFlash}</span>
           )}
 
+          {/* Export/Import separator */}
+          <div className="h-5 w-px bg-border shrink-0" />
+
+          {/* Export button — disabled if workflow not yet saved */}
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1.5 text-xs"
+            onClick={handleExport}
+            disabled={!workflow.id || exporting}
+            title={workflow.id ? 'Export workflow as JSON' : 'Save workflow first to export'}
+          >
+            <Download className="size-3.5" />
+            {exporting ? 'Exporting…' : 'Export'}
+          </Button>
+
+          {/* Import button */}
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1.5 text-xs"
+            onClick={() => setImportDialogOpen(true)}
+            title="Import workflow from JSON"
+          >
+            <Upload className="size-3.5" />
+            Import
+          </Button>
+
+          {/* Export/Import separator */}
+          <div className="h-5 w-px bg-border shrink-0" />
+
           <Button
             variant="outline"
             size="sm"
@@ -288,6 +354,13 @@ export function CanvasToolbar({
           </Button>
         </div>
       </div>
+
+      {/* Workflow import dialog */}
+      <WorkflowImportDialog
+        open={importDialogOpen}
+        onOpenChange={setImportDialogOpen}
+        onImported={handleImported}
+      />
 
       {/* Stop confirmation dialog */}
       <AlertDialog open={stopDialogOpen} onOpenChange={setStopDialogOpen}>
