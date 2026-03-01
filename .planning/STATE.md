@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-02-24)
 ## Current Position
 
 Phase: 4 of 6 (AI Look-Ahead System)
-Plan: 2 of 4 in current phase (04-02 complete — LookAheadEdge, EdgeFilterPopover, updateEdgeData, edgeTypes registration)
-Status: In progress — Phase 4 plan 04-02 complete
-Last activity: 2026-03-01 — Completed 04-02: LookAheadEdge custom edge with funnel icon, EdgeFilterPopover with textarea and switch, updateEdgeData store action, edgeTypes at module scope in canvas-shell
+Plan: 3 of 4 in current phase (04-03 complete — EdgeFilterCard, timelineOrder interleaved monitor rendering, lookAheadTokens)
+Status: In progress — Phase 4 plan 04-03 complete
+Last activity: 2026-03-01 — Completed 04-03: EdgeFilterCard with side-by-side diff, Cached badge, indigo accent; useExecutionStream extended for edge:filter:complete events and timelineOrder; ExecutionMonitor renders interleaved node+edge timeline
 
 Progress: [████████████░] 85%
 
@@ -49,6 +49,7 @@ Progress: [████████████░] 85%
 | Phase 03-execution-engine-llm-gateway-and-triggers P07 | 7 | 2 tasks | 8 files |
 | Phase 04-ai-look-ahead-system P01 | 4 | 2 tasks | 5 files |
 | Phase 04-ai-look-ahead-system P02 | 2 | 2 tasks | 4 files |
+| Phase 04-ai-look-ahead-system P03 | 3 | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -126,6 +127,8 @@ Recent decisions affecting current work:
 - [Phase 04-ai-look-ahead-system]: [04-02]: edgeTypes={lookahead:LookAheadEdge} at module scope in canvas-shell.tsx — prevents React Flow re-mounting all edges on every render (Pitfall 2)
 - [Phase 04-ai-look-ahead-system]: [04-02]: updateEdgeData merges partial data into edge.data and marks isDirty — same pattern as updateNodeData, filter config auto-persists with next workflow save
 - [Phase 04-ai-look-ahead-system]: [04-02]: Auto-enable on typing: EdgeFilterPopover automatically sets filterEnabled=true when user types non-empty instruction — zero extra clicks for common flow
+- [Phase 04-ai-look-ahead-system]: [04-03]: timelineOrder as ordered array of id references — Maps hold actual data; avoids stale closures from direct object references
+- [Phase 04-ai-look-ahead-system]: [04-03]: EdgeFilterCard defaults to collapsed state — reduces visual noise for large graphs with many filter edges
 
 ### Pending Todos
 
@@ -140,5 +143,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-01
-Stopped at: Completed 04-02-PLAN.md — LookAheadEdge, EdgeFilterPopover, updateEdgeData store action, edgeTypes in canvas shell
+Stopped at: Completed 04-03-PLAN.md — EdgeFilterCard, timelineOrder interleaved monitor rendering, lookAheadTokens tracking in useExecutionStream
 Resume file: None

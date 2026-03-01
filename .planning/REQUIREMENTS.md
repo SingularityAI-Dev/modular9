@@ -77,7 +77,7 @@ Requirements for initial release. Each maps to roadmap phases.
 - [x] **LOOK-01**: LLM-powered filter between connected nodes summarizes/filters upstream output for downstream needs
 - [x] **LOOK-02**: Hard token ceiling (default 8K) on payload entering any look-ahead call
 - [x] **LOOK-03**: Look-ahead results cached by content hash + user namespace in Redis
-- [ ] **LOOK-04**: Per-edge token cost surfaced in execution monitor
+- [x] **LOOK-04**: Per-edge token cost surfaced in execution monitor
 - [x] **LOOK-05**: Look-ahead performs schema normalization — maps upstream output to downstream input schema
 
 ### Triggers
@@ -98,7 +98,7 @@ Requirements for initial release. Each maps to roadmap phases.
 - [x] **MNTR-01**: User can see which node is currently active during execution
 - [x] **MNTR-02**: User can see what data is flowing between nodes in real-time (via SSE)
 - [x] **MNTR-03**: User can view run logs with per-node status and errors
-- [ ] **MNTR-04**: User can see look-ahead filter activity and decisions
+- [x] **MNTR-04**: User can see look-ahead filter activity and decisions
 - [x] **MNTR-05**: Errors display as human-readable messages (not raw API stack traces)
 
 ### Settings & Config
@@ -210,7 +210,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | MNTR-01 | Phase 3 | Complete |
 | MNTR-02 | Phase 3 | Complete |
 | MNTR-03 | Phase 3 | Complete |
-| MNTR-04 | Phase 4 | Pending |
+| MNTR-04 | Phase 4 | Complete |
 | MNTR-05 | Phase 3 | Complete |
 | SETT-01 | Phase 1 | Complete (01-06) |
 | SETT-02 | Phase 1 | Complete |
@@ -218,7 +218,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | LOOK-01 | Phase 4 | Complete |
 | LOOK-02 | Phase 4 | Complete |
 | LOOK-03 | Phase 4 | Complete |
-| LOOK-04 | Phase 4 | Pending |
+| LOOK-04 | Phase 4 | Complete |
 | LOOK-05 | Phase 4 | Complete |
 | DEPL-01 | Phase 5 | Pending |
 | DEPL-02 | Phase 5 | Pending |
