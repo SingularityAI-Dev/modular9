@@ -107,6 +107,14 @@ function CanvasFlowArea({
         selectedSkill: null,
         selectedModel: null,
         status: 'idle',
+        customPayload: null,
+        advancedSettings: {
+          lookAheadEnabled: false,
+          lookAheadInstruction: '',
+          temperature: 0.7,
+          maxTokens: 4096,
+          systemPrompt: '',
+        },
       }
 
       addNode({
@@ -160,7 +168,7 @@ function CanvasFlowArea({
         </ReactFlow>
 
         {nodes.length === 0 && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <div className={`pointer-events-none absolute inset-0 flex items-center justify-center ${sidebarOpen ? 'pl-72' : ''}`}>
             <p className="text-sm text-muted-foreground select-none">
               Drag a plugin from the library to start
             </p>

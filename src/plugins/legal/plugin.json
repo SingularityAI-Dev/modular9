@@ -1,0 +1,9 @@
+{
+  "id": "legal",
+  "name": "Legal",
+  "description": "Contract review, NDA triage, compliance workflows, legal briefs, and institutional knowledge",
+  "version": "1.1.0",
+  "icon": "scale",
+  "color": "#78716c",
+  "skills": ["canned-responses", "compliance", "contract-review", "legal-risk-assessment", "meeting-briefing", "nda-triage"]
+}

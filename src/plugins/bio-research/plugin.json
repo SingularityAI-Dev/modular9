@@ -1,0 +1,9 @@
+{
+  "id": "bio-research",
+  "name": "Bio Research",
+  "description": "Connect to preclinical research tools and databases to accelerate early-stage life sciences R&D",
+  "version": "1.0.0",
+  "icon": "microscope",
+  "color": "#06b6d4",
+  "skills": ["instrument-data-to-allotrope", "nextflow-development", "scientific-problem-selection", "scvi-tools", "single-cell-rna-qc"]
+}

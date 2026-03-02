@@ -5,23 +5,44 @@ import { Input } from '@/components/ui/input'
 import type { PluginManifest } from '@/types/plugin'
 
 // --- Lucide icon map for plugin icons ---
-// We import a subset of icons used by the 4 MVP plugins.
-// Dynamic lucide rendering without a bundler import map would pull in the full library,
-// so we use a lookup object of known plugin icons.
 import {
   Megaphone,       // marketing
-  TrendingUp,      // sales
-  BarChart2,       // data-analyst
+  TrendingUp,      // sales (trending-up alias)
+  Handshake,       // sales (handshake)
+  BarChart2,       // data-analyst (bar-chart-2 alias)
+  BarChart3,       // data-analyst (bar-chart-3)
   CheckSquare,     // productivity
-  LucideProps,
+  Microscope,      // bio-research
+  Headphones,      // customer-support
+  Palette,         // design
+  Wrench,          // engineering
+  Search,          // enterprise-search
+  Calculator,      // finance
+  Users,           // human-resources
+  Scale,           // legal
+  Settings2,       // operations
+  LayoutGrid,      // product-management
+  type LucideProps,
 } from 'lucide-react'
 import type { FC } from 'react'
 
 const ICON_MAP: Record<string, FC<LucideProps>> = {
   megaphone: Megaphone,
   'trending-up': TrendingUp,
+  handshake: Handshake,
   'bar-chart-2': BarChart2,
+  'bar-chart-3': BarChart3,
   'check-square': CheckSquare,
+  microscope: Microscope,
+  headphones: Headphones,
+  palette: Palette,
+  wrench: Wrench,
+  search: Search,
+  calculator: Calculator,
+  users: Users,
+  scale: Scale,
+  'settings-2': Settings2,
+  'layout-grid': LayoutGrid,
 }
 
 // Module-level cache shared with specialist-node.tsx to avoid redundant fetches

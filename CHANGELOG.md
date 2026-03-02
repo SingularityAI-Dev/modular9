@@ -4,6 +4,42 @@ All notable changes to Vulpin Modular are documented here.
 
 ## [Unreleased]
 
+### Post-Milestone 1 Fixes & Enhancements (2026-03-02)
+
+**Specialist Node UI Overhaul**
+- Content editor dialog (`<>` button): modal with monospace textarea for adding JSON payloads or descriptive context to a node
+- Advanced settings dialog (gear icon): look-ahead toggle + instruction, LLM parameters (temperature slider 0-2, max tokens, system prompt), placeholder sections for custom skills and community skills
+- Node card width reduced from w-64 (256px) to w-52 (208px) for a cleaner canvas layout
+- Removed colored border/ring status effects (green/blue/red borders) from node cards — execution status conveyed via header status dot only
+- Look-ahead indicator bars (3px × 6px) on card outline: top-right (outgoing), bottom-left (incoming) — dim red when connected, flashing red with glow when filter is active
+- Advanced settings syncs `filterEnabled`/`filterInstruction` to all outgoing edges on save
+- Extended `SpecialistNodeData` with `customPayload` and `advancedSettings` fields (stored in workflow JSONB, no DB migration needed)
+
+**Canvas UX**
+- Chat trigger input widened with `min-w-[340px]` so full placeholder text is visible (was `max-w-[320px]`)
+- "Drag a plugin from the library to start" empty canvas text centered to canvas with sidebar-aware offset (`pl-72` when sidebar is open)
+
+**Plugin Library Expansion (4 → 14 plugins, 18 → 70 skills)**
+- Added 10 new plugins based on Anthropic knowledge-work-plugins reference:
+  - Bio Research (5 skills): literature search, experimental protocols, genomic analysis, lab notebook, statistical analysis
+  - Customer Support (5 skills): ticket triage, response drafting, customer research, escalation, knowledge base articles
+  - Design (6 skills): user research, design handoff, design critique, design system management, accessibility review, UX writing
+  - Engineering (6 skills): documentation, incident response, code review, tech debt, testing strategy, system design
+  - Enterprise Search (3 skills): search, digest, knowledge synthesis
+  - Finance (6 skills): reconciliation, journal entry, close management, financial statements, audit support, variance analysis
+  - Human Resources (6 skills): recruiting pipeline, employee handbook, org planning, compensation benchmarking, people analytics, interview prep
+  - Legal (6 skills): contract review, canned responses, compliance, NDA triage, legal risk assessment, meeting briefing
+  - Operations (6 skills): process optimization, change management, resource planning, compliance tracking, risk assessment, vendor management
+  - Product Management (6 skills): metrics tracking, stakeholder comms, roadmap management, competitive analysis, user research synthesis, feature spec
+- Each plugin has `plugin.json` manifest, skill `.md` files with YAML frontmatter + system prompts
+- Expanded plugin library icon mappings for all 14 plugins (16 Lucide icons)
+
+**New UI Primitives**
+- `src/components/ui/textarea.tsx` — shadcn/ui Textarea component
+- `src/components/ui/slider.tsx` — Radix UI Slider component (for temperature control)
+
+## Milestone 1: Core Platform — Week 1 (Feb 24 – Mar 1, 2026)
+
 ### Post-Phase Improvements (2026-03-01)
 
 **NVIDIA NIM Provider**
@@ -80,6 +116,7 @@ All notable changes to Vulpin Modular are documented here.
 - Edge filter popover for configuring look-ahead behavior per connection
 - `EdgeFilterCard` in execution monitor timeline showing filter activity
 - Per-edge token cost visibility in execution monitor
+- UAT passed 10/10 tests — Phase 4 verified complete
 
 ### Phase 3: Execution Engine, LLM Gateway, and Triggers (2026-02-28)
 

@@ -260,7 +260,7 @@ export function CanvasToolbar({
           {/* Chat trigger input */}
           <ChatTriggerInput
             onMatch={handleChatMatch}
-            className="max-w-[320px]"
+            className="min-w-[340px]"
           />
 
           {/* Triggers popover */}

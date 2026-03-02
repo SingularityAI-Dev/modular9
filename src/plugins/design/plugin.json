@@ -1,0 +1,9 @@
+{
+  "id": "design",
+  "name": "Design",
+  "description": "Accelerate design workflows — critique, design systems, UX writing, accessibility, and dev handoff",
+  "version": "1.1.0",
+  "icon": "palette",
+  "color": "#ec4899",
+  "skills": ["accessibility-review", "design-critique", "design-handoff", "design-system-management", "user-research", "ux-writing"]
+}

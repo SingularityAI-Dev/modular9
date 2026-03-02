@@ -1,14 +1,18 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { getSmoothStepPath, EdgeLabelRenderer, BaseEdge } from '@xyflow/react'
 import type { EdgeProps } from '@xyflow/react'
 import { Filter } from 'lucide-react'
 import type { LookAheadEdgeData } from '@/lib/execution/look-ahead-filter'
+import { useCanvasStore } from '@/lib/canvas/store'
+import { useShallow } from 'zustand/react/shallow'
 import { EdgeFilterPopover } from './edge-filter-popover'
 
 export function LookAheadEdge({
   id,
+  source,
+  target,
   sourceX,
   sourceY,
   targetX,
@@ -20,6 +24,17 @@ export function LookAheadEdge({
   data,
 }: EdgeProps) {
   const [popoverOpen, setPopoverOpen] = useState(false)
+
+  // Look up source/target plugin names for contextual placeholder
+  const nodes = useCanvasStore(useShallow((s) => s.nodes))
+  const { sourcePluginName, targetPluginName } = useMemo(() => {
+    const srcNode = nodes.find((n) => n.id === source)
+    const tgtNode = nodes.find((n) => n.id === target)
+    return {
+      sourcePluginName: (srcNode?.data as Record<string, unknown>)?.pluginName as string | null ?? null,
+      targetPluginName: (tgtNode?.data as Record<string, unknown>)?.pluginName as string | null ?? null,
+    }
+  }, [nodes, source, target])
 
   const [edgePath, labelX, labelY] = getSmoothStepPath({
     sourceX,
@@ -79,6 +94,8 @@ export function LookAheadEdge({
             edgeId={id}
             filterInstruction={filterInstruction}
             filterEnabled={filterEnabled}
+            sourcePluginName={sourcePluginName}
+            targetPluginName={targetPluginName}
             open={popoverOpen}
             onOpenChange={setPopoverOpen}
           />

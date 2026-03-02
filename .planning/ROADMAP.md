@@ -135,7 +135,25 @@ Plans:
 - [x] 06-03-PLAN.md -- Automated security and correctness test suite (SC-01 through SC-05)
 - [x] 06-04-PLAN.md -- Combined audit report, launch checklist, and human verification checkpoint
 
-## Progress
+## Post-Milestone 1: Fixes & Enhancements (2026-03-02)
+
+Completed between Milestone 1 and Milestone 2 planning:
+
+- **Specialist node UI overhaul**: Content editor dialog (`<>` button), advanced settings dialog (gear icon) with look-ahead config + LLM parameters + placeholder sections for custom/community skills
+- **Node visual refinements**: Smaller card width (w-52), look-ahead indicator dots (top-right outgoing, bottom-left incoming) with dim/active states
+- **Canvas UX**: Wider chat trigger input, centered empty-canvas prompt text
+- **Plugin library expansion**: 4 → 14 plugins, 18 → 70 skills (10 new plugins from Anthropic knowledge-work-plugins reference)
+- **New UI primitives**: Textarea, Slider components
+
+## Known Gaps for Milestone 2
+
+- Gemini and OpenRouter LLM gateway support (user has keys saved but gateway doesn't route them)
+- Filter card shows node IDs instead of human-readable names
+- Vercel deployment has no execution capability (no BullMQ worker)
+- Custom/community plugin system (placeholders in advanced settings, not yet functional)
+- Plugin skill system prompts are templates — not yet wired to actual MCP server tools
+
+## Milestone 1 Progress
 
 **Execution Order:**
 Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
@@ -151,4 +169,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 
 ---
 *Roadmap created: 2026-02-24*
-*Last updated: 2026-03-01 — All 6 phases complete (6/6). UAT passed 10/10 for Phase 4.*
+*Last updated: 2026-03-02 — Milestone 1 complete (6/6 phases). Post-M1 fixes applied. Milestone 2 planning pending.*

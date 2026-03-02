@@ -1,0 +1,9 @@
+{
+  "id": "human-resources",
+  "name": "Human Resources",
+  "description": "Recruiting, onboarding, performance reviews, compensation analysis, and policy guidance",
+  "version": "1.1.0",
+  "icon": "users",
+  "color": "#a855f7",
+  "skills": ["compensation-benchmarking", "employee-handbook", "interview-prep", "org-planning", "people-analytics", "recruiting-pipeline"]
+}
