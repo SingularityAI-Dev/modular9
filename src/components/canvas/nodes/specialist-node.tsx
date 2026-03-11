@@ -7,13 +7,17 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
 import { useCanvasStore } from '@/lib/canvas/store'
 import { useShallow } from 'zustand/react/shallow'
 import type { PluginManifest } from '@/types/plugin'
+import { PLUGIN_CATEGORIES, CATEGORY_LABELS, type PluginCategory } from '@/types/plugin'
 import { ContentEditorDialog } from './content-editor-dialog'
 import {
   AdvancedSettingsDialog,
@@ -262,17 +266,31 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
                 >
                   <SelectValue placeholder="Select plugin…" />
                 </SelectTrigger>
-                <SelectContent>
-                  {plugins.map((plugin) => (
-                    <SelectItem key={plugin.id} value={plugin.id} className="text-xs">
-                      {plugin.name}
-                    </SelectItem>
-                  ))}
+                <SelectContent className="max-h-72">
                   {plugins.length === 0 && (
                     <SelectItem value="_loading" disabled className="text-xs text-muted-foreground">
                       Loading…
                     </SelectItem>
                   )}
+                  {PLUGIN_CATEGORIES.map((cat, catIdx) => {
+                    const catPlugins = plugins.filter(
+                      (p) => (p.category ?? 'knowledge-work') === cat
+                    )
+                    if (catPlugins.length === 0) return null
+                    return (
+                      <SelectGroup key={cat}>
+                        {catIdx > 0 && <SelectSeparator />}
+                        <SelectLabel className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+                          {CATEGORY_LABELS[cat] ?? cat}
+                        </SelectLabel>
+                        {catPlugins.map((plugin) => (
+                          <SelectItem key={plugin.id} value={plugin.id} className="text-xs">
+                            {plugin.name}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    )
+                  })}
                 </SelectContent>
               </Select>
             </TabsContent>
