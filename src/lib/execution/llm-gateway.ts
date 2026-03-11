@@ -1,14 +1,10 @@
 /**
  * Unified LLM gateway for Vulpin workflows.
- *
- * Resolves BYOK credentials server-side per user+provider, creates a fresh
- * provider instance per call (EXEC-05 isolation), and streams text via
- * Vercel AI SDK streamText with chunk and finish callbacks.
- *
- * SERVER-SIDE ONLY — never import from client components.
+ * 
+ * Uses direct fetch for NVIDIA to ensure maximum precision and endpoint compatibility.
  */
 
-import { streamText } from "ai"
+import { streamText, generateText } from "ai"
 import { createOpenAI } from "@ai-sdk/openai"
 import { createAnthropic } from "@ai-sdk/anthropic"
 import { eq, and } from "drizzle-orm"
@@ -20,10 +16,6 @@ import { encryptedCredentials } from "@/lib/db/schema"
 // Provider inference
 // ---------------------------------------------------------------------------
 
-/**
- * Infers the LLM provider from a model string.
- * Defaults to OpenAI for unrecognised models (future extensibility).
- */
 export function inferProvider(model: string): "openai" | "anthropic" | "nvidia" {
   if (model.startsWith("claude")) return "anthropic"
   if (
@@ -37,10 +29,10 @@ export function inferProvider(model: string): "openai" | "anthropic" | "nvidia" 
     model.startsWith("deepseek") ||
     model.startsWith("meta/") ||
     model.startsWith("mistralai/") ||
-    model.startsWith("qwen/")
+    model.startsWith("qwen/") ||
+    model.includes("nemotron")
   )
     return "nvidia"
-  // Default to OpenAI for unknown models
   return "openai"
 }
 
@@ -51,8 +43,8 @@ export function inferProvider(model: string): "openai" | "anthropic" | "nvidia" 
 export interface LLMCallParams {
   userId: string
   model: string
-  system: string // skill content as system prompt
-  prompt: string // input from previous node or user
+  system: string
+  prompt: string
   maxOutputTokens?: number
   signal?: AbortSignal
   onChunk?: (textDelta: string) => void
@@ -65,10 +57,21 @@ export interface LLMCallResult {
 }
 
 // ---------------------------------------------------------------------------
-// Credential resolution (server-side only)
+// Main gateway function
 // ---------------------------------------------------------------------------
 
-async function resolveCredential(userId: string, provider: "openai" | "anthropic" | "nvidia") {
+export async function callLLM({
+  userId,
+  model,
+  system,
+  prompt,
+  maxOutputTokens = 4096,
+  signal,
+  onChunk,
+  onFinish,
+}: LLMCallParams): Promise<LLMCallResult> {
+  const provider = inferProvider(model)
+
   const credential = await db.query.encryptedCredentials.findFirst({
     where: and(
       eq(encryptedCredentials.userId, userId),
@@ -77,91 +80,111 @@ async function resolveCredential(userId: string, provider: "openai" | "anthropic
   })
 
   if (!credential) {
-    throw new Error(
-      `No ${provider} API key found. Add one in Settings.`
-    )
+    throw new Error(`No ${provider} API key found. Add one in Settings.`)
   }
 
-  return credential
-}
-
-// ---------------------------------------------------------------------------
-// Main gateway function
-// ---------------------------------------------------------------------------
-
-/**
- * Calls an LLM via the Vercel AI SDK with BYOK key resolution and streaming.
- *
- * - Infers provider from model string (gpt-* → OpenAI, claude-* → Anthropic)
- * - Resolves and decrypts the BYOK credential for the user+provider server-side
- * - Creates a fresh provider instance per call — no shared state (EXEC-05)
- * - Streams text deltas via onChunk callback
- * - Reports token usage via onFinish callback
- * - Propagates AbortSignal for cancellation support
- */
-export async function callLLM({
-  userId,
-  model,
-  system,
-  prompt,
-  maxOutputTokens,
-  signal,
-  onChunk,
-  onFinish,
-}: LLMCallParams): Promise<LLMCallResult> {
-  // Step 1: Infer provider from model string
-  const provider = inferProvider(model)
-
-  // Step 2: Resolve BYOK credential for this user+provider (server-side)
-  const credential = await resolveCredential(userId, provider)
   const apiKey = decryptApiKey(credential.encryptedKey)
 
-  // Step 3: Create a FRESH provider instance per call — never cache (EXEC-05)
-  let modelInstance
+  // --- NVIDIA SPECIAL HANDLING (Direct Fetch for Precision) ---
   if (provider === "nvidia") {
-    // NVIDIA NIM is OpenAI-compatible but only supports /chat/completions.
-    // The default callable uses the Responses API (/responses) in AI SDK v6,
-    // so we must use .chat() explicitly to hit /chat/completions instead.
-    modelInstance = createOpenAI({
-      apiKey,
-      baseURL: "https://integrate.api.nvidia.com/v1",
-    }).chat(model)
-  } else if (provider === "anthropic") {
+    console.log(`[LLMGateway] Direct call to NVIDIA NIM for ${model}`)
+    
+    try {
+      const response = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model: model,
+          messages: [
+            { role: "system", content: system },
+            { role: "user", content: prompt },
+          ],
+          max_tokens: maxOutputTokens,
+          temperature: 0.1,
+          stream: false, // Agent logic prefers non-streaming for JSON stability
+        }),
+        signal,
+      })
+
+      if (!response.ok) {
+        const errorText = await response.text()
+        console.error("[LLMGateway] NVIDIA API Error:", errorText)
+        throw new Error(`NVIDIA API Error (${response.status}): ${errorText}`)
+      }
+
+      const data = await response.json()
+      const text = data.choices?.[0]?.message?.content || ""
+      const usage = {
+        promptTokens: data.usage?.prompt_tokens || 0,
+        completionTokens: data.usage?.completion_tokens || 0,
+      }
+
+      onFinish?.(usage)
+      return { text, usage }
+    } catch (error: any) {
+      console.error("[LLMGateway] NVIDIA Fetch Error:", error)
+      throw error
+    }
+  }
+
+  // --- STANDARD PROVIDERS (AI SDK) ---
+  let modelInstance
+  if (provider === "anthropic") {
     modelInstance = createAnthropic({ apiKey })(model)
   } else {
     modelInstance = createOpenAI({ apiKey })(model)
   }
 
-  // Step 4: Call streamText with chunk and finish callbacks
-  const result = streamText({
-    model: modelInstance,
-    system,
-    prompt,
-    maxOutputTokens,
-    abortSignal: signal,
-    onChunk: ({ chunk }) => {
-      if (chunk.type === "text-delta") {
-        // AI SDK v6: text-delta chunk uses `text` field (not `textDelta`)
-        onChunk?.(chunk.text)
-      }
-    },
-    onFinish: ({ totalUsage }) => {
-      onFinish?.({
-        promptTokens: totalUsage.inputTokens ?? 0,
-        completionTokens: totalUsage.outputTokens ?? 0,
-      })
-    },
-  })
+  if (onChunk) {
+    const result = streamText({
+      model: modelInstance,
+      system,
+      prompt,
+      maxOutputTokens,
+      abortSignal: signal,
+      onChunk: ({ chunk }) => {
+        if (chunk.type === "text-delta") {
+          const delta = (chunk as any).text || (chunk as any).textDelta
+          if (delta) onChunk?.(delta)
+        }
+      },
+      onFinish: ({ totalUsage }) => {
+        onFinish?.({
+          promptTokens: totalUsage.inputTokens ?? 0,
+          completionTokens: totalUsage.outputTokens ?? 0,
+        })
+      },
+    })
 
-  // Step 5: Await the full text and usage (auto-consumes the stream)
-  const [text, usage] = await Promise.all([result.text, result.usage])
+    const [text, usage] = await Promise.all([result.text, result.usage])
+    return {
+      text,
+      usage: {
+        promptTokens: usage.inputTokens ?? 0,
+        completionTokens: usage.outputTokens ?? 0,
+      },
+    }
+  } else {
+    const result = await generateText({
+      model: modelInstance,
+      system,
+      prompt,
+      maxOutputTokens,
+      abortSignal: signal,
+    })
 
-  // Step 6: Return normalised result with plan-compatible token field names
-  return {
-    text,
-    usage: {
-      promptTokens: usage.inputTokens ?? 0,
-      completionTokens: usage.outputTokens ?? 0,
-    },
+    const usage = {
+      promptTokens: result.usage.inputTokens ?? 0,
+      completionTokens: result.usage.outputTokens ?? 0,
+    }
+    onFinish?.(usage)
+
+    return {
+      text: result.text,
+      usage,
+    }
   }
 }

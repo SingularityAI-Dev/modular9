@@ -1,0 +1,6 @@
+{
+  "id": "create-pr",
+  "icon": "git-pull-request",
+  "color": "#16a34a",
+  "category": "code-quality"
+}

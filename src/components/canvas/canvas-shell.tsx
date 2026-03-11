@@ -7,17 +7,24 @@ import { useShallow } from 'zustand/react/shallow'
 import { GripHorizontal } from 'lucide-react'
 import { useCanvasStore } from '@/lib/canvas/store'
 import { SpecialistNode } from './nodes/specialist-node'
+import { TriggerNode } from './nodes/trigger-node'
 import { LookAheadEdge } from './edges/look-ahead-edge'
 import { CanvasSidebar } from './canvas-sidebar'
 import { CanvasToolbar } from './canvas-toolbar'
 import { ExecutionMonitor } from './execution-monitor'
+import { AgentChatInput } from './agent-chat-input'
+import { LivePreviewDrawer } from './live-preview-drawer'
 import type { SpecialistNodeData } from './nodes/specialist-node'
 import type { PluginManifest } from '@/types/plugin'
+import type { AgentResponse } from '@/actions/agent'
 
 // CRITICAL: nodeTypes and edgeTypes defined at MODULE SCOPE — NOT inside the component.
 // Defining inside the component creates a new object reference on every render,
 // causing React Flow to re-mount all nodes/edges (see RESEARCH.md Pitfall 2).
-const nodeTypes = { specialist: SpecialistNode }
+const nodeTypes = { 
+  specialist: SpecialistNode,
+  trigger: TriggerNode 
+}
 const edgeTypes = { lookahead: LookAheadEdge }
 
 function CanvasFlowArea({
@@ -44,6 +51,9 @@ function CanvasFlowArea({
   /** Initial sidebar tab from URL query param */
   initialSidebarTab?: string | null
 }) {
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const [agentSummary, setAgentSummary] = useState<string | null>(null)
+
   const { nodes, edges, onNodesChange, onEdgesChange, onConnect, addNode } = useCanvasStore(
     useShallow((s) => ({
       nodes: s.nodes,
@@ -127,6 +137,11 @@ function CanvasFlowArea({
     [screenToFlowPosition, addNode]
   )
 
+  const handleAgentResponse = useCallback((response: AgentResponse) => {
+    setAgentSummary(response.summary)
+    setPreviewOpen(true)
+  }, [])
+
   return (
     <div className="flex h-full w-full flex-col">
       <CanvasToolbar
@@ -168,12 +183,29 @@ function CanvasFlowArea({
         </ReactFlow>
 
         {nodes.length === 0 && (
-          <div className={`pointer-events-none absolute inset-0 flex items-center justify-center ${sidebarOpen ? 'pl-72' : ''}`}>
+          <div 
+            className="pointer-events-none absolute inset-y-0 flex items-center justify-center transition-all duration-300 ease-in-out"
+            style={{
+              left: sidebarOpen ? '288px' : '0',
+              right: previewOpen ? '384px' : '0'
+            }}
+          >
             <p className="text-sm text-muted-foreground select-none">
               Drag a plugin from the library to start
             </p>
           </div>
         )}
+
+        <AgentChatInput 
+          sidebarOpen={sidebarOpen} 
+          previewOpen={previewOpen} 
+          onResponse={handleAgentResponse}
+        />
+        <LivePreviewDrawer 
+          isOpen={previewOpen} 
+          onToggle={() => setPreviewOpen(!previewOpen)} 
+          agentSummary={agentSummary}
+        />
       </div>
     </div>
   )

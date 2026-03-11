@@ -1,0 +1,6 @@
+{
+  "id": "commit-helper",
+  "icon": "git-commit",
+  "color": "#22c55e",
+  "category": "code-quality"
+}

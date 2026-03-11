@@ -3,37 +3,37 @@
 import { useState, useMemo, useEffect } from 'react'
 import { Input } from '@/components/ui/input'
 import type { PluginManifest } from '@/types/plugin'
+import { CATEGORY_LABELS, PLUGIN_CATEGORIES, type PluginCategory } from '@/types/plugin'
 
 // --- Lucide icon map for plugin icons ---
 import {
-  Megaphone,       // marketing
-  TrendingUp,      // sales (trending-up alias)
-  Handshake,       // sales (handshake)
-  BarChart2,       // data-analyst (bar-chart-2 alias)
-  BarChart3,       // data-analyst (bar-chart-3)
-  CheckSquare,     // productivity
-  Microscope,      // bio-research
-  Headphones,      // customer-support
-  Palette,         // design
-  Wrench,          // engineering
-  Search,          // enterprise-search
-  Calculator,      // finance
-  Users,           // human-resources
-  Scale,           // legal
-  Settings2,       // operations
-  LayoutGrid,      // product-management
+  // Knowledge Work
+  Megaphone, TrendingUp, Handshake, BarChart2, BarChart3, CheckSquare,
+  Headphones, Palette, Wrench, Search, Calculator, Users, Scale,
+  Settings2, LayoutGrid,
+  // Financial Services
+  Landmark, LineChart, Briefcase, Wallet, Database, Globe,
+  // Frontend & Design
+  Paintbrush, Blocks, SwatchBook, Frame, Monitor, Layout,
+  // Code & Quality
+  GitCommit, GitPullRequest, SearchCheck, FileDiff, Rocket, ScanEye,
+  FlaskConical, Bug, BugOff,
+  // Backend & DevOps
+  Server, Plug, Bot, Gauge, ShieldCheck, BookOpen, ShieldAlert,
+  // Integrations
+  Cable, GraduationCap, Workflow,
   type LucideProps,
 } from 'lucide-react'
 import type { FC } from 'react'
 
 const ICON_MAP: Record<string, FC<LucideProps>> = {
+  // Knowledge Work
   megaphone: Megaphone,
   'trending-up': TrendingUp,
   handshake: Handshake,
   'bar-chart-2': BarChart2,
   'bar-chart-3': BarChart3,
   'check-square': CheckSquare,
-  microscope: Microscope,
   headphones: Headphones,
   palette: Palette,
   wrench: Wrench,
@@ -43,6 +43,42 @@ const ICON_MAP: Record<string, FC<LucideProps>> = {
   scale: Scale,
   'settings-2': Settings2,
   'layout-grid': LayoutGrid,
+  // Financial Services
+  landmark: Landmark,
+  'line-chart': LineChart,
+  briefcase: Briefcase,
+  wallet: Wallet,
+  database: Database,
+  globe: Globe,
+  // Frontend & Design
+  paintbrush: Paintbrush,
+  blocks: Blocks,
+  swatches: SwatchBook,
+  frame: Frame,
+  monitor: Monitor,
+  layout: Layout,
+  // Code & Quality
+  'git-commit': GitCommit,
+  'git-pull-request': GitPullRequest,
+  'search-check': SearchCheck,
+  'file-diff': FileDiff,
+  rocket: Rocket,
+  'scan-eye': ScanEye,
+  'flask-conical': FlaskConical,
+  bug: Bug,
+  'bug-off': BugOff,
+  // Backend & DevOps
+  server: Server,
+  plug: Plug,
+  bot: Bot,
+  gauge: Gauge,
+  'shield-check': ShieldCheck,
+  'book-open': BookOpen,
+  'shield-alert': ShieldAlert,
+  // Integrations
+  cable: Cable,
+  'graduation-cap': GraduationCap,
+  workflow: Workflow,
 }
 
 // Module-level cache shared with specialist-node.tsx to avoid redundant fetches
@@ -115,6 +151,47 @@ function PluginCard({ plugin }: { plugin: PluginManifest }) {
   )
 }
 
+/** Groups plugins by category, preserving the canonical category order */
+function groupByCategory(plugins: PluginManifest[]): Map<PluginCategory, PluginManifest[]> {
+  const groups = new Map<PluginCategory, PluginManifest[]>()
+
+  // Initialize in canonical order
+  for (const cat of PLUGIN_CATEGORIES) {
+    groups.set(cat, [])
+  }
+
+  for (const plugin of plugins) {
+    const cat = plugin.category ?? 'knowledge-work'
+    const list = groups.get(cat)
+    if (list) {
+      list.push(plugin)
+    } else {
+      groups.set(cat, [plugin])
+    }
+  }
+
+  // Remove empty categories
+  for (const [cat, list] of groups) {
+    if (list.length === 0) groups.delete(cat)
+  }
+
+  return groups
+}
+
+function CategoryDivider({ label, count }: { label: string; count: number }) {
+  return (
+    <div className="flex items-center gap-2 pt-3 pb-1 first:pt-0">
+      <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+        {label}
+      </span>
+      <span className="text-[10px] tabular-nums text-muted-foreground/50">
+        {count}
+      </span>
+      <div className="flex-1 h-px bg-border/50" />
+    </div>
+  )
+}
+
 export function PluginLibrary() {
   const { plugins, loading } = usePlugins()
   const [search, setSearch] = useState('')
@@ -128,6 +205,9 @@ export function PluginLibrary() {
         p.description.toLowerCase().includes(q)
     )
   }, [plugins, search])
+
+  const grouped = useMemo(() => groupByCategory(filtered), [filtered])
+  const isSearching = search.trim().length > 0
 
   return (
     <div className="flex h-full flex-col gap-3 p-3">
@@ -148,15 +228,28 @@ export function PluginLibrary() {
         </p>
       )}
 
-      <div className="flex flex-col gap-2">
-        {filtered.map((plugin) => (
-          <PluginCard key={plugin.id} plugin={plugin} />
+      <div className="flex flex-col gap-1.5 overflow-y-auto">
+        {Array.from(grouped.entries()).map(([category, categoryPlugins]) => (
+          <div key={category}>
+            {/* Show category headers when not searching (or when results span multiple categories) */}
+            {(!isSearching || grouped.size > 1) && (
+              <CategoryDivider
+                label={CATEGORY_LABELS[category] ?? category}
+                count={categoryPlugins.length}
+              />
+            )}
+            <div className="flex flex-col gap-1.5">
+              {categoryPlugins.map((plugin) => (
+                <PluginCard key={plugin.id} plugin={plugin} />
+              ))}
+            </div>
+          </div>
         ))}
       </div>
 
       {!loading && plugins.length > 0 && (
         <p className="mt-auto pt-2 text-xs text-muted-foreground text-center">
-          Drag a plugin onto the canvas to add it
+          {plugins.length} plugins · Drag onto canvas to add
         </p>
       )}
     </div>

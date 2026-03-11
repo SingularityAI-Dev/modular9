@@ -1,0 +1,6 @@
+{
+  "id": "perf-optimizer",
+  "icon": "gauge",
+  "color": "#f59e0b",
+  "category": "backend-devops"
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Debugger",
+  "version": "1.0.0",
+  "description": "Debugging specialist \u2014 root cause analysis for errors, test failures, and unexpected behavior",
+  "author": {
+    "name": "Anand Tyagi"
+  }
+}

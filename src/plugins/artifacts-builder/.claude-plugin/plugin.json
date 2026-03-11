@@ -1,0 +1,8 @@
+{
+  "name": "Artifacts Builder",
+  "version": "1.0.0",
+  "description": "Build elaborate multi-component HTML artifacts with React, Tailwind CSS, and shadcn/ui",
+  "author": {
+    "name": "Composio"
+  }
+}

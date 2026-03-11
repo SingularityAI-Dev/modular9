@@ -277,12 +277,12 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
               </Select>
             </TabsContent>
 
-            {/* Skill tab (NODE-02) */}
+            {/* Custom skill tab — optional override (future: custom skill additions) */}
             <TabsContent value="skill" className="mt-1.5">
               <Select
                 value={nodeData.selectedSkill ?? ''}
                 onValueChange={handleSkillChange}
-                disabled={!nodeData.pluginId || nodeData.skills.length === 0}
+                disabled={!nodeData.pluginId || !nodeData.skills || nodeData.skills.length === 0}
               >
                 <SelectTrigger
                   size="sm"
@@ -290,12 +290,12 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
                 >
                   <SelectValue
                     placeholder={
-                      nodeData.pluginId ? 'Select skill…' : 'Select plugin first'
+                      nodeData.pluginId ? 'All skills (default)' : 'Select plugin first'
                     }
                   />
                 </SelectTrigger>
                 <SelectContent>
-                  {nodeData.skills.map((skill) => (
+                  {(nodeData.skills || []).map((skill) => (
                     <SelectItem key={skill} value={skill} className="text-xs">
                       {skill}
                     </SelectItem>

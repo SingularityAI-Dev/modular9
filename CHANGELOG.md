@@ -4,6 +4,87 @@ All notable changes to Vulpin Modular are documented here.
 
 ## [Unreleased]
 
+### Plugin Marketplace Expansion (2026-03-11)
+
+**Financial Services Plugins (7 new — from `anthropics/financial-services-plugins`)**
+- Financial Analysis: 11 skills (DCF, comps, LBO, 3-statement, competitive analysis), 8 commands, 11 MCP connectors (Daloopa, Morningstar, S&P Global, FactSet, Moody's, Aiera, LSEG, PitchBook, Chronograph, Egnyte, MT Newswires)
+- Investment Banking: 9 skills (CIM builder, merger model, buyer list, deal tracker), 7 commands
+- Equity Research: 9 skills (earnings analysis, initiating coverage, thesis tracker), 9 commands
+- Private Equity: 9 skills (DD checklist, IC memo, returns analysis, portfolio monitoring), 9 commands
+- Wealth Management: 6 skills (financial plan, portfolio rebalance, tax-loss harvesting), 6 commands
+- LSEG: 8 skills (bond analysis, FX carry, options vol, macro rates), 8 commands
+- S&P Global: 3 skills (tearsheet, earnings preview, funding digest)
+
+**Community Plugins (25 new — from `ComposioHQ/awesome-claude-plugins`)**
+- Frontend & Design (6): Frontend Design (Anthropic), Artifacts Builder, Theme Factory, Canvas Design, Senior Frontend, Frontend Developer
+- Code & Quality (9): Commit Helper, Create PR, PR Review, Changelog Generator, Ship (v3.7.2), Code Review, Test Writer, Debugger, Bug Fix
+- Backend & DevOps (7): Backend Architect, MCP Builder, Agent SDK Dev, Performance Optimizer (v3.7.2), Project Auditor (v3.7.2), Documentation Generator, Security Guidance (Anthropic)
+- Integrations (3): Connect Apps (500+ apps via Composio), Developer Growth, Skill Bus
+
+**Plugin Category System**
+- Added `category` field to `VulpinExtensionsSchema` and `PluginManifestSchema`
+- 6 categories: Knowledge Work, Financial Services, Frontend & Design, Code & Quality, Backend & DevOps, Integrations
+- `PLUGIN_CATEGORIES` and `CATEGORY_LABELS` constants for type-safe category handling
+
+**Sidebar Grouped Display**
+- `plugin-library.tsx`: Plugins now grouped by category with dividers, headings, and plugin counts
+- Category headers: uppercase tracking text with count badge and subtle divider line
+- Shows "45 plugins" count at bottom
+- 30+ new Lucide icons added to ICON_MAP for all new plugins
+- Category headers hidden when search results are in a single category
+
+### Anthropic Plugin Format Alignment (2026-03-11)
+
+**Plugin Architecture Migration**
+- Migrated all 13 plugins from legacy `plugin.json` to Anthropic-aligned 3-file manifest: `.claude-plugin/plugin.json` + `vulpin.json` + `.mcp.json`
+- Converted 65 skills from flat `skills/*.md` to directory format `skills/*/SKILL.md` (matching Anthropic knowledge-work-plugins repo)
+- Added `commands/*.md` command system — marketing plugin has 4 commands (draft-content, brand-review, campaign-plan, seo-audit)
+
+**Plugin System Updates**
+- `src/types/plugin.ts`: Added `ClaudePluginSchema`, `VulpinExtensionsSchema`, `McpConfigSchema`, `CommandDefinitionSchema` sub-schemas
+- `src/lib/plugins/registry.ts`: Complete rewrite — dual-format loader (new + legacy), auto-discovery for skills and commands, `loadAllSkillsContent()` for combined skill loading
+- `src/lib/execution/agent-runner.ts`: `selectedSkill: null` now loads ALL skills combined (Anthropic auto-activation behaviour)
+- `src/components/canvas/nodes/specialist-node.tsx`: Skill tab repurposed for future custom skill additions, default placeholder shows "All skills (default)"
+- `src/actions/agent.ts`: Agent no longer requires `selectedSkill` — plugins come fully loaded
+
+**MCP Config Files**
+- Marketing: Google Analytics connector
+- Data Analyst: PostgreSQL connector
+- Productivity: Linear + Notion connectors
+- Sales: HubSpot connector
+
+### Plugin Audit & Cleanup (2026-03-11)
+
+**Documentation**
+- Created `docs/plugins/PLUGIN-SKILLS.md` — deep analysis of all plugins: architecture, execution flow, every skill's capabilities, knowledge domains, and MCP integrations
+
+**Removed**
+- Removed Bio Research plugin (5 skills: instrument-data-to-allotrope, nextflow-development, scientific-problem-selection, scvi-tools, single-cell-rna-qc) — too specialized for general-purpose platform
+- Plugin count: 14 → 13 plugins, 70 → 65 skills
+
+### AI Agent Chat System & Canvas Stability (2026-03-04)
+
+**AI Agent Backend**
+- **AI-Powered Workflow Builder**: Created `src/actions/agent.ts` server action using `meta/llama-3.3-70b-instruct` (via NVIDIA NIM) to build and modify workflows from natural language.
+- **Precision Routing**: Implemented direct `fetch` calls for NVIDIA NIM in the LLM gateway to ensure 100% compatibility and bypass AI SDK URL construction conflicts.
+- **Context Optimization**: Reduced server action overhead by sending plugin manifests instead of full code, preventing Vercel timeouts.
+- **Robust Error Parsing**: Added detailed technical error reporting for NVIDIA NIM, capturing full API response bodies for debugging.
+
+**Canvas & UI Enhancements**
+- **Trigger Nodes**: Added a visual `TriggerNode` component for workflow entry points (Chat, Cron, Webhook) and registered it in `nodeTypes`.
+- **Intelligent Layout**: Implemented an auto-layout engine for the agent that builds linear, multi-row workflows with smart spacing.
+- **Markdown Summary**: Added a "Summary" tab to the Live Preview drawer with a styled `ReactMarkdown` renderer to display agent reasoning.
+- **Responsive Agent UI**: Centered the agent chat input relative to the visible canvas area, accounting for sidebars and the right drawer.
+- **Stability Hardening**: 
+  - Added node and edge sanitizers to prevent client-side crashes from malformed AI output.
+  - Hardened the `SpecialistNode` component with defensive checks for nested data.
+  - Implemented buffered UI updates to prevent React Flow hydration loops.
+
+**Platform & Settings**
+- **Default Model Persistence**: Updated DB schema and implemented a "silent migration" to force NVIDIA Llama 3.3 70B as the global default model.
+- **Build Optimization**: Resolved multiple Vercel build failures related to OpenAI provider settings and strict TypeScript checks.
+- **BYOK Expansion**: Updated settings to support all NVIDIA NIM reasoning models.
+
 ### Post-Milestone 1 Fixes & Enhancements (2026-03-02)
 
 **Specialist Node UI Overhaul**
@@ -19,9 +100,8 @@ All notable changes to Vulpin Modular are documented here.
 - Chat trigger input widened with `min-w-[340px]` so full placeholder text is visible (was `max-w-[320px]`)
 - "Drag a plugin from the library to start" empty canvas text centered to canvas with sidebar-aware offset (`pl-72` when sidebar is open)
 
-**Plugin Library Expansion (4 → 14 plugins, 18 → 70 skills)**
+**Plugin Library Expansion (4 → 14 plugins, 18 → 70 skills)** *(Bio Research later removed — see 2026-03-11)*
 - Added 10 new plugins based on Anthropic knowledge-work-plugins reference:
-  - Bio Research (5 skills): literature search, experimental protocols, genomic analysis, lab notebook, statistical analysis
   - Customer Support (5 skills): ticket triage, response drafting, customer research, escalation, knowledge base articles
   - Design (6 skills): user research, design handoff, design critique, design system management, accessibility review, UX writing
   - Engineering (6 skills): documentation, incident response, code review, tech debt, testing strategy, system design

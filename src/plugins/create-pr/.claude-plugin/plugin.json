@@ -1,0 +1,8 @@
+{
+  "name": "Create PR",
+  "version": "1.0.0",
+  "description": "Streamlined PR creation \u2014 branch, format with Biome, logical commits, and submit",
+  "author": {
+    "name": "toyamarinyon"
+  }
+}

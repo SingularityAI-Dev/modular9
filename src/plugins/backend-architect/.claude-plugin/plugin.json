@@ -1,0 +1,8 @@
+{
+  "name": "Backend Architect",
+  "version": "1.0.0",
+  "description": "Backend architecture \u2014 API design, database schemas, microservices, security, and DevOps integration",
+  "author": {
+    "name": "Michael Galpert"
+  }
+}

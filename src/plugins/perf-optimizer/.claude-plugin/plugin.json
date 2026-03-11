@@ -1,0 +1,8 @@
+{
+  "name": "Performance Optimizer",
+  "version": "3.7.2",
+  "description": "Rigorous performance investigation \u2014 baselines, profiling, hypothesis testing, and evidence-backed decisions",
+  "author": {
+    "name": "Avi Fenesh"
+  }
+}

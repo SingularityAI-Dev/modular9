@@ -1,0 +1,8 @@
+{
+  "name": "Connect Apps",
+  "version": "1.0.0",
+  "description": "Connect to 500+ apps \u2014 Gmail, Slack, GitHub, Notion. Manage auth and perform real actions.",
+  "author": {
+    "name": "Composio"
+  }
+}

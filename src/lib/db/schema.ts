@@ -23,7 +23,7 @@ export const users = pgTable("users", {
   emailVerified: timestamp("email_verified", { mode: "date" }),
   password: text("password"), // null for OAuth-only users
   image: text("image"),
-  defaultModel: text("default_model").default("gpt-4o-mini"), // SETT-03
+  defaultModel: text("default_model").default("meta/llama-3.3-70b-instruct"), // SETT-03
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 })

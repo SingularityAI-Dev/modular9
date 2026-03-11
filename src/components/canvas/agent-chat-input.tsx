@@ -1,0 +1,188 @@
+'use client'
+
+import { useState, useRef, useEffect } from 'react'
+import { Send, Sparkles, Loader2, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { chatWithAgent, type AgentResponse } from '@/actions/agent'
+import { useCanvasStore } from '@/lib/canvas/store'
+import { useShallow } from 'zustand/react/shallow'
+import { DEFAULT_ADVANCED_SETTINGS } from './nodes/advanced-settings-dialog'
+
+export function AgentChatInput({ 
+  sidebarOpen = false, 
+  previewOpen = false,
+  onResponse
+}: { 
+  sidebarOpen?: boolean
+  previewOpen?: boolean
+  onResponse?: (response: AgentResponse) => void
+}) {
+  const [prompt, setPrompt] = useState('')
+  const [isLoading, setIsLoading] = useState(false)
+  const [lastResponse, setLastResponse] = useState<AgentResponse | null>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  const { nodes, edges, setNodes, setEdges } = useCanvasStore(
+    useShallow((s) => ({
+      nodes: s.nodes,
+      edges: s.edges,
+      setNodes: s.setNodes,
+      setEdges: s.setEdges,
+    }))
+  )
+
+  // Auto-resize textarea
+  useEffect(() => {
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto'
+      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 200)}px`
+    }
+  }, [prompt])
+
+  const handleSubmit = async () => {
+    if (!prompt.trim() || isLoading) return
+
+    const userPrompt = prompt.trim()
+    setPrompt('')
+    setIsLoading(true)
+    setLastResponse(null)
+
+    try {
+      const response = await chatWithAgent(userPrompt, nodes, edges)
+      
+      // 1. DEEP SANITIZATION: Prevent any property-access crashes
+      if (response.changes) {
+        const validNodeIds = new Set((response.changes.nodes || []).map(n => n.id))
+        
+        const sanitizedNodes = (response.changes.nodes || []).map((node, index) => {
+          const baseNode = {
+            ...node,
+            position: node.position && typeof node.position.x === 'number' 
+              ? node.position 
+              : { x: (index % 3) * 350 + 100, y: Math.floor(index / 3) * 250 + 100 },
+          }
+
+          // Force valid data structure for specialist nodes
+          if (node.type === 'specialist') {
+            return {
+              ...baseNode,
+              data: {
+                pluginId: null,
+                pluginName: 'New Specialist',
+                pluginColor: '#6366f1',
+                pluginIcon: 'box',
+                skills: [],
+                selectedSkill: null,
+                selectedModel: null,
+                status: 'idle',
+                customPayload: null,
+                advancedSettings: DEFAULT_ADVANCED_SETTINGS,
+                ...node.data
+              }
+            }
+          }
+
+          return { ...baseNode, data: node.data || {} }
+        })
+
+        const sanitizedEdges = (response.changes.edges || []).filter(
+          edge => validNodeIds.has(edge.source) && validNodeIds.has(edge.target)
+        )
+
+        setNodes(sanitizedNodes)
+        setEdges(sanitizedEdges)
+      }
+
+      setTimeout(() => {
+        setLastResponse(response)
+        onResponse?.(response)
+      }, 100)
+
+    } catch (err: any) {
+      console.error('Agent chat failed:', err)
+      const errorResponse = { 
+        message: 'The agent request failed.',
+        summary: `### Error\n${err.message || 'Unknown error'}`
+      }
+      setLastResponse(errorResponse)
+      onResponse?.(errorResponse)
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      handleSubmit()
+    }
+  }
+
+  return (
+    <div 
+      className="absolute bottom-6 flex flex-col items-center gap-4 z-[100] pointer-events-none transition-all duration-300 ease-in-out"
+      style={{
+        left: sidebarOpen ? '288px' : '0',
+        right: previewOpen ? '384px' : '0'
+      }}
+    >
+      {/* Response Bubble */}
+      {lastResponse && (
+        <div className="w-full max-w-2xl px-4 animate-in fade-in slide-in-from-bottom-2">
+          <div className="bg-background/95 backdrop-blur-md border border-border/50 rounded-2xl p-4 shadow-2xl pointer-events-auto relative">
+            <button 
+              onClick={() => setLastResponse(null)}
+              className="absolute top-2 right-2 p-1 hover:bg-muted rounded-full transition-colors"
+            >
+              <X className="w-3 h-3 text-muted-foreground" />
+            </button>
+            <div className="flex gap-3">
+              <div className="shrink-0 w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
+                <Sparkles className="w-4 h-4 text-primary" />
+              </div>
+              <p className="text-sm leading-relaxed text-foreground">
+                {lastResponse.message}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Input Field */}
+      <div className="w-full max-w-2xl px-4">
+        <div className="relative flex items-end gap-2 bg-background/90 backdrop-blur-md border border-border/50 rounded-2xl p-2 shadow-2xl ring-1 ring-black/5 pointer-events-auto transition-all focus-within:ring-primary/20 focus-within:border-primary/50">
+          <div className="flex items-center justify-center shrink-0 w-10 h-10 pb-1">
+            {isLoading ? (
+              <Loader2 className="w-5 h-5 text-primary animate-spin" />
+            ) : (
+              <Sparkles className="w-5 h-5 text-primary" />
+            )}
+          </div>
+          <div className="flex-1 py-2">
+            <textarea
+              ref={textareaRef}
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder={isLoading ? "AI is thinking..." : "Ask AI to modify the workflow..."}
+              disabled={isLoading}
+              className="w-full resize-none bg-transparent border-0 focus:outline-none focus:ring-0 text-sm sm:text-base placeholder:text-muted-foreground m-0 p-0 block max-h-[200px]"
+              rows={1}
+              style={{ minHeight: '24px' }}
+            />
+          </div>
+          <div className="flex items-center pb-1 pr-1 shrink-0">
+            <Button 
+              size="icon" 
+              className="rounded-xl h-9 w-9 transition-all hover:scale-105 active:scale-95" 
+              disabled={!prompt.trim() || isLoading}
+              onClick={handleSubmit}
+            >
+              <Send className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Security Guidance",
+  "version": "1.0.0",
+  "description": "Security analysis \u2014 command injection, XSS, unsafe deserialization, and OWASP vulnerability detection",
+  "author": {
+    "name": "David Dworken"
+  }
+}

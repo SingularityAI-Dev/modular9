@@ -1,9 +1,0 @@
-{
-  "id": "product-management",
-  "name": "Product Management",
-  "description": "Feature specs, roadmaps, user research synthesis, stakeholder updates, and competitive analysis",
-  "version": "1.1.0",
-  "icon": "layout-grid",
-  "color": "#e11d48",
-  "skills": ["competitive-analysis", "feature-spec", "metrics-tracking", "roadmap-management", "stakeholder-comms", "user-research-synthesis"]
-}

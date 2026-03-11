@@ -1,21 +1,87 @@
 import { z } from "zod"
 
-export const PluginManifestSchema = z.strictObject({
-  id: z.string().min(1),
+// -- Sub-schemas for Anthropic-aligned plugin format --
+
+/** Anthropic-standard manifest (lives in .claude-plugin/plugin.json) */
+export const ClaudePluginSchema = z.object({
   name: z.string().min(1),
+  version: z.string().regex(/^\d+\.\d+\.\d+$/, "Semver format required"),
   description: z.string(),
-  version: z.string().regex(/^\d+\.\d+\.\d+$/, "Version must follow semver format (e.g. 1.0.0)"),
+  author: z.object({ name: z.string() }).optional(),
+})
+
+/** Plugin category for sidebar grouping */
+export const PLUGIN_CATEGORIES = [
+  "knowledge-work",
+  "financial-services",
+  "frontend-design",
+  "code-quality",
+  "backend-devops",
+  "integrations",
+] as const
+
+export type PluginCategory = (typeof PLUGIN_CATEGORIES)[number]
+
+export const CATEGORY_LABELS: Record<PluginCategory, string> = {
+  "knowledge-work": "Knowledge Work",
+  "financial-services": "Financial Services",
+  "frontend-design": "Frontend & Design",
+  "code-quality": "Code & Quality",
+  "backend-devops": "Backend & DevOps",
+  "integrations": "Integrations",
+}
+
+/** Vulpin-specific extensions (lives in vulpin.json) */
+export const VulpinExtensionsSchema = z.object({
+  id: z.string().min(1),
   icon: z.string(),
   color: z.string(),
+  category: z.enum(PLUGIN_CATEGORIES).optional(),
+})
+
+/** MCP server declaration (lives in .mcp.json, Anthropic standard) */
+export const McpServerSchema = z.object({
+  type: z.string().optional(),
+  command: z.string().optional(),
+  args: z.array(z.string()).optional(),
+  url: z.string().optional(),
+  env: z.record(z.string(), z.string()).optional(),
+})
+
+export const McpConfigSchema = z.object({
+  mcpServers: z.record(z.string(), McpServerSchema).optional(),
+})
+
+/** Command definition (parsed from commands/*.md frontmatter) */
+export const CommandDefinitionSchema = z.object({
+  name: z.string(),
+  description: z.string(),
+  argumentHint: z.string().optional(),
+  content: z.string(),
+})
+
+export type CommandDefinition = z.infer<typeof CommandDefinitionSchema>
+
+// -- Merged manifest: what the registry returns to ALL consumers --
+// Backward-compatible with the existing PluginManifest shape.
+
+export const PluginManifestSchema = z.object({
+  // Vulpin identity (from vulpin.json or legacy plugin.json)
+  id: z.string().min(1),
+  icon: z.string(),
+  color: z.string(),
+  category: z.enum(PLUGIN_CATEGORIES).optional(),
+  // Anthropic standard (from .claude-plugin/plugin.json or legacy plugin.json)
+  name: z.string().min(1),
+  version: z.string().regex(/^\d+\.\d+\.\d+$/, "Semver format required"),
+  description: z.string(),
+  author: z.string().optional(),
+  // Skills — auto-discovered from skills/*/SKILL.md or skills/*.md
   skills: z.array(z.string()),
-  mcp: z
-    .array(
-      z.strictObject({
-        name: z.string(),
-        server: z.string(),
-      })
-    )
-    .optional(),
+  // MCP — from .mcp.json (Anthropic standard) or legacy plugin.json mcp[] array
+  mcp: z.record(z.string(), McpServerSchema).optional(),
+  // Commands — from commands/*.md (Anthropic standard, execution deferred)
+  commands: z.array(CommandDefinitionSchema).optional(),
 })
 
 export type PluginManifest = z.infer<typeof PluginManifestSchema>

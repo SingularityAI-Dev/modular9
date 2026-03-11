@@ -1,0 +1,8 @@
+{
+  "name": "Project Auditor",
+  "version": "3.7.2",
+  "description": "Multi-agent iterative code audit \u2014 quality, security, performance, and testing until zero issues",
+  "author": {
+    "name": "Avi Fenesh"
+  }
+}

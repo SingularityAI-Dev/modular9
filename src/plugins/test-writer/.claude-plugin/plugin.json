@@ -1,0 +1,8 @@
+{
+  "name": "Test Writer",
+  "version": "1.0.0",
+  "description": "Automatically write and fix unit tests \u2014 Jest, Vitest, Pytest. Proactive after code changes.",
+  "author": {
+    "name": "Michael Galpert"
+  }
+}

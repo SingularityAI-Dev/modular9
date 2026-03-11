@@ -1,0 +1,8 @@
+{
+  "name": "Agent SDK Dev",
+  "version": "1.0.0",
+  "description": "Claude Agent SDK development helper \u2014 build custom AI agents with verification",
+  "author": {
+    "name": "Ashwin Bhat"
+  }
+}

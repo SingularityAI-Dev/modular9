@@ -1,0 +1,8 @@
+{
+  "name": "Financial Analysis",
+  "version": "0.1.0",
+  "description": "Core financial modeling \u2014 DCF, comps, LBO, 3-statement models, competitive analysis, and deck QC",
+  "author": {
+    "name": "Anthropic FSI"
+  }
+}

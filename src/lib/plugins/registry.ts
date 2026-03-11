@@ -1,11 +1,27 @@
 import fs from "fs"
 import path from "path"
-import { PluginManifestSchema, type PluginManifest, type SkillDefinition } from "@/types/plugin"
+import {
+  ClaudePluginSchema,
+  VulpinExtensionsSchema,
+  McpConfigSchema,
+  PluginManifestSchema,
+  type PluginManifest,
+  type SkillDefinition,
+  type CommandDefinition,
+} from "@/types/plugin"
 
 const PLUGINS_DIR = path.join(process.cwd(), "src/plugins")
 
+// ---------------------------------------------------------------------------
+// Plugin loading — supports both new (Anthropic-aligned) and legacy formats
+// ---------------------------------------------------------------------------
+
 /**
  * Reads all plugin directories and returns validated plugin manifests.
+ * Supports two layouts:
+ *   NEW:    .claude-plugin/plugin.json + vulpin.json + .mcp.json + skills/x/SKILL.md + commands/*.md
+ *   LEGACY: plugin.json (flat, all-in-one) + skills/*.md
+ *
  * Invalid plugins are logged and skipped — they do not crash the registry.
  *
  * NOTE: Server-only module. Never import in 'use client' files.
@@ -27,93 +43,300 @@ export async function loadPlugins(): Promise<PluginManifest[]> {
     if (!entry.isDirectory()) continue
 
     const pluginDir = path.join(PLUGINS_DIR, entry.name)
-    const manifestPath = path.join(pluginDir, "plugin.json")
+    const isNewFormat = await fileExists(path.join(pluginDir, ".claude-plugin", "plugin.json"))
 
-    let raw: string
     try {
-      // eslint-disable-next-line security/detect-non-literal-fs-filename -- path built from fs.Dirent.name (filesystem listing, not user input)
-      raw = await fs.promises.readFile(manifestPath, "utf-8")
+      const manifest = isNewFormat
+        ? await loadNewFormatPlugin(pluginDir)
+        : await loadLegacyPlugin(pluginDir, entry.name)
+
+      plugins.push(manifest)
     } catch (err) {
-      console.error(`[registry] Could not read plugin.json for "${entry.name}":`, err)
-      continue
+      console.error(`[registry] Failed to load plugin "${entry.name}":`, err)
     }
-
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(raw)
-    } catch (err) {
-      console.error(`[registry] Invalid JSON in plugin.json for "${entry.name}":`, err)
-      continue
-    }
-
-    const result = PluginManifestSchema.safeParse(parsed)
-    if (!result.success) {
-      console.error(
-        `[registry] Plugin "${entry.name}" failed Zod validation:`,
-        result.error.issues
-      )
-      continue
-    }
-
-    plugins.push(result.data)
   }
 
   return plugins
 }
 
+// ---------------------------------------------------------------------------
+// New format loader (.claude-plugin/plugin.json + vulpin.json + .mcp.json)
+// ---------------------------------------------------------------------------
+
+async function loadNewFormatPlugin(pluginDir: string): Promise<PluginManifest> {
+  // 1. Read Anthropic manifest
+  const claudeRaw = await readJSON(path.join(pluginDir, ".claude-plugin", "plugin.json"))
+  const claude = ClaudePluginSchema.parse(claudeRaw)
+
+  // 2. Read Vulpin extensions
+  const vulpinRaw = await readJSON(path.join(pluginDir, "vulpin.json"))
+  const vulpin = VulpinExtensionsSchema.parse(vulpinRaw)
+
+  // 3. Read MCP config (optional)
+  let mcp: PluginManifest["mcp"]
+  const mcpPath = path.join(pluginDir, ".mcp.json")
+  if (await fileExists(mcpPath)) {
+    const mcpRaw = await readJSON(mcpPath)
+    const mcpConfig = McpConfigSchema.parse(mcpRaw)
+    mcp = mcpConfig.mcpServers
+  }
+
+  // 4. Auto-discover skills from skills/*/SKILL.md
+  const skills = await discoverSkills(pluginDir)
+
+  // 5. Auto-discover commands from commands/*.md
+  const commands = await discoverCommands(pluginDir)
+
+  const merged: PluginManifest = {
+    id: vulpin.id,
+    icon: vulpin.icon,
+    color: vulpin.color,
+    category: vulpin.category,
+    name: claude.name,
+    version: claude.version,
+    description: claude.description,
+    author: claude.author?.name,
+    skills,
+    mcp,
+    commands: commands.length > 0 ? commands : undefined,
+  }
+
+  return PluginManifestSchema.parse(merged)
+}
+
+// ---------------------------------------------------------------------------
+// Legacy format loader (single plugin.json with all fields)
+// ---------------------------------------------------------------------------
+
+async function loadLegacyPlugin(pluginDir: string, dirName: string): Promise<PluginManifest> {
+  const manifestPath = path.join(pluginDir, "plugin.json")
+  const raw = await readJSON(manifestPath)
+
+  // Legacy plugin.json may have mcp as array [{name, server}] — normalise to record
+  const legacy = raw as Record<string, unknown>
+  if (Array.isArray(legacy.mcp)) {
+    const mcpRecord: Record<string, { type?: string; url?: string }> = {}
+    for (const item of legacy.mcp as Array<{ name?: string; server?: string }>) {
+      if (item.name && item.server) {
+        mcpRecord[item.name] = { type: "stdio" }
+      }
+    }
+    legacy.mcp = Object.keys(mcpRecord).length > 0 ? mcpRecord : undefined
+  }
+
+  const result = PluginManifestSchema.safeParse(legacy)
+  if (!result.success) {
+    throw new Error(
+      `Plugin "${dirName}" failed Zod validation: ${JSON.stringify(result.error.issues)}`
+    )
+  }
+
+  return result.data
+}
+
+// ---------------------------------------------------------------------------
+// Skill / command auto-discovery
+// ---------------------------------------------------------------------------
+
+/** Discovers skill slugs from skills/{name}/SKILL.md (new) or skills/{name}.md (legacy) */
+async function discoverSkills(pluginDir: string): Promise<string[]> {
+  const skillsDir = path.join(pluginDir, "skills")
+  if (!(await fileExists(skillsDir))) return []
+
+  // eslint-disable-next-line security/detect-non-literal-fs-filename
+  const entries = await fs.promises.readdir(skillsDir, { withFileTypes: true })
+  const skills: string[] = []
+
+  for (const entry of entries) {
+    if (entry.isDirectory()) {
+      // New format: skills/skill-name/SKILL.md
+      const skillMd = path.join(skillsDir, entry.name, "SKILL.md")
+      if (await fileExists(skillMd)) {
+        skills.push(entry.name)
+      }
+    } else if (entry.isFile() && entry.name.endsWith(".md")) {
+      // Legacy format: skills/skill-name.md
+      skills.push(entry.name.replace(/\.md$/, ""))
+    }
+  }
+
+  return skills
+}
+
+/** Discovers commands from commands/*.md */
+async function discoverCommands(pluginDir: string): Promise<CommandDefinition[]> {
+  const commandsDir = path.join(pluginDir, "commands")
+  if (!(await fileExists(commandsDir))) return []
+
+  // eslint-disable-next-line security/detect-non-literal-fs-filename
+  const entries = await fs.promises.readdir(commandsDir, { withFileTypes: true })
+  const commands: CommandDefinition[] = []
+
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.endsWith(".md")) continue
+
+    const filePath = path.join(commandsDir, entry.name)
+    // eslint-disable-next-line security/detect-non-literal-fs-filename
+    const raw = await fs.promises.readFile(filePath, "utf-8")
+    const parsed = parseSkillMarkdown(raw, entry.name.replace(/\.md$/, ""))
+
+    commands.push({
+      name: parsed.name,
+      description: parsed.description,
+      argumentHint: parsed.argumentHint ?? undefined,
+      content: parsed.content,
+    })
+  }
+
+  return commands
+}
+
+// ---------------------------------------------------------------------------
+// Skill content loading
+// ---------------------------------------------------------------------------
+
 /**
  * Reads and parses a single skill markdown file, extracting YAML frontmatter
  * and the markdown body as the system prompt content.
  *
- * For Phase 3 agent runner use. Frontmatter parsing uses a regex split on ---
- * with no external dependency.
+ * Tries new path (skills/{name}/SKILL.md) first, falls back to legacy (skills/{name}.md).
  */
 export async function loadSkillContent(
   pluginId: string,
   skillName: string
 ): Promise<SkillDefinition> {
-  // Sanitize inputs to prevent path traversal attacks (../../etc/passwd style)
   const safePluginId = path.basename(pluginId)
   const safeSkillName = path.basename(skillName)
-  const skillPath = path.join(PLUGINS_DIR, safePluginId, "skills", `${safeSkillName}.md`)
-  // eslint-disable-next-line security/detect-non-literal-fs-filename -- sanitized via path.basename above
-  const raw = await fs.promises.readFile(skillPath, "utf-8")
 
-  // Split on --- frontmatter delimiters
+  // Try new format first, then legacy
+  const newPath = path.join(PLUGINS_DIR, safePluginId, "skills", safeSkillName, "SKILL.md")
+  const legacyPath = path.join(PLUGINS_DIR, safePluginId, "skills", `${safeSkillName}.md`)
+
+  let raw: string
+  if (await fileExists(newPath)) {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename
+    raw = await fs.promises.readFile(newPath, "utf-8")
+  } else {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename
+    raw = await fs.promises.readFile(legacyPath, "utf-8")
+  }
+
+  const parsed = parseSkillMarkdown(raw, safeSkillName)
+
+  return {
+    name: parsed.name,
+    description: parsed.description,
+    content: parsed.content,
+    inputSchema: parsed.inputSchema,
+  }
+}
+
+/**
+ * Loads ALL skills for a plugin and combines them into a single SkillDefinition.
+ * Used when no specific skill is selected — the plugin operates with its full
+ * knowledge base (matching Anthropic's auto-activation behaviour).
+ */
+export async function loadAllSkillsContent(
+  pluginId: string
+): Promise<SkillDefinition> {
+  const safePluginId = path.basename(pluginId)
+  const skillsDir = path.join(PLUGINS_DIR, safePluginId, "skills")
+
+  if (!(await fileExists(skillsDir))) {
+    return { name: pluginId, description: "All skills", content: "" }
+  }
+
+  // eslint-disable-next-line security/detect-non-literal-fs-filename
+  const entries = await fs.promises.readdir(skillsDir, { withFileTypes: true })
+  const sections: string[] = []
+
+  for (const entry of entries) {
+    let raw: string | null = null
+    let slug: string
+
+    if (entry.isDirectory()) {
+      const skillMd = path.join(skillsDir, entry.name, "SKILL.md")
+      if (await fileExists(skillMd)) {
+        // eslint-disable-next-line security/detect-non-literal-fs-filename
+        raw = await fs.promises.readFile(skillMd, "utf-8")
+      }
+      slug = entry.name
+    } else if (entry.isFile() && entry.name.endsWith(".md")) {
+      // eslint-disable-next-line security/detect-non-literal-fs-filename
+      raw = await fs.promises.readFile(path.join(skillsDir, entry.name), "utf-8")
+      slug = entry.name.replace(/\.md$/, "")
+    } else {
+      continue
+    }
+
+    if (!raw) continue
+    const parsed = parseSkillMarkdown(raw, slug)
+    sections.push(`## ${parsed.name}\n\n${parsed.content}`)
+  }
+
+  return {
+    name: `${pluginId} (all skills)`,
+    description: `Combined skills for ${pluginId}`,
+    content: sections.join("\n\n---\n\n"),
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Shared helpers
+// ---------------------------------------------------------------------------
+
+interface ParsedSkill {
+  name: string
+  description: string
+  content: string
+  argumentHint?: string | null
+  inputSchema?: string | null
+}
+
+/** Parses a markdown file with YAML frontmatter into structured fields */
+function parseSkillMarkdown(raw: string, fallbackName: string): ParsedSkill {
   const parts = raw.split(/^---\s*$/m)
 
-  // parts[0] = empty string before first ---, parts[1] = frontmatter, parts[2+] = body
   const frontmatter = parts.length >= 3 ? parts[1] : ""
   const content = parts.length >= 3 ? parts.slice(2).join("---").trim() : raw.trim()
 
-  // Parse simple key: value YAML frontmatter (no nested structures needed)
   const nameMatch = frontmatter.match(/^name:\s*(.+)$/m)
   const descriptionMatch = frontmatter.match(/^description:\s*(.+)$/m)
+  const argumentHintMatch = frontmatter.match(/^argument-hint:\s*(.+)$/m)
 
-  // Extract optional inputSchema field — a JSON string literal in YAML
-  // Format: inputSchema: '{"field": "type"}' or inputSchema: "{\"field\": \"type\"}"
-  // We accept both single-quoted and double-quoted YAML string values.
-  // On invalid JSON, we silently set null — inputSchema is optional (LOOK-05)
   let inputSchema: string | null = null
   const inputSchemaMatch = frontmatter.match(/^inputSchema:\s*['"]?(.*?)['"]?\s*$/m)
   if (inputSchemaMatch) {
     const rawSchema = inputSchemaMatch[1].trim()
-    // Validate it is parseable JSON before accepting
     try {
       JSON.parse(rawSchema)
       inputSchema = rawSchema
     } catch {
-      console.warn(
-        `[registry] inputSchema for skill "${skillName}" is not valid JSON — ignoring`
-      )
       inputSchema = null
     }
   }
 
   return {
-    name: nameMatch ? nameMatch[1].trim() : skillName,
+    name: nameMatch ? nameMatch[1].trim() : fallbackName,
     description: descriptionMatch ? descriptionMatch[1].trim() : "",
     content,
+    argumentHint: argumentHintMatch ? argumentHintMatch[1].trim() : null,
     inputSchema,
+  }
+}
+
+async function readJSON(filePath: string): Promise<unknown> {
+  // eslint-disable-next-line security/detect-non-literal-fs-filename
+  const raw = await fs.promises.readFile(filePath, "utf-8")
+  return JSON.parse(raw)
+}
+
+async function fileExists(filePath: string): Promise<boolean> {
+  try {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename
+    await fs.promises.access(filePath)
+    return true
+  } catch {
+    return false
   }
 }

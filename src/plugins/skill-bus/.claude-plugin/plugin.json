@@ -1,0 +1,8 @@
+{
+  "name": "Skill Bus",
+  "version": "0.7.0",
+  "description": "Wire context, conditions, and skills into any invocation \u2014 declarative skill composition, zero dependencies",
+  "author": {
+    "name": "Joey Nguyen"
+  }
+}

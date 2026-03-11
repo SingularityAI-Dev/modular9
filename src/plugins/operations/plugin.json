@@ -1,9 +1,0 @@
-{
-  "id": "operations",
-  "name": "Operations",
-  "description": "Vendor management, process documentation, change management, capacity planning, and compliance",
-  "version": "1.1.0",
-  "icon": "settings-2",
-  "color": "#64748b",
-  "skills": ["change-management", "compliance-tracking", "process-optimization", "resource-planning", "risk-assessment", "vendor-management"]
-}

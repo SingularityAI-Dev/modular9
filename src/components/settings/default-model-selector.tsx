@@ -13,9 +13,9 @@ import { saveDefaultModel } from "@/actions/credentials"
 
 const MODELS = [
   // NVIDIA NIM (free tier)
-  { value: "deepseek-ai/deepseek-r1", label: "DeepSeek R1" },
-  { value: "nvidia/llama-3.1-nemotron-ultra-253b-v1", label: "Nemotron Ultra 253B" },
   { value: "meta/llama-3.3-70b-instruct", label: "Llama 3.3 70B" },
+  { value: "nvidia/llama-3.1-nemotron-ultra-253b-v1", label: "Nemotron Ultra 253B" },
+  { value: "deepseek-ai/deepseek-r1", label: "DeepSeek R1" },
   { value: "mistralai/mistral-large-2-instruct", label: "Mistral Large 2" },
   { value: "qwen/qwen2.5-72b-instruct", label: "Qwen 2.5 72B" },
   { value: "nvidia/llama-3.1-nemotron-70b-instruct", label: "Nemotron 70B" },
@@ -53,7 +53,7 @@ export function DefaultModelSelector({ currentModel }: DefaultModelSelectorProps
 
   return (
     <div className="flex items-center gap-3">
-      <Select defaultValue={currentModel} onValueChange={handleChange} disabled={isPending}>
+      <Select value={currentModel} onValueChange={handleChange} disabled={isPending}>
         <SelectTrigger className="w-64 h-8 text-sm">
           <SelectValue placeholder="Select default model" />
         </SelectTrigger>

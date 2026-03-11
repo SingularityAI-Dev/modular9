@@ -1,0 +1,8 @@
+{
+  "name": "Ship",
+  "version": "3.7.2",
+  "description": "Complete PR workflow from commit to production \u2014 lint, test, review, CI monitoring, and deploy",
+  "author": {
+    "name": "Avi Fenesh"
+  }
+}

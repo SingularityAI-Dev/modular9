@@ -16,6 +16,11 @@ const SUPPORTED_MODELS = [
   "gemini-2.0-flash",
   "gemini-1.5-pro",
   "openrouter/auto",
+  "deepseek-ai/deepseek-r1",
+  "nvidia/llama-3.1-nemotron-ultra-253b-v1",
+  "meta/llama-3.3-70b-instruct",
+  "mistralai/mistral-large-2-instruct",
+  "qwen/qwen2.5-72b-instruct",
   "nvidia/llama-3.1-nemotron-70b-instruct",
 ] as const
 
@@ -222,5 +227,17 @@ export async function getDefaultModel(): Promise<string> {
     .where(eq(users.id, userId))
     .limit(1)
 
-  return user?.defaultModel ?? "gpt-4o-mini"
+  const current = user?.defaultModel ?? "meta/llama-3.3-70b-instruct"
+
+  // Silent migration: if the user is stuck on the old default, upgrade them
+  if (current === "gpt-4o-mini") {
+    const newDefault = "meta/llama-3.3-70b-instruct"
+    await db
+      .update(users)
+      .set({ defaultModel: newDefault, updatedAt: new Date() })
+      .where(eq(users.id, userId))
+    return newDefault
+  }
+
+  return current
 }

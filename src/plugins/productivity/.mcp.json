@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "linear": {
+      "type": "stdio",
+      "command": "linear-mcp"
+    },
+    "notion": {
+      "type": "stdio",
+      "command": "notion-mcp"
+    }
+  }
+}

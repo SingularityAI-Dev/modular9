@@ -1,0 +1,8 @@
+{
+  "name": "PR Review",
+  "version": "1.0.0",
+  "description": "Six-perspective PR review \u2014 product, developer, QA, security, DevOps, and UI/UX",
+  "author": {
+    "name": "arkavo-org"
+  }
+}

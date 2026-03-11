@@ -1,0 +1,8 @@
+{
+  "name": "Changelog Generator",
+  "version": "1.0.0",
+  "description": "Auto-generate user-facing changelogs from git commits \u2014 categorized, customer-friendly release notes",
+  "author": {
+    "name": "Composio"
+  }
+}

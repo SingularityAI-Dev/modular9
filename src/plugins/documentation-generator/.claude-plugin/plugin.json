@@ -1,0 +1,8 @@
+{
+  "name": "Documentation Generator",
+  "version": "1.0.0",
+  "description": "Generate comprehensive docs from code \u2014 READMEs, API docs, and developer guides",
+  "author": {
+    "name": "Anonymous"
+  }
+}

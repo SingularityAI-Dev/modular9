@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "google-analytics": {
+      "type": "sse",
+      "url": "https://mcp.google-analytics.example.com"
+    }
+  }
+}

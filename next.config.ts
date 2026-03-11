@@ -1,9 +1,6 @@
 import type { NextConfig } from "next"
 
 const nextConfig: NextConfig = {
-  // Standalone output mode: produces a minimal .next/standalone bundle for Docker.
-  // The runner stage uses `node server.js` instead of `npm start`.
-  output: "standalone",
   // Enable React Profiler in production builds for performance auditing.
   reactProductionProfiling: true,
   // Include plugin files in production build output for Docker compatibility.

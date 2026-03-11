@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "postgres": {
+      "type": "stdio",
+      "command": "postgres-mcp"
+    }
+  }
+}

@@ -17,7 +17,7 @@
 
 import type { Node } from "@xyflow/react"
 import { callLLM } from "@/lib/execution/llm-gateway"
-import { loadSkillContent } from "@/lib/plugins/registry"
+import { loadSkillContent, loadAllSkillsContent } from "@/lib/plugins/registry"
 import type { ExecutionEvent } from "@/types/execution"
 import type { SpecialistNodeData } from "@/components/canvas/nodes/specialist-node"
 
@@ -80,19 +80,18 @@ export async function runAgentNode({
       `Node "${node.id}" is missing a plugin selection. Assign a plugin before running.`
     )
   }
-  if (!nodeData.selectedSkill) {
-    throw new Error(
-      `Node "${node.id}" (${nodeData.pluginName ?? "Unknown"}) has no skill selected. Select a skill before running.`
-    )
-  }
   if (!nodeData.selectedModel) {
     throw new Error(
       `Node "${node.id}" (${nodeData.pluginName ?? "Unknown"}) has no model selected. Select a model before running.`
     )
   }
 
-  // Step 2: Load the skill's markdown content as the system prompt
-  const skill = await loadSkillContent(nodeData.pluginId, nodeData.selectedSkill)
+  // Step 2: Load skill content as the system prompt
+  // When selectedSkill is null, load ALL skills combined (Anthropic auto-activation behaviour).
+  // When a specific skill is selected, load just that one (custom skill override).
+  const skill = nodeData.selectedSkill
+    ? await loadSkillContent(nodeData.pluginId, nodeData.selectedSkill)
+    : await loadAllSkillsContent(nodeData.pluginId)
 
   // Step 3: Build the input prompt
   // First node in the DAG receives a standard "begin execution" prompt.

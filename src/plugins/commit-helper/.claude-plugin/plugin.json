@@ -1,0 +1,8 @@
+{
+  "name": "Commit Helper",
+  "version": "1.0.0",
+  "description": "Git commits using conventional commit format with appropriate emojis and descriptive messages",
+  "author": {
+    "name": "evmts"
+  }
+}

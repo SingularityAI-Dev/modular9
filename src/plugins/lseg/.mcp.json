@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "lseg": {
+      "type": "http",
+      "url": "https://mcp.lseg.com"
+    }
+  }
+}

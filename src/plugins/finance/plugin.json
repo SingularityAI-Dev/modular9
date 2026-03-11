@@ -1,9 +1,0 @@
-{
-  "id": "finance",
-  "name": "Finance",
-  "description": "Journal entries, reconciliation, financial statements, variance analysis, and audit prep",
-  "version": "1.1.0",
-  "icon": "calculator",
-  "color": "#14b8a6",
-  "skills": ["audit-support", "close-management", "financial-statements", "journal-entry-prep", "reconciliation", "variance-analysis"]
-}

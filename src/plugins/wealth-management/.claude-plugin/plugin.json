@@ -1,0 +1,8 @@
+{
+  "name": "Wealth Management",
+  "version": "0.1.0",
+  "description": "Wealth advisory \u2014 client meetings, financial plans, portfolio rebalancing, reporting, and tax-loss harvesting",
+  "author": {
+    "name": "Anthropic FSI"
+  }
+}
