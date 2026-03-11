@@ -8,19 +8,23 @@ import { useCanvasStore } from '@/lib/canvas/store'
 import { useShallow } from 'zustand/react/shallow'
 import { DEFAULT_ADVANCED_SETTINGS } from './nodes/advanced-settings-dialog'
 
-export function AgentChatInput({ 
-  sidebarOpen = false, 
+export function AgentChatInput({
+  sidebarOpen = false,
   previewOpen = false,
-  onResponse
-}: { 
+  onResponse,
+  pendingPrompt,
+}: {
   sidebarOpen?: boolean
   previewOpen?: boolean
   onResponse?: (response: AgentResponse) => void
+  /** Prompt from Composer view — auto-submitted on mount */
+  pendingPrompt?: string | null
 }) {
   const [prompt, setPrompt] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [lastResponse, setLastResponse] = useState<AgentResponse | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const pendingHandled = useRef(false)
 
   const { nodes, edges, setNodes, setEdges } = useCanvasStore(
     useShallow((s) => ({
@@ -39,26 +43,26 @@ export function AgentChatInput({
     }
   }, [prompt])
 
-  const handleSubmit = async () => {
-    if (!prompt.trim() || isLoading) return
+  const handleSubmit = async (overridePrompt?: string) => {
+    const userPrompt = (overridePrompt ?? prompt).trim()
+    if (!userPrompt || isLoading) return
 
-    const userPrompt = prompt.trim()
     setPrompt('')
     setIsLoading(true)
     setLastResponse(null)
 
     try {
       const response = await chatWithAgent(userPrompt, nodes, edges)
-      
+
       // 1. DEEP SANITIZATION: Prevent any property-access crashes
       if (response.changes) {
         const validNodeIds = new Set((response.changes.nodes || []).map(n => n.id))
-        
+
         const sanitizedNodes = (response.changes.nodes || []).map((node, index) => {
           const baseNode = {
             ...node,
-            position: node.position && typeof node.position.x === 'number' 
-              ? node.position 
+            position: node.position && typeof node.position.x === 'number'
+              ? node.position
               : { x: (index % 3) * 350 + 100, y: Math.floor(index / 3) * 250 + 100 },
           }
 
@@ -100,7 +104,7 @@ export function AgentChatInput({
 
     } catch (err: any) {
       console.error('Agent chat failed:', err)
-      const errorResponse = { 
+      const errorResponse = {
         message: 'The agent request failed.',
         summary: `### Error\n${err.message || 'Unknown error'}`
       }
@@ -110,6 +114,17 @@ export function AgentChatInput({
       setIsLoading(false)
     }
   }
+
+  // Auto-submit pending prompt from Composer view
+  useEffect(() => {
+    if (pendingPrompt && !pendingHandled.current) {
+      pendingHandled.current = true
+      // Delay briefly to allow canvas to mount and render
+      const timer = setTimeout(() => handleSubmit(pendingPrompt), 600)
+      return () => clearTimeout(timer)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingPrompt])
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -176,7 +191,7 @@ export function AgentChatInput({
               size="icon" 
               className="rounded-xl h-9 w-9 transition-all hover:scale-105 active:scale-95" 
               disabled={!prompt.trim() || isLoading}
-              onClick={handleSubmit}
+              onClick={() => handleSubmit()}
             >
               <Send className="h-4 w-4" />
             </Button>

@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import Link from "next/link"
-import { Layers, GitBranch, Settings, ChevronsLeft, ChevronsRight } from "lucide-react"
+import { Layers, GitBranch, Settings, ChevronsLeft, ChevronsRight, Sparkles } from "lucide-react"
 import { cn } from "@/lib/utils"
 import {
   Tooltip,
@@ -18,9 +18,18 @@ interface NavItem {
   icon: typeof Layers
   /** If set, clicking this while on /canvas dispatches this custom event */
   canvasEvent?: string
+  /** Override href when navigating (not on /canvas). Defaults to href. */
+  navigationHref?: string
 }
 
 const navItems: NavItem[] = [
+  {
+    label: "Composer",
+    href: "/canvas",
+    icon: Sparkles,
+    canvasEvent: "vulpin:composer:open",
+    navigationHref: "/canvas?view=composer",
+  },
   {
     label: "Plugin Library",
     href: "/canvas",
@@ -82,7 +91,7 @@ export function Sidebar() {
             const linkContent = (
               <Link
                 key={item.label}
-                href={item.canvasEvent ? `/canvas?sidebar=${item.canvasEvent.split(':').pop()}` : item.href}
+                href={item.navigationHref ?? (item.canvasEvent ? `/canvas?sidebar=${item.canvasEvent.split(':').pop()}` : item.href)}
                 onClick={(e) => handleNavClick(item, e)}
                 className={cn(
                   "flex items-center rounded-md transition-colors",

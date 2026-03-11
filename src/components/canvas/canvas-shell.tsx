@@ -14,6 +14,7 @@ import { CanvasToolbar } from './canvas-toolbar'
 import { ExecutionMonitor } from './execution-monitor'
 import { AgentChatInput } from './agent-chat-input'
 import { LivePreviewDrawer } from './live-preview-drawer'
+import { ComposerView } from './composer-view'
 import type { SpecialistNodeData } from './nodes/specialist-node'
 import type { PluginManifest } from '@/types/plugin'
 import type { AgentResponse } from '@/actions/agent'
@@ -37,6 +38,7 @@ function CanvasFlowArea({
   currentNodeId,
   workflowId,
   initialSidebarTab,
+  pendingPrompt,
 }: {
   sidebarOpen: boolean
   onToggleSidebar: () => void
@@ -50,6 +52,8 @@ function CanvasFlowArea({
   workflowId: string | null
   /** Initial sidebar tab from URL query param */
   initialSidebarTab?: string | null
+  /** Prompt from Composer — auto-submitted by AgentChatInput on mount */
+  pendingPrompt?: string | null
 }) {
   const [previewOpen, setPreviewOpen] = useState(false)
   const [agentSummary, setAgentSummary] = useState<string | null>(null)
@@ -196,10 +200,11 @@ function CanvasFlowArea({
           </div>
         )}
 
-        <AgentChatInput 
-          sidebarOpen={sidebarOpen} 
-          previewOpen={previewOpen} 
+        <AgentChatInput
+          sidebarOpen={sidebarOpen}
+          previewOpen={previewOpen}
           onResponse={handleAgentResponse}
+          pendingPrompt={pendingPrompt}
         />
         <LivePreviewDrawer 
           isOpen={previewOpen} 
@@ -259,9 +264,16 @@ const MIN_MONITOR_HEIGHT = 80
 const MAX_MONITOR_RATIO = 0.75
 const DEFAULT_MONITOR_HEIGHT = 280
 
-export function CanvasShell() {
+export function CanvasShell({ initialShowComposer = false }: { initialShowComposer?: boolean }) {
   const searchParams = useSearchParams()
   const sidebarParam = searchParams.get('sidebar')
+  const viewParam = searchParams.get('view')
+
+  // Composer state — shown for new users (zero workflows) or via nav action
+  const [showComposer, setShowComposer] = useState(
+    initialShowComposer || viewParam === 'composer'
+  )
+  const [pendingPrompt, setPendingPrompt] = useState<string | null>(null)
 
   // Open sidebar if query param is present, otherwise default open
   const [sidebarOpen, setSidebarOpen] = useState(true)
@@ -286,11 +298,17 @@ export function CanvasShell() {
       setSidebarTab('workflows')
       setSidebarOpen(true)
     }
+    function handleComposerOpen() {
+      setShowComposer(true)
+      setPendingPrompt(null)
+    }
     window.addEventListener('vulpin:sidebar:plugins', handlePlugins)
     window.addEventListener('vulpin:sidebar:workflows', handleWorkflows)
+    window.addEventListener('vulpin:composer:open', handleComposerOpen)
     return () => {
       window.removeEventListener('vulpin:sidebar:plugins', handlePlugins)
       window.removeEventListener('vulpin:sidebar:workflows', handleWorkflows)
+      window.removeEventListener('vulpin:composer:open', handleComposerOpen)
     }
   }, [])
 
@@ -349,9 +367,31 @@ export function CanvasShell() {
     })
   }, [])
 
+  // Composer handlers
+  const handleComposerSubmit = useCallback((prompt: string) => {
+    setShowComposer(false)
+    setPendingPrompt(prompt)
+    // Clean up URL if it had ?view=composer
+    if (viewParam === 'composer') {
+      window.history.replaceState({}, '', '/canvas')
+    }
+  }, [viewParam])
+
+  const handleComposerSkip = useCallback(() => {
+    setShowComposer(false)
+    if (viewParam === 'composer') {
+      window.history.replaceState({}, '', '/canvas')
+    }
+  }, [viewParam])
+
   // Derive isExecuting from runActive flag — true while execution is in progress
   // Toolbar uses this for Run/Stop visibility
   const isExecuting = monitorOpen && runActive
+
+  // Composer view — fullscreen entry point for new/empty-state users
+  if (showComposer) {
+    return <ComposerView onSubmit={handleComposerSubmit} onSkip={handleComposerSkip} />
+  }
 
   return (
     <div ref={shellRef} className="flex h-full flex-col overflow-hidden">
@@ -367,6 +407,7 @@ export function CanvasShell() {
           currentNodeId={currentNodeId}
           workflowId={workflowId}
           initialSidebarTab={sidebarTab}
+          pendingPrompt={pendingPrompt}
         />
       </div>
 

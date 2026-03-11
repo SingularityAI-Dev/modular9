@@ -1,6 +1,7 @@
 import Link from "next/link"
 import { Settings } from "lucide-react"
 import { UserMenu } from "./user-menu"
+import { ComposerNavButton } from "./composer-nav-button"
 import type { Session } from "next-auth"
 
 interface TopBarProps {
@@ -14,6 +15,7 @@ export function TopBar({ user }: TopBarProps) {
         Vulpin Modular
       </div>
       <div className="flex items-center gap-2">
+        <ComposerNavButton />
         <Link
           href="/settings"
           aria-label="Settings"
