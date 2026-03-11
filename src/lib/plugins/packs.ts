@@ -1,0 +1,130 @@
+/**
+ * Plugin Packs — named bundles of plugins for sidebar and dropdown grouping.
+ *
+ * Each pack has a display name, icon (Lucide), accent color, and ordered list
+ * of plugin IDs.  This is the single source of truth — UI components read from
+ * here; no pack data is hardcoded in JSX.
+ *
+ * To reassign a plugin, move its ID between arrays.
+ * To add a new pack, append to PLUGIN_PACKS and PACK_ORDER.
+ */
+
+export interface PluginPack {
+  /** Machine-readable slug (used as map key and collapse-state key) */
+  id: string
+  /** Human-readable name shown in sidebar and dropdowns */
+  label: string
+  /** Lucide icon name (must exist in the ICON_MAP of consuming components) */
+  icon: string
+  /** Hex accent color for the pack header strip / badge */
+  color: string
+  /** Ordered list of plugin IDs belonging to this pack */
+  pluginIds: string[]
+}
+
+// ---- Pack definitions ----
+
+export const PLUGIN_PACKS: PluginPack[] = [
+  {
+    id: 'dev-pack',
+    label: 'DevPack',
+    icon: 'code',
+    color: '#22c55e',
+    pluginIds: [
+      'code-review',
+      'pr-review',
+      'test-writer',
+      'ship',
+      'debugger',
+      'bug-fix',
+      'backend-architect',
+      'engineering',
+      'security-guidance',
+      'commit-helper',
+      'create-pr',
+      'changelog-generator',
+      'perf-optimizer',
+      'audit-project',
+      'documentation-generator',
+    ],
+  },
+  {
+    id: 'growth-pack',
+    label: 'GrowthPack',
+    icon: 'trending-up',
+    color: '#8b5cf6',
+    pluginIds: [
+      'marketing',
+      'sales',
+      'customer-support',
+      'product-management',
+      'design',
+    ],
+  },
+  {
+    id: 'finance-pack',
+    label: 'FinancePack',
+    icon: 'landmark',
+    color: '#0891b2',
+    pluginIds: [
+      'financial-analysis',
+      'investment-banking',
+      'equity-research',
+      'private-equity',
+      'wealth-management',
+      'lseg',
+      'sp-global',
+    ],
+  },
+  {
+    id: 'ops-pack',
+    label: 'OpsPack',
+    icon: 'settings-2',
+    color: '#f59e0b',
+    pluginIds: [
+      'human-resources',
+      'legal',
+      'operations',
+      'finance',
+      'productivity',
+      'enterprise-search',
+      'data-analyst',
+    ],
+  },
+  {
+    id: 'build-pack',
+    label: 'BuildPack',
+    icon: 'blocks',
+    color: '#ec4899',
+    pluginIds: [
+      'frontend-design',
+      'artifacts-builder',
+      'theme-factory',
+      'canvas-design',
+      'senior-frontend',
+      'frontend-developer',
+      'mcp-builder',
+      'agent-sdk-dev',
+      'connect-apps',
+      'developer-growth',
+      'skill-bus',
+    ],
+  },
+]
+
+/** Ordered pack IDs — controls render order in sidebar and dropdowns */
+export const PACK_ORDER = PLUGIN_PACKS.map((p) => p.id)
+
+/** Quick lookup: pluginId → pack */
+export const PLUGIN_TO_PACK: Record<string, PluginPack> = {}
+for (const pack of PLUGIN_PACKS) {
+  for (const pid of pack.pluginIds) {
+    PLUGIN_TO_PACK[pid] = pack
+  }
+}
+
+/** Quick lookup: packId → pack definition */
+export const PACK_BY_ID: Record<string, PluginPack> = {}
+for (const pack of PLUGIN_PACKS) {
+  PACK_BY_ID[pack.id] = pack
+}

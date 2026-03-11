@@ -17,7 +17,7 @@ import {
 import { useCanvasStore } from '@/lib/canvas/store'
 import { useShallow } from 'zustand/react/shallow'
 import type { PluginManifest } from '@/types/plugin'
-import { PLUGIN_CATEGORIES, CATEGORY_LABELS, type PluginCategory } from '@/types/plugin'
+import { PLUGIN_PACKS } from '@/lib/plugins/packs'
 import { ContentEditorDialog } from './content-editor-dialog'
 import {
   AdvancedSettingsDialog,
@@ -268,18 +268,18 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
                       Loading…
                     </SelectItem>
                   )}
-                  {PLUGIN_CATEGORIES.map((cat, catIdx) => {
-                    const catPlugins = plugins.filter(
-                      (p) => (p.category ?? 'knowledge-work') === cat
+                  {PLUGIN_PACKS.map((pack, packIdx) => {
+                    const packPlugins = plugins.filter((p) =>
+                      pack.pluginIds.includes(p.id)
                     )
-                    if (catPlugins.length === 0) return null
+                    if (packPlugins.length === 0) return null
                     return (
-                      <SelectGroup key={cat}>
-                        {catIdx > 0 && <SelectSeparator />}
+                      <SelectGroup key={pack.id}>
+                        {packIdx > 0 && <SelectSeparator />}
                         <SelectLabel className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
-                          {CATEGORY_LABELS[cat] ?? cat}
+                          {pack.label}
                         </SelectLabel>
-                        {catPlugins.map((plugin) => (
+                        {packPlugins.map((plugin) => (
                           <SelectItem key={plugin.id} value={plugin.id} className="text-xs">
                             {plugin.name}
                           </SelectItem>

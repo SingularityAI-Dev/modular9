@@ -3,10 +3,13 @@
 import { useState, useMemo, useEffect } from 'react'
 import { Input } from '@/components/ui/input'
 import type { PluginManifest } from '@/types/plugin'
-import { CATEGORY_LABELS, PLUGIN_CATEGORIES, type PluginCategory } from '@/types/plugin'
+import { PLUGIN_PACKS, PLUGIN_TO_PACK, type PluginPack } from '@/lib/plugins/packs'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 
 // --- Lucide icon map for plugin icons ---
 import {
+  // Pack icons
+  Code,
   // Knowledge Work
   Megaphone, TrendingUp, Handshake, BarChart2, BarChart3, CheckSquare,
   Headphones, Palette, Wrench, Search, Calculator, Users, Scale,
@@ -27,6 +30,8 @@ import {
 import type { FC } from 'react'
 
 const ICON_MAP: Record<string, FC<LucideProps>> = {
+  // Pack-level icons
+  code: Code,
   // Knowledge Work
   megaphone: Megaphone,
   'trending-up': TrendingUp,
@@ -151,50 +156,90 @@ function PluginCard({ plugin }: { plugin: PluginManifest }) {
   )
 }
 
-/** Groups plugins by category, preserving the canonical category order */
-function groupByCategory(plugins: PluginManifest[]): Map<PluginCategory, PluginManifest[]> {
-  const groups = new Map<PluginCategory, PluginManifest[]>()
+/** Groups plugins by pack, preserving pack order from config */
+function groupByPack(
+  plugins: PluginManifest[]
+): { pack: PluginPack; plugins: PluginManifest[] }[] {
+  const pluginMap = new Map<string, PluginManifest>()
+  for (const p of plugins) pluginMap.set(p.id, p)
 
-  // Initialize in canonical order
-  for (const cat of PLUGIN_CATEGORIES) {
-    groups.set(cat, [])
-  }
+  const result: { pack: PluginPack; plugins: PluginManifest[] }[] = []
 
-  for (const plugin of plugins) {
-    const cat = plugin.category ?? 'knowledge-work'
-    const list = groups.get(cat)
-    if (list) {
-      list.push(plugin)
-    } else {
-      groups.set(cat, [plugin])
+  for (const pack of PLUGIN_PACKS) {
+    const matched: PluginManifest[] = []
+    for (const pid of pack.pluginIds) {
+      const p = pluginMap.get(pid)
+      if (p) matched.push(p)
+    }
+    if (matched.length > 0) {
+      result.push({ pack, plugins: matched })
     }
   }
 
-  // Remove empty categories
-  for (const [cat, list] of groups) {
-    if (list.length === 0) groups.delete(cat)
-  }
-
-  return groups
+  return result
 }
 
-function CategoryDivider({ label, count }: { label: string; count: number }) {
+function PackHeader({
+  pack,
+  count,
+  expanded,
+  onToggle,
+}: {
+  pack: PluginPack
+  count: number
+  expanded: boolean
+  onToggle: () => void
+}) {
+  const PackIcon = ICON_MAP[pack.icon]
+  const Chevron = expanded ? ChevronDown : ChevronRight
+
   return (
-    <div className="flex items-center gap-2 pt-3 pb-1 first:pt-0">
-      <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
-        {label}
+    <button
+      type="button"
+      onClick={onToggle}
+      className="flex items-center gap-2 w-full pt-3 pb-1.5 first:pt-0 group cursor-pointer"
+    >
+      {/* Pack icon with accent color */}
+      <div
+        className="size-5 shrink-0 rounded flex items-center justify-center"
+        style={{ backgroundColor: pack.color }}
+      >
+        {PackIcon ? (
+          <PackIcon className="size-3 text-white" />
+        ) : (
+          <span className="text-[8px] font-bold text-white">
+            {pack.label.charAt(0)}
+          </span>
+        )}
+      </div>
+
+      {/* Pack label */}
+      <span className="text-[11px] font-semibold text-foreground/80 group-hover:text-foreground transition-colors">
+        {pack.label}
       </span>
-      <span className="text-[10px] tabular-nums text-muted-foreground/50">
+
+      {/* Plugin count badge */}
+      <span
+        className="text-[10px] tabular-nums font-medium px-1.5 py-px rounded-full"
+        style={{
+          backgroundColor: `${pack.color}20`,
+          color: pack.color,
+        }}
+      >
         {count}
       </span>
+
+      {/* Divider line + chevron */}
       <div className="flex-1 h-px bg-border/50" />
-    </div>
+      <Chevron className="size-3 text-muted-foreground/50 group-hover:text-muted-foreground transition-colors" />
+    </button>
   )
 }
 
 export function PluginLibrary() {
   const { plugins, loading } = usePlugins()
   const [search, setSearch] = useState('')
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -206,8 +251,12 @@ export function PluginLibrary() {
     )
   }, [plugins, search])
 
-  const grouped = useMemo(() => groupByCategory(filtered), [filtered])
+  const grouped = useMemo(() => groupByPack(filtered), [filtered])
   const isSearching = search.trim().length > 0
+
+  function togglePack(packId: string) {
+    setCollapsed((prev) => ({ ...prev, [packId]: !prev[packId] }))
+  }
 
   return (
     <div className="flex h-full flex-col gap-3 p-3">
@@ -229,27 +278,36 @@ export function PluginLibrary() {
       )}
 
       <div className="flex flex-col gap-1.5 overflow-y-auto">
-        {Array.from(grouped.entries()).map(([category, categoryPlugins]) => (
-          <div key={category}>
-            {/* Show category headers when not searching (or when results span multiple categories) */}
-            {(!isSearching || grouped.size > 1) && (
-              <CategoryDivider
-                label={CATEGORY_LABELS[category] ?? category}
-                count={categoryPlugins.length}
-              />
-            )}
-            <div className="flex flex-col gap-1.5">
-              {categoryPlugins.map((plugin) => (
-                <PluginCard key={plugin.id} plugin={plugin} />
-              ))}
+        {grouped.map(({ pack, plugins: packPlugins }) => {
+          // When searching, always expand all packs so results are visible
+          const isExpanded = isSearching || !collapsed[pack.id]
+
+          return (
+            <div key={pack.id}>
+              {/* Show pack headers when not searching, or when results span multiple packs */}
+              {(!isSearching || grouped.length > 1) && (
+                <PackHeader
+                  pack={pack}
+                  count={packPlugins.length}
+                  expanded={isExpanded}
+                  onToggle={() => togglePack(pack.id)}
+                />
+              )}
+              {isExpanded && (
+                <div className="flex flex-col gap-1.5">
+                  {packPlugins.map((plugin) => (
+                    <PluginCard key={plugin.id} plugin={plugin} />
+                  ))}
+                </div>
+              )}
             </div>
-          </div>
-        ))}
+          )
+        })}
       </div>
 
       {!loading && plugins.length > 0 && (
         <p className="mt-auto pt-2 text-xs text-muted-foreground text-center">
-          {plugins.length} plugins · Drag onto canvas to add
+          {plugins.length} plugins · {PLUGIN_PACKS.length} packs · Drag onto canvas to add
         </p>
       )}
     </div>
