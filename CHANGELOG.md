@@ -4,6 +4,29 @@ All notable changes to Vulpin Modular are documented here.
 
 ## [Unreleased]
 
+### Plugin UX & Documentation (2026-03-12)
+
+**Specialist Node Plugin Dropdown**
+- Plugin selector dropdown now groups plugins by category with `SelectGroup`, `SelectLabel`, and `SelectSeparator` — matches sidebar grouped display
+- 6 category headings with dividers in the dropdown (Knowledge Work, Financial Services, Frontend & Design, Code & Quality, Backend & DevOps, Integrations)
+
+**Documentation**
+- Created `docs/plugins/PLUGIN_FORMAT.md` — comprehensive reference for Anthropic plugin format, Vulpin extensions, implementation status, and marketplace implications
+
+### Vercel Production Deployment (2026-03-11)
+
+**Cloud Infrastructure**
+- Linked project to new Vercel account (`huboneintelligence-2022s-projects`)
+- Provisioned Neon Postgres (free tier, US East) via Vercel Storage integration
+- Provisioned Upstash Redis (free tier) via Vercel KV integration
+- Ran Drizzle migrations against hosted Neon database — all tables created
+- Configured 10 environment variables (DATABASE_URL, AUTH_SECRET, AUTH_URL, ENCRYPTION_KEY, REDIS_URL, OAuth credentials)
+
+**Deployment Verification**
+- `/api/health` returns `db: ok`, `redis: ok` (worker expected offline on Vercel — BullMQ is for self-host)
+- Workflow save/load confirmed working on production
+- Live at `https://vulpin-modular-nine.vercel.app`
+
 ### Plugin Marketplace Expansion (2026-03-11)
 
 **Financial Services Plugins (7 new — from `anthropics/financial-services-plugins`)**

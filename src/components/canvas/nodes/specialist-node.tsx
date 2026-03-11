@@ -157,13 +157,9 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
       pluginName: plugin.name,
       pluginColor: plugin.color,
       pluginIcon: plugin.icon,
-      skills: plugin.skills,
+      skills: [],
       selectedSkill: null,
     })
-  }
-
-  function handleSkillChange(skill: string) {
-    updateNodeData(id, { selectedSkill: skill })
   }
 
   function handleModelChange(model: string) {
@@ -295,31 +291,13 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
               </Select>
             </TabsContent>
 
-            {/* Custom skill tab — optional override (future: custom skill additions) */}
+            {/* Custom skill tab — for future custom skill additions via Advanced Settings */}
             <TabsContent value="skill" className="mt-1.5">
-              <Select
-                value={nodeData.selectedSkill ?? ''}
-                onValueChange={handleSkillChange}
-                disabled={!nodeData.pluginId || !nodeData.skills || nodeData.skills.length === 0}
-              >
-                <SelectTrigger
-                  size="sm"
-                  className="nodrag nowheel w-full text-xs h-7"
-                >
-                  <SelectValue
-                    placeholder={
-                      nodeData.pluginId ? 'All skills (default)' : 'Select plugin first'
-                    }
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  {(nodeData.skills || []).map((skill) => (
-                    <SelectItem key={skill} value={skill} className="text-xs">
-                      {skill}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <div className="flex items-center gap-1.5 rounded-md border border-dashed border-border px-2 h-7">
+                <span className="text-[10px] text-muted-foreground truncate">
+                  Custom skills — coming soon
+                </span>
+              </div>
             </TabsContent>
 
             {/* Model tab (NODE-03) */}

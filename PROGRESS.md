@@ -85,11 +85,24 @@
 - ✅ Added 30+ new Lucide icons to icon map
 - 📋 **Current state: 45 plugins, 148 skills, 6 categories**
 
+### Vercel Production Deployment (2026-03-11)
+- ✅ Linked to new Vercel account and deployed to `https://vulpin-modular-nine.vercel.app`
+- ✅ Provisioned Neon Postgres (free tier, US East) via Vercel Storage integration
+- ✅ Provisioned Upstash Redis (free tier) via Vercel KV integration
+- ✅ Ran Drizzle migrations — all tables created on hosted Neon database
+- ✅ Configured all production env vars (DATABASE_URL, AUTH_SECRET, AUTH_URL, ENCRYPTION_KEY, REDIS_URL, OAuth)
+- ✅ Health check passing: DB ok, Redis ok
+- ✅ Workflow save/load confirmed working on production
+
+### Plugin UX & Documentation (2026-03-12)
+- ✅ Specialist node plugin dropdown now grouped by category with dividers and labels (matches sidebar)
+- ✅ Created `docs/plugins/PLUGIN_FORMAT.md` — Anthropic format reference, Vulpin extensions, implementation status
+
 ### Known Gaps for Milestone 2 (Remaining)
 - Gemini and OpenRouter LLM gateway routing.
-- Vercel deployment execution (worker bypass).
+- ~~Vercel deployment execution (worker bypass).~~ *(partially resolved — app deploys and saves, worker is self-host only)*
 - Custom/community plugin system functionality.
 - Plugin tool wiring (actual MCP server execution).
 
 ---
-*Last updated: 2026-03-11*
+*Last updated: 2026-03-12*
