@@ -18,6 +18,7 @@ import { ComposerView } from './composer-view'
 import type { SpecialistNodeData } from './nodes/specialist-node'
 import type { PluginManifest } from '@/types/plugin'
 import type { AgentResponse } from '@/actions/agent'
+import type { WorkflowTemplate } from '@/lib/templates'
 
 // CRITICAL: nodeTypes and edgeTypes defined at MODULE SCOPE — NOT inside the component.
 // Defining inside the component creates a new object reference on every render,
@@ -39,6 +40,7 @@ function CanvasFlowArea({
   workflowId,
   initialSidebarTab,
   pendingPrompt,
+  onLoadTemplate,
 }: {
   sidebarOpen: boolean
   onToggleSidebar: () => void
@@ -54,6 +56,8 @@ function CanvasFlowArea({
   initialSidebarTab?: string | null
   /** Prompt from Composer — auto-submitted by AgentChatInput on mount */
   pendingPrompt?: string | null
+  /** Template load handler — passed through to CanvasSidebar */
+  onLoadTemplate?: (template: WorkflowTemplate) => void
 }) {
   const [previewOpen, setPreviewOpen] = useState(false)
   const [agentSummary, setAgentSummary] = useState<string | null>(null)
@@ -157,7 +161,7 @@ function CanvasFlowArea({
         workflowId={workflowId}
       />
       <div className="relative flex-1">
-        <CanvasSidebar isOpen={sidebarOpen} onClose={onToggleSidebar} initialTab={initialSidebarTab} />
+        <CanvasSidebar isOpen={sidebarOpen} onClose={onToggleSidebar} initialTab={initialSidebarTab} onLoadTemplate={onLoadTemplate} />
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -306,16 +310,23 @@ export function CanvasShell({ initialShowComposer = false }: { initialShowCompos
       setSidebarOpen(true)
       setShowComposer(false)
     }
+    function handleTemplates() {
+      setSidebarTab('templates')
+      setSidebarOpen(true)
+      setShowComposer(false)
+    }
     function handleComposerOpen() {
       setShowComposer(true)
       setPendingPrompt(null)
     }
     window.addEventListener('vulpin:sidebar:plugins', handlePlugins)
     window.addEventListener('vulpin:sidebar:workflows', handleWorkflows)
+    window.addEventListener('vulpin:sidebar:templates', handleTemplates)
     window.addEventListener('vulpin:composer:open', handleComposerOpen)
     return () => {
       window.removeEventListener('vulpin:sidebar:plugins', handlePlugins)
       window.removeEventListener('vulpin:sidebar:workflows', handleWorkflows)
+      window.removeEventListener('vulpin:sidebar:templates', handleTemplates)
       window.removeEventListener('vulpin:composer:open', handleComposerOpen)
     }
   }, [])
@@ -375,6 +386,29 @@ export function CanvasShell({ initialShowComposer = false }: { initialShowCompos
     })
   }, [])
 
+  // Template load handler — confirms if canvas has unsaved work, then replaces canvas state
+  const handleLoadTemplate = useCallback((template: WorkflowTemplate) => {
+    const store = useCanvasStore.getState()
+    const hasContent = store.nodes.length > 0
+    const isDirty = store.workflow.isDirty
+
+    if (hasContent && isDirty) {
+      const confirmed = window.confirm(
+        `Loading "${template.name}" will replace your current canvas. Unsaved changes will be lost.\n\nContinue?`
+      )
+      if (!confirmed) return
+    }
+
+    store.setNodes(template.canvas.nodes)
+    store.setEdges(template.canvas.edges)
+    store.setWorkflow({ id: null, name: template.name })
+    store.markDirty()
+
+    // Pre-fill agent input with the template description
+    setPendingPrompt(template.description)
+    setSidebarOpen(false)
+  }, [])
+
   // Composer handlers
   const handleComposerSubmit = useCallback((prompt: string) => {
     setShowComposer(false)
@@ -416,6 +450,7 @@ export function CanvasShell({ initialShowComposer = false }: { initialShowCompos
           workflowId={workflowId}
           initialSidebarTab={sidebarTab}
           pendingPrompt={pendingPrompt}
+          onLoadTemplate={handleLoadTemplate}
         />
       </div>
 

@@ -6,8 +6,10 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
 import { PluginLibrary } from './plugin-library'
 import { WorkflowList } from './workflow-list'
+import { TemplateList } from './template-list'
 import { getUserWorkflows } from '@/actions/workflows'
 import { cn } from '@/lib/utils'
+import type { WorkflowTemplate } from '@/lib/templates'
 
 interface WorkflowItem {
   id: string
@@ -18,17 +20,21 @@ interface WorkflowItem {
 interface CanvasSidebarProps {
   isOpen: boolean
   onClose: () => void
-  /** Active tab — controlled from parent (e.g. "plugins" or "workflows") */
+  /** Active tab — controlled from parent (e.g. "plugins", "workflows", or "templates") */
   initialTab?: string | null
+  /** Called when user clicks "Load Template" on a template card */
+  onLoadTemplate?: (template: WorkflowTemplate) => void
 }
 
-export function CanvasSidebar({ isOpen, onClose, initialTab }: CanvasSidebarProps) {
+export function CanvasSidebar({ isOpen, onClose, initialTab, onLoadTemplate }: CanvasSidebarProps) {
   const [workflows, setWorkflows] = useState<WorkflowItem[]>([])
-  const [activeTab, setActiveTab] = useState(initialTab === 'workflows' ? 'workflows' : 'plugins')
+  const [activeTab, setActiveTab] = useState(
+    initialTab === 'workflows' ? 'workflows' : initialTab === 'templates' ? 'templates' : 'plugins'
+  )
 
   // Sync tab when parent changes it (e.g. from platform sidebar event)
   useEffect(() => {
-    if (initialTab === 'plugins' || initialTab === 'workflows') {
+    if (initialTab === 'plugins' || initialTab === 'workflows' || initialTab === 'templates') {
       setActiveTab(initialTab)
     }
   }, [initialTab])
@@ -98,6 +104,9 @@ export function CanvasSidebar({ isOpen, onClose, initialTab }: CanvasSidebarProp
             <TabsTrigger value="workflows" className="flex-1 text-xs">
               Workflows
             </TabsTrigger>
+            <TabsTrigger value="templates" className="flex-1 text-xs">
+              Templates
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="plugins" className="flex-1 overflow-y-auto mt-0">
@@ -106,6 +115,10 @@ export function CanvasSidebar({ isOpen, onClose, initialTab }: CanvasSidebarProp
 
           <TabsContent value="workflows" className="flex-1 overflow-y-auto mt-0">
             <WorkflowList workflows={workflows} onRefresh={fetchWorkflows} />
+          </TabsContent>
+
+          <TabsContent value="templates" className="flex-1 overflow-y-auto mt-0">
+            <TemplateList onLoad={(tpl) => onLoadTemplate?.(tpl)} />
           </TabsContent>
         </Tabs>
       </div>
