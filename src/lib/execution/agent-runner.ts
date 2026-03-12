@@ -16,11 +16,16 @@
  */
 
 import type { Node } from "@xyflow/react"
+import { eq } from "drizzle-orm"
 import { callLLM } from "@/lib/execution/llm-gateway"
 import { loadSkillContent, loadAllSkillsContent } from "@/lib/plugins/registry"
 import { assembleSkillModifiers } from "@/lib/custom-skills"
+import { db } from "@/lib/db"
+import { users } from "@/lib/db/schema"
 import type { ExecutionEvent } from "@/types/execution"
 import type { SpecialistNodeData } from "@/components/canvas/nodes/specialist-node"
+
+const DEFAULT_MODEL = "meta/llama-3.3-70b-instruct"
 
 // ---------------------------------------------------------------------------
 // Types
@@ -84,10 +89,15 @@ export async function runAgentNode({
       `Node "${node.id}" is missing a plugin selection. Assign a plugin before running.`
     )
   }
+  // Resolve model: node selection → user default → hardcoded fallback
   if (!nodeData.selectedModel) {
-    throw new Error(
-      `Node "${node.id}" (${nodeData.pluginName ?? "Unknown"}) has no model selected. Select a model before running.`
-    )
+    try {
+      const user = await db.select({ defaultModel: users.defaultModel })
+        .from(users).where(eq(users.id, userId)).limit(1)
+      nodeData.selectedModel = user[0]?.defaultModel ?? DEFAULT_MODEL
+    } catch {
+      nodeData.selectedModel = DEFAULT_MODEL
+    }
   }
 
   // Step 2: Load skill content as the base system prompt
