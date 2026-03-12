@@ -14,7 +14,7 @@ export interface AgentResponse {
   }
 }
 
-const AGENT_MODEL = "qwen/qwen3.5-122b-a10b"
+const AGENT_MODEL = "meta/llama-3.3-70b-instruct"
 
 export async function chatWithAgent(
   prompt: string,
@@ -67,7 +67,7 @@ Return JSON ONLY. No preamble.
     console.log(`[Agent] Calling ${AGENT_MODEL} for a complete workflow build`)
 
     const controller = new AbortController()
-    const timeoutId = setTimeout(() => controller.abort(), 60000)
+    const timeoutId = setTimeout(() => controller.abort(), 90000)
 
     let result
     try {
