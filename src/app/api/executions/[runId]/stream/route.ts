@@ -106,6 +106,9 @@ function buildEmitterStream(request: Request, runId: string): ReadableStream {
     start(controller) {
       const encoder = new TextEncoder()
       let closed = false
+      // Mutable ref — avoids temporal dead zone when cleanup is called
+      // during subscribeToRun's synchronous replay of buffered events
+      let unsubscribeFn: (() => void) | null = null
 
       const send = (event: string, data: unknown) => {
         if (closed) return
@@ -120,7 +123,8 @@ function buildEmitterStream(request: Request, runId: string): ReadableStream {
       const cleanup = () => {
         if (closed) return
         closed = true
-        unsubscribe()
+        clearTimeout(timeout)
+        unsubscribeFn?.()
         try {
           controller.close()
         } catch {
@@ -135,13 +139,14 @@ function buildEmitterStream(request: Request, runId: string): ReadableStream {
       // subscribeToRun() immediately replays any buffered events that
       // fired before this subscriber connected — eliminating the race
       // condition where the inline executor starts before SSE subscribes.
-      const unsubscribe = subscribeToRun(runId, (event: ExecutionEvent) => {
+      unsubscribeFn = subscribeToRun(runId, (event: ExecutionEvent) => {
         const { event: eventName } = event
         send(eventName, event)
 
-        // On terminal events, close the SSE stream
+        // On terminal events, close the SSE stream after a short delay
+        // to ensure the final event is flushed to the client
         if (eventName === "run:complete" || eventName === "run:error" || eventName === "run:cancelled") {
-          cleanup()
+          setTimeout(cleanup, 100)
         }
       })
 
@@ -150,7 +155,6 @@ function buildEmitterStream(request: Request, runId: string): ReadableStream {
 
       // Cleanup on client disconnect
       request.signal.addEventListener("abort", () => {
-        clearTimeout(timeout)
         cleanup()
       })
     },
