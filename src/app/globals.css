@@ -105,26 +105,86 @@
   50% { opacity: 0.15; }
 }
 
-/* Composer nav button — soft red/amber twinkle glow */
-@keyframes composer-twinkle {
+/* ── Composer nav button — rotating border + twinkling sparkles ── */
+
+@property --composer-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes composer-spin {
+  to { --composer-angle: 360deg; }
+}
+
+@keyframes composer-sparkle {
   0%, 100% {
-    box-shadow: 0 0 5px 1px rgba(239, 68, 68, 0.35),
-                0 0 2px 0 rgba(239, 68, 68, 0.2);
+    box-shadow:
+      -6px -10px 2px -1px rgba(239, 68, 68, 0.9),
+       18px -8px 2px -1px rgba(245, 158, 11, 0),
+      -8px   8px 2px -1px rgba(245, 158, 11, 0.85),
+       20px  10px 2px -1px rgba(239, 68, 68, 0);
   }
   50% {
-    box-shadow: 0 0 8px 2px rgba(245, 158, 11, 0.45),
-                0 0 3px 0 rgba(245, 158, 11, 0.25);
+    box-shadow:
+      -6px -10px 2px -1px rgba(239, 68, 68, 0),
+       18px -8px 2px -1px rgba(245, 158, 11, 0.9),
+      -8px   8px 2px -1px rgba(245, 158, 11, 0),
+       20px  10px 2px -1px rgba(239, 68, 68, 0.85);
   }
 }
 
 .composer-twinkle {
-  animation: composer-twinkle 3s ease-in-out infinite;
+  position: relative;
+  overflow: visible;
+  box-shadow: 0 0 8px 1px rgba(239, 68, 68, 0.15);
 }
 
-/* Pause animation when user is already on the Composer view */
+/* Rotating conic-gradient border — red → amber → gap → repeat */
+.composer-twinkle::after {
+  content: '';
+  position: absolute;
+  inset: -1.5px;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--composer-angle),
+    #ef4444,
+    #f59e0b,
+    #ef4444 50%,
+    transparent 80%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: composer-spin 3s linear infinite;
+}
+
+/* Twinkling sparkle dots around the button */
+.composer-twinkle::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 1;
+  animation: composer-sparkle 1.5s ease-in-out infinite;
+}
+
+/* Pause when user is already on the Composer view */
 .composer-active .composer-twinkle {
-  animation: none;
   box-shadow: none;
+}
+.composer-active .composer-twinkle::before,
+.composer-active .composer-twinkle::after {
+  animation: none;
+  opacity: 0;
 }
 
 @layer base {
