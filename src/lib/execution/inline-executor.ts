@@ -302,7 +302,7 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
       let nodeInput: string | null = null
 
       if (incomingEdges.length === 0) {
-        nodeInput = payload != null ? JSON.stringify(payload) : null
+        nodeInput = payload != null ? JSON.stringify(payload) : "You are the first node in the workflow. Begin by introducing your task and producing your initial output."
       } else if (incomingEdges.length === 1) {
         const inEdge = incomingEdges[0]!
         nodeInput =
