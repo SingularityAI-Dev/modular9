@@ -293,10 +293,12 @@ export function CanvasShell({ initialShowComposer = false }: { initialShowCompos
     function handlePlugins() {
       setSidebarTab('plugins')
       setSidebarOpen(true)
+      setShowComposer(false)
     }
     function handleWorkflows() {
       setSidebarTab('workflows')
       setSidebarOpen(true)
+      setShowComposer(false)
     }
     function handleComposerOpen() {
       setShowComposer(true)
