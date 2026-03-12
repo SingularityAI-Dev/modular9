@@ -62,21 +62,6 @@ export const PLUGIN_PACKS: PluginPack[] = [
     ],
   },
   {
-    id: 'finance-pack',
-    label: 'FinancePack',
-    icon: 'landmark',
-    color: '#0891b2',
-    pluginIds: [
-      'financial-analysis',
-      'investment-banking',
-      'equity-research',
-      'private-equity',
-      'wealth-management',
-      'lseg',
-      'sp-global',
-    ],
-  },
-  {
     id: 'ops-pack',
     label: 'OpsPack',
     icon: 'settings-2',
@@ -89,6 +74,7 @@ export const PLUGIN_PACKS: PluginPack[] = [
       'productivity',
       'enterprise-search',
       'data-analyst',
+      'wealth-management',
     ],
   },
   {

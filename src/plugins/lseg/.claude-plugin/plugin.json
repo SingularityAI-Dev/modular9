@@ -1,8 +1,0 @@
-{
-  "name": "LSEG",
-  "version": "1.0.0",
-  "description": "LSEG data analytics \u2014 bond pricing, yield curves, FX carry trades, options, and macro dashboards",
-  "author": {
-    "name": "LSEG"
-  }
-}
