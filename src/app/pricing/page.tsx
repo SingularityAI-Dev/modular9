@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { Check, X, Sparkles, ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { SiteFooter } from '@/components/shell/site-footer'
 
 /* ─── Pricing Data ──────────────────────────────────────────── */
 
@@ -133,7 +134,7 @@ export default function PricingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-white">
+    <div className="min-h-screen bg-[#0a0a0a] text-white flex flex-col">
       {/* ── Nav ─────────────────────────────────────────────── */}
       <header className="flex items-center justify-between px-6 py-4 max-w-7xl mx-auto">
         <Link href="/canvas" className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
@@ -354,6 +355,8 @@ export default function PricingPage() {
           </Link>
         </section>
       </main>
+
+      <SiteFooter />
     </div>
   )
 }

@@ -13,6 +13,7 @@ import {
 import '@xyflow/react/dist/style.css'
 import { Send, Sparkles, Loader2, ArrowRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { SiteFooter } from '@/components/shell/site-footer'
 import { COMPOSER_EXAMPLES } from '@/lib/composer/constants'
 import { chatWithDemoAgent } from '@/actions/demo-agent'
 import type { AgentResponse } from '@/actions/agent'
@@ -320,6 +321,8 @@ export default function DemoPage() {
           </div>
         )}
       </main>
+
+      <SiteFooter />
     </div>
   )
 }
