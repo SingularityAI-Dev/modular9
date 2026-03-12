@@ -4,11 +4,53 @@ All notable changes to Vulpin Modular are documented here.
 
 ## [Unreleased]
 
+### Composer View — AI Agent Entry Point (2026-03-12)
+
+**Composer UI**
+- New fullscreen "Composer" view as default landing for users with zero saved workflows
+- Bold headline: "Describe a workflow. Watch it build itself." with subtext
+- Large text input with auto-resize and Enter-to-submit
+- 6 clickable example prompts covering PR review, support triage, sales research, legal monitoring, equity research, and product-to-GTM
+- Click example → auto-submit to agent immediately
+- "Start with blank canvas →" subtle text link for advanced users
+
+**Navigation Integration**
+- "Composer" button added to top nav bar (Sparkles icon + label)
+- "Composer" nav item added as first sidebar entry
+- Works from any page: dispatches custom event when on canvas, navigates with `?view=composer` param from other pages
+- All copy lives in `src/lib/composer/constants.ts` — editable without touching component code
+
+**Canvas Integration**
+- Server-side workflow count gating in canvas page (calls `getUserWorkflows()`)
+- Smooth client-side transition from Composer to canvas (no page reload)
+- Pending prompt auto-submitted to AgentChatInput 600ms after canvas mounts
+- Agent builds workflow in real-time on the canvas after transition
+- Existing users with saved workflows bypass Composer entirely
+
+### Plugin Packs Model (2026-03-12)
+
+**Packs System**
+- Reorganized 45 plugins from 6 flat categories into 5 named packs: DevPack (15), GrowthPack (5), FinancePack (7), OpsPack (7), BuildPack (11)
+- Created `src/lib/plugins/packs.ts` — single source of truth for pack config (id, label, icon, color, pluginIds)
+- Pack config is a constants file, not hardcoded in JSX — easy to edit pack assignments without touching UI
+- Includes `PLUGIN_TO_PACK` and `PACK_BY_ID` lookup maps for consumers
+
+**Sidebar Pack Display**
+- Plugin library sidebar renders 5 collapsible packs as top-level groupings
+- Each pack header has accent-colored icon, label, count badge with tinted background, divider line, and chevron
+- Click pack name to expand/collapse plugin list within it
+- Search auto-expands all packs so results are always visible
+- Footer shows "45 plugins · 5 packs · Drag onto canvas to add"
+
+**Specialist Node Dropdown**
+- Plugin selector dropdown groups by pack with separators and labels (replaces category grouping)
+
 ### Plugin UX & Documentation (2026-03-12)
 
-**Specialist Node Plugin Dropdown**
-- Plugin selector dropdown now groups plugins by category with `SelectGroup`, `SelectLabel`, and `SelectSeparator` — matches sidebar grouped display
-- 6 category headings with dividers in the dropdown (Knowledge Work, Financial Services, Frontend & Design, Code & Quality, Backend & DevOps, Integrations)
+**Specialist Node Skill Tab**
+- Cleared built-in skill list from Skill tab dropdown — built-in skills auto-load during execution, no manual selection needed
+- Skill tab now shows "Custom skills — coming soon" dashed placeholder, aligned with Advanced Settings custom skills section
+- Removed unused `handleSkillChange` handler
 
 **Documentation**
 - Created `docs/plugins/PLUGIN_FORMAT.md` — comprehensive reference for Anthropic plugin format, Vulpin extensions, implementation status, and marketplace implications

@@ -94,9 +94,29 @@
 - ✅ Health check passing: DB ok, Redis ok
 - ✅ Workflow save/load confirmed working on production
 
+### Plugin Packs Model (2026-03-12)
+- ✅ Reorganized 45 plugins into 5 named packs: DevPack (15), GrowthPack (5), FinancePack (7), OpsPack (7), BuildPack (11)
+- ✅ Created `src/lib/plugins/packs.ts` — single config file with pack definitions, lookup maps
+- ✅ Sidebar renders collapsible packs with accent-colored icons, count badges, and chevron toggles
+- ✅ Specialist node dropdown groups by pack (replaces 6-category grouping)
+- ✅ Search auto-expands all packs, drag-to-canvas unchanged, plugin IDs stable
+- 📋 **Current state: 45 plugins, 148 skills, 5 packs**
+
 ### Plugin UX & Documentation (2026-03-12)
-- ✅ Specialist node plugin dropdown now grouped by category with dividers and labels (matches sidebar)
 - ✅ Created `docs/plugins/PLUGIN_FORMAT.md` — Anthropic format reference, Vulpin extensions, implementation status
+- ✅ Cleared Skill tab dropdown — built-in skills auto-load during execution, no selection needed
+- ✅ Skill tab repurposed for future custom skills (matches "Custom Skills — Coming Soon" in Advanced Settings gear icon)
+
+### Composer View — AI Agent Entry Point (2026-03-12)
+- ✅ Created fullscreen Composer as default landing for new users (zero saved workflows)
+- ✅ Headline + 6 clickable example prompts covering cross-domain workflows
+- ✅ Server-side workflow-count gating in canvas page (`getUserWorkflows()`)
+- ✅ Smooth client-side transition from Composer → canvas with pending prompt auto-submit
+- ✅ "Composer" button in top nav and sidebar (Sparkles icon, custom event pattern)
+- ✅ All copy in `src/lib/composer/constants.ts` — single source of truth
+- ✅ "Start with blank canvas →" link for manual/advanced users
+- ✅ TypeScript compilation clean (zero new errors)
+- 📋 **AI Agent is now the default entry point — canvas appears after agent builds**
 
 ### Known Gaps for Milestone 2 (Remaining)
 - Gemini and OpenRouter LLM gateway routing.
@@ -105,4 +125,4 @@
 - Plugin tool wiring (actual MCP server execution).
 
 ---
-*Last updated: 2026-03-12*
+*Last updated: 2026-03-12 (Composer View)*
