@@ -161,6 +161,42 @@ function CanvasFlowArea({
     [screenToFlowPosition, addNode]
   )
 
+  const handleAddPlugin = useCallback(
+    (plugin: PluginManifest) => {
+      // Place new node at center of viewport
+      const pos = screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 })
+      const snapped = {
+        x: Math.round(pos.x / 16) * 16,
+        y: Math.round(pos.y / 16) * 16,
+      }
+      const nodeData: SpecialistNodeData = {
+        pluginId: plugin.id,
+        pluginName: plugin.name,
+        pluginColor: plugin.color,
+        pluginIcon: plugin.icon,
+        skills: plugin.skills,
+        selectedSkill: null,
+        selectedModel: null,
+        status: 'idle',
+        customPayload: null,
+        advancedSettings: {
+          lookAheadEnabled: false,
+          lookAheadInstruction: '',
+          temperature: 0.7,
+          maxTokens: 4096,
+          systemPrompt: '',
+        },
+      }
+      addNode({
+        id: crypto.randomUUID(),
+        type: 'specialist',
+        position: snapped,
+        data: nodeData as unknown as Record<string, unknown>,
+      })
+    },
+    [screenToFlowPosition, addNode]
+  )
+
   const handleAgentResponse = useCallback((response: AgentResponse) => {
     setAgentSummary(response.summary)
     setPreviewOpen(true)
@@ -232,6 +268,7 @@ function CanvasFlowArea({
           agentSummary={agentSummary}
           executionOutput={executionOutput}
           runJustCompleted={runJustCompleted}
+          onAddPlugin={handleAddPlugin}
         />
       </div>
     </div>

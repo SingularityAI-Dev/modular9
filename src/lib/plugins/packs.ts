@@ -59,9 +59,6 @@ export const PLUGIN_PACKS: PluginPack[] = [
       'customer-support',
       'product-management',
       'design',
-      'slack',
-      'hubspot',
-      'zendesk',
     ],
   },
   {
@@ -78,8 +75,6 @@ export const PLUGIN_PACKS: PluginPack[] = [
       'enterprise-search',
       'data-analyst',
       'wealth-management',
-      'notion',
-      'google-drive',
     ],
   },
   {
@@ -99,11 +94,23 @@ export const PLUGIN_PACKS: PluginPack[] = [
       'connect-apps',
       'developer-growth',
       'skill-bus',
-      'zapier',
-      'github',
-      'knowledge-base',
     ],
   },
+]
+
+/**
+ * Connector plugin IDs — shown in the Connectors tab, not in sidebar packs.
+ * These bypass the LLM and call service APIs directly.
+ */
+export const CONNECTOR_IDS: string[] = [
+  'slack',
+  'github',
+  'notion',
+  'hubspot',
+  'zendesk',
+  'google-drive',
+  'zapier',
+  'knowledge-base',
 ]
 
 /** Ordered pack IDs — controls render order in sidebar and dropdowns */

@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect } from 'react'
 import { Input } from '@/components/ui/input'
 import type { PluginManifest } from '@/types/plugin'
-import { PLUGIN_PACKS, PLUGIN_TO_PACK, type PluginPack } from '@/lib/plugins/packs'
+import { PLUGIN_PACKS, PLUGIN_TO_PACK, CONNECTOR_IDS, type PluginPack } from '@/lib/plugins/packs'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 
 // --- Lucide icon map for plugin icons ---
@@ -307,7 +307,7 @@ export function PluginLibrary() {
 
       {!loading && plugins.length > 0 && (
         <p className="mt-auto pt-2 text-xs text-muted-foreground text-center">
-          {plugins.length} plugins · {PLUGIN_PACKS.length} packs · Drag onto canvas to add
+          {plugins.length} plugins · {PLUGIN_PACKS.length} packs · {CONNECTOR_IDS.length} connectors
         </p>
       )}
     </div>

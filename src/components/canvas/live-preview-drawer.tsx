@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { PanelRightClose, PanelRightOpen, Eye, FileText, AlertTriangle } from 'lucide-react'
+import { PanelRightClose, PanelRightOpen, Eye, FileText, AlertTriangle, Cable } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -9,6 +9,8 @@ import {
   WorkflowOutputRenderer,
   type WorkflowOutputData,
 } from './workflow-output-renderer'
+import { ConnectorsPanel } from './connectors-panel'
+import type { PluginManifest } from '@/types/plugin'
 
 interface LivePreviewDrawerProps {
   isOpen: boolean
@@ -18,6 +20,8 @@ interface LivePreviewDrawerProps {
   executionOutput?: WorkflowOutputData | null
   /** Signal that a run just completed — used to auto-activate the App tab */
   runJustCompleted?: boolean
+  /** Callback to add a plugin node to the canvas (used by Connectors tab) */
+  onAddPlugin?: (plugin: PluginManifest) => void
 }
 
 export function LivePreviewDrawer({
@@ -26,8 +30,9 @@ export function LivePreviewDrawer({
   agentSummary,
   executionOutput,
   runJustCompleted,
+  onAddPlugin,
 }: LivePreviewDrawerProps) {
-  const [activeTab, setActiveTab] = useState<'preview' | 'code' | 'summary'>('preview')
+  const [activeTab, setActiveTab] = useState<'preview' | 'code' | 'summary' | 'connectors'>('preview')
   const [clearedOutput, setClearedOutput] = useState(false)
 
   // Switch to summary tab when a new agent summary arrives
@@ -77,8 +82,8 @@ export function LivePreviewDrawer({
       >
         <div className="flex items-center justify-between p-4 border-b">
           <h2 className="font-semibold text-sm flex items-center gap-2">
-            {activeTab === 'summary' ? (isErrorSummary ? <AlertTriangle className="w-4 h-4 text-amber-400" /> : <FileText className="w-4 h-4" />) : <Eye className="w-4 h-4" />}
-            {activeTab === 'summary' ? 'Agent Summary' : activeTab === 'preview' ? 'Workflow Output' : 'Code'}
+            {activeTab === 'connectors' ? <Cable className="w-4 h-4" /> : activeTab === 'summary' ? (isErrorSummary ? <AlertTriangle className="w-4 h-4 text-amber-400" /> : <FileText className="w-4 h-4" />) : <Eye className="w-4 h-4" />}
+            {activeTab === 'connectors' ? 'Connectors' : activeTab === 'summary' ? 'Agent Summary' : activeTab === 'preview' ? 'Workflow Output' : 'Code'}
           </h2>
         </div>
 
@@ -107,6 +112,14 @@ export function LivePreviewDrawer({
             }`}
           >
             Code
+          </button>
+          <button
+            onClick={() => setActiveTab('connectors')}
+            className={`py-3 text-xs font-medium border-b-2 transition-colors -mb-px ${
+              activeTab === 'connectors' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            Connectors
           </button>
         </div>
 
@@ -156,6 +169,12 @@ export function LivePreviewDrawer({
   "components": []
 }`}
               </pre>
+            </div>
+          )}
+
+          {activeTab === 'connectors' && (
+            <div className="-mx-4 -mt-4 flex-1 min-h-0 overflow-hidden">
+              <ConnectorsPanel onAddPlugin={onAddPlugin} />
             </div>
           )}
         </div>
