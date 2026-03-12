@@ -1,20 +1,21 @@
 'use client'
 
-import { useState, useCallback, useMemo, useRef } from 'react'
+import { useState, useCallback, useMemo } from 'react'
 import {
   Play,
   Copy,
-  FileDown,
-  Trash2,
+  ChevronDown,
   CheckCircle2,
   XCircle,
   Loader2,
   Circle,
   Check,
+  Trash2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { cn } from '@/lib/utils'
 import { useCanvasStore } from '@/lib/canvas/store'
 import type { NodeLogWithStreaming } from '@/hooks/use-execution-stream'
 
@@ -37,31 +38,22 @@ interface WorkflowOutputRendererProps {
 }
 
 // ---------------------------------------------------------------------------
-// Artifacts Builder plugin ID
+// Helpers
 // ---------------------------------------------------------------------------
 
 const ARTIFACTS_BUILDER_ID = 'artifacts-builder'
+const TRIGGER_NODE_TYPE = 'trigger'
 
-// ---------------------------------------------------------------------------
-// Status icon for node chips
-// ---------------------------------------------------------------------------
-
-function NodeStatusIcon({ status }: { status: string }) {
-  switch (status) {
-    case 'complete':
-      return <CheckCircle2 className="size-3 text-green-400" />
-    case 'error':
-      return <XCircle className="size-3 text-red-400" />
-    case 'running':
-      return <Loader2 className="size-3 text-blue-400 animate-spin" />
-    default:
-      return <Circle className="size-3 text-muted-foreground" />
+function getNodeMeta(nodeId: string): { color: string; icon: string; type: string } {
+  const node = useCanvasStore.getState().nodes.find((n) => n.id === nodeId)
+  if (!node) return { color: '#6366f1', icon: 'bot', type: 'specialist' }
+  const data = node.data as { pluginColor?: string; pluginIcon?: string }
+  return {
+    color: data.pluginColor ?? '#6366f1',
+    icon: data.pluginIcon ?? 'bot',
+    type: node.type ?? 'specialist',
   }
 }
-
-// ---------------------------------------------------------------------------
-// Detect if a node is Artifacts Builder by looking up canvas store
-// ---------------------------------------------------------------------------
 
 function isArtifactsBuilderNode(nodeId: string): boolean {
   const node = useCanvasStore.getState().nodes.find((n) => n.id === nodeId)
@@ -70,17 +62,38 @@ function isArtifactsBuilderNode(nodeId: string): boolean {
   return data.pluginId === ARTIFACTS_BUILDER_ID
 }
 
-// ---------------------------------------------------------------------------
-// Extract HTML content from artifacts-builder output
-// ---------------------------------------------------------------------------
-
 function extractHtml(output: string): string {
-  // Look for HTML in code fences first
   const fenceMatch = output.match(/```html?\s*\n([\s\S]*?)```/)
   if (fenceMatch) return fenceMatch[1]!
-  // If output starts with <!DOCTYPE or <html, use it directly
   if (/^\s*(<(!DOCTYPE|html))/i.test(output)) return output
   return output
+}
+
+function formatDuration(ms: number): string {
+  if (ms < 1000) return `${ms}ms`
+  return `${(ms / 1000).toFixed(1)}s`
+}
+
+function formatTokens(n: number): string {
+  if (n >= 1000) return `${(n / 1000).toFixed(1)}k`
+  return `${n}`
+}
+
+// ---------------------------------------------------------------------------
+// Status indicator
+// ---------------------------------------------------------------------------
+
+function StatusIndicator({ status }: { status: string }) {
+  switch (status) {
+    case 'complete':
+      return <CheckCircle2 className="size-3.5 text-green-400" />
+    case 'error':
+      return <XCircle className="size-3.5 text-red-400" />
+    case 'running':
+      return <Loader2 className="size-3.5 text-blue-400 animate-spin" />
+    default:
+      return <Circle className="size-3.5 text-muted-foreground" />
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -168,50 +181,30 @@ function MarkdownOutput({ content }: { content: string }) {
 }
 
 // ---------------------------------------------------------------------------
-// Main component
+// Single accordion item
 // ---------------------------------------------------------------------------
 
-export function WorkflowOutputRenderer({
-  data,
-  onClear,
-}: WorkflowOutputRendererProps) {
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null)
+function OutputAccordionItem({
+  log,
+  defaultExpanded,
+  isTrigger,
+  runStatus,
+}: {
+  log: NodeLogWithStreaming
+  defaultExpanded: boolean
+  isTrigger: boolean
+  runStatus: string
+}) {
+  const [expanded, setExpanded] = useState(defaultExpanded)
   const [copied, setCopied] = useState(false)
-  const outputRef = useRef<HTMLDivElement>(null)
 
-  // Resolve which node logs to display
-  const orderedLogs = useMemo(() => {
-    if (!data) return []
-    return data.nodeIds
-      .map((id) => data.nodeLogs.get(id))
-      .filter(Boolean) as NodeLogWithStreaming[]
-  }, [data])
+  const { color } = getNodeMeta(log.nodeId)
+  const totalTokens = log.tokens.prompt + log.tokens.completion
+  const displayOutput = log.output ?? log.streamingOutput ?? ''
+  const hasOutput = displayOutput.length > 0
+  const isStreaming = log.status === 'running' && runStatus === 'running'
+  const isArtifacts = isArtifactsBuilderNode(log.nodeId)
 
-  // The final node in execution order (last completed node)
-  const finalLog = useMemo(() => {
-    for (let i = orderedLogs.length - 1; i >= 0; i--) {
-      if (orderedLogs[i]!.status === 'complete') return orderedLogs[i]!
-    }
-    return orderedLogs[orderedLogs.length - 1] ?? null
-  }, [orderedLogs])
-
-  // Currently displayed log — selected node or final node
-  const activeLog = useMemo(() => {
-    if (selectedNodeId) {
-      return data?.nodeLogs.get(selectedNodeId) ?? finalLog
-    }
-    return finalLog
-  }, [selectedNodeId, data, finalLog])
-
-  // Get the display output (completed output or streaming)
-  const displayOutput = activeLog?.output ?? activeLog?.streamingOutput ?? null
-
-  // Detect if active node is artifacts builder
-  const isArtifacts = activeLog
-    ? isArtifactsBuilderNode(activeLog.nodeId)
-    : false
-
-  // Copy handler
   const handleCopy = useCallback(async () => {
     if (!displayOutput) return
     try {
@@ -219,37 +212,171 @@ export function WorkflowOutputRenderer({
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      // Fallback for clipboard API failure
+      // clipboard API failure — non-fatal
     }
   }, [displayOutput])
 
-  // Export PDF — scoped print
-  const handleExportPdf = useCallback(() => {
-    if (!outputRef.current) return
-    const printWindow = window.open('', '_blank')
-    if (!printWindow) return
-    printWindow.document.write(`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>Workflow Output</title>
-          <style>
-            body { font-family: system-ui, sans-serif; padding: 2rem; color: #1a1a1a; max-width: 800px; margin: 0 auto; }
-            h1 { font-size: 1.5rem; } h2 { font-size: 1.25rem; } h3 { font-size: 1rem; }
-            p { font-size: 0.875rem; line-height: 1.6; }
-            code { background: #f0f0f0; padding: 2px 4px; border-radius: 3px; font-size: 0.8rem; }
-            pre { background: #f5f5f5; padding: 1rem; border-radius: 6px; overflow-x: auto; }
-            table { border-collapse: collapse; width: 100%; }
-            th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-            th { background: #f5f5f5; }
-          </style>
-        </head>
-        <body>${outputRef.current.innerHTML}</body>
-      </html>
-    `)
-    printWindow.document.close()
-    printWindow.print()
-  }, [])
+  // Trigger nodes have no LLM output — show as non-expandable row
+  if (isTrigger) {
+    return (
+      <div className="rounded-lg border border-border bg-card/50">
+        <div className="flex items-center gap-2 px-3 py-2">
+          <div
+            className="size-2 shrink-0 rounded-full"
+            style={{ backgroundColor: color }}
+          />
+          <span className="flex-1 truncate text-xs font-medium text-muted-foreground">
+            {log.nodeName}
+          </span>
+          <span className="text-[10px] text-muted-foreground/60 italic">trigger</span>
+          <StatusIndicator status={log.status} />
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div
+      className={cn(
+        'rounded-lg border bg-card/50 overflow-hidden transition-colors',
+        log.status === 'error' ? 'border-red-800/40' : 'border-border',
+        isStreaming && 'border-blue-500/40'
+      )}
+    >
+      {/* Header row — always visible */}
+      <button
+        type="button"
+        className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-muted/30 transition-colors"
+        onClick={() => setExpanded((v) => !v)}
+        aria-expanded={expanded}
+      >
+        {/* Plugin color dot */}
+        <div
+          className="size-2 shrink-0 rounded-full"
+          style={{ backgroundColor: color }}
+        />
+
+        {/* Node name */}
+        <span className="flex-1 truncate text-xs font-medium">{log.nodeName}</span>
+
+        {/* Duration badge */}
+        {log.durationMs > 0 && (
+          <span className="shrink-0 rounded bg-muted/60 px-1.5 py-0.5 text-[10px] text-muted-foreground tabular-nums">
+            {formatDuration(log.durationMs)}
+          </span>
+        )}
+
+        {/* Token count badge */}
+        {totalTokens > 0 && (
+          <span className="shrink-0 rounded bg-muted/60 px-1.5 py-0.5 text-[10px] text-muted-foreground tabular-nums">
+            {formatTokens(totalTokens)} tok
+          </span>
+        )}
+
+        {/* Status indicator */}
+        <StatusIndicator status={log.status} />
+
+        {/* Chevron */}
+        <ChevronDown
+          className={cn(
+            'size-3.5 shrink-0 text-muted-foreground transition-transform duration-200',
+            expanded && 'rotate-180'
+          )}
+        />
+      </button>
+
+      {/* Expanded content */}
+      {expanded && (
+        <div className="border-t border-border">
+          {/* Streaming indicator */}
+          {isStreaming && (
+            <div className="flex items-center gap-2 px-3 pt-2">
+              <Loader2 className="size-3 text-blue-400 animate-spin" />
+              <span className="text-[10px] text-blue-400 font-medium">
+                Generating...
+              </span>
+            </div>
+          )}
+
+          {/* Output content with copy button */}
+          {(hasOutput || isStreaming) && (
+            <div className="relative px-3 py-2">
+              {/* Copy button — top-right */}
+              {hasOutput && !isStreaming && (
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  className="absolute top-2 right-3 z-10 flex items-center gap-1 rounded bg-muted/80 px-1.5 py-0.5 text-[10px] text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                  title="Copy output"
+                >
+                  {copied ? <Check className="size-2.5" /> : <Copy className="size-2.5" />}
+                  {copied ? 'Copied' : 'Copy'}
+                </button>
+              )}
+
+              <div className="max-h-[400px] overflow-y-auto pr-14">
+                {isArtifacts ? (
+                  <ArtifactsIframe html={extractHtml(displayOutput)} />
+                ) : isStreaming && !log.output ? (
+                  <pre className="text-xs font-mono whitespace-pre-wrap break-words text-muted-foreground">
+                    {displayOutput}
+                    <span className="inline-block w-0.5 h-3 bg-foreground/70 ml-0.5 animate-pulse align-middle" />
+                  </pre>
+                ) : (
+                  <MarkdownOutput content={displayOutput} />
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Error display */}
+          {log.status === 'error' && log.error && (
+            <div className="mx-3 mb-2 rounded border border-red-800/40 bg-red-950/30 px-3 py-2 text-xs text-red-300">
+              <span className="font-semibold">Error: </span>
+              {log.error}
+            </div>
+          )}
+
+          {/* Token breakdown footer */}
+          {totalTokens > 0 && (
+            <div className="flex items-center gap-3 border-t border-border/50 px-3 py-1.5 text-[10px] text-muted-foreground">
+              <span>Prompt: {log.tokens.prompt.toLocaleString()}</span>
+              <span>Completion: {log.tokens.completion.toLocaleString()}</span>
+              <span className="font-medium text-foreground/70">
+                Total: {totalTokens.toLocaleString()}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Main component
+// ---------------------------------------------------------------------------
+
+export function WorkflowOutputRenderer({
+  data,
+  onClear,
+}: WorkflowOutputRendererProps) {
+  // Resolve ordered logs
+  const orderedLogs = useMemo(() => {
+    if (!data) return []
+    return data.nodeIds
+      .map((id) => data.nodeLogs.get(id))
+      .filter(Boolean) as NodeLogWithStreaming[]
+  }, [data])
+
+  // Find the last node ID (for default-expanded)
+  const lastNodeId = useMemo(() => {
+    for (let i = orderedLogs.length - 1; i >= 0; i--) {
+      const meta = getNodeMeta(orderedLogs[i]!.nodeId)
+      if (meta.type !== TRIGGER_NODE_TYPE) return orderedLogs[i]!.nodeId
+    }
+    return null
+  }, [orderedLogs])
 
   // ---- Empty state ----
   if (!data || orderedLogs.length === 0) {
@@ -262,100 +389,36 @@ export function WorkflowOutputRenderer({
   }
 
   return (
-    <div className="flex flex-col h-full">
-      {/* ---- Node output timeline chips ---- */}
-      <div className="flex items-center gap-1.5 flex-wrap pb-3 border-b border-border mb-3 hidden sm:flex">
+    <div className="flex flex-col h-full gap-2">
+      {/* Accordion list */}
+      <div className="flex-1 overflow-y-auto min-h-0 space-y-1.5">
         {orderedLogs.map((log) => {
-          const isActive =
-            selectedNodeId === log.nodeId ||
-            (!selectedNodeId && log === finalLog)
+          const meta = getNodeMeta(log.nodeId)
+          const isTrigger = meta.type === TRIGGER_NODE_TYPE
           return (
-            <button
+            <OutputAccordionItem
               key={log.nodeId}
-              type="button"
-              onClick={() =>
-                setSelectedNodeId(
-                  selectedNodeId === log.nodeId ? null : log.nodeId
-                )
-              }
-              className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors ${
-                isActive
-                  ? 'bg-primary/20 text-primary border border-primary/40'
-                  : 'bg-muted text-muted-foreground hover:text-foreground hover:bg-muted/80 border border-transparent'
-              }`}
-            >
-              <NodeStatusIcon status={log.status} />
-              <span className="truncate max-w-[80px]">{log.nodeName}</span>
-            </button>
+              log={log}
+              defaultExpanded={log.nodeId === lastNodeId}
+              isTrigger={isTrigger}
+              runStatus={data.status}
+            />
           )
         })}
       </div>
 
-      {/* ---- Output content ---- */}
-      <div ref={outputRef} className="flex-1 overflow-y-auto min-h-0">
-        {activeLog && data.status === 'running' && activeLog.status === 'running' && (
-          <div className="flex items-center gap-2 mb-3">
-            <Loader2 className="size-3 text-blue-400 animate-spin" />
-            <span className="text-[10px] text-blue-400 font-medium">
-              Generating output...
-            </span>
-          </div>
-        )}
-
-        {displayOutput ? (
-          isArtifacts ? (
-            <ArtifactsIframe html={extractHtml(displayOutput)} />
-          ) : (
-            <MarkdownOutput content={displayOutput} />
-          )
-        ) : activeLog?.status === 'error' ? (
-          <div className="rounded border border-red-800/40 bg-red-950/30 px-3 py-2 text-xs text-red-300">
-            <span className="font-semibold">Node failed: </span>
-            {activeLog.error ?? 'Unknown error'}
-          </div>
-        ) : (
-          <div className="flex items-center justify-center h-32 text-muted-foreground">
-            <p className="text-xs">Waiting for output...</p>
-          </div>
-        )}
+      {/* Clear button */}
+      <div className="flex items-center pt-2 border-t border-border">
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-7 text-xs gap-1.5"
+          onClick={onClear}
+        >
+          <Trash2 className="size-3" />
+          Clear
+        </Button>
       </div>
-
-      {/* ---- Action buttons ---- */}
-      {displayOutput && (
-        <div className="flex items-center gap-2 pt-3 border-t border-border mt-3">
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7 text-xs gap-1.5"
-            onClick={handleCopy}
-          >
-            {copied ? (
-              <Check className="size-3" />
-            ) : (
-              <Copy className="size-3" />
-            )}
-            {copied ? 'Copied' : 'Copy'}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7 text-xs gap-1.5"
-            onClick={handleExportPdf}
-          >
-            <FileDown className="size-3" />
-            Export PDF
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7 text-xs gap-1.5"
-            onClick={onClear}
-          >
-            <Trash2 className="size-3" />
-            Clear
-          </Button>
-        </div>
-      )}
     </div>
   )
 }
