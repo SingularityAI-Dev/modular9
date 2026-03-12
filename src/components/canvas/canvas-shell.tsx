@@ -16,6 +16,7 @@ import { ExecutionMonitor } from './execution-monitor'
 import { AgentChatInput } from './agent-chat-input'
 import { LivePreviewDrawer } from './live-preview-drawer'
 import { ComposerView } from './composer-view'
+import { OnboardingModal, shouldShowOnboarding } from './onboarding-modal'
 import type { SpecialistNodeData } from './nodes/specialist-node'
 import type { PluginManifest } from '@/types/plugin'
 import type { AgentResponse } from '@/actions/agent'
@@ -334,6 +335,9 @@ export function CanvasShell({ initialShowComposer = false }: { initialShowCompos
   )
   const [pendingPrompt, setPendingPrompt] = useState<string | null>(null)
 
+  // Onboarding modal — shown once on first canvas visit (localStorage check)
+  const [showOnboarding, setShowOnboarding] = useState(() => shouldShowOnboarding())
+
   // Open sidebar if query param is present, otherwise default open
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [sidebarTab, setSidebarTab] = useState<string | null>(sidebarParam)
@@ -504,6 +508,22 @@ export function CanvasShell({ initialShowComposer = false }: { initialShowCompos
     }
   }, [viewParam])
 
+  // Onboarding modal handlers
+  const handleOnboardingComposer = useCallback(() => {
+    setShowOnboarding(false)
+    setShowComposer(true)
+  }, [])
+
+  const handleOnboardingTemplates = useCallback(() => {
+    setShowOnboarding(false)
+    setSidebarTab('templates')
+    setSidebarOpen(true)
+  }, [])
+
+  const handleOnboardingScratch = useCallback(() => {
+    setShowOnboarding(false)
+  }, [])
+
   // Derive isExecuting from runActive flag — true while execution is in progress
   // Toolbar uses this for Run/Stop visibility
   const isExecuting = monitorOpen && runActive
@@ -515,6 +535,15 @@ export function CanvasShell({ initialShowComposer = false }: { initialShowCompos
 
   return (
     <div ref={shellRef} className="flex h-full flex-col overflow-hidden">
+      {/* Onboarding modal — first-time visitors only */}
+      {showOnboarding && (
+        <OnboardingModal
+          onComposer={handleOnboardingComposer}
+          onTemplates={handleOnboardingTemplates}
+          onScratch={handleOnboardingScratch}
+        />
+      )}
+
       {/* Main canvas area — fills remaining space */}
       <div className="flex-1 min-h-0">
         <CanvasFlowArea
