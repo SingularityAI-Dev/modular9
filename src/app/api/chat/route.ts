@@ -115,7 +115,7 @@ export async function POST(request: Request) {
     timeoutMinutes: 5,
     nodes: canvas.nodes,
     edges: canvas.edges,
-    payload: { chatMessage: message },
+    payload: message,
   }
 
   // Step 7: Execute — inline on Vercel, BullMQ queue on Docker

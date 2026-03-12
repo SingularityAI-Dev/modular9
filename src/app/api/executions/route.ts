@@ -47,6 +47,8 @@ function shouldRunInline(): boolean {
 const enqueueSchema = z.object({
   workflowId: z.string().uuid("workflowId must be a valid UUID"),
   source: z.enum(["manual", "chat", "cron", "webhook"]).default("manual"),
+  /** Optional trigger payload — document text, chat message, or combined content */
+  payload: z.string().optional(),
 })
 
 // ---------------------------------------------------------------------------
@@ -72,7 +74,7 @@ export async function POST(request: Request) {
     )
   }
 
-  const { workflowId, source } = parsed.data
+  const { workflowId, source, payload } = parsed.data
 
   // Step 3: Load workflow scoped to userId — IDOR protection
   const workflow = await db.query.workflows.findFirst({
@@ -119,7 +121,8 @@ export async function POST(request: Request) {
     nodes,
     edges,
     jurisdiction,
-  } as const
+    ...(payload ? { payload } : {}),
+  }
 
   // Step 6: Execute — inline on Vercel, BullMQ queue on Docker
   if (shouldRunInline()) {

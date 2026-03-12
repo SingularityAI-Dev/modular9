@@ -265,7 +265,10 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
       if (node.type === "trigger") {
         const triggerType = (node.data as { type?: string }).type ?? "trigger"
         const triggerName = `Trigger (${triggerType})`
-        const triggerOutput = payload != null ? JSON.stringify(payload) : ""
+        // Resolve trigger output: use string payload directly, stringify objects for backward compat
+        const triggerOutput = payload != null
+          ? (typeof payload === "string" ? payload : JSON.stringify(payload))
+          : ""
 
         nodeOutputs.set(node.id, triggerOutput)
 
@@ -304,7 +307,9 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
       let nodeInput: string | null = null
 
       if (incomingEdges.length === 0) {
-        nodeInput = payload != null ? JSON.stringify(payload) : "You are the first node in the workflow. Begin by introducing your task and producing your initial output."
+        nodeInput = payload != null
+          ? (typeof payload === "string" ? payload : JSON.stringify(payload))
+          : "You are the first node in the workflow. Begin by introducing your task and producing your initial output."
       } else if (incomingEdges.length === 1) {
         const inEdge = incomingEdges[0]!
         nodeInput =

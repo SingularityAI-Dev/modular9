@@ -250,7 +250,9 @@ const worker = new Worker<ExecutionJobData>(
         if (node.type === "trigger") {
           const triggerType = (node.data as { type?: string }).type ?? "trigger"
           const triggerName = `Trigger (${triggerType})`
-          const triggerOutput = payload != null ? JSON.stringify(payload) : ""
+          const triggerOutput = payload != null
+          ? (typeof payload === "string" ? payload : JSON.stringify(payload))
+          : ""
 
           nodeOutputs.set(node.id, triggerOutput)
 
@@ -295,7 +297,9 @@ const worker = new Worker<ExecutionJobData>(
         if (incomingEdges.length === 0) {
           // Root node: use the job payload from webhook/chat trigger (if present)
           // Fallback matches agent-runner's default prompt so nodeLog.input is never null
-          nodeInput = payload != null ? JSON.stringify(payload) : "You are the first node in the workflow. Begin by introducing your task and producing your initial output."
+          nodeInput = payload != null
+            ? (typeof payload === "string" ? payload : JSON.stringify(payload))
+            : "You are the first node in the workflow. Begin by introducing your task and producing your initial output."
         } else if (incomingEdges.length === 1) {
           // Single predecessor — use its filtered output (or raw output if no filter)
           const inEdge = incomingEdges[0]!

@@ -65,6 +65,8 @@ export function CanvasToolbar({
   const [errorFlash, setErrorFlash] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
   const [importDialogOpen, setImportDialogOpen] = useState(false)
+  /** Trigger payload: document text from file attachment or paste area */
+  const [triggerPayload, setTriggerPayload] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
   // Sync local name value when workflow changes externally (e.g. load from sidebar)
@@ -126,7 +128,10 @@ export function CanvasToolbar({
       const res = await fetch('/api/executions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ workflowId: savedId }),
+        body: JSON.stringify({
+          workflowId: savedId,
+          ...(triggerPayload ? { payload: triggerPayload } : {}),
+        }),
       })
 
       if (!res.ok) {
@@ -260,6 +265,8 @@ export function CanvasToolbar({
           {/* Chat trigger input */}
           <ChatTriggerInput
             onMatch={handleChatMatch}
+            triggerPayload={triggerPayload}
+            onTriggerPayloadChange={setTriggerPayload}
             className="min-w-[340px]"
           />
 
