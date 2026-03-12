@@ -21,6 +21,7 @@ const SUPPORTED_MODELS = [
   "meta/llama-3.3-70b-instruct",
   "mistralai/mistral-large-2-instruct",
   "qwen/qwen2.5-72b-instruct",
+  "qwen/qwen3.5-122b-a10b",
   "nvidia/llama-3.1-nemotron-70b-instruct",
 ] as const
 

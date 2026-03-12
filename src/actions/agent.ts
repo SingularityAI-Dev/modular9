@@ -14,7 +14,7 @@ export interface AgentResponse {
   }
 }
 
-const AGENT_MODEL = "meta/llama-3.3-70b-instruct"
+const AGENT_MODEL = "qwen/qwen3.5-122b-a10b"
 
 export async function chatWithAgent(
   prompt: string,
