@@ -1,0 +1,14 @@
+{
+  "id": "productivity",
+  "name": "Productivity",
+  "version": "1.0.0",
+  "description": "Productivity tools — task management, morning sync, and workplace memory",
+  "icon": "check-square",
+  "color": "#f59e0b",
+  "category": "knowledge-work",
+  "skills": [
+    "morning-sync",
+    "task-management",
+    "workplace-memory"
+  ]
+}

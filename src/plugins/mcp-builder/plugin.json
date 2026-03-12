@@ -1,0 +1,12 @@
+{
+  "id": "mcp-builder",
+  "name": "Mcp Builder",
+  "version": "1.0.0",
+  "description": "Build MCP servers — design tool schemas, implement handlers, and deploy Model Context Protocol servers",
+  "icon": "cpu",
+  "color": "#ec4899",
+  "category": "integrations",
+  "skills": [
+    "mcp-server-creation"
+  ]
+}

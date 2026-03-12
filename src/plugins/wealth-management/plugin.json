@@ -1,0 +1,17 @@
+{
+  "id": "wealth-management",
+  "name": "Wealth Management",
+  "version": "1.0.0",
+  "description": "Wealth management — financial planning, portfolio rebalancing, investment proposals, and tax optimization",
+  "icon": "landmark",
+  "color": "#f59e0b",
+  "category": "financial-services",
+  "skills": [
+    "client-report",
+    "client-review",
+    "financial-plan",
+    "investment-proposal",
+    "portfolio-rebalance",
+    "tax-loss-harvesting"
+  ]
+}

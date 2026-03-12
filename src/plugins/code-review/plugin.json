@@ -1,0 +1,12 @@
+{
+  "id": "code-review",
+  "name": "Code Review",
+  "version": "1.0.0",
+  "description": "Review code for quality — identify issues, suggest improvements, and enforce standards",
+  "icon": "search-code",
+  "color": "#22c55e",
+  "category": "code-quality",
+  "skills": [
+    "code-review"
+  ]
+}

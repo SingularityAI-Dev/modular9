@@ -1,0 +1,15 @@
+{
+  "id": "marketing",
+  "name": "Marketing",
+  "version": "1.0.0",
+  "description": "Marketing operations — campaign planning, content drafting, SEO audit, and brand review",
+  "icon": "megaphone",
+  "color": "#8b5cf6",
+  "category": "knowledge-work",
+  "skills": [
+    "brand-review",
+    "campaign-planning",
+    "content-drafting",
+    "seo-audit"
+  ]
+}

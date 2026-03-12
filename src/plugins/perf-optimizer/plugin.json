@@ -1,0 +1,13 @@
+{
+  "id": "perf-optimizer",
+  "name": "Perf Optimizer",
+  "version": "1.0.0",
+  "description": "Optimize performance — benchmarking, profiling, bottleneck analysis, and performance investigation",
+  "icon": "zap",
+  "color": "#22c55e",
+  "category": "backend-devops",
+  "skills": [
+    "benchmarking",
+    "performance-investigation"
+  ]
+}

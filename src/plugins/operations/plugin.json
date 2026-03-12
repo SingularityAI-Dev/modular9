@@ -1,0 +1,17 @@
+{
+  "id": "operations",
+  "name": "Operations",
+  "version": "1.0.0",
+  "description": "Operations management — process optimization, risk assessment, compliance tracking, and vendor management",
+  "icon": "settings",
+  "color": "#f59e0b",
+  "category": "knowledge-work",
+  "skills": [
+    "change-management",
+    "compliance-tracking",
+    "process-optimization",
+    "resource-planning",
+    "risk-assessment",
+    "vendor-management"
+  ]
+}

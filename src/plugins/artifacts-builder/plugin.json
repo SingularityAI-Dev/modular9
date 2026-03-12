@@ -1,0 +1,12 @@
+{
+  "id": "artifacts-builder",
+  "name": "Artifacts Builder",
+  "version": "1.0.0",
+  "description": "Generate rich interactive artifacts — HTML apps, visualizations, and embeddable components",
+  "icon": "package",
+  "color": "#ec4899",
+  "category": "frontend-design",
+  "skills": [
+    "artifacts-builder"
+  ]
+}

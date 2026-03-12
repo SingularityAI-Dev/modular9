@@ -1,0 +1,17 @@
+{
+  "id": "finance",
+  "name": "Finance",
+  "version": "1.0.0",
+  "description": "Finance operations — financial statements, journal entries, reconciliation, variance analysis, and audit support",
+  "icon": "calculator",
+  "color": "#f59e0b",
+  "category": "financial-services",
+  "skills": [
+    "audit-support",
+    "close-management",
+    "financial-statements",
+    "journal-entry-prep",
+    "reconciliation",
+    "variance-analysis"
+  ]
+}

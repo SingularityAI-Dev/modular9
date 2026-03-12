@@ -1,0 +1,15 @@
+{
+  "id": "sales",
+  "name": "Sales",
+  "version": "1.0.0",
+  "description": "Sales operations — prospecting, call prep, deal management, and follow-up",
+  "icon": "dollar-sign",
+  "color": "#8b5cf6",
+  "category": "knowledge-work",
+  "skills": [
+    "call-prep",
+    "deal-management",
+    "follow-up",
+    "prospecting"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "pr-review",
+  "name": "Pr Review",
+  "version": "1.0.0",
+  "description": "Review pull requests — code analysis, feedback drafting, and approval workflow",
+  "icon": "eye",
+  "color": "#22c55e",
+  "category": "code-quality",
+  "skills": [
+    "pr-review"
+  ]
+}

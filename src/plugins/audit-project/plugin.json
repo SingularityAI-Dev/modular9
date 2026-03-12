@@ -1,0 +1,12 @@
+{
+  "id": "audit-project",
+  "name": "Audit Project",
+  "version": "1.0.0",
+  "description": "Audit project health — code quality, dependency hygiene, test coverage, and architecture review",
+  "icon": "clipboard-check",
+  "color": "#22c55e",
+  "category": "code-quality",
+  "skills": [
+    "project-audit"
+  ]
+}

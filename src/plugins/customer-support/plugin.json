@@ -1,0 +1,16 @@
+{
+  "id": "customer-support",
+  "name": "Customer Support",
+  "version": "1.0.0",
+  "description": "Customer support operations — ticket triage, response drafting, escalation, and knowledge management",
+  "icon": "headphones",
+  "color": "#8b5cf6",
+  "category": "knowledge-work",
+  "skills": [
+    "customer-research",
+    "escalation",
+    "knowledge-management",
+    "response-drafting",
+    "ticket-triage"
+  ]
+}

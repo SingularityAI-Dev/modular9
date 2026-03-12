@@ -1,0 +1,12 @@
+{
+  "id": "developer-growth",
+  "name": "Developer Growth",
+  "version": "1.0.0",
+  "description": "Developer growth analysis — skill assessment, learning paths, and career development",
+  "icon": "trending-up",
+  "color": "#ec4899",
+  "category": "knowledge-work",
+  "skills": [
+    "growth-analysis"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "ship",
+  "name": "Ship",
+  "version": "1.0.0",
+  "description": "Ship workflow — coordinate release preparation, deployment checks, and launch readiness",
+  "icon": "rocket",
+  "color": "#22c55e",
+  "category": "code-quality",
+  "skills": [
+    "ship-workflow"
+  ]
+}

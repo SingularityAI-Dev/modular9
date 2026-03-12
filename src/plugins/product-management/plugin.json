@@ -1,0 +1,17 @@
+{
+  "id": "product-management",
+  "name": "Product Management",
+  "version": "1.0.0",
+  "description": "Product management — feature specs, roadmap management, competitive analysis, and stakeholder comms",
+  "icon": "target",
+  "color": "#8b5cf6",
+  "category": "knowledge-work",
+  "skills": [
+    "competitive-analysis",
+    "feature-spec",
+    "metrics-tracking",
+    "roadmap-management",
+    "stakeholder-comms",
+    "user-research-synthesis"
+  ]
+}

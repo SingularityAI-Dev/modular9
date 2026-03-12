@@ -1,0 +1,17 @@
+{
+  "id": "engineering",
+  "name": "Engineering",
+  "version": "1.0.0",
+  "description": "Engineering practice — system design, code review, testing strategy, incident response, and tech debt",
+  "icon": "wrench",
+  "color": "#22c55e",
+  "category": "backend-devops",
+  "skills": [
+    "code-review",
+    "documentation",
+    "incident-response",
+    "system-design",
+    "tech-debt",
+    "testing-strategy"
+  ]
+}

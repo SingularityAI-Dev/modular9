@@ -1,0 +1,12 @@
+{
+  "id": "agent-sdk-dev",
+  "name": "Agent Sdk Dev",
+  "version": "1.0.0",
+  "description": "Build custom AI agent SDKs — design agent architectures, implement tool use, and create production-ready agent frameworks",
+  "icon": "bot",
+  "color": "#ec4899",
+  "category": "integrations",
+  "skills": [
+    "agent-sdk-development"
+  ]
+}

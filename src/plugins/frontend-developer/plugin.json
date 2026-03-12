@@ -1,0 +1,12 @@
+{
+  "id": "frontend-developer",
+  "name": "Frontend Developer",
+  "version": "1.0.0",
+  "description": "Frontend development — build components, implement designs, and optimize web applications",
+  "icon": "code",
+  "color": "#ec4899",
+  "category": "frontend-design",
+  "skills": [
+    "frontend-development"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "id": "legal",
+  "name": "Legal",
+  "version": "1.0.0",
+  "description": "Legal operations — contract review, compliance, NDA triage, risk assessment, and meeting briefing",
+  "icon": "scale",
+  "color": "#f59e0b",
+  "category": "knowledge-work",
+  "skills": [
+    "canned-responses",
+    "compliance",
+    "contract-review",
+    "legal-risk-assessment",
+    "meeting-briefing",
+    "nda-triage"
+  ]
+}

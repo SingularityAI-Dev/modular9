@@ -1,0 +1,12 @@
+{
+  "id": "frontend-design",
+  "name": "Frontend Design",
+  "version": "1.0.0",
+  "description": "Frontend design — component design, layout systems, and visual implementation",
+  "icon": "layout",
+  "color": "#ec4899",
+  "category": "frontend-design",
+  "skills": [
+    "frontend-design"
+  ]
+}

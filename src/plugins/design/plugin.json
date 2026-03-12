@@ -1,0 +1,17 @@
+{
+  "id": "design",
+  "name": "Design",
+  "version": "1.0.0",
+  "description": "Design practice — UX research, design critique, accessibility review, and design system management",
+  "icon": "pen-tool",
+  "color": "#8b5cf6",
+  "category": "frontend-design",
+  "skills": [
+    "accessibility-review",
+    "design-critique",
+    "design-handoff",
+    "design-system-management",
+    "user-research",
+    "ux-writing"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "debugger",
+  "name": "Debugger",
+  "version": "1.0.0",
+  "description": "Debug software — systematic investigation, hypothesis testing, and fix verification",
+  "icon": "terminal",
+  "color": "#22c55e",
+  "category": "code-quality",
+  "skills": [
+    "debugging"
+  ]
+}

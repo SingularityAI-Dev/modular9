@@ -1,0 +1,12 @@
+{
+  "id": "bug-fix",
+  "name": "Bug Fix",
+  "version": "1.0.0",
+  "description": "Diagnose and fix bugs — root cause analysis, targeted patches, and regression prevention",
+  "icon": "bug",
+  "color": "#22c55e",
+  "category": "code-quality",
+  "skills": [
+    "bug-fix-workflow"
+  ]
+}

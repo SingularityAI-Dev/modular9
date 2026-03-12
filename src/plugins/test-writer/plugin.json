@@ -1,0 +1,12 @@
+{
+  "id": "test-writer",
+  "name": "Test Writer",
+  "version": "1.0.0",
+  "description": "Write tests — unit tests, integration tests, and test coverage improvement",
+  "icon": "flask-conical",
+  "color": "#22c55e",
+  "category": "code-quality",
+  "skills": [
+    "test-writing"
+  ]
+}

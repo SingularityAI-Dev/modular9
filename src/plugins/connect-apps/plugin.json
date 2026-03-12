@@ -1,0 +1,12 @@
+{
+  "id": "connect-apps",
+  "name": "Connect Apps",
+  "version": "1.0.0",
+  "description": "Integrate applications — API connections, webhook setup, and data flow orchestration",
+  "icon": "plug",
+  "color": "#ec4899",
+  "category": "integrations",
+  "skills": [
+    "app-integration"
+  ]
+}

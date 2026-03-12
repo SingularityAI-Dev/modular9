@@ -1,0 +1,12 @@
+{
+  "id": "changelog-generator",
+  "name": "Changelog Generator",
+  "version": "1.0.0",
+  "description": "Generate changelogs — parse commit history, categorize changes, and produce release notes",
+  "icon": "scroll-text",
+  "color": "#22c55e",
+  "category": "code-quality",
+  "skills": [
+    "changelog-generation"
+  ]
+}

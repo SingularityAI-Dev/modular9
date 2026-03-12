@@ -93,9 +93,24 @@ export async function runAgentNode({
   // Step 2: Load skill content as the base system prompt
   // When selectedSkill is null, load ALL skills combined (Anthropic auto-activation behaviour).
   // When a specific skill is selected, load just that one (custom skill override).
-  const skill = nodeData.selectedSkill
-    ? await loadSkillContent(nodeData.pluginId, nodeData.selectedSkill)
-    : await loadAllSkillsContent(nodeData.pluginId)
+  // Graceful fallback: if the plugin/skill files are missing, use a generic prompt
+  // so the node produces an error message instead of crashing the entire run.
+  let skill: { name: string; description: string; content: string; inputSchema?: string | null }
+  try {
+    skill = nodeData.selectedSkill
+      ? await loadSkillContent(nodeData.pluginId, nodeData.selectedSkill)
+      : await loadAllSkillsContent(nodeData.pluginId)
+  } catch (loadErr) {
+    console.warn(
+      `[agent-runner] Failed to load skill for plugin "${nodeData.pluginId}":`,
+      loadErr instanceof Error ? loadErr.message : loadErr
+    )
+    skill = {
+      name: nodeData.pluginName ?? nodeData.pluginId,
+      description: "Plugin unavailable",
+      content: `You are a helpful assistant. The plugin "${nodeData.pluginName ?? nodeData.pluginId}" could not be loaded (skill files may be missing). Do your best to help with the task using the input provided.`,
+    }
+  }
 
   // Step 2b: Inject silent jurisdiction compliance prefix (invisible to monitor UI).
   // Prepended before skill modifiers so all downstream instructions inherit jurisdiction context.

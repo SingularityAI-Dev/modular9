@@ -1,0 +1,15 @@
+{
+  "id": "data-analyst",
+  "name": "Data Analyst",
+  "version": "1.0.0",
+  "description": "Analyze data — profiling, query writing, validation, and visualization",
+  "icon": "bar-chart-2",
+  "color": "#f59e0b",
+  "category": "knowledge-work",
+  "skills": [
+    "data-profiling",
+    "query-writing",
+    "validation",
+    "visualization"
+  ]
+}

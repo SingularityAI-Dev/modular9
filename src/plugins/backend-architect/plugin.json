@@ -1,0 +1,14 @@
+{
+  "id": "backend-architect",
+  "name": "Backend Architect",
+  "version": "1.0.0",
+  "description": "Design backend systems — API architecture, database modeling, and scalable system design",
+  "icon": "server",
+  "color": "#22c55e",
+  "category": "backend-devops",
+  "skills": [
+    "api-design",
+    "database-architecture",
+    "system-architecture"
+  ]
+}

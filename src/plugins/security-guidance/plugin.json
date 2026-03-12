@@ -1,0 +1,12 @@
+{
+  "id": "security-guidance",
+  "name": "Security Guidance",
+  "version": "1.0.0",
+  "description": "Security guidance — vulnerability analysis, threat modeling, and security best practices",
+  "icon": "shield",
+  "color": "#22c55e",
+  "category": "backend-devops",
+  "skills": [
+    "security-analysis"
+  ]
+}

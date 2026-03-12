@@ -1,0 +1,12 @@
+{
+  "id": "commit-helper",
+  "name": "Commit Helper",
+  "version": "1.0.0",
+  "description": "Craft conventional commits — structured messages, scope detection, and breaking change flags",
+  "icon": "git-commit-horizontal",
+  "color": "#22c55e",
+  "category": "code-quality",
+  "skills": [
+    "conventional-commits"
+  ]
+}

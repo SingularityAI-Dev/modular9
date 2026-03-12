@@ -1,0 +1,12 @@
+{
+  "id": "senior-frontend",
+  "name": "Senior Frontend",
+  "version": "1.0.0",
+  "description": "Senior frontend engineering — architecture decisions, performance optimization, and mentoring",
+  "icon": "monitor",
+  "color": "#ec4899",
+  "category": "frontend-design",
+  "skills": [
+    "senior-frontend"
+  ]
+}

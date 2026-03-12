@@ -1,0 +1,14 @@
+{
+  "id": "enterprise-search",
+  "name": "Enterprise Search",
+  "version": "1.0.0",
+  "description": "Enterprise search — knowledge synthesis, search strategy, and source management",
+  "icon": "search",
+  "color": "#f59e0b",
+  "category": "knowledge-work",
+  "skills": [
+    "knowledge-synthesis",
+    "search-strategy",
+    "source-management"
+  ]
+}

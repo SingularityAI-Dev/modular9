@@ -1,0 +1,12 @@
+{
+  "id": "documentation-generator",
+  "name": "Documentation Generator",
+  "version": "1.0.0",
+  "description": "Generate documentation — API docs, guides, architecture diagrams, and README files",
+  "icon": "file-text",
+  "color": "#22c55e",
+  "category": "code-quality",
+  "skills": [
+    "documentation-generation"
+  ]
+}

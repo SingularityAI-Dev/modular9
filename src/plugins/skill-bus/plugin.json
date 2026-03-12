@@ -1,0 +1,12 @@
+{
+  "id": "skill-bus",
+  "name": "Skill Bus",
+  "version": "1.0.0",
+  "description": "Skill composition — combine and orchestrate skills across plugins for complex workflows",
+  "icon": "share-2",
+  "color": "#ec4899",
+  "category": "integrations",
+  "skills": [
+    "skill-composition"
+  ]
+}

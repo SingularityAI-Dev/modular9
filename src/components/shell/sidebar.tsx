@@ -102,8 +102,7 @@ export function Sidebar() {
                 className={cn(
                   "flex items-center rounded-md transition-colors",
                   "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                  collapsed ? "justify-center px-0 py-2" : "gap-3 px-3 py-2 text-sm",
-                  item.label === "Composer" && "composer-twinkle"
+                  collapsed ? "justify-center px-0 py-2" : "gap-3 px-3 py-2 text-sm"
                 )}
               >
                 <item.icon className="h-4 w-4 shrink-0" />

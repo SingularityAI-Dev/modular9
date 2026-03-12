@@ -1,0 +1,17 @@
+{
+  "id": "human-resources",
+  "name": "Human Resources",
+  "version": "1.0.0",
+  "description": "HR operations — recruiting, compensation benchmarking, org planning, people analytics, and handbook",
+  "icon": "users",
+  "color": "#f59e0b",
+  "category": "knowledge-work",
+  "skills": [
+    "compensation-benchmarking",
+    "employee-handbook",
+    "interview-prep",
+    "org-planning",
+    "people-analytics",
+    "recruiting-pipeline"
+  ]
+}
