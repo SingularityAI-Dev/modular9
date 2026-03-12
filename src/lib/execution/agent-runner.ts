@@ -18,6 +18,7 @@
 import type { Node } from "@xyflow/react"
 import { callLLM } from "@/lib/execution/llm-gateway"
 import { loadSkillContent, loadAllSkillsContent } from "@/lib/plugins/registry"
+import { assembleSkillModifiers } from "@/lib/custom-skills"
 import type { ExecutionEvent } from "@/types/execution"
 import type { SpecialistNodeData } from "@/components/canvas/nodes/specialist-node"
 
@@ -86,12 +87,19 @@ export async function runAgentNode({
     )
   }
 
-  // Step 2: Load skill content as the system prompt
+  // Step 2: Load skill content as the base system prompt
   // When selectedSkill is null, load ALL skills combined (Anthropic auto-activation behaviour).
   // When a specific skill is selected, load just that one (custom skill override).
   const skill = nodeData.selectedSkill
     ? await loadSkillContent(nodeData.pluginId, nodeData.selectedSkill)
     : await loadAllSkillsContent(nodeData.pluginId)
+
+  // Step 2b: Inject custom skill modifiers between base prompt and content
+  // Custom skills are behavioural overlays — ordered modifier blocks appended
+  // to the base system prompt. The injection order is user-controlled.
+  const activeCustomSkills = (nodeData.activeCustomSkills as string[] | undefined) ?? []
+  const modifierBlock = assembleSkillModifiers(activeCustomSkills)
+  const systemPrompt = skill.content + modifierBlock
 
   // Step 3: Build the input prompt
   // First node in the DAG receives a standard "begin execution" prompt.
@@ -108,7 +116,7 @@ export async function runAgentNode({
   const result = await callLLM({
     userId,
     model: nodeData.selectedModel,
-    system: skill.content,
+    system: systemPrompt,
     prompt,
     signal,
     onChunk: (textDelta) => {

@@ -1,0 +1,468 @@
+/**
+ * Custom Skill Registry — modifier injection stack for specialist nodes.
+ *
+ * Custom skills are NOT replacements for base plugin prompts — they are
+ * focused behavioral overlays injected in a stack between the base system
+ * prompt and incoming node content. Multiple custom skills can be active
+ * simultaneously on a single node. Execution order matters and is
+ * user-controlled via drag-to-reorder.
+ *
+ * Prompt composition at execution time:
+ *   1. Base plugin system prompt (immutable)
+ *   2. For each active custom skill (in user-defined order):
+ *      ---SKILL: [Skill Name]---
+ *      [Skill modifier text]
+ *      ---END SKILL---
+ *   3. Incoming node content (previous output or trigger)
+ *
+ * To add a new skill: append to CUSTOM_SKILLS below — zero UI changes needed.
+ */
+
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
+export interface CustomSkill {
+  /** Unique slug (kebab-case) */
+  id: string
+  /** Human-readable name shown in the selector */
+  label: string
+  /** One-line description shown on the skill card */
+  description: string
+  /** Plugin IDs this skill appears for. ['*'] = all plugins. */
+  pluginIds: string[]
+  /** The modifier prompt injected between base system prompt and content */
+  modifierPrompt: string
+}
+
+// ---------------------------------------------------------------------------
+// Skill definitions
+// ---------------------------------------------------------------------------
+
+export const CUSTOM_SKILLS: CustomSkill[] = [
+  // =========================================================================
+  // DevPack — Engineering
+  // =========================================================================
+  {
+    id: 'popia-overlay',
+    label: 'POPIA Compliance Overlay',
+    description: 'Evaluate outputs against South African POPIA requirements',
+    pluginIds: ['engineering'],
+    modifierPrompt:
+      'Evaluate all outputs against South African POPIA requirements. Flag any data handling, storage, or transmission that may require consent mechanisms or violates data minimisation principles.',
+  },
+  {
+    id: 'graphql-validator',
+    label: 'GraphQL Schema Validator',
+    description: 'Apply GraphQL schema best practices to code review/generation',
+    pluginIds: ['engineering'],
+    modifierPrompt:
+      'When reviewing or generating code, apply GraphQL schema best practices: strong typing, nullable vs non-null discipline, pagination patterns, N+1 query awareness.',
+  },
+  {
+    id: 'event-driven',
+    label: 'Event-Driven Patterns',
+    description: 'Apply event-driven architecture thinking',
+    pluginIds: ['engineering'],
+    modifierPrompt:
+      'Apply event-driven architecture thinking. Favour async messaging, domain events, and eventual consistency over synchronous coupling.',
+  },
+
+  // =========================================================================
+  // DevPack — Code Review
+  // =========================================================================
+  {
+    id: 'owasp-deep',
+    label: 'OWASP Top 10 Deep Focus',
+    description: 'Security review exclusively through the OWASP Top 10 lens',
+    pluginIds: ['code-review'],
+    modifierPrompt:
+      'Conduct security review exclusively through the OWASP Top 10 lens. For each finding, cite the specific OWASP category, severity, and remediation pattern.',
+  },
+  {
+    id: 'perf-first',
+    label: 'Performance-First Lens',
+    description: 'Prioritise performance implications above all other concerns',
+    pluginIds: ['code-review'],
+    modifierPrompt:
+      'Prioritise performance implications above all other concerns. Flag O(n²) complexity, unnecessary re-renders, missing indexes, and memory leaks first.',
+  },
+  {
+    id: 'db-query',
+    label: 'Database Query Optimizer',
+    description: 'Analyse all database interactions for performance issues',
+    pluginIds: ['code-review'],
+    modifierPrompt:
+      'Analyse all database interactions. Flag missing indexes, N+1 patterns, unparameterised queries, and suggest query rewrites with expected performance delta.',
+  },
+
+  // =========================================================================
+  // DevPack — PR Review
+  // =========================================================================
+  {
+    id: 'breaking-change',
+    label: 'Breaking Change Detector',
+    description: 'Identify changes that break backwards compatibility',
+    pluginIds: ['pr-review'],
+    modifierPrompt:
+      'Specifically identify any changes that break backwards compatibility: API contract changes, removed fields, behaviour changes in existing endpoints, schema migrations.',
+  },
+  {
+    id: 'conventional-commits',
+    label: 'Conventional Commits Enforcer',
+    description: 'Evaluate commit messages against Conventional Commits spec',
+    pluginIds: ['pr-review'],
+    modifierPrompt:
+      'Evaluate all commit messages against the Conventional Commits specification. Flag non-conforming messages and suggest corrected versions.',
+  },
+
+  // =========================================================================
+  // DevPack — Test Writer
+  // =========================================================================
+  {
+    id: 'bdd-gherkin',
+    label: 'BDD/Gherkin Format',
+    description: 'Write all tests in Gherkin syntax (Given/When/Then)',
+    pluginIds: ['test-writer'],
+    modifierPrompt:
+      'Write all tests in Gherkin syntax (Given/When/Then). Structure scenarios around user behaviour and business rules, not implementation details.',
+  },
+  {
+    id: 'edge-case',
+    label: 'Edge Case Focus',
+    description: 'Prioritise boundary conditions and failure modes',
+    pluginIds: ['test-writer'],
+    modifierPrompt:
+      'Prioritise boundary conditions, null inputs, empty states, concurrent access, and failure modes over happy path coverage.',
+  },
+
+  // =========================================================================
+  // DevPack — Security Guidance
+  // =========================================================================
+  {
+    id: 'popia-sec',
+    label: 'POPIA Compliance (SA)',
+    description: 'Apply POPIA framework to security assessments',
+    pluginIds: ['security-guidance'],
+    modifierPrompt:
+      'Apply South African POPIA framework to all security assessments. Flag personal information handling, breach notification requirements, and operator/responsible party obligations.',
+  },
+  {
+    id: 'zero-trust',
+    label: 'Zero-Trust Architecture',
+    description: 'Evaluate systems through zero-trust principles',
+    pluginIds: ['security-guidance'],
+    modifierPrompt:
+      'Evaluate all systems through zero-trust principles: never trust, always verify, least privilege, assume breach.',
+  },
+
+  // =========================================================================
+  // DevPack — Backend Architect
+  // =========================================================================
+  {
+    id: 'cqrs',
+    label: 'CQRS / Event Sourcing',
+    description: 'Apply CQRS and Event Sourcing patterns',
+    pluginIds: ['backend-architect'],
+    modifierPrompt:
+      'Apply Command Query Responsibility Segregation and Event Sourcing patterns. Separate read/write models, design for event replay, and optimise projections.',
+  },
+  {
+    id: 'multitenant',
+    label: 'Multi-Tenant SaaS Patterns',
+    description: 'Design for multi-tenancy from the ground up',
+    pluginIds: ['backend-architect'],
+    modifierPrompt:
+      'Design for multi-tenancy from the ground up: tenant isolation strategies, shared vs dedicated infrastructure, tenant-aware data models, and per-tenant rate limiting.',
+  },
+
+  // =========================================================================
+  // GrowthPack — Marketing
+  // =========================================================================
+  {
+    id: 'b2b-saas-copy',
+    label: 'B2B SaaS Copy Mode',
+    description: 'Write content for B2B SaaS audiences with ROI framing',
+    pluginIds: ['marketing'],
+    modifierPrompt:
+      'Write all content for B2B SaaS audiences. Lead with outcomes over features. Use ROI framing, social proof structures, and friction-reduction language.',
+  },
+  {
+    id: 'sa-market-tone',
+    label: 'South African Market Tone',
+    description: 'Adapt copy for South African audiences',
+    pluginIds: ['marketing'],
+    modifierPrompt:
+      'Adapt all copy for South African audiences. Reflect local business culture, avoid Americanisms, acknowledge SADC market dynamics where relevant.',
+  },
+  {
+    id: 'linkedin-thought',
+    label: 'LinkedIn Thought Leadership',
+    description: 'Format content for LinkedIn authority building',
+    pluginIds: ['marketing'],
+    modifierPrompt:
+      'Format content for LinkedIn authority building. Short punchy opener, structured insight, contrarian or counter-intuitive angle, clear CTA without being salesy.',
+  },
+
+  // =========================================================================
+  // GrowthPack — Sales
+  // =========================================================================
+  {
+    id: 'sadc-prospecting',
+    label: 'SADC Market Prospecting',
+    description: 'Focus prospect research on SADC region companies',
+    pluginIds: ['sales'],
+    modifierPrompt:
+      'Focus prospect research on SADC region companies. Consider BEE status, local regulatory environment, ZAR budget cycles, and regional procurement patterns.',
+  },
+  {
+    id: 'objection-handler',
+    label: 'Objection Handler Mode',
+    description: 'Pre-empt likely objections with subtle counter-narratives',
+    pluginIds: ['sales'],
+    modifierPrompt:
+      'For each piece of outreach or sales content, pre-empt the 3 most likely objections and embed subtle counter-narratives without being defensive.',
+  },
+  {
+    id: 'bant',
+    label: 'BANT Qualifier',
+    description: 'Structure content around Budget, Authority, Need, Timeline',
+    pluginIds: ['sales'],
+    modifierPrompt:
+      'Structure all discovery and qualification content around Budget, Authority, Need, Timeline. Surface qualifying questions naturally within the copy.',
+  },
+
+  // =========================================================================
+  // GrowthPack — Customer Support
+  // =========================================================================
+  {
+    id: 'empathy-first',
+    label: 'Empathy-First Tone',
+    description: 'Lead every response with acknowledgement before solution',
+    pluginIds: ['customer-support'],
+    modifierPrompt:
+      "Lead every response with acknowledgement before solution. Mirror the customer's emotional state, validate their frustration, then resolve. Never open with a solution.",
+  },
+  {
+    id: 'technical-user',
+    label: 'Technical User Mode',
+    description: 'Adjust response depth for technically sophisticated users',
+    pluginIds: ['customer-support'],
+    modifierPrompt:
+      'Detect technical sophistication in the ticket and adjust response depth accordingly. Skip basic explanations, use correct technical terminology, offer root cause not just resolution.',
+  },
+
+  // =========================================================================
+  // GrowthPack — Product Management
+  // =========================================================================
+  {
+    id: 'jtbd',
+    label: 'Jobs-To-Be-Done Framework',
+    description: 'Reframe product thinking through JTBD',
+    pluginIds: ['product-management'],
+    modifierPrompt:
+      'Reframe all product thinking through JTBD. Identify the functional, emotional, and social jobs the user is hiring the product to do. Strip feature language, replace with outcome language.',
+  },
+  {
+    id: 'ab-designer',
+    label: 'A/B Test Designer',
+    description: 'Design structured A/B tests for product decisions',
+    pluginIds: ['product-management'],
+    modifierPrompt:
+      'For any product decision or hypothesis, design a structured A/B test: control vs variant definition, success metric, minimum sample size, and decision criteria.',
+  },
+
+  // =========================================================================
+  // OpsPack — Human Resources
+  // =========================================================================
+  {
+    id: 'sa-labour-law',
+    label: 'SA Labour Law Overlay',
+    description: 'Apply South African labour legislation to HR processes',
+    pluginIds: ['human-resources'],
+    modifierPrompt:
+      'Apply South African Labour Relations Act, BCEA, and EEA requirements to all HR processes. Flag non-compliant procedures, notice periods, disciplinary requirements.',
+  },
+  {
+    id: 'remote-policy',
+    label: 'Remote Team Policy Mode',
+    description: 'Frame HR outputs for distributed/remote-first teams',
+    pluginIds: ['human-resources'],
+    modifierPrompt:
+      'Frame all HR outputs for distributed/remote-first teams. Address async communication norms, timezone fairness, digital-first documentation requirements.',
+  },
+
+  // =========================================================================
+  // OpsPack — Legal
+  // =========================================================================
+  {
+    id: 'popia-legal',
+    label: 'POPIA Checker',
+    description: 'Review documents and processes against POPIA requirements',
+    pluginIds: ['legal'],
+    modifierPrompt:
+      'Review all documents and processes against POPIA requirements. Flag personal information definitions, processing grounds, data subject rights obligations, and cross-border transfer restrictions.',
+  },
+  {
+    id: 'nda-redflags',
+    label: 'NDA Red-Flag Highlighter',
+    description: 'Scan NDAs for unfavourable clauses',
+    pluginIds: ['legal'],
+    modifierPrompt:
+      'Scan NDAs specifically for: overly broad definitions of confidential information, unilateral vs mutual obligations, perpetual terms, and injunctive relief clauses that disadvantage your client.',
+  },
+
+  // =========================================================================
+  // OpsPack — Finance
+  // =========================================================================
+  {
+    id: 'sars-overlay',
+    label: 'SARS Compliance Overlay',
+    description: 'Apply SARS requirements to financial analysis',
+    pluginIds: ['finance'],
+    modifierPrompt:
+      'Apply South African Revenue Service requirements to all financial analysis. Flag VAT treatment, provisional tax obligations, and deductibility questions.',
+  },
+  {
+    id: 'cashflow',
+    label: 'Cash Flow Forecasting Mode',
+    description: 'Reframe financial analysis through a cash flow lens',
+    pluginIds: ['finance'],
+    modifierPrompt:
+      'Reframe all financial analysis through a cash flow lens. Prioritise timing of actual cash movements over accrual accounting treatments.',
+  },
+
+  // =========================================================================
+  // OpsPack — Operations
+  // =========================================================================
+  {
+    id: 'soc2-readiness',
+    label: 'SOC 2 Readiness',
+    description: 'Evaluate processes against SOC 2 Trust Service Criteria',
+    pluginIds: ['operations'],
+    modifierPrompt:
+      'Evaluate all operational processes against SOC 2 Trust Service Criteria: Security, Availability, Processing Integrity, Confidentiality, Privacy.',
+  },
+  {
+    id: 'vendor-scorecard',
+    label: 'Vendor Scorecard Mode',
+    description: 'Structure vendor analysis as a weighted scorecard',
+    pluginIds: ['operations'],
+    modifierPrompt:
+      'Structure all vendor analysis as a weighted scorecard covering: capability, financial stability, compliance posture, integration complexity, and total cost of ownership.',
+  },
+
+  // =========================================================================
+  // BuildPack — Frontend Design / Senior Frontend / Frontend Developer
+  // =========================================================================
+  {
+    id: 'tailwind-gen',
+    label: 'Tailwind Component Generator',
+    description: 'Output all UI code using Tailwind utility classes only',
+    pluginIds: ['frontend-design', 'senior-frontend', 'frontend-developer'],
+    modifierPrompt:
+      'Output all UI code using Tailwind utility classes only. No custom CSS. Follow component composition patterns with variants via cva or class-variance-authority.',
+  },
+  {
+    id: 'dark-mode',
+    label: 'Dark Mode Converter',
+    description: 'Audit or generate UI for dark mode compatibility',
+    pluginIds: ['frontend-design', 'senior-frontend', 'frontend-developer'],
+    modifierPrompt:
+      'Audit or generate all UI for dark mode compatibility. Apply Tailwind dark: variants, check contrast ratios for both themes, flag hardcoded colour values.',
+  },
+  {
+    id: 'wcag-aa',
+    label: 'WCAG AA Enforcer',
+    description: 'Evaluate UI against WCAG 2.1 AA criteria',
+    pluginIds: ['frontend-design', 'senior-frontend', 'frontend-developer'],
+    modifierPrompt:
+      'Evaluate all UI against WCAG 2.1 AA criteria. Check contrast ratios, keyboard navigation, ARIA roles, focus management, and screen reader compatibility.',
+  },
+
+  // =========================================================================
+  // BuildPack — Theme Factory / Canvas Design
+  // =========================================================================
+  {
+    id: 'brand-extract',
+    label: 'Brand Color Extractor',
+    description: 'Extract complete design token sets from brand assets',
+    pluginIds: ['theme-factory', 'canvas-design'],
+    modifierPrompt:
+      'Given brand assets or descriptions, extract a complete design token set: primary, secondary, accent, neutral scales, semantic tokens (success, warning, error, info).',
+  },
+  {
+    id: 'typography-pairer',
+    label: 'Typography Pairer',
+    description: 'Recommend and configure type pairings',
+    pluginIds: ['theme-factory', 'canvas-design'],
+    modifierPrompt:
+      'Recommend and configure type pairings: display font for headings, body font for copy, mono font for code. Justify choices against brand personality and readability requirements.',
+  },
+
+  // =========================================================================
+  // Universal Skills (all plugins)
+  // =========================================================================
+  {
+    id: 'bullet-output',
+    label: 'Structured Bullet Output',
+    description: 'Format all responses as structured bullet points',
+    pluginIds: ['*'],
+    modifierPrompt:
+      'Format all responses as structured bullet points with clear hierarchy. No prose paragraphs.',
+  },
+  {
+    id: 'executive-summary',
+    label: 'Executive Summary Mode',
+    description: 'Lead every response with a 3-sentence executive summary',
+    pluginIds: ['*'],
+    modifierPrompt:
+      'Lead every response with a 3-sentence executive summary before any detail. Structure for a time-poor senior stakeholder.',
+  },
+  {
+    id: 'south-african-context',
+    label: 'South African Context',
+    description: 'Apply SA business, regulatory, and market context',
+    pluginIds: ['*'],
+    modifierPrompt:
+      'Apply South African business, regulatory, and market context to all outputs. Reference local frameworks (POPIA, B-BBEE, SARS, OHSA) where relevant.',
+  },
+]
+
+// ---------------------------------------------------------------------------
+// Lookup helpers
+// ---------------------------------------------------------------------------
+
+/** Quick lookup: skillId → CustomSkill */
+export const SKILL_BY_ID: Record<string, CustomSkill> = {}
+for (const skill of CUSTOM_SKILLS) {
+  SKILL_BY_ID[skill.id] = skill
+}
+
+/** Returns custom skills available for a given pluginId */
+export function getSkillsForPlugin(pluginId: string | null): CustomSkill[] {
+  if (!pluginId) return []
+  return CUSTOM_SKILLS.filter(
+    (s) => s.pluginIds.includes('*') || s.pluginIds.includes(pluginId)
+  )
+}
+
+/**
+ * Assembles the modifier injection block for active custom skills.
+ * Returns the complete modifier text to insert between system prompt and content.
+ * Returns empty string if no active skills.
+ */
+export function assembleSkillModifiers(activeSkillIds: string[]): string {
+  if (activeSkillIds.length === 0) return ''
+
+  const blocks: string[] = []
+  for (const skillId of activeSkillIds) {
+    const skill = SKILL_BY_ID[skillId]
+    if (!skill) continue
+    blocks.push(
+      `---SKILL: ${skill.label}---\n${skill.modifierPrompt}\n---END SKILL---`
+    )
+  }
+
+  return blocks.length > 0 ? '\n\n' + blocks.join('\n\n') : ''
+}

@@ -1,8 +1,8 @@
 'use client'
 
-import { memo, useState, useEffect, useMemo } from 'react'
+import { memo, useState, useEffect, useMemo, useCallback } from 'react'
 import { Handle, Position, type NodeProps } from '@xyflow/react'
-import { Code, Settings } from 'lucide-react'
+import { Code, Settings, Layers } from 'lucide-react'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import {
   Select,
@@ -25,6 +25,7 @@ import {
   type AdvancedSettings,
 } from './advanced-settings-dialog'
 import type { LookAheadEdgeData } from '@/lib/execution/look-ahead-filter'
+import { getSkillsForPlugin, SKILL_BY_ID } from '@/lib/custom-skills'
 
 // ---- Types ----
 
@@ -39,6 +40,8 @@ export interface SpecialistNodeData {
   status: 'idle' | 'pending' | 'running' | 'complete' | 'error'
   customPayload: string | null
   advancedSettings: AdvancedSettings
+  /** Ordered list of active custom skill IDs — injection order into prompt */
+  activeCustomSkills?: string[]
 }
 
 // ---- Constants ----
@@ -166,6 +169,9 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
     updateNodeData(id, { selectedModel: model })
   }
 
+  const activeCustomSkills = (nodeData.activeCustomSkills ?? []) as string[]
+  const activeSkillCount = activeCustomSkills.length
+
   return (
     <>
       <div className={getStatusClasses(status, selected ?? false)}>
@@ -207,6 +213,15 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
               {nodeData.pluginName || 'No plugin selected'}
             </span>
             <div className="flex items-center gap-1.5">
+              {/* Active custom skills badge */}
+              {activeSkillCount > 0 && (
+                <span
+                  className="rounded-full bg-primary/20 text-primary px-1.5 py-px text-[8px] font-bold leading-none"
+                  title={`${activeSkillCount} custom skill${activeSkillCount !== 1 ? 's' : ''} active`}
+                >
+                  {activeSkillCount}S
+                </span>
+              )}
               {/* Content editor button */}
               <button
                 className="nodrag p-0.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
@@ -291,13 +306,29 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
               </Select>
             </TabsContent>
 
-            {/* Custom skill tab — for future custom skill additions via Advanced Settings */}
+            {/* Custom skill tab — shows active skill count + opens settings for full management */}
             <TabsContent value="skill" className="mt-1.5">
-              <div className="flex items-center gap-1.5 rounded-md border border-dashed border-border px-2 h-7">
-                <span className="text-[10px] text-muted-foreground truncate">
-                  Custom skills — coming soon
-                </span>
-              </div>
+              <button
+                type="button"
+                className="nodrag flex items-center gap-1.5 rounded-md border border-border hover:border-muted-foreground/50 px-2 h-7 w-full text-left transition-colors"
+                onClick={() => setSettingsOpen(true)}
+              >
+                <Layers className="size-3 text-muted-foreground shrink-0" />
+                {activeSkillCount > 0 ? (
+                  <>
+                    <span className="text-[10px] text-foreground truncate flex-1">
+                      {activeSkillCount} skill{activeSkillCount !== 1 ? 's' : ''} active
+                    </span>
+                    <span className="rounded-full bg-primary/20 text-primary px-1.5 py-px text-[9px] font-bold shrink-0">
+                      {activeSkillCount}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-[10px] text-muted-foreground truncate">
+                    Add custom skills…
+                  </span>
+                )}
+              </button>
             </TabsContent>
 
             {/* Model tab (NODE-03) */}
@@ -367,6 +398,8 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
         nodeId={id}
         initialSettings={nodeData.advancedSettings ?? DEFAULT_ADVANCED_SETTINGS}
         pluginName={nodeData.pluginName}
+        pluginId={nodeData.pluginId}
+        activeCustomSkills={activeCustomSkills}
       />
     </>
   )

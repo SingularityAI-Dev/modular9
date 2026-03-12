@@ -1,7 +1,8 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { GitBranch, Puzzle, Lock } from 'lucide-react'
+import { useState, useEffect, useCallback } from 'react'
+import { GitBranch, Lock } from 'lucide-react'
+import { CustomSkillSelector } from './custom-skill-selector'
 import {
   Dialog,
   DialogContent,
@@ -46,6 +47,8 @@ interface AdvancedSettingsDialogProps {
   nodeId: string
   initialSettings: AdvancedSettings
   pluginName: string | null
+  pluginId: string | null
+  activeCustomSkills?: string[]
 }
 
 // ---- Component ----
@@ -56,15 +59,19 @@ export function AdvancedSettingsDialog({
   nodeId,
   initialSettings,
   pluginName,
+  pluginId,
+  activeCustomSkills: initialCustomSkills,
 }: AdvancedSettingsDialogProps) {
   const [settings, setSettings] = useState<AdvancedSettings>(initialSettings)
+  const [customSkills, setCustomSkills] = useState<string[]>(initialCustomSkills ?? [])
 
   // Sync local state when dialog opens
   useEffect(() => {
     if (open) {
       setSettings(initialSettings)
+      setCustomSkills(initialCustomSkills ?? [])
     }
-  }, [open, initialSettings])
+  }, [open, initialSettings, initialCustomSkills])
 
   function patch(partial: Partial<AdvancedSettings>) {
     setSettings((s) => ({ ...s, ...partial }))
@@ -73,8 +80,11 @@ export function AdvancedSettingsDialog({
   function handleSave() {
     const store = useCanvasStore.getState()
 
-    // Save settings to node data
-    store.updateNodeData(nodeId, { advancedSettings: settings })
+    // Save settings + custom skills to node data
+    store.updateNodeData(nodeId, {
+      advancedSettings: settings,
+      activeCustomSkills: customSkills,
+    })
 
     // Sync look-ahead to all outgoing edges from this node
     const outgoingEdges = store.edges.filter((e) => e.source === nodeId)
@@ -195,22 +205,16 @@ export function AdvancedSettingsDialog({
 
           <hr className="border-border" />
 
-          {/* ---- Custom Skills Section (Coming Soon) ---- */}
-          <section className="space-y-3 opacity-50">
-            <div className="flex items-center gap-2">
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Custom Skills
-              </h4>
-              <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-                Coming soon
-              </span>
-            </div>
-            <div className="flex items-center gap-2 rounded-md border border-dashed border-border p-3">
-              <Puzzle className="size-4 text-muted-foreground" />
-              <p className="text-xs text-muted-foreground">
-                Import custom skills, upload skill files, or connect to skill libraries.
-              </p>
-            </div>
+          {/* ---- Custom Skills — Modifier Injection Stack ---- */}
+          <section className="space-y-3">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Custom Skills
+            </h4>
+            <CustomSkillSelector
+              pluginId={pluginId}
+              activeSkillIds={customSkills}
+              onChange={setCustomSkills}
+            />
           </section>
 
           {/* ---- Community / Git Section (Coming Soon) ---- */}
