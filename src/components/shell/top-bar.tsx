@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Settings } from "lucide-react"
+import { Settings, CreditCard } from "lucide-react"
 import { UserMenu } from "./user-menu"
 import { ComposerNavButton } from "./composer-nav-button"
 import type { Session } from "next-auth"
@@ -16,6 +16,12 @@ export function TopBar({ user }: TopBarProps) {
       </div>
       <div className="flex items-center gap-2">
         <ComposerNavButton />
+        <Link
+          href="/pricing"
+          className="rounded-md px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+        >
+          Pricing
+        </Link>
         <Link
           href="/settings"
           aria-label="Settings"

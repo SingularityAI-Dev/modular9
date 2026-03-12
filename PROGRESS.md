@@ -130,7 +130,13 @@
 - ✅ **Default Model Fallback**: Nodes with `selectedModel: null` resolve to user's default model from DB, then hardcoded `meta/llama-3.3-70b-instruct`
 - ✅ **Chat Trigger UX**: Shows "Save this workflow first to use chat trigger" for unsaved template workflows instead of generic "No matching workflow found"
 - ✅ **Error Logging**: Added `console.error` at node-level and run-level catch blocks in inline-executor for Vercel log visibility
-- 📋 **Execution pipeline: Vercel-compatible, SSE streaming, all 39 plugins loadable**
+- ✅ **Upstash Redis List Polling**: Replaced in-memory EventEmitter with RPUSH/LRANGE via `@upstash/redis` — works across separate Vercel function instances
+- ✅ **First Node Input Logging**: Execution monitor now shows the actual prompt sent to the first specialist node instead of "no input"
+- 📋 **Execution pipeline: Vercel-compatible, Upstash RPUSH/LRANGE SSE, all 39 plugins loadable**
+
+### UI Polish (2026-03-12)
+- ✅ Renamed right-panel "App" tab to "Output" for clarity
+- ✅ Agent response bubble auto-dismisses after 3 seconds (manual × close still works)
 
 ### Known Gaps for Milestone 2 (Remaining)
 - Gemini and OpenRouter LLM gateway routing.
@@ -139,4 +145,4 @@
 - Plugin tool wiring (actual MCP server execution).
 
 ---
-*Last updated: 2026-03-12 (Vercel Execution Engine)*
+*Last updated: 2026-03-12 (Upstash Redis List Polling + UI Polish)*

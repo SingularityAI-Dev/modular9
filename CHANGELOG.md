@@ -11,16 +11,16 @@ All notable changes to Vulpin Modular are documented here.
 - Dual execution paths: Vercel uses inline executor, Docker self-host uses BullMQ worker — auto-detected via `VERCEL` env var
 - `maxDuration = 300` set on execution API route for Vercel serverless function limits
 
-**EventEmitter Bridge (replacing Redis pub/sub)**
-- Created `src/lib/execution/execution-emitter.ts` — in-process EventEmitter singleton replacing Redis PUBLISH/SUBSCRIBE (Upstash HTTP protocol doesn't support pub/sub commands)
-- Event replay buffer (`Map<string, ExecutionEvent[]>`) eliminates race condition where inline executor emits before SSE subscribes
-- `subscribeToRun()` replays all buffered events to late subscribers, then streams live events
-- 30-second TTL auto-cleanup on terminal events prevents memory leaks
+**Upstash Redis List Polling (replacing EventEmitter)**
+- Replaced in-memory EventEmitter with Upstash Redis Lists (`RPUSH`/`LRANGE`) via `@upstash/redis` — works across separate Vercel function instances where shared memory is impossible
+- Inline executor pushes events with `RPUSH run:{runId}:events`, SSE stream polls with `LRANGE` every 500ms
+- List auto-expires via `EXPIRE` with 300s TTL — no manual cleanup needed
+- Deprecated `execution-emitter.ts` (EventEmitter approach failed: executor and SSE stream run in separate Vercel instances)
 
 **SSE Stream Hardening**
-- Dual-path SSE source in `stream/route.ts`: EventEmitter on Vercel, Redis pub/sub on Docker
-- Fixed temporal dead zone bug: `cleanup()` couldn't call `unsubscribe()` during synchronous replay — switched from `const` to mutable `let` ref
-- Stream closes within 100ms of terminal events (run:complete, run:error, run:cancelled)
+- Dual-path SSE source in `stream/route.ts`: Upstash LRANGE polling on Vercel, Redis pub/sub on Docker
+- SSE stream closes within 100ms of terminal events (run:complete, run:error, run:cancelled)
+- 10-minute safety timeout prevents zombie connections
 
 **Plugin Manifest Generation**
 - Generated `plugin.json` for all 39 plugins (all were missing) — registry now loads every plugin without ENOENT errors
@@ -30,6 +30,11 @@ All notable changes to Vulpin Modular are documented here.
 - Default model fallback chain: `node.selectedModel` → user's DB default → hardcoded `meta/llama-3.3-70b-instruct`
 - Added `console.error` at node-level and run-level catch blocks in inline-executor for Vercel log visibility
 - Chat trigger shows "Save this workflow first to use chat trigger" for unsaved template workflows
+- First specialist node logs actual prompt sent to LLM instead of null (execution monitor shows input)
+
+**UI Polish**
+- Renamed right-panel "App" tab to "Output"
+- Agent response bubble auto-dismisses after 3 seconds (manual × close still works)
 
 ### Composer View — AI Agent Entry Point (2026-03-12)
 
