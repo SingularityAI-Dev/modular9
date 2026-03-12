@@ -2,8 +2,10 @@
  * Inline workflow executor for serverless environments (Vercel).
  *
  * Replicates the BullMQ worker's DAG traversal logic but runs directly
- * inside an API route handler. Instead of publishing to Redis pub/sub,
- * it writes SSE events to a ReadableStream controller.
+ * inside an API route handler (via Next.js `after()`). Events are delivered
+ * to the SSE stream route through an in-process EventEmitter — NOT Redis
+ * pub/sub, because Upstash Redis (used on Vercel) does not support
+ * PUBLISH/SUBSCRIBE commands over its HTTP or TLS protocol.
  *
  * This module is used when no BullMQ worker process is available
  * (e.g. Vercel serverless deployment). The Docker/self-host deployment
@@ -15,7 +17,7 @@
  * - Look-ahead filter between edges (Phase 4)
  * - Token ceiling enforcement (EXEC-04)
  * - Wall-clock timeout via AbortController (EXEC-04)
- * - Cancellation polling via Redis cancel key
+ * - Cancellation polling via Redis cancel key (GET — works on Upstash)
  * - Error normalization (MNTR-05)
  *
  * SERVER-SIDE ONLY — runs inside Next.js API route.
@@ -34,6 +36,7 @@ import type { LookAheadEdgeData } from "@/lib/execution/look-ahead-filter"
 import { loadSkillContent } from "@/lib/plugins/registry"
 import { checkTokenLimit } from "@/lib/execution/limits"
 import { normalizeError } from "@/lib/execution/error-normalizer"
+import { emitExecutionEvent } from "@/lib/execution/execution-emitter"
 import type { ExecutionJobData, ExecutionEvent, NodeLog, EdgeFilterLog } from "@/types/execution"
 
 // ---------------------------------------------------------------------------
@@ -47,7 +50,9 @@ export interface InlineExecutorParams {
 }
 
 // ---------------------------------------------------------------------------
-// Redis connection factory (same as worker)
+// Redis connection factory — used for cancel key polling and look-ahead cache.
+// Only GET/SET commands are used (compatible with Upstash TLS endpoint).
+// PUBLISH/SUBSCRIBE are NOT used — events go through the EventEmitter.
 // ---------------------------------------------------------------------------
 
 function createRedisClient(): Redis {
@@ -138,33 +143,25 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
   const { runId, userId, nodes, edges, tokenCeiling, timeoutMinutes, payload, jurisdiction } = jobData
   console.log(`[inline-executor] processing run ${runId}`)
 
-  // Create Redis clients for look-ahead cache and cancellation polling.
-  // Even on Vercel, Redis (via Upstash/etc) is available for these operations.
-  let pubClient: Redis | null = null
-  let cancelCheckClient: Redis | null = null
+  // Create a Redis client for cancellation polling (GET) and look-ahead cache (GET/SET).
+  // These simple commands work on Upstash's TLS endpoint. We do NOT use PUBLISH/SUBSCRIBE
+  // — events are delivered through the in-process EventEmitter instead.
+  let redisClient: Redis | null = null
 
   try {
-    pubClient = createRedisClient()
-    cancelCheckClient = createRedisClient()
+    redisClient = createRedisClient()
   } catch {
     // Redis unavailable — proceed without cancellation support and cache
     console.warn("[inline-executor] Redis unavailable — running without cancel polling or look-ahead cache")
   }
 
-  // Publish helper — writes SSE event directly to the response stream
-  // Also publishes to Redis for any other listeners (e.g. if SSE stream route is also connected)
+  // Publish helper — emits events via the in-process EventEmitter so the SSE
+  // stream route (running in the same Vercel function process) receives them.
+  // Also calls the direct send() callback for any future direct-stream usage.
   const publish = async (event: ExecutionEvent): Promise<void> => {
     console.log(`[inline-executor] event ${event.event} for run ${runId}`)
     send(event.event, event)
-
-    // Also publish to Redis channel for compatibility with the SSE stream route
-    if (pubClient) {
-      try {
-        await pubClient.publish(`run:${runId}`, JSON.stringify(event))
-      } catch {
-        // Redis publish failure is non-fatal in inline mode
-      }
-    }
+    emitExecutionEvent(runId, event)
   }
 
   // Per-run AbortController — wall-clock timeout (EXEC-04)
@@ -175,10 +172,10 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
 
   // Poll Redis cancel key every 2s (if Redis available)
   let cancelPollHandle: ReturnType<typeof setInterval> | null = null
-  if (cancelCheckClient) {
+  if (redisClient) {
     cancelPollHandle = setInterval(async () => {
       try {
-        const cancelled = await cancelCheckClient!.get(`cancel:${runId}`)
+        const cancelled = await redisClient!.get(`cancel:${runId}`)
         if (cancelled && !controller.signal.aborted) {
           console.log(`[inline-executor] cancel key detected for run ${runId}, aborting`)
           controller.abort(new Error("Execution cancelled by user"))
@@ -212,9 +209,9 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
       if (controller.signal.aborted) break
 
       // Poll Redis for cancellation
-      if (cancelCheckClient) {
+      if (redisClient) {
         try {
-          const cancelled = await cancelCheckClient.get(`cancel:${runId}`)
+          const cancelled = await redisClient.get(`cancel:${runId}`)
           if (cancelled) {
             controller.abort(new Error("Execution cancelled by user"))
             break
@@ -367,9 +364,9 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
             }
           }
 
-          // Run look-ahead filter — requires a Redis client for caching
+          // Run look-ahead filter — requires a Redis client for caching (GET/SET)
           // If Redis is unavailable, skip the filter and pass through raw output
-          if (pubClient) {
+          if (redisClient) {
             const filterResult = await runLookAheadFilter({
               edgeId: outEdge.id,
               sourceNodeId: node.id,
@@ -378,7 +375,7 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
               filterInstruction,
               downstreamSchema,
               userId,
-              redisClient: pubClient,
+              redisClient,
               onEvent: publish,
             })
 
@@ -460,11 +457,8 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
   } finally {
     clearTimeout(timeoutHandle)
     if (cancelPollHandle) clearInterval(cancelPollHandle)
-    if (pubClient) {
-      try { pubClient.disconnect() } catch { /* non-fatal */ }
-    }
-    if (cancelCheckClient) {
-      try { cancelCheckClient.disconnect() } catch { /* non-fatal */ }
+    if (redisClient) {
+      try { redisClient.disconnect() } catch { /* non-fatal */ }
     }
   }
 }

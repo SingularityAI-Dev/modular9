@@ -1,10 +1,18 @@
 /**
  * GET /api/executions/[runId]/stream — SSE stream for real-time execution events
  *
- * Subscribes to the Redis pub/sub channel `run:{runId}` and forwards events
- * to the browser as Server-Sent Events. This is the real-time channel that
- * drives the execution monitor panel — every node state change, LLM chunk,
- * and run completion arrives via this stream.
+ * Subscribes to execution events and forwards them to the browser as
+ * Server-Sent Events. This is the real-time channel that drives the
+ * execution monitor panel — every node state change, LLM chunk, and
+ * run completion arrives via this stream.
+ *
+ * **Dual-path event source:**
+ * - **Vercel (inline executor):** Uses in-process EventEmitter — the inline
+ *   executor and this SSE route run in the same Node.js process, so events
+ *   are delivered directly via memory. Redis PUBLISH/SUBSCRIBE is NOT used
+ *   because Upstash Redis does not support pub/sub commands.
+ * - **Docker/self-host (BullMQ worker):** Uses Redis pub/sub via ioredis —
+ *   the worker runs as a separate process, so inter-process pub/sub is needed.
  *
  * Auth-gated. IDOR-protected: run ownership verified before subscribing.
  *
@@ -24,13 +32,22 @@
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
-import { Redis } from "ioredis"
 import { eq, and } from "drizzle-orm"
 import { getSessionUserId } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { executionHistory } from "@/lib/db/schema"
+import { onExecutionEvent, removeEmitter } from "@/lib/execution/execution-emitter"
+import type { ExecutionEvent } from "@/types/execution"
 
 const SSE_TIMEOUT_MS = 10 * 60 * 1000 // 10 minutes safety timeout
+
+/**
+ * Returns true when running on Vercel serverless (inline executor path).
+ * Mirrors the detection logic in POST /api/executions/route.ts.
+ */
+function isVercelEnvironment(): boolean {
+  return !!(process.env.VERCEL || process.env.FORCE_INLINE_EXECUTION)
+}
 
 export async function GET(
   request: Request,
@@ -54,22 +71,42 @@ export async function GET(
     })
   }
 
-  // Step 3: Create a dedicated ioredis subscriber for this connection.
-  // Each SSE connection gets its own subscriber — never share connections
-  // between subscriptions (ioredis requirement for pub/sub mode).
-  const subscriber = new Redis(
-    process.env.REDIS_URL ?? "redis://localhost:6379"
-  )
+  // Step 3: Choose event source based on environment
+  const useEmitter = isVercelEnvironment()
 
-  // Step 4: Build the ReadableStream using start() pattern.
-  // CRITICAL: Do NOT await anything between creating this stream and returning
-  // the Response — async gaps cause buffering (Pitfall 2 from RESEARCH.md).
-  const stream = new ReadableStream({
+  const stream = useEmitter
+    ? buildEmitterStream(request, runId)
+    : await buildRedisStream(request, runId)
+
+  // Step 4: Return Response immediately with stream — do NOT await
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache",
+      Connection: "keep-alive",
+      // Prevent proxy buffering (nginx, cloudflare)
+      "X-Accel-Buffering": "no",
+    },
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Vercel path: In-process EventEmitter
+// ---------------------------------------------------------------------------
+
+/**
+ * Builds an SSE ReadableStream backed by the in-process EventEmitter.
+ *
+ * The inline executor (running in the same process via `after()`) emits
+ * events through the EventEmitter, and this stream forwards them to the
+ * browser as SSE messages.
+ */
+function buildEmitterStream(request: Request, runId: string): ReadableStream {
+  return new ReadableStream({
     start(controller) {
       const encoder = new TextEncoder()
       let closed = false
 
-      // SSE message helper — formats event + data per SSE spec
       const send = (event: string, data: unknown) => {
         if (closed) return
         const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
@@ -80,7 +117,110 @@ export async function GET(
         }
       }
 
-      // Cleanup helper — unsubscribes and disconnects the ioredis client
+      const cleanup = () => {
+        if (closed) return
+        closed = true
+        unsubscribe()
+        try {
+          controller.close()
+        } catch {
+          // Controller may already be closed
+        }
+      }
+
+      // Send initial heartbeat so client knows the connection is alive
+      send("connected", { runId })
+
+      // Subscribe to in-process events from the inline executor
+      const unsubscribe = onExecutionEvent(runId, (event: ExecutionEvent) => {
+        const { event: eventName, ...data } = event
+        send(eventName, event)
+
+        // On terminal events, close the SSE stream
+        if (eventName === "run:complete" || eventName === "run:error" || eventName === "run:cancelled") {
+          cleanup()
+        }
+      })
+
+      // Race condition guard: the inline executor may have already finished
+      // (e.g. fast error) before the SSE stream subscription was set up.
+      // Re-check DB status after subscribing — if already terminal, send
+      // the final event and close.
+      db.query.executionHistory
+        .findFirst({
+          where: eq(executionHistory.id, runId),
+          columns: { status: true, errorMessage: true, tokenUsed: true },
+        })
+        .then((current) => {
+          if (!current || closed) return
+          if (current.status === "complete") {
+            send("run:complete", {
+              runId,
+              totalTokens: { prompt: 0, completion: current.tokenUsed ?? 0 },
+            })
+            cleanup()
+          } else if (current.status === "error") {
+            send("run:error", {
+              runId,
+              error: current.errorMessage ?? "Execution failed",
+            })
+            cleanup()
+          } else if (current.status === "cancelled") {
+            send("run:cancelled", { runId })
+            cleanup()
+          }
+        })
+        .catch(() => {
+          // DB check failure is non-fatal
+        })
+
+      // 10-minute safety timeout — prevents zombie connections
+      const timeout = setTimeout(cleanup, SSE_TIMEOUT_MS)
+
+      // Cleanup on client disconnect
+      request.signal.addEventListener("abort", () => {
+        clearTimeout(timeout)
+        cleanup()
+      })
+    },
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Docker/self-host path: Redis pub/sub
+// ---------------------------------------------------------------------------
+
+/**
+ * Builds an SSE ReadableStream backed by Redis pub/sub.
+ *
+ * The BullMQ worker (running as a separate process) publishes events to
+ * the Redis channel `run:{runId}`, and this stream forwards them to the
+ * browser as SSE messages.
+ *
+ * Uses dynamic import for ioredis to avoid loading it on Vercel where
+ * Redis pub/sub is not used.
+ */
+async function buildRedisStream(request: Request, runId: string): Promise<ReadableStream> {
+  const { Redis } = await import("ioredis")
+  const subscriber = new Redis(
+    process.env.REDIS_URL ?? "redis://localhost:6379"
+  )
+
+  return new ReadableStream({
+    start(controller) {
+      const encoder = new TextEncoder()
+      let closed = false
+
+      const send = (event: string, data: unknown) => {
+        if (closed) return
+        const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
+        try {
+          controller.enqueue(encoder.encode(msg))
+        } catch {
+          // Controller may be closed if client disconnected mid-enqueue
+        }
+      }
+
       const cleanup = () => {
         if (closed) return
         closed = true
@@ -97,7 +237,6 @@ export async function GET(
       send("connected", { runId })
 
       // Subscribe to the run's Redis pub/sub channel
-      // The worker publishes to `run:{runId}` for every node event
       subscriber.subscribe(`run:${runId}`, (err) => {
         if (err) {
           send("error", { error: "Failed to subscribe to run channel" })
@@ -157,25 +296,13 @@ export async function GET(
       })
 
       // 10-minute safety timeout — prevents zombie connections
-      // if the worker crashes without publishing a terminal event
       const timeout = setTimeout(cleanup, SSE_TIMEOUT_MS)
 
-      // Cleanup on client disconnect (browser navigates away, closes tab, etc.)
+      // Cleanup on client disconnect
       request.signal.addEventListener("abort", () => {
         clearTimeout(timeout)
         cleanup()
       })
-    },
-  })
-
-  // Step 5: Return Response immediately with stream — do NOT await
-  return new Response(stream, {
-    headers: {
-      "Content-Type": "text/event-stream",
-      "Cache-Control": "no-cache",
-      Connection: "keep-alive",
-      // Prevent proxy buffering (nginx, cloudflare)
-      "X-Accel-Buffering": "no",
     },
   })
 }
