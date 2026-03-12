@@ -239,6 +239,48 @@ const worker = new Worker<ExecutionJobData>(
           break
         }
 
+        // -----------------------------------------------------------------
+        // Skip trigger nodes — they are entry-point metadata, not executable
+        // specialist nodes. Treat as pass-through: store the job payload
+        // (or empty string for manual runs) as their output so downstream
+        // specialist nodes receive it as input.
+        // -----------------------------------------------------------------
+        if (node.type === "trigger") {
+          const triggerType = (node.data as { type?: string }).type ?? "trigger"
+          const triggerName = `Trigger (${triggerType})`
+          const triggerOutput = payload != null ? JSON.stringify(payload) : ""
+
+          nodeOutputs.set(node.id, triggerOutput)
+
+          await publish({ event: "node:start", nodeId: node.id, nodeName: triggerName })
+          await publish({
+            event: "node:complete",
+            nodeId: node.id,
+            output: triggerOutput,
+            tokens: { prompt: 0, completion: 0 },
+            durationMs: 0,
+          })
+
+          nodeLogs.push({
+            nodeId: node.id,
+            nodeName: triggerName,
+            status: "complete",
+            input: null,
+            output: triggerOutput,
+            tokens: { prompt: 0, completion: 0 },
+            durationMs: 0,
+            error: null,
+          })
+
+          // Set downstream inputs directly (no look-ahead filter needed for triggers)
+          const triggerOutEdges = getOutgoingEdges(node.id, typedEdges)
+          for (const outEdge of triggerOutEdges) {
+            filteredInputs.set(outEdge.target, triggerOutput)
+          }
+
+          continue
+        }
+
         const nodeName = (node.data as { pluginName?: string }).pluginName ?? "Unknown"
 
         // Resolve this node's input:
