@@ -36,7 +36,7 @@ import { eq, and } from "drizzle-orm"
 import { getSessionUserId } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { executionHistory } from "@/lib/db/schema"
-import { onExecutionEvent, removeEmitter } from "@/lib/execution/execution-emitter"
+import { subscribeToRun, removeEmitter } from "@/lib/execution/execution-emitter"
 import type { ExecutionEvent } from "@/types/execution"
 
 const SSE_TIMEOUT_MS = 10 * 60 * 1000 // 10 minutes safety timeout
@@ -131,9 +131,12 @@ function buildEmitterStream(request: Request, runId: string): ReadableStream {
       // Send initial heartbeat so client knows the connection is alive
       send("connected", { runId })
 
-      // Subscribe to in-process events from the inline executor
-      const unsubscribe = onExecutionEvent(runId, (event: ExecutionEvent) => {
-        const { event: eventName, ...data } = event
+      // Subscribe to in-process events from the inline executor.
+      // subscribeToRun() immediately replays any buffered events that
+      // fired before this subscriber connected — eliminating the race
+      // condition where the inline executor starts before SSE subscribes.
+      const unsubscribe = subscribeToRun(runId, (event: ExecutionEvent) => {
+        const { event: eventName } = event
         send(eventName, event)
 
         // On terminal events, close the SSE stream
@@ -141,38 +144,6 @@ function buildEmitterStream(request: Request, runId: string): ReadableStream {
           cleanup()
         }
       })
-
-      // Race condition guard: the inline executor may have already finished
-      // (e.g. fast error) before the SSE stream subscription was set up.
-      // Re-check DB status after subscribing — if already terminal, send
-      // the final event and close.
-      db.query.executionHistory
-        .findFirst({
-          where: eq(executionHistory.id, runId),
-          columns: { status: true, errorMessage: true, tokenUsed: true },
-        })
-        .then((current) => {
-          if (!current || closed) return
-          if (current.status === "complete") {
-            send("run:complete", {
-              runId,
-              totalTokens: { prompt: 0, completion: current.tokenUsed ?? 0 },
-            })
-            cleanup()
-          } else if (current.status === "error") {
-            send("run:error", {
-              runId,
-              error: current.errorMessage ?? "Execution failed",
-            })
-            cleanup()
-          } else if (current.status === "cancelled") {
-            send("run:cancelled", { runId })
-            cleanup()
-          }
-        })
-        .catch(() => {
-          // DB check failure is non-fatal
-        })
 
       // 10-minute safety timeout — prevents zombie connections
       const timeout = setTimeout(cleanup, SSE_TIMEOUT_MS)
