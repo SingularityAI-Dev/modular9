@@ -90,7 +90,7 @@ export function LivePreviewDrawer({
               activeTab === 'preview' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
-            App
+            Output
           </button>
           <button
             onClick={() => setActiveTab('summary')}

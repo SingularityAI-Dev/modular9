@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import { Send, Sparkles, Loader2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { chatWithAgent, type AgentResponse } from '@/actions/agent'
@@ -140,6 +140,13 @@ export function AgentChatInput({
       handleSubmit()
     }
   }
+
+  // Auto-dismiss response bubble after 3 seconds
+  useEffect(() => {
+    if (!lastResponse) return
+    const timer = setTimeout(() => setLastResponse(null), 3000)
+    return () => clearTimeout(timer)
+  }, [lastResponse])
 
   return (
     <div 
