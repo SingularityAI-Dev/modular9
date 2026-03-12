@@ -1,11 +1,12 @@
 'use client'
 
-import { useState, useCallback, useEffect, useRef } from 'react'
+import { useState, useCallback, useEffect, useRef, useMemo } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { ReactFlow, Background, Controls, BackgroundVariant, useReactFlow } from '@xyflow/react'
 import { useShallow } from 'zustand/react/shallow'
 import { GripHorizontal } from 'lucide-react'
 import { useCanvasStore } from '@/lib/canvas/store'
+import { useExecutionStream } from '@/hooks/use-execution-stream'
 import { SpecialistNode } from './nodes/specialist-node'
 import { TriggerNode } from './nodes/trigger-node'
 import { LookAheadEdge } from './edges/look-ahead-edge'
@@ -19,13 +20,15 @@ import type { SpecialistNodeData } from './nodes/specialist-node'
 import type { PluginManifest } from '@/types/plugin'
 import type { AgentResponse } from '@/actions/agent'
 import type { WorkflowTemplate } from '@/lib/templates'
+import type { WorkflowOutputData } from './workflow-output-renderer'
+import type { ExecutionStreamResult } from '@/hooks/use-execution-stream'
 
 // CRITICAL: nodeTypes and edgeTypes defined at MODULE SCOPE — NOT inside the component.
 // Defining inside the component creates a new object reference on every render,
 // causing React Flow to re-mount all nodes/edges (see RESEARCH.md Pitfall 2).
-const nodeTypes = { 
+const nodeTypes = {
   specialist: SpecialistNode,
-  trigger: TriggerNode 
+  trigger: TriggerNode
 }
 const edgeTypes = { lookahead: LookAheadEdge }
 
@@ -41,6 +44,8 @@ function CanvasFlowArea({
   initialSidebarTab,
   pendingPrompt,
   onLoadTemplate,
+  executionOutput,
+  runJustCompleted,
 }: {
   sidebarOpen: boolean
   onToggleSidebar: () => void
@@ -58,6 +63,10 @@ function CanvasFlowArea({
   pendingPrompt?: string | null
   /** Template load handler — passed through to CanvasSidebar */
   onLoadTemplate?: (template: WorkflowTemplate) => void
+  /** Execution output data for the right drawer */
+  executionOutput?: WorkflowOutputData | null
+  /** Signal that a run just completed */
+  runJustCompleted?: boolean
 }) {
   const [previewOpen, setPreviewOpen] = useState(false)
   const [agentSummary, setAgentSummary] = useState<string | null>(null)
@@ -86,6 +95,13 @@ function CanvasFlowArea({
     const centerY = node.position.y + (node.measured?.height ?? 120) / 2
     setCenter(centerX, centerY, { zoom: 1, duration: 600 })
   }, [currentNodeId, getNode, setCenter])
+
+  // Auto-open preview drawer when run completes with output
+  useEffect(() => {
+    if (runJustCompleted && executionOutput && executionOutput.nodeIds.length > 0) {
+      setPreviewOpen(true)
+    }
+  }, [runJustCompleted, executionOutput])
 
   const handleDragOver = useCallback((event: React.DragEvent<HTMLDivElement>) => {
     // Only accept vulpin-plugin drags
@@ -191,7 +207,7 @@ function CanvasFlowArea({
         </ReactFlow>
 
         {nodes.length === 0 && (
-          <div 
+          <div
             className="pointer-events-none absolute inset-y-0 flex items-center justify-center transition-all duration-300 ease-in-out"
             style={{
               left: sidebarOpen ? '288px' : '0',
@@ -210,10 +226,12 @@ function CanvasFlowArea({
           onResponse={handleAgentResponse}
           pendingPrompt={pendingPrompt}
         />
-        <LivePreviewDrawer 
-          isOpen={previewOpen} 
-          onToggle={() => setPreviewOpen(!previewOpen)} 
+        <LivePreviewDrawer
+          isOpen={previewOpen}
+          onToggle={() => setPreviewOpen(!previewOpen)}
           agentSummary={agentSummary}
+          executionOutput={executionOutput}
+          runJustCompleted={runJustCompleted}
         />
       </div>
     </div>
@@ -287,10 +305,30 @@ export function CanvasShell({ initialShowComposer = false }: { initialShowCompos
   const [activeRunId, setActiveRunId] = useState<string | null>(null)
   const [runActive, setRunActive] = useState(false)
   const [currentNodeId, setCurrentNodeId] = useState<string | null>(null)
+  const [runJustCompleted, setRunJustCompleted] = useState(false)
   const shellRef = useRef<HTMLDivElement>(null)
 
   // Reactively subscribe to workflowId for triggers popover
   const workflowId = useCanvasStore(useShallow((s) => s.workflow.id))
+
+  // Shared execution stream — lifted here so both ExecutionMonitor
+  // and LivePreviewDrawer (workflow output renderer) share the same data
+  const stream = useExecutionStream(activeRunId)
+
+  // Build WorkflowOutputData from the execution stream for the output renderer.
+  // Extract ordered node IDs from timeline items of type 'node'.
+  const executionOutput = useMemo((): WorkflowOutputData | null => {
+    if (stream.status === 'idle' || stream.status === 'connecting') return null
+    const nodeIds = stream.timelineOrder
+      .filter((item): item is { type: 'node'; nodeId: string } => item.type === 'node')
+      .map((item) => item.nodeId)
+    if (nodeIds.length === 0) return null
+    return {
+      nodeIds,
+      nodeLogs: stream.nodeLogs,
+      status: stream.status,
+    }
+  }, [stream.status, stream.timelineOrder, stream.nodeLogs])
 
   // Toggle composer-active class on <html> so the nav button twinkle pauses
   useEffect(() => {
@@ -339,6 +377,7 @@ export function CanvasShell({ initialShowComposer = false }: { initialShowCompos
     setActiveRunId(runId)
     setRunActive(true)
     setMonitorOpen(true)
+    setRunJustCompleted(false)
   }, [])
 
   const handleStop = useCallback(() => {
@@ -352,6 +391,7 @@ export function CanvasShell({ initialShowComposer = false }: { initialShowCompos
   const handleRunEnd = useCallback(() => {
     setRunActive(false)
     setCurrentNodeId(null)
+    setRunJustCompleted(true)
   }, [])
 
   const handleMonitorClose = useCallback(() => {
@@ -452,6 +492,8 @@ export function CanvasShell({ initialShowComposer = false }: { initialShowCompos
           initialSidebarTab={sidebarTab}
           pendingPrompt={pendingPrompt}
           onLoadTemplate={handleLoadTemplate}
+          executionOutput={executionOutput}
+          runJustCompleted={runJustCompleted}
         />
       </div>
 
@@ -461,7 +503,7 @@ export function CanvasShell({ initialShowComposer = false }: { initialShowCompos
           <DragHandle onDrag={handleDrag} />
           <div className="shrink-0 overflow-hidden" style={{ height: monitorHeight }}>
             <ExecutionMonitor
-              runId={activeRunId}
+              stream={stream}
               onClose={handleMonitorClose}
               onCurrentNodeChange={handleCurrentNodeChange}
               onNodeStatusChange={handleNodeStatusChange}

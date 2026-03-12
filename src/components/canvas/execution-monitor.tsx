@@ -3,7 +3,7 @@
 import { useEffect } from 'react'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { useExecutionStream } from '@/hooks/use-execution-stream'
+import type { ExecutionStreamResult } from '@/hooks/use-execution-stream'
 import { ExecutionCard } from './execution-card'
 import { EdgeFilterCard } from './edges/edge-filter-card'
 
@@ -42,7 +42,8 @@ const STATUS_BADGE: Record<string, { label: string; className: string }> = {
 // ---------------------------------------------------------------------------
 
 interface ExecutionMonitorProps {
-  runId: string | null
+  /** Execution stream data — lifted from CanvasShell so both monitor and output renderer share it */
+  stream: ExecutionStreamResult
   onClose: () => void
   /**
    * Called whenever the active (currently-executing) node changes.
@@ -77,7 +78,7 @@ interface ExecutionMonitorProps {
  * Layout: VS Code terminal-style bottom panel with header + scrollable node log timeline.
  */
 export function ExecutionMonitor({
-  runId,
+  stream,
   onClose,
   onCurrentNodeChange,
   onNodeStatusChange,
@@ -93,7 +94,7 @@ export function ExecutionMonitor({
     totalTokens,
     lookAheadTokens,
     error,
-  } = useExecutionStream(runId)
+  } = stream
 
   // Bubble currentNodeId changes to CanvasShell for auto-pan
   useEffect(() => {

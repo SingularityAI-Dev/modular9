@@ -1,19 +1,34 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { PanelRightClose, PanelRightOpen, Eye, RefreshCw, FileText } from 'lucide-react'
+import { useState, useEffect, useCallback } from 'react'
+import { PanelRightClose, PanelRightOpen, Eye, FileText } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import {
+  WorkflowOutputRenderer,
+  type WorkflowOutputData,
+} from './workflow-output-renderer'
 
 interface LivePreviewDrawerProps {
   isOpen: boolean
   onToggle: () => void
   agentSummary?: string | null
+  /** Execution output data from the shared useExecutionStream hook */
+  executionOutput?: WorkflowOutputData | null
+  /** Signal that a run just completed — used to auto-activate the App tab */
+  runJustCompleted?: boolean
 }
 
-export function LivePreviewDrawer({ isOpen, onToggle, agentSummary }: LivePreviewDrawerProps) {
+export function LivePreviewDrawer({
+  isOpen,
+  onToggle,
+  agentSummary,
+  executionOutput,
+  runJustCompleted,
+}: LivePreviewDrawerProps) {
   const [activeTab, setActiveTab] = useState<'preview' | 'code' | 'summary'>('preview')
+  const [clearedOutput, setClearedOutput] = useState(false)
 
   // Switch to summary tab when a new agent summary arrives
   useEffect(() => {
@@ -22,13 +37,28 @@ export function LivePreviewDrawer({ isOpen, onToggle, agentSummary }: LivePrevie
     }
   }, [agentSummary])
 
+  // Auto-activate App tab when a run completes and there's output
+  useEffect(() => {
+    if (runJustCompleted && executionOutput && executionOutput.nodeIds.length > 0) {
+      setActiveTab('preview')
+      setClearedOutput(false)
+    }
+  }, [runJustCompleted, executionOutput])
+
+  const handleClear = useCallback(() => {
+    setClearedOutput(true)
+  }, [])
+
+  // Effective output — null if user cleared
+  const effectiveOutput = clearedOutput ? null : executionOutput
+
   return (
     <>
       {/* Toggle Button */}
       <div className="absolute top-4 right-4 z-[100]">
-        <Button 
-          variant="secondary" 
-          size="icon" 
+        <Button
+          variant="secondary"
+          size="icon"
           onClick={onToggle}
           className="shadow-md bg-background/90 backdrop-blur hover:bg-background/100"
         >
@@ -37,7 +67,7 @@ export function LivePreviewDrawer({ isOpen, onToggle, agentSummary }: LivePrevie
       </div>
 
       {/* Drawer */}
-      <div 
+      <div
         className={`absolute top-0 right-0 h-full w-96 bg-background/95 backdrop-blur-xl border-l z-50 flex flex-col transition-transform duration-300 ease-in-out shadow-2xl ${
           isOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
@@ -45,13 +75,8 @@ export function LivePreviewDrawer({ isOpen, onToggle, agentSummary }: LivePrevie
         <div className="flex items-center justify-between p-4 border-b">
           <h2 className="font-semibold text-sm flex items-center gap-2">
             {activeTab === 'summary' ? <FileText className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            {activeTab === 'summary' ? 'Agent Summary' : 'Live Preview'}
+            {activeTab === 'summary' ? 'Agent Summary' : activeTab === 'preview' ? 'Workflow Output' : 'Code'}
           </h2>
-          <div className="flex gap-1">
-            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground">
-              <RefreshCw className="w-4 h-4" />
-            </Button>
-          </div>
         </div>
 
         {/* Tab Selection */}
@@ -83,21 +108,20 @@ export function LivePreviewDrawer({ isOpen, onToggle, agentSummary }: LivePrevie
         </div>
 
         {/* Content Area */}
-        <div className="flex-1 overflow-auto p-4 flex flex-col">
+        <div className="flex-1 overflow-auto p-4 flex flex-col min-h-0">
           {activeTab === 'preview' && (
-            <div className="w-full h-full border rounded-lg border-dashed flex flex-col items-center justify-center bg-muted/20 text-muted-foreground">
-              <Eye className="w-8 h-8 opacity-20 mb-2" />
-              <p className="text-sm">App preview will render here</p>
-            </div>
+            <WorkflowOutputRenderer
+              data={effectiveOutput ?? null}
+              onClear={handleClear}
+            />
           )}
 
           {activeTab === 'summary' && (
             <div className="prose prose-invert prose-sm max-w-none">
               {agentSummary ? (
-                <ReactMarkdown 
+                <ReactMarkdown
                   remarkPlugins={[remarkGfm]}
                   components={{
-                    // Style markdown elements to fit the drawer
                     h1: ({node, ...props}) => <h1 className="text-lg font-bold mt-4 mb-2" {...props} />,
                     h2: ({node, ...props}) => <h2 className="text-base font-bold mt-4 mb-2" {...props} />,
                     h3: ({node, ...props}) => <h3 className="text-sm font-bold mt-3 mb-1" {...props} />,
