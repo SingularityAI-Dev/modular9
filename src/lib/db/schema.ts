@@ -24,6 +24,7 @@ export const users = pgTable("users", {
   password: text("password"), // null for OAuth-only users
   image: text("image"),
   defaultModel: text("default_model").default("meta/llama-3.3-70b-instruct"), // SETT-03
+  jurisdiction: text("jurisdiction"), // User's operating jurisdiction (ISO 3166-1 alpha-2 or free text)
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 })

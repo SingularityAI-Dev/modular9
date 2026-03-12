@@ -168,4 +168,6 @@ export interface ExecutionJobData {
   edges: unknown[]
   /** Optional payload from webhook or chat trigger */
   payload?: unknown
+  /** User's operating jurisdiction — used for silent compliance prefix injection */
+  jurisdiction?: string | null
 }

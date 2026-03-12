@@ -165,7 +165,7 @@ function getIncomingEdges(nodeId: string, edges: Edge[]): Edge[] {
 const worker = new Worker<ExecutionJobData>(
   "workflow-executions",
   async (job: Job<ExecutionJobData>) => {
-    const { runId, userId, nodes, edges, tokenCeiling, timeoutMinutes, payload } = job.data
+    const { runId, userId, nodes, edges, tokenCeiling, timeoutMinutes, payload, jurisdiction } = job.data
     console.log(`[worker] processing job for run ${runId}`)
 
     // Each run gets its own Redis clients — isolated, no cross-run state (EXEC-05)
@@ -284,6 +284,7 @@ const worker = new Worker<ExecutionJobData>(
             node,
             previousOutput: nodeInput,
             userId,
+            jurisdiction,
             signal: controller.signal,
             onEvent: publish,
           })

@@ -14,6 +14,8 @@ interface CustomSkillSelectorProps {
   pluginId: string | null
   activeSkillIds: string[]
   onChange: (skillIds: string[]) => void
+  /** User's jurisdiction — filters jurisdiction-tagged skills */
+  jurisdiction?: string | null
 }
 
 // ---------------------------------------------------------------------------
@@ -102,13 +104,14 @@ export function CustomSkillSelector({
   pluginId,
   activeSkillIds,
   onChange,
+  jurisdiction,
 }: CustomSkillSelectorProps) {
   const [search, setSearch] = useState('')
   const [dragIndex, setDragIndex] = useState<number | null>(null)
   const [dropTarget, setDropTarget] = useState<number | null>(null)
 
-  // Get skills available for this plugin
-  const availableSkills = useMemo(() => getSkillsForPlugin(pluginId), [pluginId])
+  // Get skills available for this plugin, filtered by jurisdiction
+  const availableSkills = useMemo(() => getSkillsForPlugin(pluginId, jurisdiction), [pluginId, jurisdiction])
 
   // Skills not yet active
   const inactiveSkills = useMemo(() => {

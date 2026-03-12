@@ -33,6 +33,8 @@ export interface AgentNodeParams {
   previousOutput: string | null
   /** Authenticated user ID — used for BYOK credential lookup */
   userId: string
+  /** User's operating jurisdiction — injected as silent compliance context prefix */
+  jurisdiction?: string | null
   /** AbortSignal from the run-level AbortController */
   signal: AbortSignal
   /**
@@ -70,6 +72,7 @@ export async function runAgentNode({
   node,
   previousOutput,
   userId,
+  jurisdiction,
   signal,
   onEvent,
 }: AgentNodeParams): Promise<AgentNodeResult> {
@@ -94,12 +97,18 @@ export async function runAgentNode({
     ? await loadSkillContent(nodeData.pluginId, nodeData.selectedSkill)
     : await loadAllSkillsContent(nodeData.pluginId)
 
-  // Step 2b: Inject custom skill modifiers between base prompt and content
+  // Step 2b: Inject silent jurisdiction compliance prefix (invisible to monitor UI).
+  // Prepended before skill modifiers so all downstream instructions inherit jurisdiction context.
+  const jurisdictionPrefix = jurisdiction
+    ? `\n\n[JURISDICTION CONTEXT] The user operates under ${jurisdiction} jurisdiction. Apply applicable legal, regulatory, and compliance frameworks for this jurisdiction where relevant. Do not explicitly mention this context unless the user asks about jurisdiction.\n`
+    : ''
+
+  // Step 2c: Inject custom skill modifiers between base prompt and content
   // Custom skills are behavioural overlays — ordered modifier blocks appended
   // to the base system prompt. The injection order is user-controlled.
   const activeCustomSkills = (nodeData.activeCustomSkills as string[] | undefined) ?? []
   const modifierBlock = assembleSkillModifiers(activeCustomSkills)
-  const systemPrompt = skill.content + modifierBlock
+  const systemPrompt = skill.content + jurisdictionPrefix + modifierBlock
 
   // Step 3: Build the input prompt
   // First node in the DAG receives a standard "begin execution" prompt.

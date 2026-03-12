@@ -33,6 +33,12 @@ export interface CustomSkill {
   pluginIds: string[]
   /** The modifier prompt injected between base system prompt and content */
   modifierPrompt: string
+  /**
+   * Jurisdiction codes this skill is relevant for.
+   * Empty/absent = universal (always visible regardless of jurisdiction).
+   * When set, skill only appears when user's jurisdiction matches one of these codes.
+   */
+  jurisdictions?: string[]
 }
 
 // ---------------------------------------------------------------------------
@@ -48,6 +54,7 @@ export const CUSTOM_SKILLS: CustomSkill[] = [
     label: 'POPIA Compliance Overlay',
     description: 'Evaluate outputs against South African POPIA requirements',
     pluginIds: ['engineering'],
+    jurisdictions: ['ZA'],
     modifierPrompt:
       'Evaluate all outputs against South African POPIA requirements. Flag any data handling, storage, or transmission that may require consent mechanisms or violates data minimisation principles.',
   },
@@ -144,6 +151,7 @@ export const CUSTOM_SKILLS: CustomSkill[] = [
     label: 'POPIA Compliance (SA)',
     description: 'Apply POPIA framework to security assessments',
     pluginIds: ['security-guidance'],
+    jurisdictions: ['ZA'],
     modifierPrompt:
       'Apply South African POPIA framework to all security assessments. Flag personal information handling, breach notification requirements, and operator/responsible party obligations.',
   },
@@ -192,6 +200,7 @@ export const CUSTOM_SKILLS: CustomSkill[] = [
     label: 'South African Market Tone',
     description: 'Adapt copy for South African audiences',
     pluginIds: ['marketing'],
+    jurisdictions: ['ZA'],
     modifierPrompt:
       'Adapt all copy for South African audiences. Reflect local business culture, avoid Americanisms, acknowledge SADC market dynamics where relevant.',
   },
@@ -212,6 +221,7 @@ export const CUSTOM_SKILLS: CustomSkill[] = [
     label: 'SADC Market Prospecting',
     description: 'Focus prospect research on SADC region companies',
     pluginIds: ['sales'],
+    jurisdictions: ['ZA'],
     modifierPrompt:
       'Focus prospect research on SADC region companies. Consider BEE status, local regulatory environment, ZAR budget cycles, and regional procurement patterns.',
   },
@@ -280,6 +290,7 @@ export const CUSTOM_SKILLS: CustomSkill[] = [
     label: 'SA Labour Law Overlay',
     description: 'Apply South African labour legislation to HR processes',
     pluginIds: ['human-resources'],
+    jurisdictions: ['ZA'],
     modifierPrompt:
       'Apply South African Labour Relations Act, BCEA, and EEA requirements to all HR processes. Flag non-compliant procedures, notice periods, disciplinary requirements.',
   },
@@ -300,6 +311,7 @@ export const CUSTOM_SKILLS: CustomSkill[] = [
     label: 'POPIA Checker',
     description: 'Review documents and processes against POPIA requirements',
     pluginIds: ['legal'],
+    jurisdictions: ['ZA'],
     modifierPrompt:
       'Review all documents and processes against POPIA requirements. Flag personal information definitions, processing grounds, data subject rights obligations, and cross-border transfer restrictions.',
   },
@@ -320,6 +332,7 @@ export const CUSTOM_SKILLS: CustomSkill[] = [
     label: 'SARS Compliance Overlay',
     description: 'Apply SARS requirements to financial analysis',
     pluginIds: ['finance'],
+    jurisdictions: ['ZA'],
     modifierPrompt:
       'Apply South African Revenue Service requirements to all financial analysis. Flag VAT treatment, provisional tax obligations, and deductibility questions.',
   },
@@ -424,6 +437,7 @@ export const CUSTOM_SKILLS: CustomSkill[] = [
     label: 'South African Context',
     description: 'Apply SA business, regulatory, and market context',
     pluginIds: ['*'],
+    jurisdictions: ['ZA'],
     modifierPrompt:
       'Apply South African business, regulatory, and market context to all outputs. Reference local frameworks (POPIA, B-BBEE, SARS, OHSA) where relevant.',
   },
@@ -439,12 +453,24 @@ for (const skill of CUSTOM_SKILLS) {
   SKILL_BY_ID[skill.id] = skill
 }
 
-/** Returns custom skills available for a given pluginId */
-export function getSkillsForPlugin(pluginId: string | null): CustomSkill[] {
+/**
+ * Returns custom skills available for a given pluginId and jurisdiction.
+ * - Skills without jurisdictions are always shown (universal).
+ * - Skills with jurisdictions are only shown when the user's jurisdiction matches.
+ * - No jurisdiction set (null) = only universal skills visible.
+ */
+export function getSkillsForPlugin(pluginId: string | null, jurisdiction?: string | null): CustomSkill[] {
   if (!pluginId) return []
-  return CUSTOM_SKILLS.filter(
-    (s) => s.pluginIds.includes('*') || s.pluginIds.includes(pluginId)
-  )
+  return CUSTOM_SKILLS.filter((s) => {
+    // Plugin filter
+    const pluginMatch = s.pluginIds.includes('*') || s.pluginIds.includes(pluginId)
+    if (!pluginMatch) return false
+
+    // Jurisdiction filter
+    if (!s.jurisdictions || s.jurisdictions.length === 0) return true // universal skill
+    if (!jurisdiction) return false // no jurisdiction set, hide jurisdiction-tagged skills
+    return s.jurisdictions.includes(jurisdiction)
+  })
 }
 
 /**

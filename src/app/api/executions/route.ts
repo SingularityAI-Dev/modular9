@@ -17,6 +17,7 @@ import { getSessionUserId } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { workflows, executionHistory } from "@/lib/db/schema"
 import { getExecutionQueue } from "@/lib/execution/queue"
+import { getJurisdiction } from "@/actions/credentials"
 
 export const runtime = "nodejs" // BullMQ requires Node.js TCP for Redis
 
@@ -86,6 +87,9 @@ export async function POST(request: Request) {
 
   const runId = record.id
 
+  // Load user's jurisdiction for silent compliance prefix injection
+  const jurisdiction = await getJurisdiction()
+
   // Step 6: Enqueue BullMQ job — worker will pick this up and process it
   await getExecutionQueue().add("workflow-execution", {
     runId,
@@ -96,6 +100,7 @@ export async function POST(request: Request) {
     timeoutMinutes: workflow.timeoutMinutes ?? 5,
     nodes,
     edges,
+    jurisdiction,
   })
 
   // Step 7: Return runId so the client can open the SSE stream

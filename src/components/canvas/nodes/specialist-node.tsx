@@ -93,7 +93,7 @@ const STATUS_LABELS: Record<SpecialistNodeData['status'], string> = {
   error: 'Error',
 }
 
-// ---- Module-level plugin cache (simple, no extra dependency) ----
+// ---- Module-level caches (simple, no extra dependency) ----
 
 let pluginCache: PluginManifest[] | null = null
 
@@ -116,11 +116,36 @@ function usePlugins() {
   return plugins
 }
 
+let jurisdictionCache: string | null | undefined = undefined // undefined = not yet fetched
+
+function useJurisdiction() {
+  const [jurisdiction, setJurisdiction] = useState<string | null>(
+    jurisdictionCache === undefined ? null : jurisdictionCache
+  )
+
+  useEffect(() => {
+    if (jurisdictionCache !== undefined) return
+    jurisdictionCache = null // mark as fetching
+    fetch('/api/user/jurisdiction')
+      .then((r) => r.json())
+      .then((data: { jurisdiction: string | null }) => {
+        jurisdictionCache = data.jurisdiction
+        setJurisdiction(data.jurisdiction)
+      })
+      .catch((err) => {
+        console.error('[SpecialistNode] Failed to load jurisdiction:', err)
+      })
+  }, [])
+
+  return jurisdiction
+}
+
 // ---- Component ----
 
 export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
   const nodeData = data as unknown as SpecialistNodeData
   const plugins = usePlugins()
+  const jurisdiction = useJurisdiction()
   const updateNodeData = useCanvasStore.getState().updateNodeData
 
   const pluginColor = nodeData.pluginColor || '#6366f1'
@@ -400,6 +425,7 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
         pluginName={nodeData.pluginName}
         pluginId={nodeData.pluginId}
         activeCustomSkills={activeCustomSkills}
+        jurisdiction={jurisdiction}
       />
     </>
   )

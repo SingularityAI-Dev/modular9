@@ -1,7 +1,8 @@
-import { getApiKeys, getDefaultModel } from "@/actions/credentials"
+import { getApiKeys, getDefaultModel, getJurisdiction } from "@/actions/credentials"
 import { ApiKeyRow } from "@/components/settings/api-key-row"
 import { ApiKeyForm } from "@/components/settings/api-key-form"
 import { DefaultModelSelector } from "@/components/settings/default-model-selector"
+import { JurisdictionSelector } from "@/components/settings/jurisdiction-selector"
 import { Separator } from "@/components/ui/separator"
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
@@ -15,9 +16,10 @@ const PROVIDERS = [
 ]
 
 export default async function SettingsPage() {
-  const [savedKeys, defaultModel] = await Promise.all([
+  const [savedKeys, defaultModel, jurisdiction] = await Promise.all([
     getApiKeys(),
     getDefaultModel(),
+    getJurisdiction(),
   ])
 
   const savedMap = new Map(savedKeys.map((k) => [k.provider, k]))
@@ -81,6 +83,18 @@ export default async function SettingsPage() {
           </p>
         </div>
         <DefaultModelSelector currentModel={defaultModel} />
+      </section>
+
+      <Separator />
+
+      <section className="space-y-4">
+        <div>
+          <h2 className="text-sm font-medium text-foreground">Your Jurisdiction</h2>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Filters custom skills and applies local regulatory context to workflow executions.
+          </p>
+        </div>
+        <JurisdictionSelector currentJurisdiction={jurisdiction} />
       </section>
     </div>
   )

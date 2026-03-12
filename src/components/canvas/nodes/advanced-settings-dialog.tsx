@@ -49,6 +49,8 @@ interface AdvancedSettingsDialogProps {
   pluginName: string | null
   pluginId: string | null
   activeCustomSkills?: string[]
+  /** User's jurisdiction — filters custom skills by region */
+  jurisdiction?: string | null
 }
 
 // ---- Component ----
@@ -61,6 +63,7 @@ export function AdvancedSettingsDialog({
   pluginName,
   pluginId,
   activeCustomSkills: initialCustomSkills,
+  jurisdiction,
 }: AdvancedSettingsDialogProps) {
   const [settings, setSettings] = useState<AdvancedSettings>(initialSettings)
   const [customSkills, setCustomSkills] = useState<string[]>(initialCustomSkills ?? [])
@@ -214,6 +217,7 @@ export function AdvancedSettingsDialog({
               pluginId={pluginId}
               activeSkillIds={customSkills}
               onChange={setCustomSkills}
+              jurisdiction={jurisdiction}
             />
           </section>
 

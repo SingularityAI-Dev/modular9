@@ -241,3 +241,32 @@ export async function getDefaultModel(): Promise<string> {
 
   return current
 }
+
+// ---------------------------------------------------------------------------
+// Jurisdiction
+// ---------------------------------------------------------------------------
+
+/**
+ * Save the user's operating jurisdiction (ISO 3166-1 alpha-2 code or free text).
+ * Null clears the jurisdiction.
+ */
+export async function saveJurisdiction(jurisdiction: string | null) {
+  const userId = await getSessionUserId()
+  await db
+    .update(users)
+    .set({ jurisdiction: jurisdiction || null, updatedAt: new Date() })
+    .where(eq(users.id, userId))
+}
+
+/**
+ * Get the user's saved jurisdiction preference.
+ */
+export async function getJurisdiction(): Promise<string | null> {
+  const userId = await getSessionUserId()
+  const [user] = await db
+    .select({ jurisdiction: users.jurisdiction })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1)
+  return user?.jurisdiction ?? null
+}
