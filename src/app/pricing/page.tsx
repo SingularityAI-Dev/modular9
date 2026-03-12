@@ -65,7 +65,7 @@ const tiers = [
     highlight: false,
     cta: 'Go Pro',
     features: {
-      packs: 'All 5 Packs + Docker self-host',
+      packs: 'All 4 Packs + Docker self-host',
       executions: 'Unlimited',
       triggers: 'All triggers',
       users: 'Unlimited',
@@ -89,9 +89,8 @@ const comparisonRows: { label: string; key: keyof (typeof tiers)[0]['features'] 
 const packColors: Record<string, string> = {
   DevPack: '#22c55e',
   GrowthPack: '#8b5cf6',
-  FinancePack: '#ec4899',
   OpsPack: '#f59e0b',
-  BuildPack: '#3b82f6',
+  BuildPack: '#ec4899',
 }
 
 const faqs = [
