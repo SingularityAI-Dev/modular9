@@ -17,7 +17,7 @@ export function ComposerNavButton() {
           router.push('/canvas?view=composer')
         }
       }}
-      className="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+      className="composer-twinkle flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
       title="Open Composer"
     >
       <Sparkles className="h-3.5 w-3.5" />

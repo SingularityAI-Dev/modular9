@@ -288,6 +288,12 @@ export function CanvasShell({ initialShowComposer = false }: { initialShowCompos
   // Reactively subscribe to workflowId for triggers popover
   const workflowId = useCanvasStore(useShallow((s) => s.workflow.id))
 
+  // Toggle composer-active class on <html> so the nav button twinkle pauses
+  useEffect(() => {
+    document.documentElement.classList.toggle('composer-active', showComposer)
+    return () => document.documentElement.classList.remove('composer-active')
+  }, [showComposer])
+
   // Listen for sidebar navigation events from the platform sidebar
   useEffect(() => {
     function handlePlugins() {

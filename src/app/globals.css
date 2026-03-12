@@ -105,6 +105,28 @@
   50% { opacity: 0.15; }
 }
 
+/* Composer nav button — soft red/amber twinkle glow */
+@keyframes composer-twinkle {
+  0%, 100% {
+    box-shadow: 0 0 5px 1px rgba(239, 68, 68, 0.35),
+                0 0 2px 0 rgba(239, 68, 68, 0.2);
+  }
+  50% {
+    box-shadow: 0 0 8px 2px rgba(245, 158, 11, 0.45),
+                0 0 3px 0 rgba(245, 158, 11, 0.25);
+  }
+}
+
+.composer-twinkle {
+  animation: composer-twinkle 3s ease-in-out infinite;
+}
+
+/* Pause animation when user is already on the Composer view */
+.composer-active .composer-twinkle {
+  animation: none;
+  box-shadow: none;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
