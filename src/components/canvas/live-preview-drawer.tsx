@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { PanelRightClose, PanelRightOpen, Eye, FileText } from 'lucide-react'
+import { PanelRightClose, PanelRightOpen, Eye, FileText, AlertTriangle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -52,6 +52,9 @@ export function LivePreviewDrawer({
   // Effective output — null if user cleared
   const effectiveOutput = clearedOutput ? null : executionOutput
 
+  // Detect if the summary is an error message (starts with ### Error, ### Missing, etc.)
+  const isErrorSummary = agentSummary != null && /^###\s*(Error|Missing|Invalid|Connection|Unexpected|Request Timed|NVIDIA)/m.test(agentSummary)
+
   return (
     <>
       {/* Toggle Button */}
@@ -74,7 +77,7 @@ export function LivePreviewDrawer({
       >
         <div className="flex items-center justify-between p-4 border-b">
           <h2 className="font-semibold text-sm flex items-center gap-2">
-            {activeTab === 'summary' ? <FileText className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            {activeTab === 'summary' ? (isErrorSummary ? <AlertTriangle className="w-4 h-4 text-amber-400" /> : <FileText className="w-4 h-4" />) : <Eye className="w-4 h-4" />}
             {activeTab === 'summary' ? 'Agent Summary' : activeTab === 'preview' ? 'Workflow Output' : 'Code'}
           </h2>
         </div>
@@ -129,6 +132,9 @@ export function LivePreviewDrawer({
                     ul: ({node, ...props}) => <ul className="list-disc list-inside mb-3 text-xs" {...props} />,
                     li: ({node, ...props}) => <li className="mb-1 text-muted-foreground" {...props} />,
                     code: ({node, ...props}) => <code className="bg-muted px-1 py-0.5 rounded text-[10px]" {...props} />,
+                    pre: ({node, ...props}) => <pre className="bg-muted/50 rounded-md p-3 overflow-x-auto text-[11px] mb-3" {...props} />,
+                    strong: ({node, ...props}) => <strong className="font-semibold text-foreground" {...props} />,
+                    a: ({node, ...props}) => <a className="text-primary underline hover:text-primary/80" target="_blank" rel="noopener noreferrer" {...props} />,
                   }}
                 >
                   {agentSummary}

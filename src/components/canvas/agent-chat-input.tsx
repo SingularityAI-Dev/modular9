@@ -104,9 +104,17 @@ export function AgentChatInput({
 
     } catch (err: any) {
       console.error('Agent chat failed:', err)
+      const rawMsg = err?.message || 'Unknown error'
+      // Next.js production replaces server errors with generic message — detect and improve
+      const isServerComponentError = rawMsg.includes('Server Component') || rawMsg.includes('An error occurred')
+      const userMessage = isServerComponentError
+        ? 'Could not reach the AI service. Check your API key in Settings.'
+        : rawMsg
       const errorResponse = {
-        message: 'The agent request failed.',
-        summary: `### Error\n${err.message || 'Unknown error'}`
+        message: userMessage,
+        summary: isServerComponentError
+          ? '### Connection Error\nThe server could not complete the AI request.\n\nThis usually means your **NVIDIA NIM API key** is missing or invalid.\n\nGo to **Settings → API Keys** to add or update your key.\n\nGet a free key at [build.nvidia.com](https://build.nvidia.com).'
+          : `### Error\n${rawMsg}\n\nIf this keeps happening, verify your API key in **Settings → API Keys**.`
       }
       setLastResponse(errorResponse)
       onResponse?.(errorResponse)
