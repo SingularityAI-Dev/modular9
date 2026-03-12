@@ -1,0 +1,10 @@
+{
+  "id": "zendesk",
+  "name": "Zendesk",
+  "version": "1.0.0",
+  "description": "Create and update support tickets in Zendesk",
+  "icon": "headphones",
+  "color": "#0e7490",
+  "category": "integrations",
+  "skills": ["connector"]
+}

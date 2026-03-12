@@ -44,6 +44,7 @@ import { loadSkillContent } from "@/lib/plugins/registry"
 import { checkTokenLimit } from "@/lib/execution/limits"
 import { normalizeError } from "@/lib/execution/error-normalizer"
 import type { ExecutionJobData, ExecutionEvent, NodeLog, EdgeFilterLog } from "@/types/execution"
+import { CONNECTOR_PLUGIN_IDS, executeConnector, type ConnectorConfig } from "@/lib/execution/connector-executor"
 
 // ---------------------------------------------------------------------------
 // Types
@@ -409,6 +410,72 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
           const durationMs = Date.now() - zapierStart
           const errMsg = zapierErr?.message ?? "Zapier webhook failed"
           console.error(`[inline-executor] Zapier node ${node.id} failed:`, errMsg)
+
+          nodeLogs.push({
+            nodeId: node.id,
+            nodeName,
+            status: "error",
+            input: nodeInput,
+            output: null,
+            tokens: { prompt: 0, completion: 0 },
+            durationMs,
+            error: errMsg,
+          })
+
+          await publish({ event: "node:error", nodeId: node.id, error: errMsg })
+
+          if (controller.signal.aborted) break
+          continue
+        }
+      }
+
+      // ---- Connector bridge: skip LLM, call service API directly ----
+      if ((CONNECTOR_PLUGIN_IDS as readonly string[]).includes(nodePluginId ?? "")) {
+        const connectorStart = Date.now()
+        try {
+          const cConfig = (node.data as { connectorConfig?: ConnectorConfig }).connectorConfig
+          if (!cConfig || !cConfig.action) throw new Error(`Connector config missing for ${nodePluginId}`)
+
+          const connectorResult = await executeConnector(nodePluginId!, cConfig, nodeInput ?? "", controller.signal)
+          const durationMs = Date.now() - connectorStart
+
+          if (!connectorResult.success) throw new Error(connectorResult.raw)
+
+          const responseText = typeof connectorResult.data === "string"
+            ? connectorResult.data
+            : JSON.stringify(connectorResult.data, null, 2)
+
+          nodeOutputs.set(node.id, responseText)
+
+          nodeLogs.push({
+            nodeId: node.id,
+            nodeName,
+            status: "complete",
+            input: nodeInput,
+            output: responseText,
+            tokens: { prompt: 0, completion: 0 },
+            durationMs,
+            error: null,
+          })
+
+          await publish({
+            event: "node:complete",
+            nodeId: node.id,
+            output: responseText,
+            tokens: { prompt: 0, completion: 0 },
+            durationMs,
+          })
+
+          const connOutEdges = getOutgoingEdges(node.id, typedEdges)
+          for (const outEdge of connOutEdges) {
+            filteredInputs.set(outEdge.target, responseText)
+          }
+
+          continue
+        } catch (connErr: any) {
+          const durationMs = Date.now() - connectorStart
+          const errMsg = connErr?.message ?? "Connector execution failed"
+          console.error(`[inline-executor] Connector node ${node.id} failed:`, errMsg)
 
           nodeLogs.push({
             nodeId: node.id,

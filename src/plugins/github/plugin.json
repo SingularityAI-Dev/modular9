@@ -1,0 +1,10 @@
+{
+  "id": "github",
+  "name": "GitHub",
+  "version": "1.0.0",
+  "description": "Create issues, comment on PRs, and manage repositories directly from workflows",
+  "icon": "github",
+  "color": "#24292e",
+  "category": "integrations",
+  "skills": ["connector"]
+}

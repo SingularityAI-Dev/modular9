@@ -27,6 +27,7 @@ import {
 } from './advanced-settings-dialog'
 import type { LookAheadEdgeData } from '@/lib/execution/look-ahead-filter'
 import { getSkillsForPlugin, SKILL_BY_ID } from '@/lib/custom-skills'
+import type { ConnectorConfig } from '@/lib/execution/connector-executor'
 
 // ---- Types ----
 
@@ -45,6 +46,8 @@ export interface SpecialistNodeData {
   activeCustomSkills?: string[]
   /** Zapier webhook config — only used when pluginId is 'zapier' */
   zapierConfig?: ZapierConfig
+  /** Native connector config — only used for connector plugins */
+  connectorConfig?: ConnectorConfig
 }
 
 // ---- Constants ----
@@ -430,6 +433,7 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
         activeCustomSkills={activeCustomSkills}
         jurisdiction={jurisdiction}
         initialZapierConfig={nodeData.zapierConfig}
+        initialConnectorConfig={nodeData.connectorConfig}
       />
     </>
   )

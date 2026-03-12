@@ -1,0 +1,10 @@
+{
+  "id": "google-drive",
+  "name": "Google Drive",
+  "version": "1.0.0",
+  "description": "Create documents, upload files, and manage Google Drive content",
+  "icon": "folder",
+  "color": "#4285F4",
+  "category": "integrations",
+  "skills": ["connector"]
+}

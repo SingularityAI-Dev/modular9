@@ -1,0 +1,10 @@
+{
+  "id": "hubspot",
+  "name": "HubSpot",
+  "version": "1.0.0",
+  "description": "Create contacts, deals, and notes in HubSpot CRM",
+  "icon": "users",
+  "color": "#FF7A59",
+  "category": "integrations",
+  "skills": ["connector"]
+}

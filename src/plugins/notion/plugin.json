@@ -1,0 +1,10 @@
+{
+  "id": "notion",
+  "name": "Notion",
+  "version": "1.0.0",
+  "description": "Create pages, append content, and manage databases in Notion",
+  "icon": "file-text",
+  "color": "#374151",
+  "category": "integrations",
+  "skills": ["connector"]
+}

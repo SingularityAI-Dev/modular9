@@ -59,6 +59,9 @@ export const PLUGIN_PACKS: PluginPack[] = [
       'customer-support',
       'product-management',
       'design',
+      'slack',
+      'hubspot',
+      'zendesk',
     ],
   },
   {
@@ -75,6 +78,8 @@ export const PLUGIN_PACKS: PluginPack[] = [
       'enterprise-search',
       'data-analyst',
       'wealth-management',
+      'notion',
+      'google-drive',
     ],
   },
   {
@@ -95,6 +100,7 @@ export const PLUGIN_PACKS: PluginPack[] = [
       'developer-growth',
       'skill-bus',
       'zapier',
+      'github',
     ],
   },
 ]

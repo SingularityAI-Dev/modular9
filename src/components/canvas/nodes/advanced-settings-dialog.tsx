@@ -1,7 +1,7 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
-import { GitBranch, Lock, Zap, Plus, Trash2, Loader2, CheckCircle, AlertCircle } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { GitBranch, Lock, Zap, Plug, Plus, Trash2, Loader2, CheckCircle, AlertCircle } from 'lucide-react'
 import { CustomSkillSelector } from './custom-skill-selector'
 import {
   Dialog,
@@ -11,6 +11,13 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Input } from '@/components/ui/input'
@@ -18,6 +25,7 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Slider } from '@/components/ui/slider'
 import { useCanvasStore } from '@/lib/canvas/store'
+import type { ConnectorConfig } from '@/lib/execution/connector-executor'
 
 // ---- Types ----
 
@@ -57,6 +65,158 @@ export const DEFAULT_ZAPIER_CONFIG: ZapierConfig = {
   timeoutSeconds: 30,
 }
 
+// ---- Connector Config ----
+
+export const DEFAULT_CONNECTOR_CONFIG: ConnectorConfig = {
+  action: '',
+  auth: {},
+  params: {},
+}
+
+const CONNECTOR_PLUGINS = ['github', 'slack', 'notion', 'hubspot', 'zendesk', 'google-drive'] as const
+
+interface ConnectorMeta {
+  label: string
+  color: string
+  authFields: { key: string; label: string; type: 'text' | 'password' | 'textarea'; placeholder: string }[]
+  actions: { value: string; label: string; params: { key: string; label: string; placeholder: string }[] }[]
+}
+
+const CONNECTOR_META: Record<string, ConnectorMeta> = {
+  github: {
+    label: 'GitHub',
+    color: '#333',
+    authFields: [
+      { key: 'token', label: 'Personal Access Token', type: 'password', placeholder: 'ghp_...' },
+    ],
+    actions: [
+      { value: 'create_issue', label: 'Create Issue', params: [
+        { key: 'repo', label: 'Repository', placeholder: 'owner/repo' },
+        { key: 'title', label: 'Title', placeholder: 'Issue title' },
+        { key: 'labels', label: 'Labels', placeholder: 'bug, feature (comma-sep)' },
+      ]},
+      { value: 'add_pr_comment', label: 'Add PR Comment', params: [
+        { key: 'repo', label: 'Repository', placeholder: 'owner/repo' },
+        { key: 'pr_number', label: 'PR Number', placeholder: '123' },
+      ]},
+      { value: 'create_pr', label: 'Create Pull Request', params: [
+        { key: 'repo', label: 'Repository', placeholder: 'owner/repo' },
+        { key: 'title', label: 'Title', placeholder: 'PR title' },
+        { key: 'head', label: 'Head Branch', placeholder: 'feature-branch' },
+        { key: 'base', label: 'Base Branch', placeholder: 'main' },
+      ]},
+      { value: 'get_pr_diff', label: 'Get PR Diff', params: [
+        { key: 'repo', label: 'Repository', placeholder: 'owner/repo' },
+        { key: 'pr_number', label: 'PR Number', placeholder: '123' },
+      ]},
+    ],
+  },
+  slack: {
+    label: 'Slack',
+    color: '#4A154B',
+    authFields: [
+      { key: 'token', label: 'Bot Token', type: 'password', placeholder: 'xoxb-...' },
+    ],
+    actions: [
+      { value: 'send_message', label: 'Send Message', params: [
+        { key: 'channel', label: 'Channel', placeholder: '#general or C01234...' },
+        { key: 'thread_ts', label: 'Thread TS (optional)', placeholder: '1234567890.123456' },
+      ]},
+      { value: 'send_blocks', label: 'Send Blocks', params: [
+        { key: 'channel', label: 'Channel', placeholder: '#general or C01234...' },
+        { key: 'blocks', label: 'Blocks JSON', placeholder: '[{"type":"section",...}]' },
+      ]},
+    ],
+  },
+  notion: {
+    label: 'Notion',
+    color: '#000000',
+    authFields: [
+      { key: 'token', label: 'Integration Token', type: 'password', placeholder: 'ntn_...' },
+    ],
+    actions: [
+      { value: 'create_page', label: 'Create Page', params: [
+        { key: 'parent_page_id', label: 'Parent Page ID', placeholder: 'abc123...' },
+        { key: 'title', label: 'Page Title', placeholder: 'My Page' },
+      ]},
+      { value: 'append_to_page', label: 'Append to Page', params: [
+        { key: 'page_id', label: 'Page ID', placeholder: 'abc123...' },
+      ]},
+      { value: 'create_database_entry', label: 'Create DB Entry', params: [
+        { key: 'database_id', label: 'Database ID', placeholder: 'abc123...' },
+        { key: 'properties', label: 'Properties JSON', placeholder: '{"Name":{"title":[...]}}' },
+      ]},
+    ],
+  },
+  hubspot: {
+    label: 'HubSpot',
+    color: '#FF7A59',
+    authFields: [
+      { key: 'token', label: 'Private App Token', type: 'password', placeholder: 'pat-...' },
+    ],
+    actions: [
+      { value: 'create_contact', label: 'Create Contact', params: [
+        { key: 'email', label: 'Email', placeholder: 'user@example.com' },
+        { key: 'firstname', label: 'First Name', placeholder: 'John' },
+        { key: 'lastname', label: 'Last Name', placeholder: 'Doe' },
+        { key: 'company', label: 'Company', placeholder: 'Acme Inc' },
+      ]},
+      { value: 'create_deal', label: 'Create Deal', params: [
+        { key: 'dealname', label: 'Deal Name', placeholder: 'New Deal' },
+        { key: 'stage', label: 'Stage', placeholder: 'appointmentscheduled' },
+        { key: 'amount', label: 'Amount', placeholder: '1000' },
+      ]},
+      { value: 'add_note', label: 'Add Note', params: [
+        { key: 'contact_id', label: 'Contact ID', placeholder: '123' },
+      ]},
+    ],
+  },
+  zendesk: {
+    label: 'Zendesk',
+    color: '#03363D',
+    authFields: [
+      { key: 'subdomain', label: 'Subdomain', type: 'text', placeholder: 'yourcompany' },
+      { key: 'email', label: 'Agent Email', type: 'text', placeholder: 'agent@company.com' },
+      { key: 'token', label: 'API Token', type: 'password', placeholder: 'your-api-token' },
+    ],
+    actions: [
+      { value: 'create_ticket', label: 'Create Ticket', params: [
+        { key: 'subject', label: 'Subject', placeholder: 'Ticket subject' },
+        { key: 'priority', label: 'Priority', placeholder: 'low | normal | high | urgent' },
+        { key: 'requester_email', label: 'Requester Email', placeholder: 'user@example.com' },
+      ]},
+      { value: 'update_ticket', label: 'Update Ticket', params: [
+        { key: 'ticket_id', label: 'Ticket ID', placeholder: '123' },
+        { key: 'status', label: 'Status', placeholder: 'open | pending | solved' },
+        { key: 'comment', label: 'Comment', placeholder: 'Update comment' },
+      ]},
+      { value: 'add_comment', label: 'Add Comment', params: [
+        { key: 'ticket_id', label: 'Ticket ID', placeholder: '123' },
+      ]},
+    ],
+  },
+  'google-drive': {
+    label: 'Google Drive',
+    color: '#4285F4',
+    authFields: [
+      { key: 'service_account_json', label: 'Service Account JSON', type: 'textarea', placeholder: '{"type":"service_account",...}' },
+    ],
+    actions: [
+      { value: 'create_doc', label: 'Create Document', params: [
+        { key: 'title', label: 'Document Title', placeholder: 'My Document' },
+      ]},
+      { value: 'upload_file', label: 'Upload File', params: [
+        { key: 'filename', label: 'Filename', placeholder: 'report.txt' },
+        { key: 'mime_type', label: 'MIME Type', placeholder: 'text/plain' },
+        { key: 'folder_id', label: 'Folder ID (optional)', placeholder: '1abc...' },
+      ]},
+      { value: 'append_to_doc', label: 'Append to Document', params: [
+        { key: 'doc_id', label: 'Document ID', placeholder: '1abc...' },
+      ]},
+    ],
+  },
+}
+
 // ---- Props ----
 
 interface AdvancedSettingsDialogProps {
@@ -71,6 +231,8 @@ interface AdvancedSettingsDialogProps {
   jurisdiction?: string | null
   /** Zapier-specific webhook config */
   initialZapierConfig?: ZapierConfig
+  /** Native connector config (GitHub, Slack, etc.) */
+  initialConnectorConfig?: ConnectorConfig
 }
 
 // ---- Component ----
@@ -85,13 +247,21 @@ export function AdvancedSettingsDialog({
   activeCustomSkills: initialCustomSkills,
   jurisdiction,
   initialZapierConfig,
+  initialConnectorConfig,
 }: AdvancedSettingsDialogProps) {
   const isZapier = pluginId === 'zapier'
+  const connectorMeta = pluginId ? CONNECTOR_META[pluginId] : null
+  const isConnector = !!connectorMeta
+
   const [settings, setSettings] = useState<AdvancedSettings>(initialSettings)
   const [customSkills, setCustomSkills] = useState<string[]>(initialCustomSkills ?? [])
   const [zapierConfig, setZapierConfig] = useState<ZapierConfig>(initialZapierConfig ?? DEFAULT_ZAPIER_CONFIG)
+  const [connectorConfig, setConnectorConfig] = useState<ConnectorConfig>(initialConnectorConfig ?? DEFAULT_CONNECTOR_CONFIG)
   const [testStatus, setTestStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
   const [testMessage, setTestMessage] = useState('')
+
+  // Derived: currently selected action's metadata
+  const selectedAction = connectorMeta?.actions.find((a) => a.value === connectorConfig.action) ?? null
 
   // Sync local state when dialog opens
   useEffect(() => {
@@ -99,10 +269,11 @@ export function AdvancedSettingsDialog({
       setSettings(initialSettings)
       setCustomSkills(initialCustomSkills ?? [])
       setZapierConfig(initialZapierConfig ?? DEFAULT_ZAPIER_CONFIG)
+      setConnectorConfig(initialConnectorConfig ?? DEFAULT_CONNECTOR_CONFIG)
       setTestStatus('idle')
       setTestMessage('')
     }
-  }, [open, initialSettings, initialCustomSkills, initialZapierConfig])
+  }, [open, initialSettings, initialCustomSkills, initialZapierConfig, initialConnectorConfig])
 
   function patch(partial: Partial<AdvancedSettings>) {
     setSettings((s) => ({ ...s, ...partial }))
@@ -134,14 +305,34 @@ export function AdvancedSettingsDialog({
     }
   }
 
+  async function handleTestConnector() {
+    if (!pluginId) return
+    setTestStatus('loading')
+    setTestMessage('')
+    try {
+      const res = await fetch('/api/connectors/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pluginId, auth: connectorConfig.auth }),
+      })
+      const data = await res.json()
+      setTestStatus(data.ok ? 'success' : 'error')
+      setTestMessage(data.message || (data.ok ? 'Connected' : 'Failed'))
+    } catch (err: any) {
+      setTestStatus('error')
+      setTestMessage(err?.message ?? 'Test failed')
+    }
+  }
+
   function handleSave() {
     const store = useCanvasStore.getState()
 
-    // Save settings + custom skills + zapier config to node data
+    // Save settings + custom skills + integration configs to node data
     store.updateNodeData(nodeId, {
       advancedSettings: settings,
       activeCustomSkills: customSkills,
       ...(isZapier ? { zapierConfig } : {}),
+      ...(isConnector ? { connectorConfig } : {}),
     })
 
     // Sync look-ahead to all outgoing edges from this node
@@ -319,6 +510,126 @@ export function AdvancedSettingsDialog({
                       <Zap className="size-3 mr-1" style={{ color: '#FF4A00' }} />
                     )}
                     Test Webhook
+                  </Button>
+                  {testStatus === 'success' && (
+                    <span className="flex items-center gap-1 text-xs text-green-400">
+                      <CheckCircle className="size-3" /> {testMessage}
+                    </span>
+                  )}
+                  {testStatus === 'error' && (
+                    <span className="flex items-center gap-1 text-xs text-red-400">
+                      <AlertCircle className="size-3" /> {testMessage}
+                    </span>
+                  )}
+                </div>
+              </section>
+
+              <hr className="border-border" />
+            </>
+          )}
+
+          {/* ---- Connector Config Section (shown for native connectors) ---- */}
+          {isConnector && connectorMeta && (
+            <>
+              <section className="space-y-3">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <Plug className="size-3" style={{ color: connectorMeta.color }} />
+                  {connectorMeta.label} Connector
+                </h4>
+
+                {/* Auth Fields */}
+                {connectorMeta.authFields.map((field) => (
+                  <div key={field.key} className="space-y-1.5">
+                    <Label className="text-sm">{field.label}</Label>
+                    {field.type === 'textarea' ? (
+                      <Textarea
+                        value={connectorConfig.auth[field.key] ?? ''}
+                        onChange={(e) =>
+                          setConnectorConfig((c) => ({
+                            ...c,
+                            auth: { ...c.auth, [field.key]: e.target.value },
+                          }))
+                        }
+                        placeholder={field.placeholder}
+                        className="min-h-[80px] text-xs font-mono resize-y"
+                        rows={4}
+                      />
+                    ) : (
+                      <Input
+                        type={field.type}
+                        value={connectorConfig.auth[field.key] ?? ''}
+                        onChange={(e) =>
+                          setConnectorConfig((c) => ({
+                            ...c,
+                            auth: { ...c.auth, [field.key]: e.target.value },
+                          }))
+                        }
+                        placeholder={field.placeholder}
+                        className="h-8 text-xs font-mono"
+                      />
+                    )}
+                  </div>
+                ))}
+
+                {/* Action Selector */}
+                <div className="space-y-1.5">
+                  <Label className="text-sm">Action</Label>
+                  <Select
+                    value={connectorConfig.action || undefined}
+                    onValueChange={(action) =>
+                      setConnectorConfig((c) => ({ ...c, action, params: {} }))
+                    }
+                  >
+                    <SelectTrigger className="h-8 text-xs">
+                      <SelectValue placeholder="Select action…" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {connectorMeta.actions.map((a) => (
+                        <SelectItem key={a.value} value={a.value} className="text-xs">
+                          {a.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Dynamic Params for selected action */}
+                {selectedAction && selectedAction.params.map((param) => (
+                  <div key={param.key} className="space-y-1.5">
+                    <Label className="text-sm">{param.label}</Label>
+                    <Input
+                      value={connectorConfig.params[param.key] ?? ''}
+                      onChange={(e) =>
+                        setConnectorConfig((c) => ({
+                          ...c,
+                          params: { ...c.params, [param.key]: e.target.value },
+                        }))
+                      }
+                      placeholder={param.placeholder}
+                      className="h-8 text-xs"
+                    />
+                  </div>
+                ))}
+
+                <p className="text-[10px] text-muted-foreground">
+                  Upstream node output is automatically used as the content/body field.
+                </p>
+
+                {/* Test Connection Button */}
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={handleTestConnector}
+                    disabled={Object.values(connectorConfig.auth).every((v) => !v) || testStatus === 'loading'}
+                    className="text-xs"
+                  >
+                    {testStatus === 'loading' ? (
+                      <Loader2 className="size-3 animate-spin mr-1" />
+                    ) : (
+                      <Plug className="size-3 mr-1" style={{ color: connectorMeta.color }} />
+                    )}
+                    Test Connection
                   </Button>
                   {testStatus === 'success' && (
                     <span className="flex items-center gap-1 text-xs text-green-400">

@@ -1,0 +1,10 @@
+{
+  "id": "slack",
+  "name": "Slack",
+  "version": "1.0.0",
+  "description": "Send messages and rich blocks to Slack channels from workflows",
+  "icon": "message-square",
+  "color": "#4A154B",
+  "category": "integrations",
+  "skills": ["connector"]
+}
