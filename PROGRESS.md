@@ -118,11 +118,25 @@
 - ✅ TypeScript compilation clean (zero new errors)
 - 📋 **AI Agent is now the default entry point — canvas appears after agent builds**
 
+### Vercel Execution Engine (2026-03-12)
+- ✅ **Trigger Node Skip**: Worker and inline executor skip trigger nodes (no pluginId) — pass-through payload to first specialist node
+- ✅ **Inline Executor for Vercel**: Created `src/lib/execution/inline-executor.ts` — full DAG traversal running inside API route via `next/server` `after()`, bypassing BullMQ which can't run on serverless
+- ✅ **Dual Execution Paths**: Vercel uses inline executor, Docker self-host uses BullMQ worker — auto-detected via `VERCEL` env var
+- ✅ **EventEmitter Bridge**: Replaced Redis pub/sub (unsupported on Upstash HTTP protocol) with in-process `EventEmitter` singleton for SSE event delivery on Vercel
+- ✅ **Event Replay Buffer**: Added buffered event storage to `execution-emitter.ts` — late SSE subscribers receive all missed events on connect, eliminating race condition
+- ✅ **SSE Stream Close Fix**: Fixed temporal dead zone bug where `cleanup()` couldn't call `unsubscribe()` during synchronous replay — stream now closes within 100ms of terminal events
+- ✅ **Plugin Manifests**: Generated `plugin.json` for all 39 plugins (all were missing) — registry now loads every plugin without ENOENT errors
+- ✅ **Graceful Plugin Fallback**: `agent-runner.ts` catches missing skill files and substitutes a generic prompt instead of crashing the entire run
+- ✅ **Default Model Fallback**: Nodes with `selectedModel: null` resolve to user's default model from DB, then hardcoded `meta/llama-3.3-70b-instruct`
+- ✅ **Chat Trigger UX**: Shows "Save this workflow first to use chat trigger" for unsaved template workflows instead of generic "No matching workflow found"
+- ✅ **Error Logging**: Added `console.error` at node-level and run-level catch blocks in inline-executor for Vercel log visibility
+- 📋 **Execution pipeline: Vercel-compatible, SSE streaming, all 39 plugins loadable**
+
 ### Known Gaps for Milestone 2 (Remaining)
 - Gemini and OpenRouter LLM gateway routing.
-- ~~Vercel deployment execution (worker bypass).~~ *(partially resolved — app deploys and saves, worker is self-host only)*
+- ~~Vercel deployment execution (worker bypass).~~ ✅ **Resolved — inline executor handles Vercel, BullMQ handles Docker**
 - Custom/community plugin system functionality.
 - Plugin tool wiring (actual MCP server execution).
 
 ---
-*Last updated: 2026-03-12 (Composer View)*
+*Last updated: 2026-03-12 (Vercel Execution Engine)*

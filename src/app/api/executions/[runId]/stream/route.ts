@@ -7,10 +7,11 @@
  * run completion arrives via this stream.
  *
  * **Dual-path event source:**
- * - **Vercel (inline executor):** Uses in-process EventEmitter — the inline
- *   executor and this SSE route run in the same Node.js process, so events
- *   are delivered directly via memory. Redis PUBLISH/SUBSCRIBE is NOT used
- *   because Upstash Redis does not support pub/sub commands.
+ * - **Vercel (inline executor):** Polls Upstash Redis Lists via LRANGE every
+ *   500ms. The inline executor (running in a separate Vercel function instance
+ *   via `after()`) pushes events with RPUSH. Redis Lists are the only
+ *   cross-instance communication channel that works on Vercel — in-memory
+ *   EventEmitter and Redis PUBLISH/SUBSCRIBE both fail across instances.
  * - **Docker/self-host (BullMQ worker):** Uses Redis pub/sub via ioredis —
  *   the worker runs as a separate process, so inter-process pub/sub is needed.
  *
@@ -21,12 +22,6 @@
  * - dynamic='force-dynamic': prevents Next.js from caching the SSE response
  *
  * MNTR-01, MNTR-02: Real-time node status and data flow via SSE.
- *
- * Implementation notes:
- * - Uses ReadableStream `start()` pattern — Response returned immediately,
- *   stream enqueues asynchronously (avoids SSE buffering, Pitfall 2)
- * - 10-minute safety timeout prevents zombie connections (RESEARCH.md)
- * - Cleanup on client disconnect via request.signal abort event
  */
 
 export const runtime = "nodejs"
@@ -36,10 +31,13 @@ import { eq, and } from "drizzle-orm"
 import { getSessionUserId } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { executionHistory } from "@/lib/db/schema"
-import { subscribeToRun, removeEmitter } from "@/lib/execution/execution-emitter"
 import type { ExecutionEvent } from "@/types/execution"
 
 const SSE_TIMEOUT_MS = 10 * 60 * 1000 // 10 minutes safety timeout
+const POLL_INTERVAL_MS = 500 // Upstash polling interval
+
+/** Redis List key — must match inline-executor.ts */
+const EVENT_LIST_KEY = (runId: string) => `run:${runId}:events`
 
 /**
  * Returns true when running on Vercel serverless (inline executor path).
@@ -72,10 +70,10 @@ export async function GET(
   }
 
   // Step 3: Choose event source based on environment
-  const useEmitter = isVercelEnvironment()
+  const useUpstashPolling = isVercelEnvironment()
 
-  const stream = useEmitter
-    ? buildEmitterStream(request, runId)
+  const stream = useUpstashPolling
+    ? buildUpstashPollingStream(request, runId)
     : await buildRedisStream(request, runId)
 
   // Step 4: Return Response immediately with stream — do NOT await
@@ -91,24 +89,30 @@ export async function GET(
 }
 
 // ---------------------------------------------------------------------------
-// Vercel path: In-process EventEmitter
+// Vercel path: Upstash Redis List polling via LRANGE
 // ---------------------------------------------------------------------------
 
 /**
- * Builds an SSE ReadableStream backed by the in-process EventEmitter.
+ * Builds an SSE ReadableStream that polls an Upstash Redis List for events.
  *
- * The inline executor (running in the same process via `after()`) emits
- * events through the EventEmitter, and this stream forwards them to the
- * browser as SSE messages.
+ * The inline executor (running in a separate Vercel function instance via
+ * `after()`) pushes events with RPUSH to `run:{runId}:events`. This stream
+ * polls with LRANGE every 500ms, tracking lastIndex to avoid re-sending.
+ *
+ * This replaces the in-process EventEmitter which failed because Vercel
+ * runs the executor and SSE stream in separate function instances with
+ * separate memory spaces.
  */
-function buildEmitterStream(request: Request, runId: string): ReadableStream {
+function buildUpstashPollingStream(request: Request, runId: string): ReadableStream {
   return new ReadableStream({
     start(controller) {
       const encoder = new TextEncoder()
       let closed = false
-      // Mutable ref — avoids temporal dead zone when cleanup is called
-      // during subscribeToRun's synchronous replay of buffered events
-      let unsubscribeFn: (() => void) | null = null
+      let lastIndex = 0 // Track position in the Redis List
+      let pollHandle: ReturnType<typeof setInterval> | null = null
+
+      // Lazy-import @upstash/redis to avoid bundling it for Docker path
+      let upstashClient: { lrange: (key: string, start: number, end: number) => Promise<string[]> } | null = null
 
       const send = (event: string, data: unknown) => {
         if (closed) return
@@ -123,8 +127,8 @@ function buildEmitterStream(request: Request, runId: string): ReadableStream {
       const cleanup = () => {
         if (closed) return
         closed = true
+        if (pollHandle) clearInterval(pollHandle)
         clearTimeout(timeout)
-        unsubscribeFn?.()
         try {
           controller.close()
         } catch {
@@ -135,20 +139,67 @@ function buildEmitterStream(request: Request, runId: string): ReadableStream {
       // Send initial heartbeat so client knows the connection is alive
       send("connected", { runId })
 
-      // Subscribe to in-process events from the inline executor.
-      // subscribeToRun() immediately replays any buffered events that
-      // fired before this subscriber connected — eliminating the race
-      // condition where the inline executor starts before SSE subscribes.
-      unsubscribeFn = subscribeToRun(runId, (event: ExecutionEvent) => {
-        const { event: eventName } = event
-        send(eventName, event)
-
-        // On terminal events, close the SSE stream after a short delay
-        // to ensure the final event is flushed to the client
-        if (eventName === "run:complete" || eventName === "run:error" || eventName === "run:cancelled") {
-          setTimeout(cleanup, 100)
+      // Initialize Upstash client and start polling
+      const initAndPoll = async () => {
+        try {
+          const { Redis } = await import("@upstash/redis")
+          const url = process.env.REDIS_KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL
+          const token = process.env.REDIS_KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN
+          if (!url || !token) {
+            send("error", { error: "Upstash Redis not configured" })
+            cleanup()
+            return
+          }
+          upstashClient = new Redis({ url, token })
+        } catch (err) {
+          send("error", { error: "Failed to initialize Upstash client" })
+          cleanup()
+          return
         }
-      })
+
+        // Poll the Redis List every 500ms
+        pollHandle = setInterval(async () => {
+          if (closed || !upstashClient) return
+          try {
+            // LRANGE from lastIndex to end of list — only get new events
+            const newEvents = await upstashClient.lrange(EVENT_LIST_KEY(runId), lastIndex, -1)
+
+            if (newEvents.length === 0) return
+
+            // Advance index past the events we just read
+            lastIndex += newEvents.length
+
+            for (const raw of newEvents) {
+              if (closed) break
+
+              let event: ExecutionEvent
+              try {
+                // @upstash/redis auto-deserializes JSON, but the value was
+                // stored as a JSON string via RPUSH, so it may come back as
+                // a string or as a parsed object depending on the value shape
+                event = typeof raw === "string" ? JSON.parse(raw) : raw as unknown as ExecutionEvent
+              } catch {
+                continue // Skip malformed events
+              }
+
+              const eventName = event.event
+              send(eventName, event)
+
+              // On terminal events, close the SSE stream after a short delay
+              // to ensure the final event is flushed to the client
+              if (eventName === "run:complete" || eventName === "run:error" || eventName === "run:cancelled") {
+                setTimeout(cleanup, 100)
+                return // Stop processing — we're done
+              }
+            }
+          } catch {
+            // LRANGE failure is non-fatal — will retry on next poll
+          }
+        }, POLL_INTERVAL_MS)
+      }
+
+      // Fire-and-forget the async init — stream is already returned to client
+      void initAndPoll()
 
       // 10-minute safety timeout — prevents zombie connections
       const timeout = setTimeout(cleanup, SSE_TIMEOUT_MS)

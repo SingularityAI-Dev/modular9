@@ -3,9 +3,15 @@
  *
  * Replicates the BullMQ worker's DAG traversal logic but runs directly
  * inside an API route handler (via Next.js `after()`). Events are delivered
- * to the SSE stream route through an in-process EventEmitter — NOT Redis
- * pub/sub, because Upstash Redis (used on Vercel) does not support
- * PUBLISH/SUBSCRIBE commands over its HTTP or TLS protocol.
+ * to the SSE stream route via Upstash Redis Lists (RPUSH/LRANGE) — the only
+ * cross-instance communication channel that works on Vercel, where the
+ * executor and SSE stream run in separate serverless function instances
+ * with separate memory spaces.
+ *
+ * Event delivery pattern:
+ * - Executor: RPUSH run:{runId}:events <JSON event> (this file)
+ * - SSE stream: LRANGE run:{runId}:events {lastIndex} -1 every 500ms
+ * - List auto-expires via EXPIRE with 300s TTL
  *
  * This module is used when no BullMQ worker process is available
  * (e.g. Vercel serverless deployment). The Docker/self-host deployment
@@ -23,7 +29,8 @@
  * SERVER-SIDE ONLY — runs inside Next.js API route.
  */
 
-import { Redis } from "ioredis"
+import { Redis as IoRedis } from "ioredis"
+import { Redis as UpstashRedis } from "@upstash/redis"
 import { eq } from "drizzle-orm"
 import type { Node, Edge } from "@xyflow/react"
 
@@ -36,7 +43,6 @@ import type { LookAheadEdgeData } from "@/lib/execution/look-ahead-filter"
 import { loadSkillContent } from "@/lib/plugins/registry"
 import { checkTokenLimit } from "@/lib/execution/limits"
 import { normalizeError } from "@/lib/execution/error-normalizer"
-import { emitExecutionEvent } from "@/lib/execution/execution-emitter"
 import type { ExecutionJobData, ExecutionEvent, NodeLog, EdgeFilterLog } from "@/types/execution"
 
 // ---------------------------------------------------------------------------
@@ -50,22 +56,40 @@ export interface InlineExecutorParams {
 }
 
 // ---------------------------------------------------------------------------
-// Redis connection factory — used for cancel key polling and look-ahead cache.
-// Only GET/SET commands are used (compatible with Upstash TLS endpoint).
-// PUBLISH/SUBSCRIBE are NOT used — events go through the EventEmitter.
+// Redis connection factories
 // ---------------------------------------------------------------------------
 
-function createRedisClient(): Redis {
+/** ioredis client for look-ahead filter cache (GET/SET via TLS — works on Upstash) */
+function createIoRedisClient(): IoRedis {
   const url = process.env.REDIS_URL
   if (url) {
-    return new Redis(url, { maxRetriesPerRequest: null })
+    return new IoRedis(url, { maxRetriesPerRequest: null })
   }
-  return new Redis({
+  return new IoRedis({
     host: process.env.REDIS_HOST ?? "localhost",
     port: Number(process.env.REDIS_PORT ?? 6379),
     maxRetriesPerRequest: null,
   })
 }
+
+/**
+ * Upstash REST client for event publishing (RPUSH) and cancel polling (GET).
+ * Uses the HTTP REST API which supports all standard Redis commands
+ * (unlike ioredis over TLS which can't do PUBLISH/SUBSCRIBE on Upstash).
+ */
+function createUpstashClient(): UpstashRedis | null {
+  const url = process.env.REDIS_KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL
+  const token = process.env.REDIS_KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN
+  if (url && token) {
+    return new UpstashRedis({ url, token })
+  }
+  return null
+}
+
+/** Redis List key for cross-instance event delivery */
+const EVENT_LIST_KEY = (runId: string) => `run:${runId}:events`
+/** TTL for event list — auto-cleanup after 5 minutes */
+const EVENT_LIST_TTL_SECONDS = 300
 
 // ---------------------------------------------------------------------------
 // Database helpers (same as worker)
@@ -143,25 +167,39 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
   const { runId, userId, nodes, edges, tokenCeiling, timeoutMinutes, payload, jurisdiction } = jobData
   console.log(`[inline-executor] processing run ${runId}`)
 
-  // Create a Redis client for cancellation polling (GET) and look-ahead cache (GET/SET).
-  // These simple commands work on Upstash's TLS endpoint. We do NOT use PUBLISH/SUBSCRIBE
-  // — events are delivered through the in-process EventEmitter instead.
-  let redisClient: Redis | null = null
-
-  try {
-    redisClient = createRedisClient()
-  } catch {
-    // Redis unavailable — proceed without cancellation support and cache
-    console.warn("[inline-executor] Redis unavailable — running without cancel polling or look-ahead cache")
+  // Upstash REST client — used for event publishing (RPUSH) and cancel polling (GET).
+  // This is the primary cross-instance communication channel on Vercel.
+  const upstash = createUpstashClient()
+  if (!upstash) {
+    console.error("[inline-executor] Upstash REST client unavailable — cannot publish events")
   }
 
-  // Publish helper — emits events via the in-process EventEmitter so the SSE
-  // stream route (running in the same Vercel function process) receives them.
-  // Also calls the direct send() callback for any future direct-stream usage.
+  // ioredis client — used for look-ahead filter cache (GET/SET via TLS).
+  // Kept separate because the look-ahead filter expects an ioredis instance.
+  let ioRedisClient: IoRedis | null = null
+  try {
+    ioRedisClient = createIoRedisClient()
+  } catch {
+    console.warn("[inline-executor] ioredis unavailable — running without look-ahead cache")
+  }
+
+  // Publish helper — pushes events to Upstash Redis List so the SSE stream
+  // route (running in a separate Vercel function instance) can poll them
+  // via LRANGE. Also calls the direct send() callback for legacy compatibility.
   const publish = async (event: ExecutionEvent): Promise<void> => {
     console.log(`[inline-executor] event ${event.event} for run ${runId}`)
     send(event.event, event)
-    emitExecutionEvent(runId, event)
+    if (upstash) {
+      try {
+        const listKey = EVENT_LIST_KEY(runId)
+        await upstash.rpush(listKey, JSON.stringify(event))
+        // Refresh TTL on every push so the list lives long enough for the SSE
+        // stream to drain it, then auto-cleans
+        await upstash.expire(listKey, EVENT_LIST_TTL_SECONDS)
+      } catch (rpushErr) {
+        console.error(`[inline-executor] RPUSH failed for run ${runId}:`, rpushErr)
+      }
+    }
   }
 
   // Per-run AbortController — wall-clock timeout (EXEC-04)
@@ -170,12 +208,12 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
     controller.abort(new Error(`Workflow timed out after ${timeoutMinutes} minutes`))
   }, timeoutMinutes * 60 * 1000)
 
-  // Poll Redis cancel key every 2s (if Redis available)
+  // Poll Redis cancel key every 2s via Upstash REST (if available)
   let cancelPollHandle: ReturnType<typeof setInterval> | null = null
-  if (redisClient) {
+  if (upstash) {
     cancelPollHandle = setInterval(async () => {
       try {
-        const cancelled = await redisClient!.get(`cancel:${runId}`)
+        const cancelled = await upstash.get(`cancel:${runId}`)
         if (cancelled && !controller.signal.aborted) {
           console.log(`[inline-executor] cancel key detected for run ${runId}, aborting`)
           controller.abort(new Error("Execution cancelled by user"))
@@ -208,10 +246,10 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
     for (const node of sortedNodes) {
       if (controller.signal.aborted) break
 
-      // Poll Redis for cancellation
-      if (redisClient) {
+      // Poll Redis for cancellation via Upstash REST
+      if (upstash) {
         try {
-          const cancelled = await redisClient.get(`cancel:${runId}`)
+          const cancelled = await upstash.get(`cancel:${runId}`)
           if (cancelled) {
             controller.abort(new Error("Execution cancelled by user"))
             break
@@ -364,9 +402,9 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
             }
           }
 
-          // Run look-ahead filter — requires a Redis client for caching (GET/SET)
-          // If Redis is unavailable, skip the filter and pass through raw output
-          if (redisClient) {
+          // Run look-ahead filter — requires an ioredis client for caching (GET/SET)
+          // If ioredis is unavailable, skip the filter and pass through raw output
+          if (ioRedisClient) {
             const filterResult = await runLookAheadFilter({
               edgeId: outEdge.id,
               sourceNodeId: node.id,
@@ -375,7 +413,7 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
               filterInstruction,
               downstreamSchema,
               userId,
-              redisClient,
+              redisClient: ioRedisClient,
               onEvent: publish,
             })
 
@@ -396,7 +434,7 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
               })
             }
           } else {
-            // No Redis — pass through raw output without filtering
+            // No ioredis — pass through raw output without filtering
             filteredInputs.set(outEdge.target, result.text)
           }
         }
@@ -459,8 +497,9 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
   } finally {
     clearTimeout(timeoutHandle)
     if (cancelPollHandle) clearInterval(cancelPollHandle)
-    if (redisClient) {
-      try { redisClient.disconnect() } catch { /* non-fatal */ }
+    if (ioRedisClient) {
+      try { ioRedisClient.disconnect() } catch { /* non-fatal */ }
     }
+    // Upstash REST client has no persistent connection to close
   }
 }

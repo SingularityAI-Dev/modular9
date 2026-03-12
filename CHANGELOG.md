@@ -4,6 +4,33 @@ All notable changes to Vulpin Modular are documented here.
 
 ## [Unreleased]
 
+### Vercel Execution Engine (2026-03-12)
+
+**Inline Executor for Serverless**
+- Created `src/lib/execution/inline-executor.ts` — full DAG traversal running inside API route via Next.js `after()`, bypassing BullMQ which requires a standalone worker process unavailable on Vercel
+- Dual execution paths: Vercel uses inline executor, Docker self-host uses BullMQ worker — auto-detected via `VERCEL` env var
+- `maxDuration = 300` set on execution API route for Vercel serverless function limits
+
+**EventEmitter Bridge (replacing Redis pub/sub)**
+- Created `src/lib/execution/execution-emitter.ts` — in-process EventEmitter singleton replacing Redis PUBLISH/SUBSCRIBE (Upstash HTTP protocol doesn't support pub/sub commands)
+- Event replay buffer (`Map<string, ExecutionEvent[]>`) eliminates race condition where inline executor emits before SSE subscribes
+- `subscribeToRun()` replays all buffered events to late subscribers, then streams live events
+- 30-second TTL auto-cleanup on terminal events prevents memory leaks
+
+**SSE Stream Hardening**
+- Dual-path SSE source in `stream/route.ts`: EventEmitter on Vercel, Redis pub/sub on Docker
+- Fixed temporal dead zone bug: `cleanup()` couldn't call `unsubscribe()` during synchronous replay — switched from `const` to mutable `let` ref
+- Stream closes within 100ms of terminal events (run:complete, run:error, run:cancelled)
+
+**Plugin Manifest Generation**
+- Generated `plugin.json` for all 39 plugins (all were missing) — registry now loads every plugin without ENOENT errors
+- Graceful fallback in `agent-runner.ts`: missing skill files produce a generic prompt instead of crashing the entire run
+
+**Model & Error Resilience**
+- Default model fallback chain: `node.selectedModel` → user's DB default → hardcoded `meta/llama-3.3-70b-instruct`
+- Added `console.error` at node-level and run-level catch blocks in inline-executor for Vercel log visibility
+- Chat trigger shows "Save this workflow first to use chat trigger" for unsaved template workflows
+
 ### Composer View — AI Agent Entry Point (2026-03-12)
 
 **Composer UI**
