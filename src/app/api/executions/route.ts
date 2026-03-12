@@ -88,7 +88,7 @@ export async function POST(request: Request) {
   const runId = record.id
 
   // Load user's jurisdiction for silent compliance prefix injection
-  const jurisdiction = await getJurisdiction()
+  const jurisdiction = await getJurisdiction().catch(() => null)
 
   // Step 6: Enqueue BullMQ job — worker will pick this up and process it
   await getExecutionQueue().add("workflow-execution", {

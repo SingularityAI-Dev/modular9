@@ -9,6 +9,6 @@ import { NextResponse } from "next/server"
 import { getJurisdiction } from "@/actions/credentials"
 
 export async function GET() {
-  const jurisdiction = await getJurisdiction()
+  const jurisdiction = await getJurisdiction().catch(() => null)
   return NextResponse.json({ jurisdiction })
 }

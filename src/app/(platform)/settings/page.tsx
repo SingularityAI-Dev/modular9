@@ -19,7 +19,7 @@ export default async function SettingsPage() {
   const [savedKeys, defaultModel, jurisdiction] = await Promise.all([
     getApiKeys(),
     getDefaultModel(),
-    getJurisdiction(),
+    getJurisdiction().catch(() => null), // graceful fallback if jurisdiction column doesn't exist yet
   ])
 
   const savedMap = new Map(savedKeys.map((k) => [k.provider, k]))
