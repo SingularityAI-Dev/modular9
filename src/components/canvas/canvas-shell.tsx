@@ -404,8 +404,9 @@ export function CanvasShell({ initialShowComposer = false }: { initialShowCompos
     store.setWorkflow({ id: null, name: template.name })
     store.markDirty()
 
-    // Pre-fill agent input with the template description
-    setPendingPrompt(template.description)
+    // Close sidebar to show the loaded template on canvas.
+    // Do NOT set pendingPrompt here — template loads should not auto-call the agent.
+    // Agent summary should only populate after a user-initiated run.
     setSidebarOpen(false)
   }, [])
 
