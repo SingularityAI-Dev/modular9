@@ -94,6 +94,7 @@ export const PLUGIN_PACKS: PluginPack[] = [
       'connect-apps',
       'developer-growth',
       'skill-bus',
+      'zapier',
     ],
   },
 ]

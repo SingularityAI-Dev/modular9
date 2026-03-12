@@ -23,6 +23,7 @@ import {
   AdvancedSettingsDialog,
   DEFAULT_ADVANCED_SETTINGS,
   type AdvancedSettings,
+  type ZapierConfig,
 } from './advanced-settings-dialog'
 import type { LookAheadEdgeData } from '@/lib/execution/look-ahead-filter'
 import { getSkillsForPlugin, SKILL_BY_ID } from '@/lib/custom-skills'
@@ -42,6 +43,8 @@ export interface SpecialistNodeData {
   advancedSettings: AdvancedSettings
   /** Ordered list of active custom skill IDs — injection order into prompt */
   activeCustomSkills?: string[]
+  /** Zapier webhook config — only used when pluginId is 'zapier' */
+  zapierConfig?: ZapierConfig
 }
 
 // ---- Constants ----
@@ -426,6 +429,7 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
         pluginId={nodeData.pluginId}
         activeCustomSkills={activeCustomSkills}
         jurisdiction={jurisdiction}
+        initialZapierConfig={nodeData.zapierConfig}
       />
     </>
   )

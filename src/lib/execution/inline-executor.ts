@@ -326,6 +326,108 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
       // Notify: node starting
       await publish({ event: "node:start", nodeId: node.id, nodeName })
 
+      // ---- Zapier bridge: skip LLM, POST to webhook ----
+      const nodePluginId = (node.data as { pluginId?: string }).pluginId
+      if (nodePluginId === "zapier") {
+        const zapierStart = Date.now()
+        try {
+          const zConfig = (node.data as { zapierConfig?: {
+            webhookUrl?: string
+            httpMethod?: string
+            includeFullContext?: boolean
+            customHeaders?: Record<string, string>
+            timeoutSeconds?: number
+          } }).zapierConfig
+
+          const webhookUrl = zConfig?.webhookUrl
+          if (!webhookUrl) throw new Error("Zapier webhook URL is not configured")
+
+          const method = zConfig?.httpMethod === "GET" ? "GET" : "POST"
+          const timeout = (zConfig?.timeoutSeconds ?? 30) * 1000
+
+          // Build context array if requested
+          const context: string[] = []
+          if (zConfig?.includeFullContext) {
+            for (const [, output] of nodeOutputs) {
+              context.push(output)
+            }
+          }
+
+          const bodyPayload = {
+            vulpin_run_id: runId,
+            vulpin_node_id: node.id,
+            content: nodeInput ?? "",
+            ...(zConfig?.includeFullContext ? { context } : {}),
+          }
+
+          const zapierRes = await fetch(webhookUrl, {
+            method,
+            headers: {
+              "Content-Type": "application/json",
+              ...(zConfig?.customHeaders ?? {}),
+            },
+            body: method === "POST" ? JSON.stringify(bodyPayload) : undefined,
+            signal: AbortSignal.timeout(timeout),
+          })
+
+          if (!zapierRes.ok) {
+            throw new Error(`Zapier webhook returned ${zapierRes.status} ${zapierRes.statusText}`)
+          }
+
+          const responseText = await zapierRes.text()
+          const durationMs = Date.now() - zapierStart
+
+          nodeOutputs.set(node.id, responseText)
+
+          nodeLogs.push({
+            nodeId: node.id,
+            nodeName,
+            status: "complete",
+            input: nodeInput,
+            output: responseText,
+            tokens: { prompt: 0, completion: 0 },
+            durationMs,
+            error: null,
+          })
+
+          await publish({
+            event: "node:complete",
+            nodeId: node.id,
+            output: responseText,
+            tokens: { prompt: 0, completion: 0 },
+            durationMs,
+          })
+
+          // Process outgoing edges (look-ahead filters)
+          const zapierOutEdges = getOutgoingEdges(node.id, typedEdges)
+          for (const outEdge of zapierOutEdges) {
+            filteredInputs.set(outEdge.target, responseText)
+          }
+
+          continue
+        } catch (zapierErr: any) {
+          const durationMs = Date.now() - zapierStart
+          const errMsg = zapierErr?.message ?? "Zapier webhook failed"
+          console.error(`[inline-executor] Zapier node ${node.id} failed:`, errMsg)
+
+          nodeLogs.push({
+            nodeId: node.id,
+            nodeName,
+            status: "error",
+            input: nodeInput,
+            output: null,
+            tokens: { prompt: 0, completion: 0 },
+            durationMs,
+            error: errMsg,
+          })
+
+          await publish({ event: "node:error", nodeId: node.id, error: errMsg })
+
+          if (controller.signal.aborted) break
+          continue
+        }
+      }
+
       try {
         const result = await runAgentNode({
           node,
