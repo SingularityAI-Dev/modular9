@@ -10,18 +10,28 @@
  * Response (no match): { matched: false, message: string }
  * Response (match):    { matched: true, workflowName: string, runId: string, score: number }
  *
+ * Execution path: Vercel = inline via after(), Docker = BullMQ queue.
+ *
  * TRIG-02: Chat trigger with fuzzy workflow matching
  */
 
-import { NextResponse } from "next/server"
+import { NextResponse, after } from "next/server"
 import { eq } from "drizzle-orm"
 import { getSessionUserId } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { workflows, executionHistory } from "@/lib/db/schema"
-import { getExecutionQueue } from "@/lib/execution/queue"
 import { matchWorkflow } from "@/lib/triggers/chat-matcher"
 
-export const runtime = "nodejs" // BullMQ requires Node.js TCP for Redis
+export const runtime = "nodejs" // Required for Redis TCP connections
+export const maxDuration = 300 // 5 minutes max for inline execution on Vercel
+
+// ---------------------------------------------------------------------------
+// Environment detection
+// ---------------------------------------------------------------------------
+
+function shouldRunInline(): boolean {
+  return !!(process.env.VERCEL || process.env.FORCE_INLINE_EXECUTION)
+}
 
 // ---------------------------------------------------------------------------
 // POST handler
@@ -96,18 +106,33 @@ export async function POST(request: Request) {
     })
     .returning({ id: executionHistory.id })
 
-  // Step 7: Enqueue BullMQ job with chat message as payload
-  await getExecutionQueue().add("workflow-execution", {
+  const jobData = {
     runId: run.id,
     workflowId: match.workflowId,
     userId,
-    source: "chat",
+    source: "chat" as const,
     tokenCeiling: 100000,
     timeoutMinutes: 5,
     nodes: canvas.nodes,
     edges: canvas.edges,
     payload: { chatMessage: message },
-  })
+  }
+
+  // Step 7: Execute — inline on Vercel, BullMQ queue on Docker
+  if (shouldRunInline()) {
+    after(async () => {
+      const { executeInline } = await import("@/lib/execution/inline-executor")
+      await executeInline({
+        jobData,
+        send: () => {
+          // Events go via Redis pub/sub — SSE stream route picks them up
+        },
+      })
+    })
+  } else {
+    const { getExecutionQueue } = await import("@/lib/execution/queue")
+    await getExecutionQueue().add("workflow-execution", jobData)
+  }
 
   return NextResponse.json({
     matched: true,

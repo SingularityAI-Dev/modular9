@@ -1,25 +1,44 @@
 /**
- * POST /api/executions — Enqueue a workflow execution job
+ * POST /api/executions — Start a workflow execution
  *
- * Creates an executionHistory record with status='pending',
- * enqueues a BullMQ job with the full canvas data, and returns the runId.
+ * Creates an executionHistory record with status='pending' and either:
+ * - Vercel/serverless: runs the workflow inline via executeInline() using after()
+ * - Docker/self-host: enqueues a BullMQ job for the standalone worker process
+ *
+ * In both cases, returns the runId immediately so the client can open the SSE stream.
  *
  * Auth-gated. IDOR-protected: workflow is loaded scoped to session.user.id.
  *
- * EXEC-02: All executions are queue-backed via BullMQ.
+ * EXEC-02: Executions are queue-backed (Docker) or inline (Vercel).
  * TRIG-01: Manual run trigger — the Run button calls this endpoint.
  */
 
-import { NextResponse } from "next/server"
+import { NextResponse, after } from "next/server"
 import { z } from "zod"
 import { eq, and } from "drizzle-orm"
 import { getSessionUserId } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { workflows, executionHistory } from "@/lib/db/schema"
-import { getExecutionQueue } from "@/lib/execution/queue"
 import { getJurisdiction } from "@/actions/credentials"
 
-export const runtime = "nodejs" // BullMQ requires Node.js TCP for Redis
+export const runtime = "nodejs" // Required for Redis TCP connections
+export const maxDuration = 300 // 5 minutes max for inline execution on Vercel
+
+// ---------------------------------------------------------------------------
+// Environment detection
+// ---------------------------------------------------------------------------
+
+/**
+ * Returns true when running on Vercel serverless (no BullMQ worker available).
+ * In Docker self-host, the BullMQ worker runs as a separate process.
+ *
+ * Detection: Vercel sets the VERCEL env var automatically on all deployments.
+ * Users can also force inline mode via FORCE_INLINE_EXECUTION=true for local dev
+ * without running the worker process.
+ */
+function shouldRunInline(): boolean {
+  return !!(process.env.VERCEL || process.env.FORCE_INLINE_EXECUTION)
+}
 
 // ---------------------------------------------------------------------------
 // Request validation
@@ -90,8 +109,7 @@ export async function POST(request: Request) {
   // Load user's jurisdiction for silent compliance prefix injection
   const jurisdiction = await getJurisdiction().catch(() => null)
 
-  // Step 6: Enqueue BullMQ job — worker will pick this up and process it
-  await getExecutionQueue().add("workflow-execution", {
+  const jobData = {
     runId,
     workflowId,
     userId,
@@ -101,7 +119,29 @@ export async function POST(request: Request) {
     nodes,
     edges,
     jurisdiction,
-  })
+  } as const
+
+  // Step 6: Execute — inline on Vercel, BullMQ queue on Docker
+  if (shouldRunInline()) {
+    // Inline execution: run the DAG directly using after() so the response
+    // returns immediately while execution continues in the background.
+    // The inline executor publishes SSE events to Redis pub/sub, which the
+    // existing /api/executions/[runId]/stream SSE route picks up.
+    after(async () => {
+      const { executeInline } = await import("@/lib/execution/inline-executor")
+      await executeInline({
+        jobData,
+        send: () => {
+          // No direct SSE send in after() mode — events go via Redis pub/sub
+          // which the SSE stream route forwards to the client.
+        },
+      })
+    })
+  } else {
+    // BullMQ queue: worker will pick this up and process it
+    const { getExecutionQueue } = await import("@/lib/execution/queue")
+    await getExecutionQueue().add("workflow-execution", jobData)
+  }
 
   // Step 7: Return runId so the client can open the SSE stream
   return NextResponse.json({ runId }, { status: 201 })

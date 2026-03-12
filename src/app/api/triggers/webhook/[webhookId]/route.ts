@@ -11,7 +11,7 @@
  *
  * On success:
  *   1. Creates an executionHistory record with source='webhook'
- *   2. Enqueues a BullMQ job for the worker to process
+ *   2. Vercel: runs inline via after(). Docker: enqueues BullMQ job.
  *   3. Returns { runId } for the caller to optionally track execution
  *
  * runtime='nodejs' required — uses the node:crypto module for HMAC verification.
@@ -19,14 +19,22 @@
  * TRIG-04: Webhook trigger with HMAC-SHA256 verification
  */
 
-import { NextResponse } from "next/server"
+import { NextResponse, after } from "next/server"
 import { eq, and } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { workflowTriggers, workflows, executionHistory } from "@/lib/db/schema"
-import { getExecutionQueue } from "@/lib/execution/queue"
 import { verifyHmacSignature } from "@/lib/triggers/webhook"
 
 export const runtime = "nodejs" // crypto module needed for HMAC verification
+export const maxDuration = 300 // 5 minutes max for inline execution on Vercel
+
+// ---------------------------------------------------------------------------
+// Environment detection
+// ---------------------------------------------------------------------------
+
+function shouldRunInline(): boolean {
+  return !!(process.env.VERCEL || process.env.FORCE_INLINE_EXECUTION)
+}
 
 // ---------------------------------------------------------------------------
 // POST handler
@@ -103,18 +111,33 @@ export async function POST(
     })
     .returning({ id: executionHistory.id })
 
-  // Step 7: Enqueue BullMQ job for the worker to process
-  await getExecutionQueue().add("workflow-execution", {
+  const jobData = {
     runId: run.id,
     workflowId: trigger.workflowId,
     userId: trigger.userId,
-    source: "webhook",
+    source: "webhook" as const,
     tokenCeiling: workflow.tokenCeiling ?? 100000,
     timeoutMinutes: workflow.timeoutMinutes ?? 5,
     nodes: canvas.nodes,
     edges: canvas.edges,
     payload: parsedPayload,
-  })
+  }
+
+  // Step 7: Execute — inline on Vercel, BullMQ queue on Docker
+  if (shouldRunInline()) {
+    after(async () => {
+      const { executeInline } = await import("@/lib/execution/inline-executor")
+      await executeInline({
+        jobData,
+        send: () => {
+          // Events go via Redis pub/sub — SSE stream route picks them up
+        },
+      })
+    })
+  } else {
+    const { getExecutionQueue } = await import("@/lib/execution/queue")
+    await getExecutionQueue().add("workflow-execution", jobData)
+  }
 
   return NextResponse.json({ runId: run.id }, { status: 200 })
 }

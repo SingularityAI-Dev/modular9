@@ -1,0 +1,470 @@
+/**
+ * Inline workflow executor for serverless environments (Vercel).
+ *
+ * Replicates the BullMQ worker's DAG traversal logic but runs directly
+ * inside an API route handler. Instead of publishing to Redis pub/sub,
+ * it writes SSE events to a ReadableStream controller.
+ *
+ * This module is used when no BullMQ worker process is available
+ * (e.g. Vercel serverless deployment). The Docker/self-host deployment
+ * continues to use the BullMQ worker (src/workers/execution.worker.ts).
+ *
+ * Key behaviors (mirrored from worker):
+ * - Topological sort for DAG traversal (EXEC-01, EXEC-06)
+ * - Trigger node skip with pass-through output
+ * - Look-ahead filter between edges (Phase 4)
+ * - Token ceiling enforcement (EXEC-04)
+ * - Wall-clock timeout via AbortController (EXEC-04)
+ * - Cancellation polling via Redis cancel key
+ * - Error normalization (MNTR-05)
+ *
+ * SERVER-SIDE ONLY — runs inside Next.js API route.
+ */
+
+import { Redis } from "ioredis"
+import { eq } from "drizzle-orm"
+import type { Node, Edge } from "@xyflow/react"
+
+import { db } from "@/lib/db"
+import { executionHistory } from "@/lib/db/schema"
+import { topologicalSort } from "@/lib/execution/dag"
+import { runAgentNode } from "@/lib/execution/agent-runner"
+import { runLookAheadFilter } from "@/lib/execution/look-ahead-filter"
+import type { LookAheadEdgeData } from "@/lib/execution/look-ahead-filter"
+import { loadSkillContent } from "@/lib/plugins/registry"
+import { checkTokenLimit } from "@/lib/execution/limits"
+import { normalizeError } from "@/lib/execution/error-normalizer"
+import type { ExecutionJobData, ExecutionEvent, NodeLog, EdgeFilterLog } from "@/types/execution"
+
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
+export interface InlineExecutorParams {
+  jobData: ExecutionJobData
+  /** SSE send callback — writes an event to the response stream */
+  send: (event: string, data: unknown) => void
+}
+
+// ---------------------------------------------------------------------------
+// Redis connection factory (same as worker)
+// ---------------------------------------------------------------------------
+
+function createRedisClient(): Redis {
+  const url = process.env.REDIS_URL
+  if (url) {
+    return new Redis(url, { maxRetriesPerRequest: null })
+  }
+  return new Redis({
+    host: process.env.REDIS_HOST ?? "localhost",
+    port: Number(process.env.REDIS_PORT ?? 6379),
+    maxRetriesPerRequest: null,
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Database helpers (same as worker)
+// ---------------------------------------------------------------------------
+
+async function updateRunStatus(runId: string, status: "running"): Promise<void> {
+  await db
+    .update(executionHistory)
+    .set({
+      status,
+      startedAt: new Date(),
+    })
+    .where(eq(executionHistory.id, runId))
+}
+
+async function updateRunComplete(
+  runId: string,
+  totalTokens: { prompt: number; completion: number },
+  nodeLogs: NodeLog[]
+): Promise<void> {
+  await db
+    .update(executionHistory)
+    .set({
+      status: "complete",
+      completedAt: new Date(),
+      tokenUsed: totalTokens.prompt + totalTokens.completion,
+      nodeLogs: nodeLogs as unknown as typeof executionHistory.$inferInsert["nodeLogs"],
+    })
+    .where(eq(executionHistory.id, runId))
+}
+
+async function updateRunError(
+  runId: string,
+  errorMessage: string,
+  nodeLogs: NodeLog[]
+): Promise<void> {
+  await db
+    .update(executionHistory)
+    .set({
+      status: "error",
+      completedAt: new Date(),
+      errorMessage,
+      nodeLogs: nodeLogs as unknown as typeof executionHistory.$inferInsert["nodeLogs"],
+    })
+    .where(eq(executionHistory.id, runId))
+}
+
+// ---------------------------------------------------------------------------
+// DAG topology helpers (same as worker)
+// ---------------------------------------------------------------------------
+
+function getOutgoingEdges(nodeId: string, edges: Edge[]): Edge[] {
+  return edges.filter((e) => e.source === nodeId)
+}
+
+function getIncomingEdges(nodeId: string, edges: Edge[]): Edge[] {
+  return edges.filter((e) => e.target === nodeId)
+}
+
+// ---------------------------------------------------------------------------
+// Inline executor
+// ---------------------------------------------------------------------------
+
+/**
+ * Executes a workflow DAG inline (no BullMQ) and streams SSE events
+ * directly through the provided send() callback.
+ *
+ * This function runs the full execution loop synchronously within the
+ * request lifecycle. It mirrors the BullMQ worker logic exactly.
+ *
+ * @param params.jobData - The execution job data (same shape as BullMQ job)
+ * @param params.send - SSE write callback: send(eventName, dataObject)
+ */
+export async function executeInline({ jobData, send }: InlineExecutorParams): Promise<void> {
+  const { runId, userId, nodes, edges, tokenCeiling, timeoutMinutes, payload, jurisdiction } = jobData
+  console.log(`[inline-executor] processing run ${runId}`)
+
+  // Create Redis clients for look-ahead cache and cancellation polling.
+  // Even on Vercel, Redis (via Upstash/etc) is available for these operations.
+  let pubClient: Redis | null = null
+  let cancelCheckClient: Redis | null = null
+
+  try {
+    pubClient = createRedisClient()
+    cancelCheckClient = createRedisClient()
+  } catch {
+    // Redis unavailable — proceed without cancellation support and cache
+    console.warn("[inline-executor] Redis unavailable — running without cancel polling or look-ahead cache")
+  }
+
+  // Publish helper — writes SSE event directly to the response stream
+  // Also publishes to Redis for any other listeners (e.g. if SSE stream route is also connected)
+  const publish = async (event: ExecutionEvent): Promise<void> => {
+    console.log(`[inline-executor] event ${event.event} for run ${runId}`)
+    send(event.event, event)
+
+    // Also publish to Redis channel for compatibility with the SSE stream route
+    if (pubClient) {
+      try {
+        await pubClient.publish(`run:${runId}`, JSON.stringify(event))
+      } catch {
+        // Redis publish failure is non-fatal in inline mode
+      }
+    }
+  }
+
+  // Per-run AbortController — wall-clock timeout (EXEC-04)
+  const controller = new AbortController()
+  const timeoutHandle = setTimeout(() => {
+    controller.abort(new Error(`Workflow timed out after ${timeoutMinutes} minutes`))
+  }, timeoutMinutes * 60 * 1000)
+
+  // Poll Redis cancel key every 2s (if Redis available)
+  let cancelPollHandle: ReturnType<typeof setInterval> | null = null
+  if (cancelCheckClient) {
+    cancelPollHandle = setInterval(async () => {
+      try {
+        const cancelled = await cancelCheckClient!.get(`cancel:${runId}`)
+        if (cancelled && !controller.signal.aborted) {
+          console.log(`[inline-executor] cancel key detected for run ${runId}, aborting`)
+          controller.abort(new Error("Execution cancelled by user"))
+        }
+      } catch {
+        // Redis read failure during polling is non-fatal
+      }
+    }, 2000)
+  }
+
+  // Running totals
+  const totalTokens = { prompt: 0, completion: 0 }
+  const totalLookAheadTokens = { prompt: 0, completion: 0 }
+  const nodeLogs: NodeLog[] = []
+  const edgeFilterLogs: EdgeFilterLog[] = []
+
+  // Phase 4: nodeOutputs and filteredInputs maps (same as worker)
+  const nodeOutputs = new Map<string, string>()
+  const filteredInputs = new Map<string, string>()
+
+  const typedEdges = edges as Edge[]
+
+  try {
+    // Mark run as running in DB
+    await updateRunStatus(runId, "running")
+
+    // Topological sort
+    const sortedNodes = topologicalSort(nodes as Node[], typedEdges)
+
+    for (const node of sortedNodes) {
+      if (controller.signal.aborted) break
+
+      // Poll Redis for cancellation
+      if (cancelCheckClient) {
+        try {
+          const cancelled = await cancelCheckClient.get(`cancel:${runId}`)
+          if (cancelled) {
+            controller.abort(new Error("Execution cancelled by user"))
+            break
+          }
+        } catch {
+          // Non-fatal
+        }
+      }
+
+      // Skip trigger nodes — pass-through
+      if (node.type === "trigger") {
+        const triggerType = (node.data as { type?: string }).type ?? "trigger"
+        const triggerName = `Trigger (${triggerType})`
+        const triggerOutput = payload != null ? JSON.stringify(payload) : ""
+
+        nodeOutputs.set(node.id, triggerOutput)
+
+        await publish({ event: "node:start", nodeId: node.id, nodeName: triggerName })
+        await publish({
+          event: "node:complete",
+          nodeId: node.id,
+          output: triggerOutput,
+          tokens: { prompt: 0, completion: 0 },
+          durationMs: 0,
+        })
+
+        nodeLogs.push({
+          nodeId: node.id,
+          nodeName: triggerName,
+          status: "complete",
+          input: null,
+          output: triggerOutput,
+          tokens: { prompt: 0, completion: 0 },
+          durationMs: 0,
+          error: null,
+        })
+
+        const triggerOutEdges = getOutgoingEdges(node.id, typedEdges)
+        for (const outEdge of triggerOutEdges) {
+          filteredInputs.set(outEdge.target, triggerOutput)
+        }
+
+        continue
+      }
+
+      const nodeName = (node.data as { pluginName?: string }).pluginName ?? "Unknown"
+
+      // Resolve node input
+      const incomingEdges = getIncomingEdges(node.id, typedEdges)
+      let nodeInput: string | null = null
+
+      if (incomingEdges.length === 0) {
+        nodeInput = payload != null ? JSON.stringify(payload) : null
+      } else if (incomingEdges.length === 1) {
+        const inEdge = incomingEdges[0]!
+        nodeInput =
+          filteredInputs.get(node.id) ??
+          nodeOutputs.get(inEdge.source) ??
+          null
+      } else {
+        const parts: string[] = []
+        for (const inEdge of incomingEdges) {
+          const filteredForThisTarget = filteredInputs.get(node.id)
+          const rawFromSource = nodeOutputs.get(inEdge.source)
+          if (filteredForThisTarget != null) {
+            parts.push(filteredForThisTarget)
+          } else if (rawFromSource != null) {
+            parts.push(rawFromSource)
+          }
+        }
+        nodeInput = parts.length > 0 ? parts.join("\n\n") : null
+      }
+
+      // Notify: node starting
+      await publish({ event: "node:start", nodeId: node.id, nodeName })
+
+      try {
+        const result = await runAgentNode({
+          node,
+          previousOutput: nodeInput,
+          userId,
+          jurisdiction,
+          signal: controller.signal,
+          onEvent: publish,
+        })
+
+        nodeOutputs.set(node.id, result.text)
+
+        totalTokens.prompt += result.usage.promptTokens
+        totalTokens.completion += result.usage.completionTokens
+
+        nodeLogs.push({
+          nodeId: node.id,
+          nodeName,
+          status: "complete",
+          input: nodeInput,
+          output: result.text,
+          tokens: {
+            prompt: result.usage.promptTokens,
+            completion: result.usage.completionTokens,
+          },
+          durationMs: result.durationMs,
+          error: null,
+        })
+
+        await publish({
+          event: "node:complete",
+          nodeId: node.id,
+          output: result.text,
+          tokens: {
+            prompt: result.usage.promptTokens,
+            completion: result.usage.completionTokens,
+          },
+          durationMs: result.durationMs,
+        })
+
+        // Token ceiling check
+        checkTokenLimit(
+          totalTokens.prompt + totalTokens.completion,
+          tokenCeiling
+        )
+
+        // Look-ahead filter for outgoing edges
+        const outgoingEdges = getOutgoingEdges(node.id, typedEdges)
+
+        for (const outEdge of outgoingEdges) {
+          if (controller.signal.aborted) break
+
+          const edgeData = (outEdge.data as LookAheadEdgeData | undefined)
+
+          const filterInstruction =
+            edgeData?.filterEnabled && edgeData?.filterInstruction
+              ? edgeData.filterInstruction
+              : null
+
+          let downstreamSchema: string | null = null
+          const targetNode = sortedNodes.find((n) => n.id === outEdge.target)
+          if (targetNode) {
+            const targetData = targetNode.data as { pluginId?: string; selectedSkill?: string }
+            if (targetData.pluginId && targetData.selectedSkill) {
+              try {
+                const skill = await loadSkillContent(
+                  targetData.pluginId,
+                  targetData.selectedSkill
+                )
+                downstreamSchema = skill.inputSchema ?? null
+              } catch {
+                downstreamSchema = null
+              }
+            }
+          }
+
+          // Run look-ahead filter — requires a Redis client for caching
+          // If Redis is unavailable, skip the filter and pass through raw output
+          if (pubClient) {
+            const filterResult = await runLookAheadFilter({
+              edgeId: outEdge.id,
+              sourceNodeId: node.id,
+              targetNodeId: outEdge.target,
+              upstreamOutput: result.text,
+              filterInstruction,
+              downstreamSchema,
+              userId,
+              redisClient: pubClient,
+              onEvent: publish,
+            })
+
+            filteredInputs.set(outEdge.target, filterResult.filteredOutput)
+
+            totalLookAheadTokens.prompt += filterResult.tokens.prompt
+            totalLookAheadTokens.completion += filterResult.tokens.completion
+
+            if (filterInstruction || downstreamSchema) {
+              edgeFilterLogs.push({
+                edgeId: outEdge.id,
+                sourceNodeId: node.id,
+                targetNodeId: outEdge.target,
+                rawInput: result.text,
+                filteredOutput: filterResult.filteredOutput,
+                tokens: filterResult.tokens,
+                fromCache: filterResult.fromCache,
+              })
+            }
+          } else {
+            // No Redis — pass through raw output without filtering
+            filteredInputs.set(outEdge.target, result.text)
+          }
+        }
+      } catch (nodeErr) {
+        const errorMsg = normalizeError(nodeErr)
+
+        nodeLogs.push({
+          nodeId: node.id,
+          nodeName,
+          status: "error",
+          input: nodeInput,
+          output: null,
+          tokens: { prompt: 0, completion: 0 },
+          durationMs: 0,
+          error: errorMsg,
+        })
+
+        await publish({ event: "node:error", nodeId: node.id, error: errorMsg })
+        throw new Error(errorMsg)
+      }
+    }
+
+    // All nodes completed
+    await publish({
+      event: "run:complete",
+      runId,
+      totalTokens: {
+        prompt: totalTokens.prompt,
+        completion: totalTokens.completion,
+      },
+      lookAheadTokens: {
+        prompt: totalLookAheadTokens.prompt,
+        completion: totalLookAheadTokens.completion,
+      },
+    })
+    await updateRunComplete(runId, totalTokens, nodeLogs)
+  } catch (err) {
+    const errorMsg = normalizeError(err)
+    const isCancelled =
+      err instanceof Error && err.message.includes("cancelled by user")
+
+    if (isCancelled) {
+      console.log(`[inline-executor] run ${runId} cancelled`)
+      await publish({ event: "run:cancelled", runId })
+      await db
+        .update(executionHistory)
+        .set({
+          status: "cancelled",
+          completedAt: new Date(),
+          errorMessage: errorMsg,
+          nodeLogs: nodeLogs as unknown as typeof executionHistory.$inferInsert["nodeLogs"],
+        })
+        .where(eq(executionHistory.id, runId))
+    } else {
+      await publish({ event: "run:error", runId, error: errorMsg })
+      await updateRunError(runId, errorMsg, nodeLogs)
+    }
+  } finally {
+    clearTimeout(timeoutHandle)
+    if (cancelPollHandle) clearInterval(cancelPollHandle)
+    if (pubClient) {
+      try { pubClient.disconnect() } catch { /* non-fatal */ }
+    }
+    if (cancelCheckClient) {
+      try { cancelCheckClient.disconnect() } catch { /* non-fatal */ }
+    }
+  }
+}
