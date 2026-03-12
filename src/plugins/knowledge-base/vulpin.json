@@ -1,0 +1,12 @@
+{
+  "version": "1.0.0",
+  "engine": "vulpin-modular",
+  "type": "connector",
+  "bypassLLM": true,
+  "config": {
+    "knowledgeBaseId": { "type": "string", "required": true },
+    "topK": { "type": "number", "default": 5 },
+    "similarityThreshold": { "type": "number", "default": 0.7 },
+    "contextPosition": { "type": "string", "default": "before" }
+  }
+}

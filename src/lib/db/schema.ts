@@ -9,7 +9,24 @@ import {
   integer,
   unique,
   boolean,
+  customType,
 } from "drizzle-orm/pg-core"
+
+// pgvector column type — stores float[] as vector(1536)
+const vector = customType<{ data: number[]; driverData: string }>({
+  dataType() {
+    return "vector(1536)"
+  },
+  toDriver(value: number[]): string {
+    return `[${value.join(",")}]`
+  },
+  fromDriver(value: unknown): number[] {
+    // value comes as "[0.1,0.2,...]" from postgres
+    const str = String(value)
+    const inner = str.replace(/^\[/, "").replace(/\]$/, "")
+    return inner ? inner.split(",").map(Number) : []
+  },
+})
 
 // ---------------------------------------------------------------------------
 // Auth.js v5 required tables (DrizzleAdapter schema)
@@ -136,6 +153,37 @@ export const executionHistory = pgTable("execution_history", {
   logs: jsonb("logs"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 })
+
+// Knowledge Base tables — pgvector RAG for document retrieval
+export const knowledgeBases = pgTable("knowledge_bases", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  workflowId: uuid("workflow_id").references(() => workflows.id, { onDelete: "set null" }),
+  name: text("name").notNull(),
+  description: text("description").default(""),
+  chunkCount: integer("chunk_count").default(0).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+})
+
+export const knowledgeChunks = pgTable(
+  "knowledge_chunks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    knowledgeBaseId: uuid("knowledge_base_id")
+      .notNull()
+      .references(() => knowledgeBases.id, { onDelete: "cascade" }),
+    content: text("content").notNull(),
+    embedding: vector("embedding").notNull(),
+    metadata: jsonb("metadata").$type<{ source?: string; page?: number; chunkIndex?: number }>(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => ({
+    kbIdIdx: index("knowledge_chunks_kb_id_idx").on(table.knowledgeBaseId),
+  })
+)
 
 // TRIG-01..04: Workflow triggers table (cron, webhook, chat triggers)
 export const workflowTriggers = pgTable("workflow_triggers", {

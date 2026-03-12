@@ -1,0 +1,9 @@
+{
+  "id": "knowledge-base",
+  "name": "Knowledge Base",
+  "description": "Ingest documents and inject relevant context into downstream nodes via pgvector RAG",
+  "color": "#06b6d4",
+  "icon": "database",
+  "category": "build",
+  "skills": ["rag-retrieval"]
+}

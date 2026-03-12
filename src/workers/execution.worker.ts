@@ -37,6 +37,7 @@ import { checkTokenLimit } from "@/lib/execution/limits"
 import { normalizeError } from "@/lib/execution/error-normalizer"
 import type { ExecutionJobData, ExecutionEvent, NodeLog, EdgeFilterLog } from "@/types/execution"
 import { CONNECTOR_PLUGIN_IDS, executeConnector, type ConnectorConfig } from "@/lib/execution/connector-executor"
+import { retrieveKnowledgeContext, type KBRetrievalConfig } from "@/lib/knowledge-base/retriever"
 
 // ---------------------------------------------------------------------------
 // Redis connection factory
@@ -469,6 +470,68 @@ const worker = new Worker<ExecutionJobData>(
             const durationMs = Date.now() - connectorStart
             const errMsg = connErr?.message ?? "Connector execution failed"
             console.error(`[worker] Connector node ${node.id} failed:`, errMsg)
+
+            nodeLogs.push({
+              nodeId: node.id,
+              nodeName,
+              status: "error",
+              input: nodeInput,
+              output: null,
+              tokens: { prompt: 0, completion: 0 },
+              durationMs,
+              error: errMsg,
+            })
+
+            await publish({ event: "node:error", nodeId: node.id, error: errMsg })
+
+            if (controller.signal.aborted) break
+            continue
+          }
+        }
+
+        // ---- Knowledge Base: skip LLM, run pgvector retrieval ----
+        if (nodePluginId === "knowledge-base") {
+          const kbStart = Date.now()
+          try {
+            const kbConfig = (node.data as { kbConfig?: KBRetrievalConfig }).kbConfig
+            if (!kbConfig?.knowledgeBaseId) throw new Error("Knowledge base not configured")
+
+            const result = await retrieveKnowledgeContext(userId, nodeInput ?? "", kbConfig)
+            const durationMs = Date.now() - kbStart
+
+            const responseText = result.contextBlock || "(No relevant knowledge found)"
+
+            nodeOutputs.set(node.id, responseText)
+
+            nodeLogs.push({
+              nodeId: node.id,
+              nodeName,
+              status: "complete",
+              input: nodeInput,
+              output: responseText,
+              tokens: { prompt: 0, completion: 0 },
+              durationMs,
+              error: null,
+            })
+
+            await publish({
+              event: "node:complete",
+              nodeId: node.id,
+              output: responseText,
+              tokens: { prompt: 0, completion: 0 },
+              durationMs,
+            })
+
+            const kbOutEdges = getOutgoingEdges(node.id, typedEdges)
+            for (const outEdge of kbOutEdges) {
+              filteredInputs.set(outEdge.target, responseText)
+            }
+
+            continue
+          } catch (kbErr: any) {
+            const durationMs = Date.now() - kbStart
+            const errMsg = kbErr?.message ?? "Knowledge base retrieval failed"
+            console.error(`[worker] KB node ${node.id} failed:`, errMsg)
 
             nodeLogs.push({
               nodeId: node.id,

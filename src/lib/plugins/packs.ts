@@ -101,6 +101,7 @@ export const PLUGIN_PACKS: PluginPack[] = [
       'skill-bus',
       'zapier',
       'github',
+      'knowledge-base',
     ],
   },
 ]

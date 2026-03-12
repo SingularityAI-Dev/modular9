@@ -28,6 +28,7 @@ import {
 import type { LookAheadEdgeData } from '@/lib/execution/look-ahead-filter'
 import { getSkillsForPlugin, SKILL_BY_ID } from '@/lib/custom-skills'
 import type { ConnectorConfig } from '@/lib/execution/connector-executor'
+import type { KBRetrievalConfig } from '@/lib/knowledge-base/retriever'
 
 // ---- Types ----
 
@@ -48,6 +49,8 @@ export interface SpecialistNodeData {
   zapierConfig?: ZapierConfig
   /** Native connector config — only used for connector plugins */
   connectorConfig?: ConnectorConfig
+  /** Knowledge Base retrieval config — only used when pluginId is 'knowledge-base' */
+  kbConfig?: KBRetrievalConfig
 }
 
 // ---- Constants ----
@@ -434,6 +437,7 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
         jurisdiction={jurisdiction}
         initialZapierConfig={nodeData.zapierConfig}
         initialConnectorConfig={nodeData.connectorConfig}
+        initialKBConfig={nodeData.kbConfig}
       />
     </>
   )
