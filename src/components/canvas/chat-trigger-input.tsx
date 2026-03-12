@@ -2,9 +2,11 @@
 
 import { useState } from 'react'
 import { MessageSquare, Send } from 'lucide-react'
+import { useShallow } from 'zustand/react/shallow'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { useCanvasStore } from '@/lib/canvas/store'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -14,6 +16,8 @@ interface ChatMatchResult {
   matched: boolean
   workflowName?: string
   runId?: string
+  /** Backend may return a message with additional context */
+  message?: string
 }
 
 // ---------------------------------------------------------------------------
@@ -38,7 +42,8 @@ interface ChatTriggerInputProps {
  * and triggers an execution if found.
  *
  * On success: shows "Matched: {workflowName}" and calls onMatch(runId).
- * On no match: shows "No matching workflow found".
+ * On no match: shows contextual guidance — if a workflow is loaded on canvas
+ * but not yet saved, prompts the user to save first.
  *
  * Placed in the canvas toolbar area as a secondary trigger option.
  */
@@ -46,6 +51,14 @@ export function ChatTriggerInput({ onMatch, className }: ChatTriggerInputProps) 
   const [message, setMessage] = useState('')
   const [sending, setSending] = useState(false)
   const [result, setResult] = useState<ChatMatchResult | null>(null)
+
+  // Read canvas state to detect unsaved workflows
+  const { hasNodes, workflowId } = useCanvasStore(
+    useShallow((s) => ({
+      hasNodes: s.nodes.length > 0,
+      workflowId: s.workflow.id,
+    }))
+  )
 
   async function handleSend() {
     const trimmed = message.trim()
@@ -71,6 +84,7 @@ export function ChatTriggerInput({ onMatch, className }: ChatTriggerInputProps) 
         matched: boolean
         workflowName?: string
         runId?: string
+        message?: string
       }
 
       setResult(data)
@@ -93,6 +107,18 @@ export function ChatTriggerInput({ onMatch, className }: ChatTriggerInputProps) 
       e.preventDefault()
       void handleSend()
     }
+  }
+
+  /**
+   * Determines the no-match feedback message based on canvas state.
+   * If a workflow is loaded on canvas but not saved to DB, guide the user
+   * to save first so the chat matcher can find it.
+   */
+  function getNoMatchMessage(): string {
+    if (hasNodes && !workflowId) {
+      return 'Save this workflow first to use chat trigger'
+    }
+    return 'No matching workflow found'
   }
 
   return (
@@ -126,12 +152,12 @@ export function ChatTriggerInput({ onMatch, className }: ChatTriggerInputProps) 
         <p
           className={cn(
             'text-[10px] leading-none',
-            result.matched ? 'text-green-400' : 'text-muted-foreground'
+            result.matched ? 'text-green-400' : 'text-amber-400/80'
           )}
         >
           {result.matched
             ? `Matched: ${result.workflowName ?? 'workflow'}`
-            : 'No matching workflow found'}
+            : getNoMatchMessage()}
         </p>
       )}
     </div>
