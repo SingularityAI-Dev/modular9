@@ -401,6 +401,7 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
           }
         }
       } catch (nodeErr) {
+        console.error(`[inline-executor] node error on ${node.id}:`, nodeErr)
         const errorMsg = normalizeError(nodeErr)
 
         nodeLogs.push({
@@ -434,6 +435,7 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
     })
     await updateRunComplete(runId, totalTokens, nodeLogs)
   } catch (err) {
+    console.error(`[inline-executor] run error for ${runId}:`, err)
     const errorMsg = normalizeError(err)
     const isCancelled =
       err instanceof Error && err.message.includes("cancelled by user")
