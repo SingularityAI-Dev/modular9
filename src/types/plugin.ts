@@ -88,6 +88,8 @@ export const PluginManifestSchema = z.object({
   author: z.string().optional(),
   // Skills — auto-discovered from skills/*/SKILL.md or skills/*.md
   skills: z.array(z.string()),
+  // System prompt — specialist behavioural instructions for LLM execution
+  systemPrompt: z.string().optional(),
   // MCP — from .mcp.json (Anthropic standard) or legacy plugin.json mcp[] array
   mcp: z.record(z.string(), McpServerSchema).optional(),
   // Commands — from commands/*.md (Anthropic standard, execution deferred)
