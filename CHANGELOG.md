@@ -4,6 +4,82 @@ All notable changes to Vulpin Modular are documented here.
 
 ## [Unreleased]
 
+### README & Project Assets (2026-03-13)
+
+**Documentation**
+- Added professional `README.md` with hero SVG, shield badges, feature sections, quick start, env var table, tech stack, roadmap
+- Created `assets/vulpin-workflow.svg` — animated workflow diagram showing 4-node pipeline with data pulse animations, per-node color coding, and token badges
+
+### Output Tab Accordion (2026-03-13)
+
+**Per-Node Accordion**
+- Replaced flat text wall in Output tab with per-node accordion — one collapsible row per executed node in execution order
+- Each accordion header shows: plugin color dot, node name, execution time badge (e.g. "24.4s"), token count badge (e.g. "1.3k tok"), status indicator (green/red/blue/gray), chevron
+- Expanded content: rendered markdown (or artifacts iframe for HTML nodes), per-node "Copy" button top-right, token breakdown footer (Prompt / Completion / Total)
+- Last non-trigger node auto-expanded by default, all others collapsed
+- Trigger node shown as first row with "trigger" label — non-expandable (no LLM output)
+- Streaming nodes get blue pulsing border and monospace output with animated cursor
+- Error nodes display red border with error message
+
+### First-Time Onboarding Modal (2026-03-13)
+
+**Onboarding Flow**
+- Added onboarding modal shown once on first canvas visit (localStorage key `vulpin-onboarded`)
+- 3 starting options: "Build with AI" (opens Composer), "Load a template" (opens Templates sidebar tab), "Start from scratch" (blank canvas)
+- "Build with AI" card subtly accent-highlighted with primary border/background tint
+- ESC key = "Start from scratch" behavior
+- Dark modal, centered, max-w-lg, cards side-by-side on md+ / stacked on mobile
+- Created `src/components/canvas/onboarding-modal.tsx` with `shouldShowOnboarding()` and `markOnboarded()` exports
+
+### Trigger Input & File Attachment (2026-03-12)
+
+**Chat Trigger Enhancements**
+- Added paperclip file attachment to `ChatTriggerInput` — accepts PDF, TXT, MD, DOCX (5 MB max)
+- Client-side text extraction: `pdfjs-dist` for PDF, `FileReader` for text formats, basic XML parser for DOCX
+- Created `src/lib/extract-file-text.ts` — browser-only extraction utility with dynamic `pdfjs-dist` import
+- Collapsible "Paste document text" textarea below chat input for raw text pasting
+- Combined document + message payload uses delimited format: `---DOCUMENT: filename---` / `---END DOCUMENT---`
+
+**Trigger Payload Flow Fix**
+- `/api/executions` now accepts optional `payload` string field — Run button sends attached content as trigger input
+- `/api/chat` sends message as plain string payload (was `{ chatMessage }` object wrapper causing double-serialization)
+- Inline executor and Docker worker use string payloads directly instead of `JSON.stringify()` — fixes "first node — no input" display bug
+- Trigger payload correctly flows through filteredInputs to first specialist node
+- Toolbar lifts trigger payload state so both ChatTrigger and Run button share attached content
+
+### Connectors Tab (2026-03-12)
+
+**Right Drawer — Connectors Tab**
+- Added 4th "Connectors" tab to right-hand `LivePreviewDrawer` (was: Output | Summary | Code)
+- Created `src/components/canvas/connectors-panel.tsx` — standalone panel with search, category grouping, drag-to-canvas, click-to-add
+- 6 connector categories: Communication (Slack), Project Management (GitHub, Notion), CRM & Support (HubSpot, Zendesk), Storage (Google Drive), Automation (Zapier), Knowledge (Knowledge Base)
+- Connector cards use same `application/vulpin-plugin` drag MIME type — existing canvas drop handler works unchanged
+- Click "+" button adds connector node at viewport center via `onAddPlugin` callback chain (drawer → shell → addNode)
+
+**Sidebar Pack Cleanup**
+- Removed 8 connector IDs from sidebar packs (GrowthPack: -3, OpsPack: -2, BuildPack: -3)
+- Added `CONNECTOR_IDS` export to `packs.ts` — 8 connector plugin IDs for Connectors tab
+- Sidebar footer updated: "N plugins · 4 packs · 8 connectors"
+
+### Knowledge Base Node (2026-03-12)
+
+**pgvector RAG Pipeline**
+- New `knowledge_bases` and `knowledge_chunks` DB tables with `vector(1536)` column (custom drizzle type)
+- NVIDIA NIM embedding: `nvidia/nv-embedqa-e5-v5` via `POST https://integrate.api.nvidia.com/v1/embeddings`
+- `src/lib/knowledge-base/chunker.ts` — 512-token chunks with 50-token overlap
+- `src/lib/knowledge-base/embeddings.ts` — batch embed via NIM API
+- `src/lib/knowledge-base/retriever.ts` — pgvector cosine similarity search via `<=>` operator
+
+**Knowledge Base APIs**
+- `POST /api/knowledge-base/ingest` — multipart file upload → chunk → embed → store in batches of 100
+- `GET/POST /api/knowledge-base` — list/create knowledge bases
+- `GET/DELETE /api/knowledge-base/[id]` — single KB CRUD
+
+**Execution Integration**
+- KB bypass in both inline-executor and Docker worker — detects `knowledge-base` pluginId, skips LLM, runs RAG retrieval
+- Advanced Settings dialog: KB selector/creator, file upload, retrieval config (topK, threshold, contextPosition)
+- `specialist-node.tsx` passes `kbConfig` to advanced settings
+
 ### Vercel Execution Engine (2026-03-12)
 
 **Inline Executor for Serverless**

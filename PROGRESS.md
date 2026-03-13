@@ -138,6 +138,56 @@
 - ✅ Renamed right-panel "App" tab to "Output" for clarity
 - ✅ Agent response bubble auto-dismisses after 3 seconds (manual × close still works)
 
+### Knowledge Base Node — pgvector RAG (2026-03-12)
+- ✅ New DB tables: `knowledge_bases` + `knowledge_chunks` with `vector(1536)` column (custom drizzle type)
+- ✅ NVIDIA NIM embedding via `nvidia/nv-embedqa-e5-v5`, cosine similarity via `<=>` operator
+- ✅ Chunker (512 tokens, 50 overlap), embeddings, retriever modules
+- ✅ Ingestion API: multipart file upload → chunk → embed → store in batches of 100
+- ✅ CRUD APIs: list, create, get, delete knowledge bases
+- ✅ KB bypass in inline-executor + Docker worker — skips LLM, runs RAG retrieval
+- ✅ Advanced Settings: KB selector/creator, file upload, top-K, threshold, context position
+- 📋 **First RAG-capable node — users can upload documents and query via pgvector**
+
+### Connectors Tab (2026-03-12)
+- ✅ Moved 8 connector/integration nodes out of sidebar packs into dedicated Connectors tab
+- ✅ Created `connectors-panel.tsx` — search, 6 category groups, drag-to-canvas, click-to-add
+- ✅ 4th tab "Connectors" in right-hand drawer (Output | Summary | Code | Connectors)
+- ✅ Removed connector IDs from GrowthPack (-3), OpsPack (-2), BuildPack (-3)
+- ✅ Added `CONNECTOR_IDS` export to packs.ts, sidebar footer shows connector count
+- 📋 **Connectors now separated from specialist plugins — cleaner sidebar, dedicated UI**
+
+### Trigger Input & File Attachment (2026-03-12)
+- ✅ Paperclip file attachment on chat trigger — PDF, TXT, MD, DOCX (5 MB max)
+- ✅ Client-side text extraction via `pdfjs-dist` (PDF) + FileReader (text) + XML parser (DOCX)
+- ✅ Collapsible paste-document textarea below chat input
+- ✅ Combined payload format: `---DOCUMENT: filename---` / `---END DOCUMENT---`
+- ✅ `/api/executions` accepts optional `payload` — Run button sends attached content
+- ✅ Fixed payload double-serialization: string payloads used directly (no `JSON.stringify`)
+- ✅ Trigger payload flows correctly to first specialist node input in both executors
+- 📋 **Users can upload PDFs and run workflows against real document content**
+
+### First-Time Onboarding Modal (2026-03-13)
+- ✅ Onboarding modal shown once per user on first canvas visit (localStorage `vulpin-onboarded`)
+- ✅ 3 starting options: Build with AI (Composer), Load a template (Templates tab), Start from scratch
+- ✅ "Build with AI" card accent-highlighted, ESC = Start from scratch
+- ✅ Created `onboarding-modal.tsx` with `shouldShowOnboarding()` / `markOnboarded()` exports
+- ✅ Wired into `canvas-shell.tsx` with state, handlers, and conditional render
+- 📋 **New users get a clear onboarding path instead of a blank canvas**
+
+### Output Tab Accordion (2026-03-13)
+- ✅ Replaced flat text wall with per-node accordion in Output tab
+- ✅ Each row: plugin color dot, node name, duration badge, token count badge, status indicator, chevron
+- ✅ Expanded content: rendered markdown, per-node Copy button, token breakdown (Prompt / Completion / Total)
+- ✅ Last node auto-expanded, trigger node shown as non-expandable row
+- ✅ Streaming nodes: blue border pulse + monospace output with animated cursor
+- ✅ Error nodes: red border + error message display
+- 📋 **Multi-node workflow output is now readable — each node's contribution is clear**
+
+### README & Project Assets (2026-03-13)
+- ✅ Added professional `README.md` — hero SVG, shield badges, features, quick start, env vars, tech stack, roadmap
+- ✅ Created `assets/vulpin-workflow.svg` — animated workflow diagram with data pulse animations
+- 📋 **Repository now has a complete GitHub-ready README**
+
 ### Known Gaps for Milestone 2 (Remaining)
 - Gemini and OpenRouter LLM gateway routing.
 - ~~Vercel deployment execution (worker bypass).~~ ✅ **Resolved — inline executor handles Vercel, BullMQ handles Docker**
@@ -145,4 +195,4 @@
 - Plugin tool wiring (actual MCP server execution).
 
 ---
-*Last updated: 2026-03-12 (Upstash Redis List Polling + UI Polish)*
+*Last updated: 2026-03-13 (Onboarding Modal, Output Accordion, README)*
