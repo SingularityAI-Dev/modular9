@@ -6,7 +6,7 @@ import { CONNECTOR_IDS } from '@/lib/plugins/packs'
 import type { PluginManifest } from '@/types/plugin'
 import {
   MessageSquare, Github, FileText, Users, Headphones,
-  Folder, Zap, Database, Search, Plus,
+  Folder, Database, Search, Plus, Mail, Send, Webhook,
   ChevronDown, ChevronRight,
   type LucideProps,
 } from 'lucide-react'
@@ -20,8 +20,10 @@ const ICON_MAP: Record<string, FC<LucideProps>> = {
   users: Users,
   headphones: Headphones,
   folder: Folder,
-  zap: Zap,
   database: Database,
+  mail: Mail,
+  send: Send,
+  webhook: Webhook,
 }
 
 // Category groupings for connectors
@@ -30,7 +32,8 @@ const CONNECTOR_CATEGORIES = [
   { id: 'project-management', label: 'Project Management', icon: FileText, ids: ['github', 'notion'] },
   { id: 'crm-support', label: 'CRM & Support', icon: Users, ids: ['hubspot', 'zendesk'] },
   { id: 'storage', label: 'Storage', icon: Folder, ids: ['google-drive'] },
-  { id: 'automation', label: 'Automation', icon: Zap, ids: ['zapier'] },
+  { id: 'email', label: 'Email', icon: Mail, ids: ['gmail', 'outlook', 'mailchimp', 'sendgrid', 'mailerlite', 'klaviyo'] },
+  { id: 'webhooks', label: 'Webhooks', icon: Webhook, ids: ['webhook'] },
   { id: 'knowledge', label: 'Knowledge', icon: Database, ids: ['knowledge-base'] },
 ] as const
 

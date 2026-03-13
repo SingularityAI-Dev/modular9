@@ -51,8 +51,8 @@ Describe a workflow in plain English. The AI agent (Llama 3.3 70B via NVIDIA NIM
 ### Modifier Injection Stack
 The core differentiator. Every specialist node accepts stackable custom skills that change how it thinks without replacing its base expertise. Skills inject as ordered behavioural blocks between the base plugin prompt and incoming content. Apply "OWASP Top 10 Deep Focus" to a Code Review node. Apply "Executive Summary Mode" to any node. Stack multiple skills, drag to reorder — execution order matters and is user-controlled.
 
-### Native Connectors + Zapier Bridge
-8 native connectors: GitHub, Slack, Notion, HubSpot, Zendesk, Google Drive, Zapier, Knowledge Base. The Zapier bridge node sends workflow output to any Zapier webhook — giving access to 7,000+ app integrations without building each one.
+### Native Connectors + Webhook Bridge
+14 native connectors: GitHub, Slack, Notion, HubSpot, Zendesk, Google Drive, Gmail, Outlook, Mailchimp, SendGrid, Mailerlite, Klaviyo, Webhook, Knowledge Base. The Webhook connector sends workflow output to any HTTP endpoint — integrate with any service that accepts webhooks.
 
 ### Knowledge Base (RAG)
 Upload internal documents (PDF, TXT, MD). The Knowledge Base node embeds them via pgvector, retrieves relevant chunks at execution time, and injects them as context into downstream nodes. Workflows become company-aware, not just task-aware.
