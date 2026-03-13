@@ -188,11 +188,25 @@
 - ✅ Created `assets/vulpin-workflow.svg` — animated workflow diagram with data pulse animations
 - 📋 **Repository now has a complete GitHub-ready README**
 
+### Phase 2 Packs, Connectors & Templates (2026-03-13)
+- ✅ Added 5 new packs: ContentPack (10), SocialPack (8), AgencyPack (8), MediaPack (8), CreatorPack (7)
+- ✅ Created 41 `plugin.json` files for all new specialist plugins
+- ✅ Added 5 new categories to PLUGIN_CATEGORIES Zod enum (content, social, agency, media, creator)
+- ✅ Added 5 social media connectors to connector-executor.ts (Twitter, LinkedIn, Instagram, YouTube, Facebook)
+- ✅ Created `socialApiCall` wrapper for social API error handling (429/401/403)
+- ✅ Created 5 connector plugin.json files + metadata + icons
+- ✅ Added 10 custom skills (4 AgencyPack, 3 MediaPack, 3 CreatorPack)
+- ✅ Phase 2 templates: updated 6 originals with connector end nodes, added 5 new workflow templates
+- ✅ Added 27 Lucide icons to plugin-library.tsx ICON_MAP
+- ✅ Fixed /api/plugins route — force-dynamic prevents stale static pre-render caching
+- 📋 **Current state: 80 specialist plugins, 19 connectors, 9 packs, 11 templates, 158+ skills**
+
 ### Known Gaps for Milestone 2 (Remaining)
 - Gemini and OpenRouter LLM gateway routing.
 - ~~Vercel deployment execution (worker bypass).~~ ✅ **Resolved — inline executor handles Vercel, BullMQ handles Docker**
 - Custom/community plugin system functionality.
 - Plugin tool wiring (actual MCP server execution).
+- OAuth flow implementation for social connectors (Phase 3).
 
 ---
-*Last updated: 2026-03-13 (Onboarding Modal, Output Accordion, README)*
+*Last updated: 2026-03-13 (Phase 2 Packs, Connectors, Templates)*

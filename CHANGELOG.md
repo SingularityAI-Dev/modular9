@@ -4,6 +4,51 @@ All notable changes to Vulpin Modular are documented here.
 
 ## [Unreleased]
 
+### Phase 2 Packs, Connectors & Templates (2026-03-13)
+
+**Pack Expansion (5 → 9 packs, 45 → 80 specialist plugins)**
+- Added ContentPack (10 plugins): ad-copywriter, blog-writer, article-writer, email-copywriter, newsletter-writer, landing-page-copy, seo-writer, script-writer, press-release, case-study-writer
+- Added SocialPack (8 plugins): instagram-copy, linkedin-copy, twitter-copy, tiktok-scripts, youtube-copy, content-calendar, community-manager, hashtag-strategist
+- Added AgencyPack (8 plugins): brief-interpreter, campaign-planner, brand-strategist, client-report-writer, creative-director, pitch-deck-writer, media-buyer, brand-voice-keeper
+- Added MediaPack (8 plugins): magazine-editor, editorial-planner, fact-checker, headline-writer, caption-writer, layout-briefer, subeditor, interview-prep
+- Added CreatorPack (7 plugins): youtube-scripts, podcast-show-notes, video-hook-writer, thumbnail-concept, channel-strategy, sponsorship-pitch, merch-copy
+- Created 41 `plugin.json` files with icons, colors, categories, and skill lists
+- Added 5 new categories to `PLUGIN_CATEGORIES` Zod enum: content, social, agency, media, creator
+
+**Social Connectors (5 new — 13 → 19 connectors)**
+- Twitter connector: post_tweet, create_thread, schedule_tweet, get_analytics (API v2)
+- LinkedIn connector: create_post, share_article, schedule_post, get_analytics (API v2)
+- Instagram connector: create_post, create_carousel, schedule_post, get_insights (Graph API)
+- YouTube connector: upload_video, update_metadata, get_analytics, add_to_playlist (Data API v3)
+- Facebook Pages connector: create_post, schedule_post, share_link, get_page_insights (Graph API)
+- Created `socialApiCall` wrapper with rate limit (429), token expiry (401), and permission (403) error handling
+- Created 5 connector `plugin.json` files + metadata in `advanced-settings-dialog.tsx` + icons in `connectors-panel.tsx`
+
+**Custom Skills (10 new)**
+- AgencyPack: client-first-framing, campaign-measurement, brand-guardian, media-mix-optimizer
+- MediaPack: inverted-pyramid, headline-formula, fact-check-protocol
+- CreatorPack: retention-hooks, platform-algorithm, monetisation-layer
+
+**Templates (Phase 2 — 6 → 11 templates)**
+- Updated 6 original templates with connector end nodes and systemPrompts:
+  - code-review-pipeline → GitHub (with 'Only if findings exist' filter)
+  - support-triage-responder → Slack ('Post resolution summary to support channel')
+  - sales-intelligence-daily → Gmail ('Email compiled brief to sales team')
+  - content-to-publish-pipeline → Webhook ('POST final content to CMS webhook')
+  - contract-intake-review → Gmail ('Notify legal team with risk summary', RED-only filter)
+  - product-launch-readiness → Slack ('Notify #product channel — launch readiness complete')
+- Added 5 new Phase 2 templates:
+  - ad-campaign-pipeline: ad-copywriter → marketing → Gmail
+  - newsletter-production: newsletter-writer → seo-writer → marketing → Mailchimp
+  - blog-to-social-distribution: blog-writer → fan-out (LinkedIn/Twitter/Instagram) → Gmail
+  - press-release-pipeline: press-release → marketing → sales → Gmail draft
+  - ecommerce-email-flows: email-copywriter → fan-out (marketing/email-copywriter) → Klaviyo
+
+**Sidebar & API Fixes**
+- Added 27 Lucide icon imports + ICON_MAP entries in `plugin-library.tsx` (pack and plugin icons)
+- Added social category and icons to `connectors-panel.tsx`
+- Fixed `/api/plugins` route: added `export const dynamic = 'force-dynamic'` to prevent stale static pre-rendering — Next.js was caching the response at build time and Vercel CDN served stale JSON
+
 ### README & Project Assets (2026-03-13)
 
 **Documentation**
