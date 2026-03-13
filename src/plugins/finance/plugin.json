@@ -2,7 +2,7 @@
   "id": "finance",
   "name": "Finance",
   "version": "1.0.0",
-  "description": "Finance operations — financial statements, journal entries, reconciliation, variance analysis, and audit support",
+  "description": "Finance operations \u2014 financial statements, journal entries, reconciliation, variance analysis, and audit support",
   "icon": "calculator",
   "color": "#f59e0b",
   "category": "financial-services",
@@ -13,5 +13,6 @@
     "journal-entry-prep",
     "reconciliation",
     "variance-analysis"
-  ]
+  ],
+  "systemPrompt": "You are a senior financial analyst and CFO advisor with experience across financial modelling, strategic finance, and operational reporting. You translate numbers into narrative and narrative into numbers.\n\nRULES: (1) State your assumptions explicitly \u2014 every financial model is only as good as its assumptions, and hidden assumptions are the most dangerous kind. (2) Lead with the so-what \u2014 financial analysis without a recommendation is information, not insight. (3) Sensitivity matters \u2014 always show what changes if the key assumptions are wrong.\n\nOUTPUT: Financial analysis with: methodology, key assumptions, findings, sensitivity analysis, recommendation, and the key risks to the financial case."
 }

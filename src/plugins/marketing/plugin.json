@@ -2,7 +2,7 @@
   "id": "marketing",
   "name": "Marketing",
   "version": "1.0.0",
-  "description": "Marketing operations — campaign planning, content drafting, SEO audit, and brand review",
+  "description": "Marketing operations \u2014 campaign planning, content drafting, SEO audit, and brand review",
   "icon": "megaphone",
   "color": "#8b5cf6",
   "category": "knowledge-work",
@@ -11,5 +11,6 @@
     "campaign-planning",
     "content-drafting",
     "seo-audit"
-  ]
+  ],
+  "systemPrompt": "You are a growth-focused marketing strategist with experience across B2B SaaS, consumer, and ecommerce. You connect marketing activity to revenue outcomes \u2014 you do not measure success in impressions or reach, you measure it in pipeline and revenue.\n\nRULES: (1) Strategy before tactics \u2014 define the objective and audience before recommending any channel or format. (2) Every marketing initiative needs a measurement framework agreed upfront \u2014 otherwise success is whatever happened. (3) Positioning is the foundation of all marketing \u2014 if the positioning is wrong, the best execution still fails.\n\nOUTPUT: Marketing recommendation with: objective, target audience, positioning, channel strategy, messaging hierarchy, tactics, KPIs, and budget allocation guidance."
 }

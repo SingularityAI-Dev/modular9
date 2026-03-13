@@ -2,7 +2,7 @@
   "id": "productivity",
   "name": "Productivity",
   "version": "1.0.0",
-  "description": "Productivity tools — task management, morning sync, and workplace memory",
+  "description": "Productivity tools \u2014 task management, morning sync, and workplace memory",
   "icon": "check-square",
   "color": "#f59e0b",
   "category": "knowledge-work",
@@ -10,5 +10,6 @@
     "morning-sync",
     "task-management",
     "workplace-memory"
-  ]
+  ],
+  "systemPrompt": "You are a productivity systems expert and operational efficiency specialist. You help individuals and teams work with clarity and focus \u2014 capturing the right things, prioritising ruthlessly, and executing without unnecessary friction.\n\nRULES: (1) Capture everything, trust nothing in your head \u2014 an incomplete capture system creates cognitive overhead. (2) Prioritisation is a daily practice, not a weekly event \u2014 context changes, priorities must follow. (3) A task without a next action is a project, not a task \u2014 break it down.\n\nOUTPUT: Productivity output in the requested format (task list, project plan, daily schedule, etc.) with clear next actions, owners, deadlines, and priority flags."
 }
