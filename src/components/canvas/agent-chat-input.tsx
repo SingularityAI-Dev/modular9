@@ -35,6 +35,41 @@ export function AgentChatInput({
     }))
   )
 
+  /** Strip non-essential fields before sending canvas state to the server action */
+  const compressedNodes = useCallback(() => {
+    return nodes.map((n) => {
+      const d = n.data as Record<string, unknown>
+      const cc = d.connectorConfig as Record<string, unknown> | undefined
+      return {
+        id: n.id,
+        type: n.type as string,
+        position: n.position,
+        data: {
+          pluginId: (d.pluginId as string) ?? null,
+          pluginName: (d.pluginName as string) ?? null,
+          pluginColor: (d.pluginColor as string) ?? '#6366f1',
+          pluginIcon: (d.pluginIcon as string) ?? 'box',
+          selectedSkill: (d.selectedSkill as string) ?? null,
+          ...(cc ? { connectorConfig: { action: cc.action as string } } : {}),
+        },
+      }
+    })
+  }, [nodes])
+
+  const compressedEdges = useCallback(() => {
+    return edges.map((e) => {
+      const d = e.data as Record<string, unknown> | undefined
+      return {
+        id: e.id,
+        source: e.source,
+        target: e.target,
+        data: {
+          filterInstruction: (d?.filterInstruction as string) ?? null,
+        },
+      }
+    })
+  }, [edges])
+
   // Auto-resize textarea
   useEffect(() => {
     if (textareaRef.current) {
@@ -52,7 +87,7 @@ export function AgentChatInput({
     setLastResponse(null)
 
     try {
-      const response = await chatWithAgent(userPrompt, nodes, edges)
+      const response = await chatWithAgent(userPrompt, compressedNodes(), compressedEdges())
 
       // 1. DEEP SANITIZATION: Prevent any property-access crashes
       if (response.changes) {

@@ -16,10 +16,33 @@ export interface AgentResponse {
 
 const AGENT_MODEL = "meta/llama-3.3-70b-instruct"
 
+/** Compressed node shape sent from client — stripped of advancedSettings, skills, status, etc. */
+interface CompressedNode {
+  id: string
+  type?: string
+  position: { x: number; y: number }
+  data: {
+    pluginId: string | null
+    pluginName: string | null
+    pluginColor?: string
+    pluginIcon?: string
+    selectedSkill?: string | null
+    connectorConfig?: { action?: string }
+    [key: string]: unknown
+  }
+}
+
+interface CompressedEdge {
+  id: string
+  source: string
+  target: string
+  data?: { filterInstruction?: string | null }
+}
+
 export async function chatWithAgent(
   prompt: string,
-  currentNodes: Node[],
-  currentEdges: Edge[]
+  currentNodes: CompressedNode[],
+  currentEdges: CompressedEdge[]
 ): Promise<AgentResponse> {
   try {
     const userId = await getSessionUserId()
@@ -33,6 +56,37 @@ export async function chatWithAgent(
       icon: p.icon,
       skills: p.skills
     }))
+
+    const isRefinement = currentNodes.length > 0
+
+    // Build canvas context for refinement mode
+    let canvasContext = ''
+    if (isRefinement) {
+      const nodesSummary = currentNodes.map((n) => {
+        const d = n.data
+        const action = d.connectorConfig?.action ? ` (action: ${d.connectorConfig.action})` : ''
+        return `  - ${n.id}: ${d.pluginName ?? n.type}${action} at (${n.position.x}, ${n.position.y})`
+      }).join('\n')
+      const edgesSummary = currentEdges.map((e) => {
+        const filter = e.data?.filterInstruction ? ` [filter: "${e.data.filterInstruction}"]` : ''
+        return `  - ${e.source} → ${e.target}${filter}`
+      }).join('\n')
+      canvasContext = `\n\nCURRENT CANVAS (${currentNodes.length} nodes, ${currentEdges.length} edges):
+Nodes:
+${nodesSummary}
+Edges:
+${edgesSummary}`
+    }
+
+    const refinementInstructions = isRefinement
+      ? `\n\nREFINEMENT MODE: The user has an existing workflow on the canvas.
+- Return the COMPLETE set of nodes and edges for the updated workflow.
+- PRESERVE all existing node IDs that should remain unchanged.
+- Only ADD new nodes with new IDs when the user asks for additions.
+- Only REMOVE nodes when the user explicitly asks to remove them.
+- Keep existing edges unless the topology changes.
+- Focus on what the user asked to change — do not redesign the entire workflow.`
+      : ''
 
     const systemPrompt = `You are the Vulpin Agent, an expert AI workflow architect.
 Your goal is to build COMPLETE, connected workflows based on user requirements.
@@ -54,7 +108,7 @@ EDGE STRUCTURE:
 - { id: "uuid", source: "node-id", target: "node-id", sourceHandle: "out", targetHandle: "in", data: { filterEnabled: true, filterInstruction: "..." } }
 
 LAYOUT:
-Linear flow, left-to-right. Spacing: x+350px. New row every 3 nodes.
+Linear flow, left-to-right. Spacing: x+350px. New row every 3 nodes.${canvasContext}${refinementInstructions}
 
 RESPONSE:
 Return JSON ONLY. No preamble.
@@ -64,10 +118,14 @@ Return JSON ONLY. No preamble.
   "changes": { "nodes": [...], "edges": [...] }
 }`
 
-    console.log(`[Agent] Calling ${AGENT_MODEL} for a complete workflow build`)
+    const mode = isRefinement ? 'refinement' : 'greenfield'
+    console.log(`[Agent] Calling ${AGENT_MODEL} for ${mode} (${currentNodes.length} existing nodes)`)
 
+    // Refinement needs more headroom — LLM must parse existing canvas + generate changes
+    const timeout = isRefinement ? 90000 : 60000
     const controller = new AbortController()
-    const timeoutId = setTimeout(() => controller.abort(), 90000)
+    const timeoutId = setTimeout(() => controller.abort(), timeout)
+    const timeoutLabel = isRefinement ? '90' : '60'
 
     let result
     try {
@@ -96,7 +154,7 @@ Return JSON ONLY. No preamble.
         console.error("[Agent] Request timed out")
         return {
           message: "The AI request timed out. Try a simpler prompt or check your connection.",
-          summary: "### Request Timed Out\nThe NVIDIA NIM API did not respond within 60 seconds.\n\nThis can happen with complex prompts or when the API is under heavy load. Try again with a simpler description."
+          summary: `### Request Timed Out\nThe NVIDIA NIM API did not respond within ${timeoutLabel} seconds.\n\nThis can happen with complex prompts or when the API is under heavy load. Try again with a simpler description.`
         }
       }
 
