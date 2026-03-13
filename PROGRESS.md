@@ -201,6 +201,21 @@
 - ✅ Fixed /api/plugins route — force-dynamic prevents stale static pre-render caching
 - 📋 **Current state: 80 specialist plugins, 19 connectors, 9 packs, 11 templates, 158+ skills**
 
+### Specialist System Prompts (2026-03-13)
+- ✅ Added `systemPrompt` field to `PluginManifestSchema` Zod type (optional string)
+- ✅ Wrote domain-expert systemPrompts for all 41 Phase 2 plugins (ContentPack 10, SocialPack 8, AgencyPack 8, MediaPack 8, CreatorPack 7)
+- ✅ Wrote domain-expert systemPrompts for all 39 original plugins (DevPack 15, GrowthPack 5, OpsPack 8, BuildPack 11)
+- ✅ Each prompt: role declaration, structured deliverables, 2-3 behavioral rules (150-250 words)
+- ✅ 19 connector plugins intentionally excluded (pass-through, no LLM)
+- 📋 **All 80/80 specialist plugins now have production system prompts — zero empty shells**
+
+### Edge Interactions Fix (2026-03-13)
+- ✅ Self-connection block: `isValidConnection` prop + store `onConnect` guard
+- ✅ Right-click context menu on edges: "Remove connection" with dismiss on outside click / Escape / pane click / node drag
+- ✅ Drag-to-reconnect: `reconnectRadius={20}` + `onReconnect` via `reconnectEdge`
+- ✅ Delete key: already wired (Backspace / Delete)
+- 📋 **All edge interactions now functional — context menu, reconnect, delete, self-loop prevention**
+
 ### Known Gaps for Milestone 2 (Remaining)
 - Gemini and OpenRouter LLM gateway routing.
 - ~~Vercel deployment execution (worker bypass).~~ ✅ **Resolved — inline executor handles Vercel, BullMQ handles Docker**
@@ -209,4 +224,4 @@
 - OAuth flow implementation for social connectors (Phase 3).
 
 ---
-*Last updated: 2026-03-13 (Phase 2 Packs, Connectors, Templates)*
+*Last updated: 2026-03-13 (System Prompts & Edge Interactions)*

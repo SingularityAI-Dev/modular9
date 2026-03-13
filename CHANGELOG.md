@@ -4,6 +4,22 @@ All notable changes to Vulpin Modular are documented here.
 
 ## [Unreleased]
 
+### Specialist System Prompts & Edge Interactions (2026-03-13)
+
+**System Prompts — All 80 Specialist Plugins (41 Phase 2 + 39 Original)**
+- Added domain-expert `systemPrompt` to all 41 Phase 2 plugins (ContentPack, SocialPack, AgencyPack, MediaPack, CreatorPack)
+- Added domain-expert `systemPrompt` to all 39 original plugins (DevPack, GrowthPack, OpsPack, BuildPack)
+- Each prompt: role declaration, structured output format, 2-3 behavioral rules (150-250 words)
+- Added `systemPrompt` as optional field to `PluginManifestSchema` Zod type
+- 19 connector plugins intentionally excluded (pass-through, no LLM execution)
+- **All 80/80 specialist plugins now have production-quality system prompts**
+
+**Edge Interactions**
+- Self-connection block: `isValidConnection` prop + store guard prevents wiring a node's output back to its own input
+- Right-click context menu on edges: "Remove connection" with red text, hover highlight, auto-close on outside click / Escape / pane click / node drag
+- Drag-to-reconnect: `reconnectRadius={20}` + `onReconnect` using `reconnectEdge` from `@xyflow/react`
+- Delete key already wired (`Backspace` / `Delete`)
+
 ### Phase 2 Packs, Connectors & Templates (2026-03-13)
 
 **Pack Expansion (5 → 9 packs, 45 → 80 specialist plugins)**
