@@ -414,6 +414,78 @@ export const CUSTOM_SKILLS: CustomSkill[] = [
   },
 
   // =========================================================================
+  // ContentPack — Copywriting & Content
+  // =========================================================================
+  {
+    id: 'aida-framework',
+    label: 'AIDA Framework',
+    description: 'Structure copy using Attention, Interest, Desire, Action',
+    pluginIds: ['ad-copywriter', 'landing-page-copy', 'email-copywriter'],
+    modifierPrompt:
+      'Structure all copy using the AIDA framework: Attention (hook), Interest (problem/context), Desire (benefit/outcome), Action (clear CTA). Never skip a stage.',
+  },
+  {
+    id: 'pas-framework',
+    label: 'PAS Framework',
+    description: 'Problem, Agitate, Solve structure for persuasive copy',
+    pluginIds: ['ad-copywriter', 'email-copywriter', 'landing-page-copy'],
+    modifierPrompt:
+      'Use Problem-Agitate-Solve structure. Open with the pain point, deepen the emotional cost of inaction, then position the solution as the obvious answer.',
+  },
+  {
+    id: 'seo-optimize',
+    label: 'SEO Optimizer',
+    description: 'Embed keyword strategy into content naturally',
+    pluginIds: ['blog-writer', 'article-writer', 'seo-writer', 'landing-page-copy'],
+    modifierPrompt:
+      'Embed primary keyword in H1, first 100 words, and meta description. Use semantic variants throughout. Maintain natural readability — never keyword stuff.',
+  },
+  {
+    id: 'brand-voice-lock',
+    label: 'Brand Voice Lock',
+    description: 'Maintain consistent tone and voice across all output',
+    pluginIds: ['*'],
+    modifierPrompt:
+      'Treat the first piece of content or brief provided as the brand voice reference. Match its tone, vocabulary level, sentence rhythm, and personality in all subsequent output.',
+  },
+
+  // =========================================================================
+  // SocialPack — Social Media & Short-Form
+  // =========================================================================
+  {
+    id: 'short-form',
+    label: 'Short Form Mode',
+    description: 'Optimise all output for short-form consumption',
+    pluginIds: ['instagram-copy', 'twitter-copy', 'tiktok-scripts', 'ad-copywriter'],
+    modifierPrompt:
+      'Ruthlessly edit for brevity. Max 3 sentences per idea. Front-load value. Cut every word that does not earn its place.',
+  },
+  {
+    id: 'hook-first',
+    label: 'Hook-First Writing',
+    description: 'Open every piece with a scroll-stopping hook',
+    pluginIds: ['instagram-copy', 'linkedin-copy', 'twitter-copy', 'youtube-copy', 'tiktok-scripts', 'blog-writer'],
+    modifierPrompt:
+      'The first line must stop the scroll. Use one of: a bold claim, a counter-intuitive fact, a direct question, or a micro-story opener. Never start with "I" or a pleasantry.',
+  },
+  {
+    id: 'repurpose-engine',
+    label: 'Repurpose Engine',
+    description: 'Transform one piece of content into multiple formats',
+    pluginIds: ['content-calendar', 'blog-writer', 'article-writer'],
+    modifierPrompt:
+      'For each piece of content provided, generate: a LinkedIn post, a Twitter thread opener, an Instagram caption, and an email subject line — all adapted for their platform.',
+  },
+  {
+    id: 'newsletter-narrative',
+    label: 'Newsletter Narrative',
+    description: 'Write newsletters that feel personal, not broadcast',
+    pluginIds: ['newsletter-writer', 'email-copywriter'],
+    modifierPrompt:
+      'Write as if emailing one specific person. Use second-person singular ("you"), conversational asides, and a clear personal point of view. Avoid "we are excited to announce".',
+  },
+
+  // =========================================================================
   // Universal Skills (all plugins)
   // =========================================================================
   {

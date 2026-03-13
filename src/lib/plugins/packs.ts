@@ -96,6 +96,40 @@ export const PLUGIN_PACKS: PluginPack[] = [
       'skill-bus',
     ],
   },
+  {
+    id: 'content-pack',
+    label: 'ContentPack',
+    icon: 'pen-line',
+    color: '#0ea5e9',
+    pluginIds: [
+      'ad-copywriter',
+      'blog-writer',
+      'article-writer',
+      'email-copywriter',
+      'newsletter-writer',
+      'landing-page-copy',
+      'seo-writer',
+      'script-writer',
+      'press-release',
+      'case-study-writer',
+    ],
+  },
+  {
+    id: 'social-pack',
+    label: 'SocialPack',
+    icon: 'share-2',
+    color: '#ec4899',
+    pluginIds: [
+      'instagram-copy',
+      'linkedin-copy',
+      'twitter-copy',
+      'tiktok-scripts',
+      'youtube-copy',
+      'content-calendar',
+      'community-manager',
+      'hashtag-strategist',
+    ],
+  },
 ]
 
 /**
@@ -109,8 +143,14 @@ export const CONNECTOR_IDS: string[] = [
   'hubspot',
   'zendesk',
   'google-drive',
-  'zapier',
   'knowledge-base',
+  'gmail',
+  'outlook',
+  'mailchimp',
+  'sendgrid',
+  'mailerlite',
+  'klaviyo',
+  'webhook',
 ]
 
 /** Ordered pack IDs — controls render order in sidebar and dropdowns */

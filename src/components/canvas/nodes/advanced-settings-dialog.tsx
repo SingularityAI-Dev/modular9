@@ -226,6 +226,124 @@ export const CONNECTOR_META: Record<string, ConnectorMeta> = {
       ]},
     ],
   },
+  gmail: {
+    label: 'Gmail',
+    color: '#ea4335',
+    authFields: [
+      { key: 'service_account_json', label: 'Service Account JSON', type: 'textarea', placeholder: '{"type":"service_account",...}' },
+    ],
+    actions: [
+      { value: 'send_email', label: 'Send Email', params: [
+        { key: 'to', label: 'To', placeholder: 'user@example.com' },
+        { key: 'subject', label: 'Subject', placeholder: 'Email subject' },
+      ]},
+      { value: 'create_draft', label: 'Create Draft', params: [
+        { key: 'to', label: 'To', placeholder: 'user@example.com' },
+        { key: 'subject', label: 'Subject', placeholder: 'Draft subject' },
+      ]},
+    ],
+  },
+  outlook: {
+    label: 'Outlook',
+    color: '#0078d4',
+    authFields: [
+      { key: 'token', label: 'Access Token', type: 'password', placeholder: 'eyJ...' },
+    ],
+    actions: [
+      { value: 'send_email', label: 'Send Email', params: [
+        { key: 'to', label: 'To', placeholder: 'user@example.com' },
+        { key: 'subject', label: 'Subject', placeholder: 'Email subject' },
+      ]},
+      { value: 'create_draft', label: 'Create Draft', params: [
+        { key: 'to', label: 'To', placeholder: 'user@example.com' },
+        { key: 'subject', label: 'Subject', placeholder: 'Draft subject' },
+      ]},
+    ],
+  },
+  mailchimp: {
+    label: 'Mailchimp',
+    color: '#ffe01b',
+    authFields: [
+      { key: 'api_key', label: 'API Key', type: 'password', placeholder: 'abc123-us1' },
+    ],
+    actions: [
+      { value: 'create_campaign', label: 'Create Campaign', params: [
+        { key: 'list_id', label: 'List ID', placeholder: 'abc123...' },
+        { key: 'subject', label: 'Subject', placeholder: 'Campaign subject' },
+      ]},
+      { value: 'add_subscriber', label: 'Add Subscriber', params: [
+        { key: 'list_id', label: 'List ID', placeholder: 'abc123...' },
+        { key: 'email', label: 'Email', placeholder: 'user@example.com' },
+      ]},
+    ],
+  },
+  sendgrid: {
+    label: 'SendGrid',
+    color: '#1a82e2',
+    authFields: [
+      { key: 'api_key', label: 'API Key', type: 'password', placeholder: 'SG...' },
+    ],
+    actions: [
+      { value: 'send_email', label: 'Send Email', params: [
+        { key: 'to', label: 'To', placeholder: 'user@example.com' },
+        { key: 'from', label: 'From', placeholder: 'sender@yourdomain.com' },
+        { key: 'subject', label: 'Subject', placeholder: 'Email subject' },
+      ]},
+      { value: 'send_template', label: 'Send Template Email', params: [
+        { key: 'template_id', label: 'Template ID', placeholder: 'd-abc123...' },
+        { key: 'to', label: 'To', placeholder: 'user@example.com' },
+      ]},
+    ],
+  },
+  mailerlite: {
+    label: 'Mailerlite',
+    color: '#70b244',
+    authFields: [
+      { key: 'api_key', label: 'API Key', type: 'password', placeholder: 'eyJ...' },
+    ],
+    actions: [
+      { value: 'add_subscriber', label: 'Add Subscriber', params: [
+        { key: 'email', label: 'Email', placeholder: 'user@example.com' },
+        { key: 'group_id', label: 'Group ID (optional)', placeholder: '123456' },
+      ]},
+      { value: 'create_campaign', label: 'Create Campaign', params: [
+        { key: 'subject', label: 'Subject', placeholder: 'Campaign subject' },
+        { key: 'group_id', label: 'Group ID', placeholder: '123456' },
+      ]},
+    ],
+  },
+  klaviyo: {
+    label: 'Klaviyo',
+    color: '#1b5e20',
+    authFields: [
+      { key: 'api_key', label: 'Private API Key', type: 'password', placeholder: 'pk_...' },
+    ],
+    actions: [
+      { value: 'create_profile', label: 'Create/Update Profile', params: [
+        { key: 'email', label: 'Email', placeholder: 'user@example.com' },
+      ]},
+      { value: 'add_to_list', label: 'Add to List', params: [
+        { key: 'list_id', label: 'List ID', placeholder: 'abc123...' },
+        { key: 'email', label: 'Email', placeholder: 'user@example.com' },
+      ]},
+    ],
+  },
+  webhook: {
+    label: 'Webhook',
+    color: '#888780',
+    authFields: [
+      { key: 'url', label: 'Webhook URL', type: 'text', placeholder: 'https://example.com/hook' },
+      { key: 'secret', label: 'Secret (optional)', type: 'password', placeholder: 'signing-secret' },
+    ],
+    actions: [
+      { value: 'post', label: 'POST', params: [
+        { key: 'content_type', label: 'Content-Type', placeholder: 'application/json' },
+      ]},
+      { value: 'put', label: 'PUT', params: [
+        { key: 'content_type', label: 'Content-Type', placeholder: 'application/json' },
+      ]},
+    ],
+  },
 }
 
 // ---- Props ----
