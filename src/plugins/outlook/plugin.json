@@ -1,0 +1,10 @@
+{
+  "id": "outlook",
+  "name": "Outlook",
+  "version": "1.0.0",
+  "description": "Send emails and manage messages via Microsoft Outlook from workflows",
+  "icon": "mail",
+  "color": "#0078d4",
+  "category": "integrations",
+  "skills": ["connector"]
+}

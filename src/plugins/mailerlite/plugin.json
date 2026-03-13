@@ -1,0 +1,10 @@
+{
+  "id": "mailerlite",
+  "name": "Mailerlite",
+  "version": "1.0.0",
+  "description": "Manage subscribers and send campaigns via Mailerlite from workflows",
+  "icon": "send",
+  "color": "#70b244",
+  "category": "integrations",
+  "skills": ["connector"]
+}

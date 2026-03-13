@@ -1,0 +1,10 @@
+{
+  "id": "mailchimp",
+  "name": "Mailchimp",
+  "version": "1.0.0",
+  "description": "Create campaigns, manage audiences, and send emails via Mailchimp",
+  "icon": "send",
+  "color": "#ffe01b",
+  "category": "integrations",
+  "skills": ["connector"]
+}

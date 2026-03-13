@@ -1,0 +1,10 @@
+{
+  "id": "webhook",
+  "name": "Webhook",
+  "version": "1.0.0",
+  "description": "Send workflow output to any HTTP endpoint via webhook",
+  "icon": "webhook",
+  "color": "#888780",
+  "category": "integrations",
+  "skills": ["connector"]
+}

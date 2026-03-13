@@ -1,0 +1,10 @@
+{
+  "id": "klaviyo",
+  "name": "Klaviyo",
+  "version": "1.0.0",
+  "description": "Create email flows, manage profiles, and trigger events via Klaviyo",
+  "icon": "send",
+  "color": "#1b5e20",
+  "category": "integrations",
+  "skills": ["connector"]
+}

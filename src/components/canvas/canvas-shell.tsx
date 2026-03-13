@@ -83,7 +83,19 @@ function CanvasFlowArea({
     }))
   )
 
-  const { screenToFlowPosition, setCenter, getNode } = useReactFlow()
+  const { screenToFlowPosition, setCenter, getNode, fitView } = useReactFlow()
+
+  // Wrap onLoadTemplate to add fitView after nodes are set
+  const handleLoadTemplateWithFit = useCallback(
+    (template: WorkflowTemplate) => {
+      onLoadTemplate?.(template)
+      // Re-fit viewport after React Flow processes the new nodes (next tick)
+      requestAnimationFrame(() => {
+        fitView({ maxZoom: 0.8, padding: 0.3 })
+      })
+    },
+    [onLoadTemplate, fitView]
+  )
 
   // Auto-pan to center the currently executing node
   // User can manually pan to override; auto-follow resumes when the next node starts.
@@ -214,7 +226,7 @@ function CanvasFlowArea({
         workflowId={workflowId}
       />
       <div className="relative flex-1">
-        <CanvasSidebar isOpen={sidebarOpen} onClose={onToggleSidebar} initialTab={initialSidebarTab} onLoadTemplate={onLoadTemplate} />
+        <CanvasSidebar isOpen={sidebarOpen} onClose={onToggleSidebar} initialTab={initialSidebarTab} onLoadTemplate={handleLoadTemplateWithFit} />
         <ReactFlow
           nodes={nodes}
           edges={edges}
