@@ -1,0 +1,10 @@
+{
+  "id": "client-report-writer",
+  "name": "Client Report Writer",
+  "version": "1.0.0",
+  "description": "Generate client-ready performance reports with insights and recommendations",
+  "icon": "bar-chart-2",
+  "color": "#a855f7",
+  "category": "agency",
+  "skills": ["report-generation", "insight-extraction", "recommendation-writing"]
+}

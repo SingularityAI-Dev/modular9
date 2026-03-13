@@ -1,0 +1,10 @@
+{
+  "id": "brand-strategist",
+  "name": "Brand Strategist",
+  "version": "1.0.0",
+  "description": "Develop brand positioning, messaging frameworks, and competitive analysis",
+  "icon": "target",
+  "color": "#a855f7",
+  "category": "agency",
+  "skills": ["brand-positioning", "messaging-framework", "competitive-analysis"]
+}

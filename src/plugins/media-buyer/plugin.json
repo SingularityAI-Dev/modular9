@@ -1,0 +1,10 @@
+{
+  "id": "media-buyer",
+  "name": "Media Buyer",
+  "version": "1.0.0",
+  "description": "Plan media buys with audience targeting, placement strategy, and budget optimisation",
+  "icon": "tv",
+  "color": "#a855f7",
+  "category": "agency",
+  "skills": ["media-planning", "audience-targeting", "budget-optimisation"]
+}

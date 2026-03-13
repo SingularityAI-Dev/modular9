@@ -1,0 +1,10 @@
+{
+  "id": "community-manager",
+  "name": "Community Manager",
+  "version": "1.0.0",
+  "description": "Draft community responses, engagement prompts, and moderation guidelines",
+  "icon": "users",
+  "color": "#ec4899",
+  "category": "social",
+  "skills": ["community-response", "engagement-prompts", "moderation-policy"]
+}

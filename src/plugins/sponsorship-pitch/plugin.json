@@ -1,0 +1,10 @@
+{
+  "id": "sponsorship-pitch",
+  "name": "Sponsorship Pitch",
+  "version": "1.0.0",
+  "description": "Write sponsorship pitch decks and media kits for brand partnerships",
+  "icon": "handshake",
+  "color": "#ef4444",
+  "category": "creator",
+  "skills": ["pitch-writing", "media-kit", "brand-partnership"]
+}

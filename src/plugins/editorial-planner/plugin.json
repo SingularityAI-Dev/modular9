@@ -1,0 +1,10 @@
+{
+  "id": "editorial-planner",
+  "name": "Editorial Planner",
+  "version": "1.0.0",
+  "description": "Plan editorial calendars with themes, deadlines, and contributor assignments",
+  "icon": "calendar-days",
+  "color": "#f59e0b",
+  "category": "media",
+  "skills": ["editorial-calendar", "theme-planning", "contributor-management"]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "thumbnail-concept",
+  "name": "Thumbnail Concept",
+  "version": "1.0.0",
+  "description": "Generate thumbnail concepts with text overlays, expressions, and colour schemes",
+  "icon": "image",
+  "color": "#ef4444",
+  "category": "creator",
+  "skills": ["thumbnail-ideation", "text-overlay", "visual-contrast"]
+}

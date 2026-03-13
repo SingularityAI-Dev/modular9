@@ -1,0 +1,10 @@
+{
+  "id": "creative-director",
+  "name": "Creative Director",
+  "version": "1.0.0",
+  "description": "Review and direct creative work with feedback, mood boards, and art direction",
+  "icon": "paintbrush",
+  "color": "#a855f7",
+  "category": "agency",
+  "skills": ["creative-review", "art-direction", "mood-boarding"]
+}

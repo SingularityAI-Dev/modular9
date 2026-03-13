@@ -1,0 +1,10 @@
+{
+  "id": "article-writer",
+  "name": "Article Writer",
+  "version": "1.0.0",
+  "description": "Write polished articles for publications, thought leadership, and bylines",
+  "icon": "file-text",
+  "color": "#0ea5e9",
+  "category": "content",
+  "skills": ["article-drafting", "research-synthesis", "tone-matching"]
+}

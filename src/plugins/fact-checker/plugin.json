@@ -1,0 +1,10 @@
+{
+  "id": "fact-checker",
+  "name": "Fact Checker",
+  "version": "1.0.0",
+  "description": "Verify claims, sources, and statistics in written content",
+  "icon": "search-check",
+  "color": "#f59e0b",
+  "category": "media",
+  "skills": ["claim-verification", "source-checking", "accuracy-audit"]
+}

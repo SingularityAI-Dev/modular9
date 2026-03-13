@@ -1,0 +1,10 @@
+{
+  "id": "hashtag-strategist",
+  "name": "Hashtag Strategist",
+  "version": "1.0.0",
+  "description": "Research and plan hashtag strategies for maximum reach and discoverability",
+  "icon": "hash",
+  "color": "#ec4899",
+  "category": "social",
+  "skills": ["hashtag-research", "reach-optimisation", "trend-tracking"]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "blog-writer",
+  "name": "Blog Writer",
+  "version": "1.0.0",
+  "description": "Draft long-form blog posts with SEO structure, hooks, and CTAs",
+  "icon": "pen-line",
+  "color": "#0ea5e9",
+  "category": "content",
+  "skills": ["blog-drafting", "outline-generation", "seo-structuring"]
+}

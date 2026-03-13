@@ -1,0 +1,10 @@
+{
+  "id": "newsletter-writer",
+  "name": "Newsletter Writer",
+  "version": "1.0.0",
+  "description": "Write engaging newsletter editions with sections, links, and CTAs",
+  "icon": "newspaper",
+  "color": "#0ea5e9",
+  "category": "content",
+  "skills": ["newsletter-drafting", "section-planning", "audience-engagement"]
+}

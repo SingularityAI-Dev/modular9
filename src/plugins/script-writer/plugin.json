@@ -1,0 +1,10 @@
+{
+  "id": "script-writer",
+  "name": "Script Writer",
+  "version": "1.0.0",
+  "description": "Write video and audio scripts with pacing, dialogue, and stage direction",
+  "icon": "clapperboard",
+  "color": "#0ea5e9",
+  "category": "content",
+  "skills": ["script-drafting", "dialogue-writing", "pacing-notes"]
+}

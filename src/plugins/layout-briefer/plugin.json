@@ -1,0 +1,10 @@
+{
+  "id": "layout-briefer",
+  "name": "Layout Briefer",
+  "version": "1.0.0",
+  "description": "Create layout briefs for designers with content hierarchy and visual direction",
+  "icon": "layout-grid",
+  "color": "#f59e0b",
+  "category": "media",
+  "skills": ["layout-briefing", "content-hierarchy", "visual-direction"]
+}

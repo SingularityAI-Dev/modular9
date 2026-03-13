@@ -1,0 +1,10 @@
+{
+  "id": "subeditor",
+  "name": "Subeditor",
+  "version": "1.0.0",
+  "description": "Copy-edit for grammar, house style, and publication standards",
+  "icon": "spell-check",
+  "color": "#f59e0b",
+  "category": "media",
+  "skills": ["copy-editing", "style-enforcement", "grammar-checking"]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "brief-interpreter",
+  "name": "Brief Interpreter",
+  "version": "1.0.0",
+  "description": "Parse client briefs into actionable creative and strategy requirements",
+  "icon": "file-search",
+  "color": "#a855f7",
+  "category": "agency",
+  "skills": ["brief-parsing", "requirement-extraction", "scope-definition"]
+}

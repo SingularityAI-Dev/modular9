@@ -1,0 +1,10 @@
+{
+  "id": "tiktok-scripts",
+  "name": "TikTok Scripts",
+  "version": "1.0.0",
+  "description": "Write TikTok video scripts with hooks, transitions, and trending formats",
+  "icon": "video",
+  "color": "#ec4899",
+  "category": "social",
+  "skills": ["script-writing", "hook-crafting", "trend-adaptation"]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "seo-writer",
+  "name": "SEO Writer",
+  "version": "1.0.0",
+  "description": "Write search-optimised content with keyword targeting and meta descriptions",
+  "icon": "search",
+  "color": "#0ea5e9",
+  "category": "content",
+  "skills": ["keyword-targeting", "meta-descriptions", "content-optimisation"]
+}

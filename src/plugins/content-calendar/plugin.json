@@ -1,0 +1,10 @@
+{
+  "id": "content-calendar",
+  "name": "Content Calendar",
+  "version": "1.0.0",
+  "description": "Plan and organise social media content calendars across platforms",
+  "icon": "calendar",
+  "color": "#ec4899",
+  "category": "social",
+  "skills": ["calendar-planning", "content-batching", "posting-schedule"]
+}

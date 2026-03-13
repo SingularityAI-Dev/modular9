@@ -1,0 +1,10 @@
+{
+  "id": "linkedin-copy",
+  "name": "LinkedIn Copy",
+  "version": "1.0.0",
+  "description": "Write LinkedIn posts, articles, and comment strategies",
+  "icon": "linkedin",
+  "color": "#ec4899",
+  "category": "social",
+  "skills": ["post-drafting", "article-writing", "engagement-strategy"]
+}

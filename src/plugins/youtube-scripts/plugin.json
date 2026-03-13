@@ -1,0 +1,10 @@
+{
+  "id": "youtube-scripts",
+  "name": "YouTube Scripts",
+  "version": "1.0.0",
+  "description": "Write YouTube video scripts with hooks, segments, and end screens",
+  "icon": "clapperboard",
+  "color": "#ef4444",
+  "category": "creator",
+  "skills": ["script-writing", "hook-crafting", "segment-planning"]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "caption-writer",
+  "name": "Caption Writer",
+  "version": "1.0.0",
+  "description": "Write photo and video captions for editorial and social contexts",
+  "icon": "image",
+  "color": "#f59e0b",
+  "category": "media",
+  "skills": ["photo-captioning", "video-captioning", "context-writing"]
+}

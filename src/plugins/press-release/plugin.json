@@ -1,0 +1,10 @@
+{
+  "id": "press-release",
+  "name": "Press Release",
+  "version": "1.0.0",
+  "description": "Draft press releases in AP style with quotes, boilerplate, and distribution notes",
+  "icon": "file-badge",
+  "color": "#0ea5e9",
+  "category": "content",
+  "skills": ["press-drafting", "quote-insertion", "media-contact"]
+}

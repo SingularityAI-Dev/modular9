@@ -25,6 +25,14 @@ import {
   Server, Plug, Bot, Gauge, ShieldCheck, BookOpen, ShieldAlert,
   // Integrations
   Cable, GraduationCap, Workflow,
+  // Content & Social
+  PenLine, FileText, Mail, Newspaper, Clapperboard, FileBadge,
+  ClipboardList, Calendar, Hash, Video, Share2,
+  // Agency & Media & Creator
+  FileSearch, CalendarRange, Target, Presentation, Tv, CalendarDays,
+  Type, Image, SpellCheck, Mic, Zap, Shirt,
+  // Social platform icons (fallback — platform icons use letter fallback)
+  Instagram, Linkedin, Twitter, Youtube,
   type LucideProps,
 } from 'lucide-react'
 import type { FC } from 'react'
@@ -84,6 +92,36 @@ const ICON_MAP: Record<string, FC<LucideProps>> = {
   cable: Cable,
   'graduation-cap': GraduationCap,
   workflow: Workflow,
+  // Content
+  'pen-line': PenLine,
+  'file-text': FileText,
+  mail: Mail,
+  newspaper: Newspaper,
+  clapperboard: Clapperboard,
+  'file-badge': FileBadge,
+  'clipboard-list': ClipboardList,
+  calendar: Calendar,
+  hash: Hash,
+  video: Video,
+  'share-2': Share2,
+  // Agency & Media & Creator
+  'file-search': FileSearch,
+  'calendar-range': CalendarRange,
+  target: Target,
+  presentation: Presentation,
+  tv: Tv,
+  'calendar-days': CalendarDays,
+  type: Type,
+  image: Image,
+  'spell-check': SpellCheck,
+  mic: Mic,
+  zap: Zap,
+  shirt: Shirt,
+  // Social platform icons
+  instagram: Instagram,
+  linkedin: Linkedin,
+  twitter: Twitter,
+  youtube: Youtube,
 }
 
 // Module-level cache shared with specialist-node.tsx to avoid redundant fetches

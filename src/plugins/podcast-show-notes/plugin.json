@@ -1,0 +1,10 @@
+{
+  "id": "podcast-show-notes",
+  "name": "Podcast Show Notes",
+  "version": "1.0.0",
+  "description": "Write podcast show notes, timestamps, and episode summaries",
+  "icon": "mic",
+  "color": "#ef4444",
+  "category": "creator",
+  "skills": ["show-notes", "timestamp-marking", "episode-summary"]
+}

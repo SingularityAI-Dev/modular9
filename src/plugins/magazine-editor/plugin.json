@@ -1,0 +1,10 @@
+{
+  "id": "magazine-editor",
+  "name": "Magazine Editor",
+  "version": "1.0.0",
+  "description": "Edit and structure magazine-style content with sections, pull quotes, and layout notes",
+  "icon": "book-open",
+  "color": "#f59e0b",
+  "category": "media",
+  "skills": ["editorial-editing", "section-structuring", "pull-quote-selection"]
+}

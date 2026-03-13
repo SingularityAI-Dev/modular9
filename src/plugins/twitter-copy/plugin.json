@@ -1,0 +1,10 @@
+{
+  "id": "twitter-copy",
+  "name": "Twitter Copy",
+  "version": "1.0.0",
+  "description": "Write tweets, threads, and Twitter engagement strategies",
+  "icon": "twitter",
+  "color": "#ec4899",
+  "category": "social",
+  "skills": ["tweet-drafting", "thread-writing", "engagement-hooks"]
+}

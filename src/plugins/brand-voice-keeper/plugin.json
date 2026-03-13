@@ -1,0 +1,10 @@
+{
+  "id": "brand-voice-keeper",
+  "name": "Brand Voice Keeper",
+  "version": "1.0.0",
+  "description": "Enforce brand voice consistency across all content with style guide adherence",
+  "icon": "shield-check",
+  "color": "#a855f7",
+  "category": "agency",
+  "skills": ["voice-auditing", "style-enforcement", "tone-calibration"]
+}

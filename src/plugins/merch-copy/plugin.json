@@ -1,0 +1,10 @@
+{
+  "id": "merch-copy",
+  "name": "Merch Copy",
+  "version": "1.0.0",
+  "description": "Write merchandise descriptions, taglines, and product page copy",
+  "icon": "shirt",
+  "color": "#ef4444",
+  "category": "creator",
+  "skills": ["product-description", "tagline-writing", "merch-naming"]
+}

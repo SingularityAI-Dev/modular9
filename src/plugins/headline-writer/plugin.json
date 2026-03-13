@@ -1,0 +1,10 @@
+{
+  "id": "headline-writer",
+  "name": "Headline Writer",
+  "version": "1.0.0",
+  "description": "Write compelling headlines with A/B variants and click-through optimisation",
+  "icon": "type",
+  "color": "#f59e0b",
+  "category": "media",
+  "skills": ["headline-crafting", "ab-variants", "click-optimisation"]
+}

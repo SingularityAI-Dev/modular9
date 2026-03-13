@@ -1,0 +1,10 @@
+{
+  "id": "landing-page-copy",
+  "name": "Landing Page Copy",
+  "version": "1.0.0",
+  "description": "Write conversion-focused landing page copy with hero, benefits, and social proof",
+  "icon": "layout",
+  "color": "#0ea5e9",
+  "category": "content",
+  "skills": ["hero-copy", "benefit-blocks", "social-proof"]
+}

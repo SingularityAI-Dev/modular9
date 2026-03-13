@@ -1,0 +1,10 @@
+{
+  "id": "instagram-copy",
+  "name": "Instagram Copy",
+  "version": "1.0.0",
+  "description": "Write Instagram captions, carousel copy, and story scripts",
+  "icon": "instagram",
+  "color": "#ec4899",
+  "category": "social",
+  "skills": ["caption-writing", "carousel-planning", "story-scripting"]
+}

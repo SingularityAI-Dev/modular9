@@ -1,0 +1,10 @@
+{
+  "id": "pitch-deck-writer",
+  "name": "Pitch Deck Writer",
+  "version": "1.0.0",
+  "description": "Write pitch deck narratives, slide copy, and presenter notes",
+  "icon": "presentation",
+  "color": "#a855f7",
+  "category": "agency",
+  "skills": ["deck-narrative", "slide-copy", "presenter-notes"]
+}

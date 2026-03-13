@@ -1,0 +1,10 @@
+{
+  "id": "channel-strategy",
+  "name": "Channel Strategy",
+  "version": "1.0.0",
+  "description": "Plan channel growth strategies with content pillars, posting cadence, and audience targeting",
+  "icon": "trending-up",
+  "color": "#ef4444",
+  "category": "creator",
+  "skills": ["growth-strategy", "content-pillars", "audience-targeting"]
+}

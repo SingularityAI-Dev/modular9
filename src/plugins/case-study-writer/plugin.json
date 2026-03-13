@@ -1,0 +1,10 @@
+{
+  "id": "case-study-writer",
+  "name": "Case Study Writer",
+  "version": "1.0.0",
+  "description": "Write case studies with problem-solution-result structure and client quotes",
+  "icon": "clipboard-list",
+  "color": "#0ea5e9",
+  "category": "content",
+  "skills": ["case-study-drafting", "metric-highlighting", "testimonial-framing"]
+}

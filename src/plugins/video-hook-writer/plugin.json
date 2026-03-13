@@ -1,0 +1,10 @@
+{
+  "id": "video-hook-writer",
+  "name": "Video Hook Writer",
+  "version": "1.0.0",
+  "description": "Write attention-grabbing video hooks for the first 3 seconds",
+  "icon": "zap",
+  "color": "#ef4444",
+  "category": "creator",
+  "skills": ["hook-writing", "attention-capture", "pattern-interrupts"]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "ad-copywriter",
+  "name": "Ad Copywriter",
+  "version": "1.0.0",
+  "description": "Write high-converting ad copy for search, social, and display campaigns",
+  "icon": "megaphone",
+  "color": "#0ea5e9",
+  "category": "content",
+  "skills": ["ad-copy", "headline-variants", "cta-writing"]
+}

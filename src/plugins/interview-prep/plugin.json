@@ -1,0 +1,10 @@
+{
+  "id": "interview-prep",
+  "name": "Interview Prep",
+  "version": "1.0.0",
+  "description": "Prepare interview questions, research briefs, and follow-up prompts",
+  "icon": "mic",
+  "color": "#f59e0b",
+  "category": "media",
+  "skills": ["question-preparation", "research-briefing", "follow-up-prompts"]
+}

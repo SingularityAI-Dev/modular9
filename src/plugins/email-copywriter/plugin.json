@@ -1,0 +1,10 @@
+{
+  "id": "email-copywriter",
+  "name": "Email Copywriter",
+  "version": "1.0.0",
+  "description": "Craft email sequences, drip campaigns, and transactional copy",
+  "icon": "mail",
+  "color": "#0ea5e9",
+  "category": "content",
+  "skills": ["email-sequence", "subject-lines", "drip-campaign"]
+}

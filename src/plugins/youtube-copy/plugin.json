@@ -1,0 +1,10 @@
+{
+  "id": "youtube-copy",
+  "name": "YouTube Copy",
+  "version": "1.0.0",
+  "description": "Write YouTube titles, descriptions, tags, and community posts",
+  "icon": "youtube",
+  "color": "#ec4899",
+  "category": "social",
+  "skills": ["title-writing", "description-optimisation", "tag-strategy"]
+}

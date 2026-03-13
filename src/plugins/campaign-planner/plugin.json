@@ -1,0 +1,10 @@
+{
+  "id": "campaign-planner",
+  "name": "Campaign Planner",
+  "version": "1.0.0",
+  "description": "Plan multi-channel campaigns with timelines, budgets, and KPIs",
+  "icon": "calendar-range",
+  "color": "#a855f7",
+  "category": "agency",
+  "skills": ["campaign-planning", "budget-allocation", "kpi-setting"]
+}
