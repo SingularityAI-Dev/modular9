@@ -18,6 +18,11 @@ export const PLUGIN_CATEGORIES = [
   "code-quality",
   "backend-devops",
   "integrations",
+  "content",
+  "social",
+  "agency",
+  "media",
+  "creator",
 ] as const
 
 export type PluginCategory = (typeof PLUGIN_CATEGORIES)[number]
@@ -29,6 +34,11 @@ export const CATEGORY_LABELS: Record<PluginCategory, string> = {
   "code-quality": "Code & Quality",
   "backend-devops": "Backend & DevOps",
   "integrations": "Integrations",
+  "content": "Content",
+  "social": "Social",
+  "agency": "Agency",
+  "media": "Media",
+  "creator": "Creator",
 }
 
 /** Vulpin-specific extensions (lives in vulpin.json) */
