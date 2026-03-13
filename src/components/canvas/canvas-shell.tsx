@@ -2,7 +2,8 @@
 
 import { useState, useCallback, useEffect, useRef, useMemo } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { ReactFlow, Background, Controls, BackgroundVariant, useReactFlow } from '@xyflow/react'
+import { ReactFlow, Background, Controls, BackgroundVariant, useReactFlow, reconnectEdge } from '@xyflow/react'
+import type { Edge, Connection } from '@xyflow/react'
 import { useShallow } from 'zustand/react/shallow'
 import { GripHorizontal } from 'lucide-react'
 import { useCanvasStore } from '@/lib/canvas/store'
@@ -72,7 +73,7 @@ function CanvasFlowArea({
   const [previewOpen, setPreviewOpen] = useState(false)
   const [agentSummary, setAgentSummary] = useState<string | null>(null)
 
-  const { nodes, edges, onNodesChange, onEdgesChange, onConnect, addNode } = useCanvasStore(
+  const { nodes, edges, onNodesChange, onEdgesChange, onConnect, addNode, setEdges } = useCanvasStore(
     useShallow((s) => ({
       nodes: s.nodes,
       edges: s.edges,
@@ -80,10 +81,63 @@ function CanvasFlowArea({
       onEdgesChange: s.onEdgesChange,
       onConnect: s.onConnect,
       addNode: s.addNode,
+      setEdges: s.setEdges,
     }))
   )
 
-  const { screenToFlowPosition, setCenter, getNode, fitView } = useReactFlow()
+  const { screenToFlowPosition, setCenter, getNode, fitView, deleteElements } = useReactFlow()
+
+  // --- Edge context menu (right-click) ---
+  const [contextMenu, setContextMenu] = useState<{
+    x: number
+    y: number
+    edgeId: string
+  } | null>(null)
+
+  const onEdgeContextMenu = useCallback(
+    (event: React.MouseEvent, edge: Edge) => {
+      event.preventDefault()
+      setContextMenu({
+        x: event.clientX,
+        y: event.clientY,
+        edgeId: edge.id,
+      })
+    },
+    []
+  )
+
+  const closeContextMenu = useCallback(() => {
+    setContextMenu(null)
+  }, [])
+
+  const deleteEdgeFromMenu = useCallback(() => {
+    if (!contextMenu) return
+    deleteElements({ edges: [{ id: contextMenu.edgeId }] })
+    setContextMenu(null)
+  }, [contextMenu, deleteElements])
+
+  // Close context menu on outside click or Escape
+  useEffect(() => {
+    if (!contextMenu) return
+    const handleClick = () => setContextMenu(null)
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setContextMenu(null)
+    }
+    document.addEventListener('click', handleClick)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('click', handleClick)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [contextMenu])
+
+  // --- Reconnectable edges (drag to disconnect/reconnect) ---
+  const onReconnect = useCallback(
+    (oldEdge: Edge, newConnection: Connection) => {
+      setEdges(reconnectEdge(oldEdge, newConnection, edges))
+    },
+    [edges, setEdges]
+  )
 
   // Wrap onLoadTemplate to add fitView after nodes are set
   const handleLoadTemplateWithFit = useCallback(
@@ -245,6 +299,12 @@ function CanvasFlowArea({
           deleteKeyCode={['Backspace', 'Delete']}
           onDragOver={handleDragOver}
           onDrop={handleDrop}
+          isValidConnection={(connection) => connection.source !== connection.target}
+          onEdgeContextMenu={onEdgeContextMenu}
+          onPaneClick={closeContextMenu}
+          onNodeDragStart={closeContextMenu}
+          reconnectRadius={20}
+          onReconnect={onReconnect}
         >
           <Background
             variant={BackgroundVariant.Dots}
@@ -254,6 +314,48 @@ function CanvasFlowArea({
           />
           <Controls />
         </ReactFlow>
+
+        {/* Edge right-click context menu */}
+        {contextMenu && (
+          <div
+            style={{
+              position: 'fixed',
+              top: contextMenu.y,
+              left: contextMenu.x,
+              zIndex: 1000,
+              background: 'var(--color-background-primary, hsl(var(--background)))',
+              border: '0.5px solid var(--color-border-secondary, hsl(var(--border)))',
+              borderRadius: '8px',
+              padding: '4px',
+              boxShadow: 'none',
+              minWidth: '160px',
+            }}
+          >
+            <button
+              onClick={deleteEdgeFromMenu}
+              style={{
+                width: '100%',
+                padding: '8px 12px',
+                textAlign: 'left',
+                background: 'transparent',
+                border: 'none',
+                cursor: 'pointer',
+                fontSize: '13px',
+                color: 'var(--color-text-danger, hsl(var(--destructive)))',
+                borderRadius: '6px',
+              }}
+              onMouseEnter={(e) =>
+                (e.currentTarget.style.background =
+                  'var(--color-background-danger, hsl(var(--destructive) / 0.1))')
+              }
+              onMouseLeave={(e) =>
+                (e.currentTarget.style.background = 'transparent')
+              }
+            >
+              Remove connection
+            </button>
+          </div>
+        )}
 
         {nodes.length === 0 && (
           <div

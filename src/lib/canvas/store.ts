@@ -71,6 +71,9 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
   },
 
   onConnect: (connection) => {
+    // Block self-connections (node output wired back to its own input)
+    if (connection.source === connection.target) return
+
     const newEdge: Edge = {
       ...connection,
       id: `${connection.source}-${connection.target}`,
