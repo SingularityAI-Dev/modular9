@@ -17,7 +17,7 @@ import {
 import { useCanvasStore } from '@/lib/canvas/store'
 import { useShallow } from 'zustand/react/shallow'
 import type { PluginManifest } from '@/types/plugin'
-import { PLUGIN_PACKS } from '@/lib/plugins/packs'
+import { PLUGIN_PACKS, CONNECTOR_IDS } from '@/lib/plugins/packs'
 import { ContentEditorDialog } from './content-editor-dialog'
 import {
   AdvancedSettingsDialog,
@@ -159,6 +159,7 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
 
   const pluginColor = nodeData.pluginColor || '#6366f1'
   const status = nodeData.status || 'idle'
+  const isConnectorNode = !!nodeData.pluginId && CONNECTOR_IDS.includes(nodeData.pluginId)
 
   // Dialog state
   const [contentEditorOpen, setContentEditorOpen] = useState(false)
@@ -286,21 +287,9 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
 
           {/* Inline Plugin / Skill / Model tabs */}
           {/* CRITICAL: nodrag class prevents React Flow intercepting clicks */}
-          <Tabs defaultValue="plugin" className="nodrag">
-            <TabsList className="w-full h-7 text-xs">
-              <TabsTrigger value="plugin" className="flex-1 text-xs py-0.5">
-                Plugin
-              </TabsTrigger>
-              <TabsTrigger value="skill" className="flex-1 text-xs py-0.5">
-                Skill
-              </TabsTrigger>
-              <TabsTrigger value="model" className="flex-1 text-xs py-0.5">
-                Model
-              </TabsTrigger>
-            </TabsList>
-
-            {/* Plugin tab (NODE-01) */}
-            <TabsContent value="plugin" className="mt-1.5">
+          {isConnectorNode ? (
+            /* Connectors: plugin selector only — no Skill/Model tabs */
+            <div className="nodrag mt-1">
               <Select
                 value={nodeData.pluginId ?? ''}
                 onValueChange={handlePluginChange}
@@ -338,55 +327,111 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
                   })}
                 </SelectContent>
               </Select>
-            </TabsContent>
+            </div>
+          ) : (
+            /* Specialists: full Plugin / Skill / Model tabs */
+            <Tabs defaultValue="plugin" className="nodrag">
+              <TabsList className="w-full h-7 text-xs">
+                <TabsTrigger value="plugin" className="flex-1 text-xs py-0.5">
+                  Plugin
+                </TabsTrigger>
+                <TabsTrigger value="skill" className="flex-1 text-xs py-0.5">
+                  Skill
+                </TabsTrigger>
+                <TabsTrigger value="model" className="flex-1 text-xs py-0.5">
+                  Model
+                </TabsTrigger>
+              </TabsList>
 
-            {/* Custom skill tab — shows active skill count + opens settings for full management */}
-            <TabsContent value="skill" className="mt-1.5">
-              <button
-                type="button"
-                className="nodrag flex items-center gap-1.5 rounded-md border border-border hover:border-muted-foreground/50 px-2 h-7 w-full text-left transition-colors"
-                onClick={() => setSettingsOpen(true)}
-              >
-                <Layers className="size-3 text-muted-foreground shrink-0" />
-                {activeSkillCount > 0 ? (
-                  <>
-                    <span className="text-[10px] text-foreground truncate flex-1">
-                      {activeSkillCount} skill{activeSkillCount !== 1 ? 's' : ''} active
-                    </span>
-                    <span className="rounded-full bg-primary/20 text-primary px-1.5 py-px text-[9px] font-bold shrink-0">
-                      {activeSkillCount}
-                    </span>
-                  </>
-                ) : (
-                  <span className="text-[10px] text-muted-foreground truncate">
-                    Add custom skills…
-                  </span>
-                )}
-              </button>
-            </TabsContent>
-
-            {/* Model tab (NODE-03) */}
-            <TabsContent value="model" className="mt-1.5">
-              <Select
-                value={nodeData.selectedModel ?? ''}
-                onValueChange={handleModelChange}
-              >
-                <SelectTrigger
-                  size="sm"
-                  className="nodrag nowheel w-full text-xs h-7"
+              {/* Plugin tab (NODE-01) */}
+              <TabsContent value="plugin" className="mt-1.5">
+                <Select
+                  value={nodeData.pluginId ?? ''}
+                  onValueChange={handlePluginChange}
                 >
-                  <SelectValue placeholder="Select model…" />
-                </SelectTrigger>
-                <SelectContent>
-                  {SUPPORTED_MODELS.map((m) => (
-                    <SelectItem key={m.value} value={m.value} className="text-xs">
-                      {m.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </TabsContent>
-          </Tabs>
+                  <SelectTrigger
+                    size="sm"
+                    className="nodrag nowheel w-full text-xs h-7"
+                  >
+                    <SelectValue placeholder="Select plugin…" />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-72">
+                    {plugins.length === 0 && (
+                      <SelectItem value="_loading" disabled className="text-xs text-muted-foreground">
+                        Loading…
+                      </SelectItem>
+                    )}
+                    {PLUGIN_PACKS.map((pack, packIdx) => {
+                      const packPlugins = plugins.filter((p) =>
+                        pack.pluginIds.includes(p.id)
+                      )
+                      if (packPlugins.length === 0) return null
+                      return (
+                        <SelectGroup key={pack.id}>
+                          {packIdx > 0 && <SelectSeparator />}
+                          <SelectLabel className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+                            {pack.label}
+                          </SelectLabel>
+                          {packPlugins.map((plugin) => (
+                            <SelectItem key={plugin.id} value={plugin.id} className="text-xs">
+                              {plugin.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      )
+                    })}
+                  </SelectContent>
+                </Select>
+              </TabsContent>
+
+              {/* Custom skill tab — shows active skill count + opens settings for full management */}
+              <TabsContent value="skill" className="mt-1.5">
+                <button
+                  type="button"
+                  className="nodrag flex items-center gap-1.5 rounded-md border border-border hover:border-muted-foreground/50 px-2 h-7 w-full text-left transition-colors"
+                  onClick={() => setSettingsOpen(true)}
+                >
+                  <Layers className="size-3 text-muted-foreground shrink-0" />
+                  {activeSkillCount > 0 ? (
+                    <>
+                      <span className="text-[10px] text-foreground truncate flex-1">
+                        {activeSkillCount} skill{activeSkillCount !== 1 ? 's' : ''} active
+                      </span>
+                      <span className="rounded-full bg-primary/20 text-primary px-1.5 py-px text-[9px] font-bold shrink-0">
+                        {activeSkillCount}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-[10px] text-muted-foreground truncate">
+                      Add custom skills…
+                    </span>
+                  )}
+                </button>
+              </TabsContent>
+
+              {/* Model tab (NODE-03) */}
+              <TabsContent value="model" className="mt-1.5">
+                <Select
+                  value={nodeData.selectedModel ?? ''}
+                  onValueChange={handleModelChange}
+                >
+                  <SelectTrigger
+                    size="sm"
+                    className="nodrag nowheel w-full text-xs h-7"
+                  >
+                    <SelectValue placeholder="Select model…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SUPPORTED_MODELS.map((m) => (
+                      <SelectItem key={m.value} value={m.value} className="text-xs">
+                        {m.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </TabsContent>
+            </Tabs>
+          )}
         </div>
 
         {/* IN handle — left edge (NODE-06) */}
