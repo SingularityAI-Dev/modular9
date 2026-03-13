@@ -1,0 +1,10 @@
+{
+  "id": "facebook-pages",
+  "name": "Facebook Pages",
+  "version": "1.0.0",
+  "description": "Create posts, share links, and manage Facebook Pages",
+  "icon": "facebook",
+  "color": "#1877f2",
+  "category": "integrations",
+  "skills": ["connector"]
+}

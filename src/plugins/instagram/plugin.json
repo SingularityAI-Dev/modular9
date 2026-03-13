@@ -1,0 +1,10 @@
+{
+  "id": "instagram",
+  "name": "Instagram",
+  "version": "1.0.0",
+  "description": "Create media posts, stories, and manage Instagram content",
+  "icon": "instagram",
+  "color": "#e1306c",
+  "category": "integrations",
+  "skills": ["connector"]
+}

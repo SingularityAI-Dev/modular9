@@ -1,0 +1,10 @@
+{
+  "id": "youtube-connector",
+  "name": "YouTube",
+  "version": "1.0.0",
+  "description": "Upload videos, update metadata, and manage YouTube channel",
+  "icon": "youtube",
+  "color": "#ff0000",
+  "category": "integrations",
+  "skills": ["connector"]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "twitter",
+  "name": "Twitter / X",
+  "version": "1.0.0",
+  "description": "Post tweets, send DMs, and manage your X presence",
+  "icon": "twitter",
+  "color": "#1da1f2",
+  "category": "integrations",
+  "skills": ["connector"]
+}

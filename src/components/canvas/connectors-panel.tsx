@@ -7,7 +7,8 @@ import type { PluginManifest } from '@/types/plugin'
 import {
   MessageSquare, Github, FileText, Users, Headphones,
   Folder, Database, Search, Plus, Mail, Send, Webhook,
-  ChevronDown, ChevronRight,
+  ChevronDown, ChevronRight, Share2, Twitter, Linkedin,
+  Instagram, Youtube, Facebook,
   type LucideProps,
 } from 'lucide-react'
 import type { FC } from 'react'
@@ -24,6 +25,12 @@ const ICON_MAP: Record<string, FC<LucideProps>> = {
   mail: Mail,
   send: Send,
   webhook: Webhook,
+  twitter: Twitter,
+  linkedin: Linkedin,
+  instagram: Instagram,
+  youtube: Youtube,
+  facebook: Facebook,
+  'share-2': Share2,
 }
 
 // Category groupings for connectors
@@ -33,6 +40,7 @@ const CONNECTOR_CATEGORIES = [
   { id: 'crm-support', label: 'CRM & Support', icon: Users, ids: ['hubspot', 'zendesk'] },
   { id: 'storage', label: 'Storage', icon: Folder, ids: ['google-drive'] },
   { id: 'email', label: 'Email', icon: Mail, ids: ['gmail', 'outlook', 'mailchimp', 'sendgrid', 'mailerlite', 'klaviyo'] },
+  { id: 'social', label: 'Social Media', icon: Share2, ids: ['twitter', 'linkedin-connector', 'instagram', 'youtube-connector', 'facebook-pages'] },
   { id: 'webhooks', label: 'Webhooks', icon: Webhook, ids: ['webhook'] },
   { id: 'knowledge', label: 'Knowledge', icon: Database, ids: ['knowledge-base'] },
 ] as const

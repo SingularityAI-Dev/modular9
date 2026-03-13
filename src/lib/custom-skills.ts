@@ -486,6 +486,98 @@ export const CUSTOM_SKILLS: CustomSkill[] = [
   },
 
   // =========================================================================
+  // AgencyPack — Client & Campaign
+  // =========================================================================
+  {
+    id: 'client-first-framing',
+    label: 'Client-First Framing',
+    description: 'Reframe every deliverable through the client\'s strategic objectives',
+    pluginIds: ['client-report-writer', 'pitch-deck-writer', 'campaign-planner'],
+    modifierPrompt:
+      'Before producing any output, identify the client\'s top 3 strategic objectives. Frame every deliverable as a direct contribution to those objectives. Remove agency jargon — speak in the client\'s language.',
+  },
+  {
+    id: 'campaign-measurement',
+    label: 'Campaign Measurement',
+    description: 'Attach measurable KPIs and attribution models to every campaign element',
+    pluginIds: ['campaign-planner', 'media-buyer', 'brief-interpreter'],
+    modifierPrompt:
+      'Attach measurable KPIs to every campaign element. Define primary and secondary metrics, attribution model (first-touch, last-touch, multi-touch), and measurement cadence before any creative discussion.',
+  },
+  {
+    id: 'brand-guardian',
+    label: 'Brand Guardian',
+    description: 'Enforce brand guidelines across all creative output',
+    pluginIds: ['brand-strategist', 'brand-voice-keeper', 'creative-director'],
+    modifierPrompt:
+      'Act as brand guardian. Check every output against: voice and tone guidelines, visual identity rules, messaging hierarchy, and competitive differentiation. Flag any deviation before approving.',
+  },
+  {
+    id: 'media-mix-optimizer',
+    label: 'Media Mix Optimizer',
+    description: 'Optimise channel allocation based on reach, frequency, and cost',
+    pluginIds: ['media-buyer', 'campaign-planner'],
+    modifierPrompt:
+      'Optimise media mix allocation. For each channel, provide: estimated reach, frequency cap, CPM/CPC benchmark, and diminishing returns threshold. Recommend reallocation when spend-to-performance ratio exceeds 1.5x category average.',
+  },
+
+  // =========================================================================
+  // MediaPack — Editorial & Publishing
+  // =========================================================================
+  {
+    id: 'inverted-pyramid',
+    label: 'Inverted Pyramid',
+    description: 'Structure all editorial content with the most newsworthy facts first',
+    pluginIds: ['magazine-editor', 'headline-writer', 'subeditor', 'article-writer'],
+    modifierPrompt:
+      'Structure all editorial content using the inverted pyramid: lead with the most newsworthy fact, follow with supporting details, end with background context. Every paragraph should be deletable from the bottom without losing the core story.',
+  },
+  {
+    id: 'headline-formula',
+    label: 'Headline Formula',
+    description: 'Apply proven headline formulas for maximum click-through',
+    pluginIds: ['headline-writer', 'magazine-editor', 'blog-writer', 'seo-writer'],
+    modifierPrompt:
+      'Generate 5 headline variants using proven formulas: (1) Number + Adjective + Noun + Promise, (2) How to + Desired Outcome, (3) Question that implies the answer, (4) Negative framing (mistakes/avoid), (5) Curiosity gap. Rank by expected CTR.',
+  },
+  {
+    id: 'fact-check-protocol',
+    label: 'Fact-Check Protocol',
+    description: 'Flag all claims that require independent verification',
+    pluginIds: ['fact-checker', 'magazine-editor', 'subeditor', 'article-writer'],
+    modifierPrompt:
+      'Flag every factual claim, statistic, quote, and date in the content. For each, indicate: verification status (verified/unverified/unable), suggested source, and confidence level. Never let an unverified claim pass without a [NEEDS VERIFICATION] tag.',
+  },
+
+  // =========================================================================
+  // CreatorPack — Video & Audio
+  // =========================================================================
+  {
+    id: 'retention-hooks',
+    label: 'Retention Hooks',
+    description: 'Embed retention hooks at strategic intervals in scripts',
+    pluginIds: ['youtube-scripts', 'tiktok-scripts', 'video-hook-writer', 'podcast-show-notes'],
+    modifierPrompt:
+      'Embed retention hooks every 30-60 seconds in all scripts: pattern interrupts, open loops, "but here\'s the thing" pivots, visual change cues, and direct viewer questions. Mark each hook with [HOOK] in the script.',
+  },
+  {
+    id: 'platform-algorithm',
+    label: 'Platform Algorithm',
+    description: 'Optimise content structure for platform recommendation algorithms',
+    pluginIds: ['youtube-scripts', 'youtube-copy', 'channel-strategy', 'content-calendar'],
+    modifierPrompt:
+      'Optimise all content for platform algorithms. For YouTube: front-load watch time, target 8+ minute sweet spot, suggest end-screen timing. For social: align posting cadence with peak engagement windows. Include estimated algorithmic impact for each recommendation.',
+  },
+  {
+    id: 'monetisation-layer',
+    label: 'Monetisation Layer',
+    description: 'Integrate revenue opportunities naturally into creator content',
+    pluginIds: ['sponsorship-pitch', 'channel-strategy', 'merch-copy'],
+    modifierPrompt:
+      'Layer monetisation opportunities into all content naturally. For each piece: identify sponsor integration points, affiliate mention windows, and merch callout moments. Ensure commercial elements feel native, not interruptive.',
+  },
+
+  // =========================================================================
   // Universal Skills (all plugins)
   // =========================================================================
   {

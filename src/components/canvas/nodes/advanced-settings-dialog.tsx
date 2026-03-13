@@ -310,6 +310,90 @@ export const CONNECTOR_META: Record<string, ConnectorMeta> = {
       ]},
     ],
   },
+  twitter: {
+    label: 'Twitter / X',
+    color: '#1da1f2',
+    authFields: [
+      { key: 'bearer_token', label: 'Bearer Token', type: 'password', placeholder: 'AAAA...' },
+    ],
+    actions: [
+      { value: 'post_tweet', label: 'Post Tweet', params: [
+        { key: 'text', label: 'Tweet Text', placeholder: 'What is happening?' },
+      ]},
+      { value: 'send_dm', label: 'Send Direct Message', params: [
+        { key: 'recipient_id', label: 'Recipient User ID', placeholder: '123456789' },
+      ]},
+    ],
+  },
+  'linkedin-connector': {
+    label: 'LinkedIn',
+    color: '#0077b5',
+    authFields: [
+      { key: 'access_token', label: 'Access Token', type: 'password', placeholder: 'AQV...' },
+    ],
+    actions: [
+      { value: 'create_post', label: 'Create Post', params: [
+        { key: 'visibility', label: 'Visibility', placeholder: 'PUBLIC | CONNECTIONS' },
+      ]},
+      { value: 'share_article', label: 'Share Article', params: [
+        { key: 'url', label: 'Article URL', placeholder: 'https://...' },
+        { key: 'title', label: 'Title', placeholder: 'Article title' },
+      ]},
+    ],
+  },
+  instagram: {
+    label: 'Instagram',
+    color: '#e1306c',
+    authFields: [
+      { key: 'access_token', label: 'Access Token', type: 'password', placeholder: 'IGQ...' },
+      { key: 'ig_user_id', label: 'Instagram User ID', type: 'text', placeholder: '17841...' },
+    ],
+    actions: [
+      { value: 'create_media', label: 'Create Media Post', params: [
+        { key: 'image_url', label: 'Image URL', placeholder: 'https://...' },
+        { key: 'caption', label: 'Caption', placeholder: 'Post caption' },
+      ]},
+      { value: 'create_story', label: 'Create Story', params: [
+        { key: 'image_url', label: 'Image URL', placeholder: 'https://...' },
+      ]},
+    ],
+  },
+  'youtube-connector': {
+    label: 'YouTube',
+    color: '#ff0000',
+    authFields: [
+      { key: 'api_key', label: 'API Key', type: 'password', placeholder: 'AIza...' },
+      { key: 'access_token', label: 'OAuth Token', type: 'password', placeholder: 'ya29...' },
+    ],
+    actions: [
+      { value: 'upload_video', label: 'Upload Video', params: [
+        { key: 'title', label: 'Title', placeholder: 'Video title' },
+        { key: 'description', label: 'Description', placeholder: 'Video description' },
+        { key: 'privacy', label: 'Privacy', placeholder: 'public | unlisted | private' },
+      ]},
+      { value: 'update_metadata', label: 'Update Metadata', params: [
+        { key: 'video_id', label: 'Video ID', placeholder: 'dQw4w9WgXcQ' },
+        { key: 'title', label: 'Title', placeholder: 'Updated title' },
+      ]},
+    ],
+  },
+  'facebook-pages': {
+    label: 'Facebook Pages',
+    color: '#1877f2',
+    authFields: [
+      { key: 'page_access_token', label: 'Page Access Token', type: 'password', placeholder: 'EAA...' },
+      { key: 'page_id', label: 'Page ID', type: 'text', placeholder: '123456789' },
+    ],
+    actions: [
+      { value: 'create_post', label: 'Create Post', params: [
+        { key: 'message', label: 'Message', placeholder: 'Post content' },
+      ]},
+      { value: 'share_link', label: 'Share Link', params: [
+        { key: 'link', label: 'URL', placeholder: 'https://...' },
+        { key: 'message', label: 'Message', placeholder: 'Link description' },
+      ]},
+    ],
+  },
   webhook: {
     label: 'Webhook',
     color: '#888780',

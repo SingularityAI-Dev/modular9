@@ -130,6 +130,53 @@ export const PLUGIN_PACKS: PluginPack[] = [
       'hashtag-strategist',
     ],
   },
+  {
+    id: 'agency-pack',
+    label: 'AgencyPack',
+    icon: 'briefcase',
+    color: '#a855f7',
+    pluginIds: [
+      'brief-interpreter',
+      'campaign-planner',
+      'brand-strategist',
+      'client-report-writer',
+      'creative-director',
+      'pitch-deck-writer',
+      'media-buyer',
+      'brand-voice-keeper',
+    ],
+  },
+  {
+    id: 'media-pack',
+    label: 'MediaPack',
+    icon: 'newspaper',
+    color: '#f59e0b',
+    pluginIds: [
+      'magazine-editor',
+      'editorial-planner',
+      'fact-checker',
+      'headline-writer',
+      'caption-writer',
+      'layout-briefer',
+      'subeditor',
+      'interview-prep',
+    ],
+  },
+  {
+    id: 'creator-pack',
+    label: 'CreatorPack',
+    icon: 'video',
+    color: '#ef4444',
+    pluginIds: [
+      'youtube-scripts',
+      'podcast-show-notes',
+      'video-hook-writer',
+      'thumbnail-concept',
+      'channel-strategy',
+      'sponsorship-pitch',
+      'merch-copy',
+    ],
+  },
 ]
 
 /**
@@ -151,6 +198,11 @@ export const CONNECTOR_IDS: string[] = [
   'mailerlite',
   'klaviyo',
   'webhook',
+  'twitter',
+  'linkedin-connector',
+  'instagram',
+  'youtube-connector',
+  'facebook-pages',
 ]
 
 /** Ordered pack IDs — controls render order in sidebar and dropdowns */
