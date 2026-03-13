@@ -2,7 +2,7 @@
 
 import { memo, useState, useEffect, useMemo, useCallback } from 'react'
 import { Handle, Position, type NodeProps } from '@xyflow/react'
-import { Code, Settings, Layers } from 'lucide-react'
+import { Code, Settings, Layers, Plug, CheckCircle2, AlertCircle } from 'lucide-react'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import {
   Select,
@@ -22,6 +22,7 @@ import { ContentEditorDialog } from './content-editor-dialog'
 import {
   AdvancedSettingsDialog,
   DEFAULT_ADVANCED_SETTINGS,
+  CONNECTOR_META,
   type AdvancedSettings,
   type ZapierConfig,
 } from './advanced-settings-dialog'
@@ -207,6 +208,17 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
   const activeCustomSkills = (nodeData.activeCustomSkills ?? []) as string[]
   const activeSkillCount = activeCustomSkills.length
 
+  // Connector-specific derived state
+  const connectorMeta = isConnectorNode && nodeData.pluginId ? CONNECTOR_META[nodeData.pluginId] : null
+  const connectorConfig = (nodeData.connectorConfig ?? { action: '', auth: {}, params: {} }) as ConnectorConfig
+  const hasAuth = Object.values(connectorConfig.auth).some((v) => !!v)
+
+  function handleConnectorActionChange(action: string) {
+    updateNodeData(id, {
+      connectorConfig: { ...connectorConfig, action, params: {} },
+    })
+  }
+
   return (
     <>
       <div className={getStatusClasses(status, selected ?? false)}>
@@ -288,45 +300,64 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
           {/* Inline Plugin / Skill / Model tabs */}
           {/* CRITICAL: nodrag class prevents React Flow intercepting clicks */}
           {isConnectorNode ? (
-            /* Connectors: plugin selector only — no Skill/Model tabs */
-            <div className="nodrag mt-1">
-              <Select
-                value={nodeData.pluginId ?? ''}
-                onValueChange={handlePluginChange}
-              >
-                <SelectTrigger
-                  size="sm"
-                  className="nodrag nowheel w-full text-xs h-7"
+            /* Connectors: 3 remapped slots — Name, Action, Auth */
+            <div className="nodrag mt-1 space-y-1.5">
+              {/* Slot 1: Connector name (static label with icon) */}
+              <div className="flex items-center gap-1.5 rounded-md border border-border px-2 h-7">
+                <Plug className="size-3 shrink-0" style={{ color: pluginColor }} />
+                <span className="text-xs font-medium truncate">
+                  {connectorMeta?.label ?? nodeData.pluginName ?? 'Connector'}
+                </span>
+              </div>
+
+              {/* Slot 2: Action selector (synced with Advanced Settings) */}
+              {connectorMeta && connectorMeta.actions.length > 0 ? (
+                <Select
+                  value={connectorConfig.action || undefined}
+                  onValueChange={handleConnectorActionChange}
                 >
-                  <SelectValue placeholder="Select plugin…" />
-                </SelectTrigger>
-                <SelectContent className="max-h-72">
-                  {plugins.length === 0 && (
-                    <SelectItem value="_loading" disabled className="text-xs text-muted-foreground">
-                      Loading…
-                    </SelectItem>
-                  )}
-                  {PLUGIN_PACKS.map((pack, packIdx) => {
-                    const packPlugins = plugins.filter((p) =>
-                      pack.pluginIds.includes(p.id)
-                    )
-                    if (packPlugins.length === 0) return null
-                    return (
-                      <SelectGroup key={pack.id}>
-                        {packIdx > 0 && <SelectSeparator />}
-                        <SelectLabel className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
-                          {pack.label}
-                        </SelectLabel>
-                        {packPlugins.map((plugin) => (
-                          <SelectItem key={plugin.id} value={plugin.id} className="text-xs">
-                            {plugin.name}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    )
-                  })}
-                </SelectContent>
-              </Select>
+                  <SelectTrigger
+                    size="sm"
+                    className="nodrag nowheel w-full text-xs h-7"
+                  >
+                    <SelectValue placeholder="Select action…" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {connectorMeta.actions.map((a) => (
+                      <SelectItem key={a.value} value={a.value} className="text-xs">
+                        {a.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <div className="flex items-center gap-1.5 rounded-md border border-dashed border-border px-2 h-7">
+                  <span className="text-[10px] text-muted-foreground truncate">
+                    Configure in settings
+                  </span>
+                </div>
+              )}
+
+              {/* Slot 3: Auth status pill (read-only) */}
+              <div
+                className={`flex items-center gap-1.5 rounded-md border px-2 h-7 ${
+                  hasAuth
+                    ? 'border-green-800/40 bg-green-950/20'
+                    : 'border-amber-800/40 bg-amber-950/20'
+                }`}
+              >
+                {hasAuth ? (
+                  <>
+                    <CheckCircle2 className="size-3 text-green-400 shrink-0" />
+                    <span className="text-[10px] text-green-400 font-medium truncate">Connected</span>
+                  </>
+                ) : (
+                  <>
+                    <AlertCircle className="size-3 text-amber-400 shrink-0" />
+                    <span className="text-[10px] text-amber-400 font-medium truncate">Not connected</span>
+                  </>
+                )}
+              </div>
             </div>
           ) : (
             /* Specialists: full Plugin / Skill / Model tabs */

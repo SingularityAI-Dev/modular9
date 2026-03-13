@@ -93,7 +93,7 @@ interface ConnectorMeta {
   actions: { value: string; label: string; params: { key: string; label: string; placeholder: string }[] }[]
 }
 
-const CONNECTOR_META: Record<string, ConnectorMeta> = {
+export const CONNECTOR_META: Record<string, ConnectorMeta> = {
   github: {
     label: 'GitHub',
     color: '#333',
