@@ -468,11 +468,11 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
           position={Position.Left}
           id="in"
           style={{
-            width: 10,
-            height: 10,
+            width: 14,
+            height: 14,
             background: pluginColor,
             border: '2px solid hsl(var(--background))',
-            left: -5,
+            left: -7,
           }}
         />
 
@@ -482,11 +482,11 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
           position={Position.Right}
           id="out"
           style={{
-            width: 10,
-            height: 10,
+            width: 14,
+            height: 14,
             background: pluginColor,
             border: '2px solid hsl(var(--background))',
-            right: -5,
+            right: -7,
           }}
         />
       </div>

@@ -84,11 +84,11 @@ export const TriggerNode = memo(({ id, data, selected }: NodeProps) => {
         position={Position.Right}
         id="out"
         style={{
-          width: 10,
-          height: 10,
+          width: 14,
+          height: 14,
           background: 'hsl(var(--primary))',
           border: '2px solid hsl(var(--background))',
-          right: -5,
+          right: -7,
         }}
       />
     </div>
