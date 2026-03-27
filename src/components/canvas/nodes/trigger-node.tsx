@@ -86,7 +86,7 @@ export const TriggerNode = memo(({ id, data, selected }: NodeProps) => {
         style={{
           width: 14,
           height: 14,
-          background: 'hsl(var(--primary))',
+          background: '#22c55e',
           border: '2px solid hsl(var(--background))',
           right: -7,
         }}
