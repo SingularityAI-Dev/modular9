@@ -32,8 +32,8 @@ interface CanvasToolbarProps {
   isExecuting?: boolean
   /** The active run ID (used for cancel API call) */
   activeRunId?: string | null
-  /** Workflow ID for the triggers popover — null if workflow not yet saved */
-  workflowId?: string | null
+  /** Callback to add a trigger node to the canvas */
+  onAddTrigger?: (type: 'cron' | 'webhook' | 'chat') => void
 }
 
 export function CanvasToolbar({
@@ -42,7 +42,7 @@ export function CanvasToolbar({
   onStop,
   isExecuting = false,
   activeRunId = null,
-  workflowId = null,
+  onAddTrigger,
 }: CanvasToolbarProps) {
   const { nodes, edges, workflow, setWorkflow, setWorkflowName, markClean } = useCanvasStore(
     useShallow((s) => ({
@@ -271,7 +271,7 @@ export function CanvasToolbar({
           />
 
           {/* Triggers popover */}
-          <TriggersPopover workflowId={workflowId} />
+          <TriggersPopover onAddTrigger={onAddTrigger ?? (() => {})} />
 
           {/* Stop button — visible only during active execution */}
           {isExecuting && (

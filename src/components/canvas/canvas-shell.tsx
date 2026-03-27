@@ -19,6 +19,7 @@ import { LivePreviewDrawer } from './live-preview-drawer'
 import { ComposerView } from './composer-view'
 import { OnboardingModal, shouldShowOnboarding } from './onboarding-modal'
 import type { SpecialistNodeData } from './nodes/specialist-node'
+import type { TriggerNodeData } from './nodes/trigger-node'
 import type { PluginManifest } from '@/types/plugin'
 import type { AgentResponse } from '@/actions/agent'
 import type { WorkflowTemplate } from '@/lib/templates'
@@ -42,7 +43,6 @@ function CanvasFlowArea({
   activeRunId,
   onStop,
   currentNodeId,
-  workflowId,
   initialSidebarTab,
   pendingPrompt,
   onLoadTemplate,
@@ -57,8 +57,6 @@ function CanvasFlowArea({
   onStop: () => void
   /** Currently executing node ID — drives auto-pan */
   currentNodeId: string | null
-  /** Workflow ID for triggers popover */
-  workflowId: string | null
   /** Initial sidebar tab from URL query param */
   initialSidebarTab?: string | null
   /** Prompt from Composer — auto-submitted by AgentChatInput on mount */
@@ -264,6 +262,28 @@ function CanvasFlowArea({
     [screenToFlowPosition, addNode]
   )
 
+  const handleAddTrigger = useCallback(
+    (type: 'cron' | 'webhook' | 'chat') => {
+      // Place trigger node at left-center of viewport
+      const pos = screenToFlowPosition({ x: window.innerWidth / 3, y: window.innerHeight / 2 })
+      const snapped = {
+        x: Math.round(pos.x / 16) * 16,
+        y: Math.round(pos.y / 16) * 16,
+      }
+      const nodeData: TriggerNodeData = {
+        type,
+        enabled: true,
+      }
+      addNode({
+        id: crypto.randomUUID(),
+        type: 'trigger',
+        position: snapped,
+        data: nodeData as unknown as Record<string, unknown>,
+      })
+    },
+    [screenToFlowPosition, addNode]
+  )
+
   const handleAgentResponse = useCallback((response: AgentResponse) => {
     setAgentSummary(response.summary)
     setPreviewOpen(true)
@@ -277,7 +297,7 @@ function CanvasFlowArea({
         onStop={onStop}
         isExecuting={isExecuting}
         activeRunId={activeRunId}
-        workflowId={workflowId}
+        onAddTrigger={handleAddTrigger}
       />
       <div className="relative flex-1">
         <CanvasSidebar isOpen={sidebarOpen} onClose={onToggleSidebar} initialTab={initialSidebarTab} onLoadTemplate={handleLoadTemplateWithFit} />
@@ -462,9 +482,6 @@ export function CanvasShell({ initialShowComposer = false }: { initialShowCompos
   const [currentNodeId, setCurrentNodeId] = useState<string | null>(null)
   const [runJustCompleted, setRunJustCompleted] = useState(false)
   const shellRef = useRef<HTMLDivElement>(null)
-
-  // Reactively subscribe to workflowId for triggers popover
-  const workflowId = useCanvasStore(useShallow((s) => s.workflow.id))
 
   // Shared execution stream — lifted here so both ExecutionMonitor
   // and LivePreviewDrawer (workflow output renderer) share the same data
@@ -668,7 +685,6 @@ export function CanvasShell({ initialShowComposer = false }: { initialShowCompos
           activeRunId={activeRunId}
           onStop={handleStop}
           currentNodeId={currentNodeId}
-          workflowId={workflowId}
           initialSidebarTab={sidebarTab}
           pendingPrompt={pendingPrompt}
           onLoadTemplate={handleLoadTemplate}
