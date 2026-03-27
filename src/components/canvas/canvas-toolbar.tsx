@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useRef, useEffect } from 'react'
-import { PanelLeft, Save, Play, Square, Download, Upload } from 'lucide-react'
+import { PanelLeft, Save, Play, Square, Download, Upload, Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -19,8 +19,6 @@ import { useShallow } from 'zustand/react/shallow'
 import { saveWorkflow, exportWorkflow } from '@/actions/workflows'
 import { WorkflowImportDialog } from './workflow-import-dialog'
 import { cn } from '@/lib/utils'
-import { TriggersPopover } from './triggers-popover'
-import { ChatTriggerInput } from './chat-trigger-input'
 
 interface CanvasToolbarProps {
   onToggleSidebar: () => void
@@ -33,7 +31,7 @@ interface CanvasToolbarProps {
   /** The active run ID (used for cancel API call) */
   activeRunId?: string | null
   /** Callback to add a trigger node to the canvas */
-  onAddTrigger?: (type: 'cron' | 'webhook' | 'chat') => void
+  onAddTrigger?: () => void
 }
 
 export function CanvasToolbar({
@@ -65,8 +63,6 @@ export function CanvasToolbar({
   const [errorFlash, setErrorFlash] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
   const [importDialogOpen, setImportDialogOpen] = useState(false)
-  /** Trigger payload: document text from file attachment or paste area */
-  const [triggerPayload, setTriggerPayload] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
   // Sync local name value when workflow changes externally (e.g. load from sidebar)
@@ -128,10 +124,7 @@ export function CanvasToolbar({
       const res = await fetch('/api/executions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          workflowId: savedId,
-          ...(triggerPayload ? { payload: triggerPayload } : {}),
-        }),
+        body: JSON.stringify({ workflowId: savedId }),
       })
 
       if (!res.ok) {
@@ -165,11 +158,6 @@ export function CanvasToolbar({
       setStopping(false)
       setStopDialogOpen(false)
     }
-  }
-
-  // Chat trigger handler: when a workflow match is found, open the execution monitor
-  function handleChatMatch(runId: string) {
-    onRun?.(runId)
   }
 
   async function handleExport() {
@@ -260,18 +248,19 @@ export function CanvasToolbar({
           )}
         </div>
 
-        {/* Right section: Chat trigger | Triggers | Run/Stop | Save */}
+        {/* Right section: Trigger | Run/Stop | Save */}
         <div className="flex items-center gap-2 shrink-0">
-          {/* Chat trigger input */}
-          <ChatTriggerInput
-            onMatch={handleChatMatch}
-            triggerPayload={triggerPayload}
-            onTriggerPayloadChange={setTriggerPayload}
-            className="min-w-[340px]"
-          />
-
-          {/* Triggers popover */}
-          <TriggersPopover onAddTrigger={onAddTrigger ?? (() => {})} />
+          {/* Add trigger node */}
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1.5 text-xs text-muted-foreground"
+            onClick={() => onAddTrigger?.()}
+            title="Add a trigger node to the canvas"
+          >
+            <Zap className="size-3.5" />
+            Trigger
+          </Button>
 
           {/* Stop button — visible only during active execution */}
           {isExecuting && (

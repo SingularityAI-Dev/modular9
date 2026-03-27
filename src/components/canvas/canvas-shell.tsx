@@ -262,27 +262,24 @@ function CanvasFlowArea({
     [screenToFlowPosition, addNode]
   )
 
-  const handleAddTrigger = useCallback(
-    (type: 'cron' | 'webhook' | 'chat') => {
-      // Place trigger node at left-center of viewport
-      const pos = screenToFlowPosition({ x: window.innerWidth / 3, y: window.innerHeight / 2 })
-      const snapped = {
-        x: Math.round(pos.x / 16) * 16,
-        y: Math.round(pos.y / 16) * 16,
-      }
-      const nodeData: TriggerNodeData = {
-        type,
-        enabled: true,
-      }
-      addNode({
-        id: crypto.randomUUID(),
-        type: 'trigger',
-        position: snapped,
-        data: nodeData as unknown as Record<string, unknown>,
-      })
-    },
-    [screenToFlowPosition, addNode]
-  )
+  const handleAddTrigger = useCallback(() => {
+    // Place trigger node at left-center of viewport with default type 'chat'
+    const pos = screenToFlowPosition({ x: window.innerWidth / 3, y: window.innerHeight / 2 })
+    const snapped = {
+      x: Math.round(pos.x / 16) * 16,
+      y: Math.round(pos.y / 16) * 16,
+    }
+    const nodeData: TriggerNodeData = {
+      type: 'chat',
+      enabled: true,
+    }
+    addNode({
+      id: crypto.randomUUID(),
+      type: 'trigger',
+      position: snapped,
+      data: nodeData as unknown as Record<string, unknown>,
+    })
+  }, [screenToFlowPosition, addNode])
 
   const handleAgentResponse = useCallback((response: AgentResponse) => {
     setAgentSummary(response.summary)

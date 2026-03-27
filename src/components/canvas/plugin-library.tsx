@@ -277,7 +277,12 @@ function PackHeader({
 export function PluginLibrary() {
   const { plugins, loading } = usePlugins()
   const [search, setSearch] = useState('')
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
+  // All packs collapsed by default
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
+    const initial: Record<string, boolean> = {}
+    for (const pack of PLUGIN_PACKS) initial[pack.id] = true
+    return initial
+  })
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()

@@ -1,8 +1,9 @@
 'use client'
 
-import { memo } from 'react'
-import { Handle, Position, type NodeProps } from '@xyflow/react'
-import { Zap, Clock, Globe, MessageSquare } from 'lucide-react'
+import { memo, useCallback } from 'react'
+import { Handle, Position, type NodeProps, useReactFlow } from '@xyflow/react'
+import { Clock, Globe, MessageSquare } from 'lucide-react'
+import { cn } from '@/lib/utils'
 
 export interface TriggerNodeData {
   type: 'chat' | 'cron' | 'webhook'
@@ -10,37 +11,71 @@ export interface TriggerNodeData {
   label?: string
 }
 
-const ICONS = {
-  chat: MessageSquare,
-  cron: Clock,
-  webhook: Globe,
-}
+const TRIGGER_OPTIONS = [
+  { type: 'cron' as const, label: 'Cron', Icon: Clock, color: 'text-purple-400', activeBg: 'bg-purple-500/20' },
+  { type: 'webhook' as const, label: 'Webhook', Icon: Globe, color: 'text-blue-400', activeBg: 'bg-blue-500/20' },
+  { type: 'chat' as const, label: 'Chat', Icon: MessageSquare, color: 'text-green-400', activeBg: 'bg-green-500/20' },
+] as const
 
-const LABELS = {
+const LABELS: Record<string, string> = {
   chat: 'Chat Trigger',
   cron: 'Cron Schedule',
   webhook: 'Webhook Entry',
 }
 
-export const TriggerNode = memo(({ data, selected }: NodeProps) => {
+export const TriggerNode = memo(({ id, data, selected }: NodeProps) => {
   const nodeData = data as unknown as TriggerNodeData
-  const Icon = ICONS[nodeData.type] || Zap
+  const { setNodes } = useReactFlow()
+
+  const handleTypeChange = useCallback(
+    (newType: 'cron' | 'webhook' | 'chat') => {
+      setNodes((nds) =>
+        nds.map((n) =>
+          n.id === id ? { ...n, data: { ...n.data, type: newType } } : n
+        )
+      )
+    },
+    [id, setNodes]
+  )
+
   const label = nodeData.label || LABELS[nodeData.type] || 'Trigger'
 
   return (
-    <div className={`relative px-4 py-3 rounded-xl border bg-background shadow-lg transition-all duration-300 ${selected ? 'ring-2 ring-primary' : 'border-border'}`}>
-      <div className="flex items-center gap-3">
-        <div className="size-8 rounded-lg bg-primary/10 flex items-center justify-center">
-          <Icon className="size-4 text-primary" />
-        </div>
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground leading-none mb-1">
-            Workflow Start
-          </p>
-          <p className="text-sm font-semibold text-foreground">
-            {label}
-          </p>
-        </div>
+    <div
+      className={cn(
+        'relative w-52 rounded-xl border bg-background shadow-lg transition-all duration-300',
+        selected ? 'ring-2 ring-primary' : 'border-border'
+      )}
+    >
+      {/* Header */}
+      <div className="px-3 pt-3 pb-2">
+        <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground leading-none mb-0.5">
+          Workflow Start
+        </p>
+        <p className="text-sm font-semibold text-foreground">{label}</p>
+      </div>
+
+      {/* Type selector */}
+      <div className="flex gap-1 px-3 pb-3">
+        {TRIGGER_OPTIONS.map((opt) => {
+          const isActive = nodeData.type === opt.type
+          return (
+            <button
+              key={opt.type}
+              type="button"
+              onClick={() => handleTypeChange(opt.type)}
+              className={cn(
+                'flex flex-1 items-center justify-center gap-1.5 rounded-md py-1.5 text-[10px] font-medium transition-colors cursor-pointer',
+                isActive
+                  ? `${opt.activeBg} ${opt.color}`
+                  : 'bg-muted/40 text-muted-foreground hover:bg-muted'
+              )}
+            >
+              <opt.Icon className="size-3" />
+              {opt.label}
+            </button>
+          )
+        })}
       </div>
 
       {/* OUT handle — triggers only have output */}
