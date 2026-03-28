@@ -23,6 +23,8 @@ export const PLUGIN_CATEGORIES = [
   "agency",
   "media",
   "creator",
+  "security",
+  "data",
 ] as const
 
 export type PluginCategory = (typeof PLUGIN_CATEGORIES)[number]
@@ -39,6 +41,8 @@ export const CATEGORY_LABELS: Record<PluginCategory, string> = {
   "agency": "Agency",
   "media": "Media",
   "creator": "Creator",
+  "security": "Security",
+  "data": "Data",
 }
 
 /** Vulpin-specific extensions (lives in vulpin.json) */
