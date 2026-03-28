@@ -146,13 +146,45 @@ Completed between Milestone 1 and Milestone 2 planning:
 - **Plugin library expansion**: 4 → 14 plugins, 18 → 70 skills (10 new plugins from Anthropic knowledge-work-plugins reference)
 - **New UI primitives**: Textarea, Slider components
 
-## Known Gaps for Milestone 2
+## Milestone 2 Progress (Post-M1)
+
+Work completed outside the formal phase system:
+
+| Feature | Status | Date |
+|---------|--------|------|
+| AI Agent Chat System & Canvas Stability | Complete | 2026-03-04 |
+| Plugin Audit & Cleanup | Complete | 2026-03-11 |
+| Anthropic Plugin Format Alignment | Complete | 2026-03-11 |
+| Plugin Marketplace Expansion (45 plugins) | Complete | 2026-03-11 |
+| Vercel Production Deployment | Complete | 2026-03-11 |
+| Plugin Packs Model (5 packs) | Complete | 2026-03-12 |
+| Composer View — AI Agent Entry Point | Complete | 2026-03-12 |
+| Vercel Execution Engine (inline executor) | Complete | 2026-03-12 |
+| Knowledge Base Node — pgvector RAG | Complete | 2026-03-12 |
+| Connectors Tab (8 → 19 connectors) | Complete | 2026-03-12 |
+| Trigger Input & File Attachment | Complete | 2026-03-12 |
+| First-Time Onboarding Modal | Complete | 2026-03-13 |
+| Output Tab Accordion | Complete | 2026-03-13 |
+| README & Project Assets | Complete | 2026-03-13 |
+| Phase 2 Packs, Connectors & Templates (9 packs, 80 plugins) | Complete | 2026-03-13 |
+| Specialist System Prompts (80/80 plugins) | Complete | 2026-03-13 |
+| Edge Interactions Fix | Complete | 2026-03-13 |
+| Trigger Node Rework (canvas-native type selector) | Complete | 2026-03-27 |
+| Handle & Connection UX (larger grab area) | Complete | 2026-03-27 |
+| Plugin Sidebar UX (packs collapsed by default) | Complete | 2026-03-27 |
+| Plugin Expansion Phase 3 (21 plugins, SecurityPack + DataPack) | Complete | 2026-03-28 |
+| Supabase Connector (select/insert/rpc/edge functions) | Complete | 2026-03-28 |
+| 6 New Templates (security, data, ML, API, cloud, SEO) | Complete | 2026-03-28 |
+| Composer Preset Prompts (showcase new packs) | Complete | 2026-03-28 |
+
+### Known Gaps (Remaining)
 
 - Gemini and OpenRouter LLM gateway support (user has keys saved but gateway doesn't route them)
 - Filter card shows node IDs instead of human-readable names
-- Vercel deployment has no execution capability (no BullMQ worker)
 - Custom/community plugin system (placeholders in advanced settings, not yet functional)
 - Plugin skill system prompts are templates — not yet wired to actual MCP server tools
+- OAuth flow implementation for social connectors
+- ~~Vercel deployment has no execution capability~~ ✅ Resolved — inline executor
 
 ## Milestone 1 Progress
 
@@ -170,4 +202,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 
 ---
 *Roadmap created: 2026-02-24*
-*Last updated: 2026-03-02 — Milestone 1 complete (6/6 phases). Post-M1 fixes applied. Milestone 2 planning pending.*
+*Last updated: 2026-03-28 — Milestone 1 complete (6/6 phases). Milestone 2 in progress (24 features shipped, 120 plugins, 11 packs, 20 connectors, 17 templates). Known gaps tracked above.*

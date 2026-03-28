@@ -216,6 +216,63 @@
 - ✅ Delete key: already wired (Backspace / Delete)
 - 📋 **All edge interactions now functional — context menu, reconnect, delete, self-loop prevention**
 
+### Trigger Node Rework (2026-03-27)
+- ✅ Removed `ChatTriggerInput` (chat trigger bar, file attachment, paste area) from toolbar
+- ✅ Removed `TriggersPopover` (DB-backed trigger management dropdown) from toolbar
+- ✅ Added single "Trigger" button to toolbar — one click adds a trigger node to canvas
+- ✅ Trigger node now has on-canvas type selector: 3 buttons (Cron / Webhook / Chat) directly on the card
+- ✅ Clicking a type button updates the node in-place — no popover, no dialog
+- ✅ Trigger node defaults to "Chat" type when first added
+- ✅ Trigger node has green (#22c55e) source handle on right side for connecting to plugin chains
+- ✅ No saved workflow required — trigger nodes work on blank canvases
+- 📋 **Triggers are now canvas-native — type selection happens on the node itself**
+
+### Handle & Connection UX (2026-03-27)
+- ✅ Increased visible handle size from 10px to 14px on both trigger and specialist nodes
+- ✅ Added 24px invisible grab area around all handles via CSS `.react-flow__handle::after`
+- ✅ Trigger node handle uses vivid green (#22c55e) instead of near-white `hsl(var(--primary))`
+- 📋 **Handles are now easy to grab — larger visible dot + expanded hit target**
+
+### Plugin Sidebar UX (2026-03-27)
+- ✅ All plugin/specialist packs collapsed by default on every launch
+- ✅ Search still auto-expands matching packs
+- 📋 **Sidebar no longer overwhelms with 80+ plugins on first view**
+
+### Plugin Marketplace Expansion — Phase 3 (2026-03-28)
+- ✅ Added **SecurityPack** (6 plugins): security-auditor, dependency-scanner, secrets-detector, compliance-checker, penetration-tester, threat-modeler
+- ✅ Added **DataPack** (6 plugins): data-engineer, ml-engineer, vector-db-specialist, data-pipeline-debugger, analytics-engineer, dataset-curator
+- ✅ Added 3 plugins to **DevPack** (+3): feature-architect, code-simplifier, api-designer
+- ✅ Added 3 plugins to **BuildPack** (+3): devops-engineer, database-architect, cloud-architect
+- ✅ Added 2 plugins to **GrowthPack** (+2): seo-strategist, ads-optimizer
+- ✅ All 21 new plugins have full `plugin.json`, `systemPrompt` (150-250 words), and `skills/*/SKILL.md` files
+- 📋 **Current state: 120 plugins, 11 packs, 20 connectors, 17 templates**
+
+### Supabase Connector (2026-03-28)
+- ✅ Created `src/plugins/supabase/plugin.json` with connector skill
+- ✅ Added to `CONNECTOR_IDS` in packs.ts and "Database" category in connectors-panel.tsx
+- ✅ Full connector executor: select/query, insert, rpc (PostgREST functions), invoke (edge functions)
+- ✅ Test auth endpoint: validates Supabase URL + API key connectivity
+- ✅ Advanced Settings UI: Project URL, anon key, service key, 4 actions with params
+- 📋 **Supabase is now a first-class connector — query, insert, RPC, and edge functions**
+
+### New Workflow Templates (2026-03-28)
+- ✅ **Security Audit Pipeline**: webhook → security-auditor → dependency-scanner → secrets-detector → threat-modeler → Slack
+- ✅ **Data Pipeline Builder**: chat → data-engineer → pipeline-debugger → analytics-engineer → dataset-curator
+- ✅ **ML Model Review**: chat → ml-engineer → security-auditor → compliance-checker → Slack
+- ✅ **API Design & Ship**: chat → api-designer → backend-architect → docs-generator → code-review → ship
+- ✅ **Cloud Infrastructure Review**: weekly cron → cloud-architect → fan-out (database-architect + security-auditor) → devops-engineer → Slack
+- ✅ **SEO Content Machine**: chat → seo-strategist → blog-writer → seo-writer → fan-out (LinkedIn + Twitter)
+- 📋 **17 total templates — 6 new templates showcase SecurityPack, DataPack, DevPack, BuildPack, GrowthPack**
+
+### Composer Preset Prompts (2026-03-28)
+- ✅ Updated 6 example prompts on Composer landing to showcase new packs:
+  - SocialPack: "Repurpose my latest blog post into LinkedIn, Twitter, and Instagram content"
+  - ContentPack: "Write a 4-email nurture sequence and push it to Mailchimp"
+  - GrowthPack: "Plan a product launch campaign — positioning, channels, timeline, and social calendar"
+  - SecurityPack: "Audit my codebase for security vulnerabilities, leaked secrets, and dependency CVEs"
+  - DataPack: "Build an ETL pipeline spec with data quality checks and analytics models"
+  - CreatorPack: "Create a YouTube script, thumbnail concept, and SEO-optimised description"
+
 ### Known Gaps for Milestone 2 (Remaining)
 - Gemini and OpenRouter LLM gateway routing.
 - ~~Vercel deployment execution (worker bypass).~~ ✅ **Resolved — inline executor handles Vercel, BullMQ handles Docker**
@@ -224,4 +281,4 @@
 - OAuth flow implementation for social connectors (Phase 3).
 
 ---
-*Last updated: 2026-03-13 (System Prompts & Edge Interactions)*
+*Last updated: 2026-03-28 (21 new plugins, Supabase connector, 6 templates, composer prompts)*

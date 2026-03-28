@@ -4,6 +4,56 @@ All notable changes to Vulpin Modular are documented here.
 
 ## [Unreleased]
 
+### Plugin Marketplace Expansion Phase 3 & Supabase Connector (2026-03-28)
+
+**21 New Specialist Plugins (80 → 120 plugins, 9 → 11 packs)**
+- Added SecurityPack (6 plugins): security-auditor, dependency-scanner, secrets-detector, compliance-checker, penetration-tester, threat-modeler — each with OWASP/CWE/STRIDE-aligned system prompts and 3-4 skills
+- Added DataPack (6 plugins): data-engineer, ml-engineer, vector-db-specialist, data-pipeline-debugger, analytics-engineer, dataset-curator — covering ETL, MLOps, RAG, data quality, dbt, and dataset governance
+- DevPack +3: feature-architect (discovery → architecture → implementation planning), code-simplifier (complexity reduction, dead code removal), api-designer (REST/GraphQL design, versioning)
+- BuildPack +3: devops-engineer (CI/CD, IaC, container orchestration), database-architect (schema design, query optimization, migration), cloud-architect (multi-region, disaster recovery, cost optimization)
+- GrowthPack +2: seo-strategist (technical SEO, keyword research, schema markup), ads-optimizer (campaign creation, audience targeting, budget optimization)
+
+**Supabase Connector (19 → 20 connectors)**
+- New connector plugin with 4 actions: select/query (PostgREST filter), insert row, call RPC function, invoke edge function
+- Full `connector-executor.ts` implementation with parameterised queries, auth header injection, and error handling
+- Test auth endpoint validates Supabase URL + API key connectivity
+- Advanced Settings UI: Project URL, anon/service key fields, action selector with per-action parameters
+- Added to "Database" category in connectors panel
+
+**6 New Workflow Templates (11 → 17 templates)**
+- Security Audit Pipeline: CI/CD webhook → code audit → dep scan → secret detection → threat model → Slack alert
+- Data Pipeline Builder: chat → ETL design → failure mode review → analytics models → data quality rules
+- ML Model Review: chat → model architecture review → security assessment → compliance check → Slack go/no-go
+- API Design & Ship: chat → API design → backend architecture → docs generation → code review → ship (with look-ahead gate)
+- Cloud Infrastructure Review: weekly cron → cloud architecture → fan-out (database audit + security posture) → DevOps report → Slack
+- SEO Content Machine: chat → keyword research → blog writing → SEO optimization → fan-out (LinkedIn + Twitter)
+
+**Composer Preset Prompts Updated**
+- Replaced 6 example prompts to showcase new packs: SocialPack (blog repurposing), ContentPack (email sequences), GrowthPack (launch campaigns), SecurityPack (vulnerability audits), DataPack (ETL pipelines), CreatorPack (YouTube content)
+
+### Trigger Node Rework & Canvas UX (2026-03-27)
+
+**Trigger Node — Canvas-Native Type Selection**
+- Removed `ChatTriggerInput` component from toolbar (chat bar, file attachment, paste textarea)
+- Removed `TriggersPopover` component from toolbar (DB-backed trigger management dropdown)
+- Added single "Trigger" button (Zap icon) to toolbar — adds one trigger node to canvas on click
+- Trigger node now has 3 selectable type buttons (Cron / Webhook / Chat) directly on the card
+- Type selection updates the node in-place via `useReactFlow().setNodes()` — no popover or dialog
+- Trigger node defaults to "Chat" type, shows "Workflow Start" header with type-specific label
+- Node width matches specialist cards (`w-52` / 208px)
+- No saved workflow required — works on blank canvases
+
+**Handle & Connection UX**
+- Increased visible handle size from 10px to 14px on trigger and specialist nodes
+- Added 24px invisible grab area around all React Flow handles via `.react-flow__handle::after` CSS pseudo-element
+- Trigger node handle uses vivid green (`#22c55e`) instead of near-white `hsl(var(--primary))` that was invisible on dark theme
+- Specialist node handles remain plugin-colored (unchanged)
+
+**Plugin Sidebar — Packs Collapsed by Default**
+- All plugin/specialist packs start collapsed on every launch (was: all expanded)
+- Initial `collapsed` state populated from `PLUGIN_PACKS` array in useState initializer
+- Search still auto-expands matching packs so results remain visible
+
 ### Specialist System Prompts & Edge Interactions (2026-03-13)
 
 **System Prompts — All 80 Specialist Plugins (41 Phase 2 + 39 Original)**
