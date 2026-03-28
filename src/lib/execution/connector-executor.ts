@@ -27,6 +27,7 @@ export const CONNECTOR_PLUGIN_IDS = [
   'instagram',
   'youtube-connector',
   'facebook-pages',
+  'supabase',
 ] as const
 
 export type ConnectorPluginId = (typeof CONNECTOR_PLUGIN_IDS)[number]
@@ -92,6 +93,8 @@ export async function executeConnector(
       return executeYouTube(config, upstreamContent, signal, timeout)
     case 'facebook-pages':
       return executeFacebookPages(config, upstreamContent, signal, timeout)
+    case 'supabase':
+      return executeSupabase(config, upstreamContent, signal, timeout)
     default:
       return { success: false, data: null, raw: `Unknown connector: ${pluginId}` }
   }
@@ -1852,6 +1855,114 @@ async function executeWebhook(
 }
 
 // ---------------------------------------------------------------------------
+// Supabase — query, insert, rpc, storage
+// ---------------------------------------------------------------------------
+
+async function executeSupabase(
+  config: ConnectorConfig,
+  upstream: string,
+  signal?: AbortSignal,
+  timeout?: number
+): Promise<ConnectorResult> {
+  const supabaseUrl = config.auth.supabase_url || config.auth.url
+  const apiKey = config.auth.service_key || config.auth.anon_key || config.auth.api_key
+  if (!supabaseUrl) return { success: false, data: null, raw: 'Supabase URL is required' }
+  if (!apiKey) return { success: false, data: null, raw: 'Supabase API key is required' }
+
+  const base = supabaseUrl.replace(/\/$/, '')
+  const headers: Record<string, string> = {
+    apikey: apiKey,
+    Authorization: `Bearer ${apiKey}`,
+    'Content-Type': 'application/json',
+    Prefer: 'return=representation',
+  }
+
+  const controller = new AbortController()
+  const combinedSignal = signal
+    ? AbortSignal.any([signal, controller.signal])
+    : controller.signal
+  const timer = timeout ? setTimeout(() => controller.abort(), timeout) : null
+
+  try {
+    switch (config.action) {
+      case 'select':
+      case 'query': {
+        const table = config.params.table
+        if (!table) return { success: false, data: null, raw: 'Table name is required' }
+        const filter = config.params.filter || ''
+        const url = `${base}/rest/v1/${table}${filter ? `?${filter}` : ''}`
+        const res = await fetch(url, { method: 'GET', headers, signal: combinedSignal })
+        const data = await res.json()
+        if (!res.ok) return { success: false, data, raw: JSON.stringify(data) }
+        return { success: true, data, raw: JSON.stringify(data, null, 2) }
+      }
+
+      case 'insert': {
+        const table = config.params.table
+        if (!table) return { success: false, data: null, raw: 'Table name is required' }
+        let body: string
+        try {
+          body = upstream ? upstream : JSON.stringify(config.params.data || {})
+        } catch {
+          body = upstream
+        }
+        const res = await fetch(`${base}/rest/v1/${table}`, {
+          method: 'POST',
+          headers,
+          body,
+          signal: combinedSignal,
+        })
+        const data = await res.json()
+        if (!res.ok) return { success: false, data, raw: JSON.stringify(data) }
+        return { success: true, data, raw: JSON.stringify(data, null, 2) }
+      }
+
+      case 'rpc': {
+        const fn = config.params.function || config.params.fn
+        if (!fn) return { success: false, data: null, raw: 'Function name is required' }
+        let body: string
+        try {
+          body = upstream ? upstream : JSON.stringify(config.params.args || {})
+        } catch {
+          body = upstream
+        }
+        const res = await fetch(`${base}/rest/v1/rpc/${fn}`, {
+          method: 'POST',
+          headers,
+          body,
+          signal: combinedSignal,
+        })
+        const data = await res.json()
+        if (!res.ok) return { success: false, data, raw: JSON.stringify(data) }
+        return { success: true, data, raw: JSON.stringify(data, null, 2) }
+      }
+
+      case 'invoke':
+      case 'edge_function': {
+        const fn = config.params.function || config.params.fn
+        if (!fn) return { success: false, data: null, raw: 'Edge function name is required' }
+        const res = await fetch(`${base}/functions/v1/${fn}`, {
+          method: 'POST',
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: upstream || JSON.stringify(config.params.body || {}),
+          signal: combinedSignal,
+        })
+        const text = await res.text()
+        let data: unknown
+        try { data = JSON.parse(text) } catch { data = text }
+        if (!res.ok) return { success: false, data, raw: text }
+        return { success: true, data, raw: typeof data === 'string' ? data : JSON.stringify(data, null, 2) }
+      }
+
+      default:
+        return { success: false, data: null, raw: `Unknown Supabase action: ${config.action}` }
+    }
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Test connection — lightweight auth verification
 // ---------------------------------------------------------------------------
 
@@ -2093,6 +2204,21 @@ export async function testConnectorAuth(
         if (res.ok) {
           const data = await res.json() as { name?: string }
           return { ok: true, message: `Connected to ${data?.name || 'Facebook Page'}` }
+        }
+        return { ok: false, message: `${res.status} ${res.statusText}` }
+      }
+
+      case 'supabase': {
+        const url = auth.supabase_url || auth.url
+        const key = auth.service_key || auth.anon_key || auth.api_key
+        if (!url) return { ok: false, message: 'Supabase URL is required' }
+        if (!key) return { ok: false, message: 'Supabase API key is required' }
+        const res = await fetch(`${url.replace(/\/$/, '')}/rest/v1/`, {
+          headers: { apikey: key, Authorization: `Bearer ${key}` },
+          signal: AbortSignal.timeout(10_000),
+        })
+        if (res.ok || res.status === 200) {
+          return { ok: true, message: 'Connected to Supabase' }
         }
         return { ok: false, message: `${res.status} ${res.statusText}` }
       }

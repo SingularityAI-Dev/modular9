@@ -529,6 +529,242 @@ const ecommerceEmailFlows: WorkflowTemplate = {
 }
 
 // ---------------------------------------------------------------------------
+// Template 12 — Security Audit Pipeline (SecurityPack)
+// Full-chain: scan code → scan deps → detect secrets → threat model → notify
+// ---------------------------------------------------------------------------
+
+const securityAuditPipeline: WorkflowTemplate = {
+  id: 'security-audit-pipeline',
+  name: 'Security Audit Pipeline',
+  description: 'Full security scan — code audit, dependency check, secret detection, threat model, Slack alert',
+  triggerType: 'webhook',
+  pluginIds: ['security-auditor', 'dependency-scanner', 'secrets-detector', 'threat-modeler', 'slack'],
+  canvas: {
+    nodes: [
+      trigger('t1', 'webhook', TX, Y, 'CI/CD Pipeline Hook'),
+      specialist('n1', 'security-auditor', 'Security Auditor', '#ef4444', 'shield-check', S1, Y, {
+        systemPrompt: 'Perform OWASP Top 10 code review — map all findings to CWE IDs',
+      }),
+      specialist('n2', 'dependency-scanner', 'Dependency Scanner', '#f97316', 'search-check', S1 + GAP, Y, {
+        systemPrompt: 'Scan all dependencies for known CVEs — flag critical and high severity',
+      }),
+      specialist('n3', 'secrets-detector', 'Secrets Detector', '#eab308', 'scan-eye', S1 + GAP * 2, Y, {
+        systemPrompt: 'Scan for leaked API keys, tokens, passwords, and private keys in codebase',
+        lookAheadEnabled: true,
+        lookAheadInstruction: 'Block pipeline if any high-entropy secrets detected',
+      }),
+      specialist('n4', 'threat-modeler', 'Threat Modeler', '#8b5cf6', 'shield-alert', S1 + GAP * 3, Y, {
+        systemPrompt: 'Build STRIDE threat model from audit findings — prioritise by exploitability',
+      }),
+      specialist('n5', 'slack', 'Slack', '#4A154B', 'message-square', S1 + GAP * 4, Y, {
+        systemPrompt: 'Post security summary to #security channel — include severity counts and top 3 risks',
+      }),
+    ],
+    edges: [
+      edge('t1', 'n1'),
+      edge('n1', 'n2'),
+      edge('n2', 'n3', 'Block if critical CVE found'),
+      edge('n3', 'n4'),
+      edge('n4', 'n5'),
+    ],
+  },
+}
+
+// ---------------------------------------------------------------------------
+// Template 13 — Data Pipeline Builder (DataPack)
+// Design → Build → Debug → Validate
+// ---------------------------------------------------------------------------
+
+const dataPipelineBuilder: WorkflowTemplate = {
+  id: 'data-pipeline-builder',
+  name: 'Data Pipeline Builder',
+  description: 'Design ETL pipeline, build transformations, debug issues, validate quality',
+  triggerType: 'chat',
+  pluginIds: ['data-engineer', 'data-pipeline-debugger', 'analytics-engineer', 'dataset-curator'],
+  canvas: {
+    nodes: [
+      trigger('t1', 'chat', TX, Y),
+      specialist('n1', 'data-engineer', 'Data Engineer', '#06b6d4', 'database', S1, Y, {
+        systemPrompt: 'Design the ETL pipeline — define sources, transformations, destination, and SLA',
+      }),
+      specialist('n2', 'data-pipeline-debugger', 'Pipeline Debugger', '#06b6d4', 'bug-off', S1 + GAP, Y, {
+        systemPrompt: 'Review pipeline design for failure modes — missing error handling, schema drift, idempotency gaps',
+      }),
+      specialist('n3', 'analytics-engineer', 'Analytics Engineer', '#06b6d4', 'bar-chart-3', S1 + GAP * 2, Y, {
+        systemPrompt: 'Define downstream analytics models — dimensions, metrics, grain, freshness SLA',
+      }),
+      specialist('n4', 'dataset-curator', 'Dataset Curator', '#06b6d4', 'layout-grid', S1 + GAP * 3, Y, {
+        systemPrompt: 'Create data quality rules — completeness, uniqueness, referential integrity checks',
+      }),
+    ],
+    edges: [
+      edge('t1', 'n1'),
+      edge('n1', 'n2'),
+      edge('n2', 'n3'),
+      edge('n3', 'n4'),
+    ],
+  },
+}
+
+// ---------------------------------------------------------------------------
+// Template 14 — ML Model Review (DataPack + SecurityPack)
+// Cross-pack: ML design → security review → compliance check
+// ---------------------------------------------------------------------------
+
+const mlModelReview: WorkflowTemplate = {
+  id: 'ml-model-review',
+  name: 'ML Model Review',
+  description: 'Review ML model for bias, security, compliance — before deployment',
+  triggerType: 'chat',
+  pluginIds: ['ml-engineer', 'security-auditor', 'compliance-checker', 'slack'],
+  canvas: {
+    nodes: [
+      trigger('t1', 'chat', TX, Y),
+      specialist('n1', 'ml-engineer', 'ML Engineer', '#06b6d4', 'flask-conical', S1, Y, {
+        systemPrompt: 'Review model architecture — training data quality, bias risks, performance metrics, interpretability',
+      }),
+      specialist('n2', 'security-auditor', 'Security Auditor', '#ef4444', 'shield-check', S1 + GAP, Y, {
+        systemPrompt: 'Assess model security — adversarial attack surface, data poisoning risk, inference API safety',
+      }),
+      specialist('n3', 'compliance-checker', 'Compliance Checker', '#f59e0b', 'clipboard-list', S1 + GAP * 2, Y, {
+        systemPrompt: 'Check AI/ML regulatory compliance — EU AI Act risk level, GDPR data processing, bias audit requirements',
+      }),
+      specialist('n4', 'slack', 'Slack', '#4A154B', 'message-square', S1 + GAP * 3, Y, {
+        systemPrompt: 'Post model review summary to #ml-ops — include go/no-go recommendation',
+      }),
+    ],
+    edges: [
+      edge('t1', 'n1'),
+      edge('n1', 'n2'),
+      edge('n2', 'n3'),
+      edge('n3', 'n4', 'Only notify if compliance issues found'),
+    ],
+  },
+}
+
+// ---------------------------------------------------------------------------
+// Template 15 — API Design & Ship (DevPack)
+// Design → Architect → Document → Review → Ship
+// ---------------------------------------------------------------------------
+
+const apiDesignAndShip: WorkflowTemplate = {
+  id: 'api-design-and-ship',
+  name: 'API Design & Ship',
+  description: 'Design API contract, architect backend, generate docs, review, and ship',
+  triggerType: 'chat',
+  pluginIds: ['api-designer', 'backend-architect', 'documentation-generator', 'code-review', 'ship'],
+  canvas: {
+    nodes: [
+      trigger('t1', 'chat', TX, Y),
+      specialist('n1', 'api-designer', 'API Designer', '#22c55e', 'plug', S1, Y, {
+        systemPrompt: 'Design REST/GraphQL API — endpoints, request/response schemas, auth, rate limits, versioning',
+      }),
+      specialist('n2', 'backend-architect', 'Backend Architect', '#22c55e', 'server', S1 + GAP, Y, {
+        systemPrompt: 'Architecture plan — service boundaries, database schema, caching strategy, error handling',
+      }),
+      specialist('n3', 'documentation-generator', 'Docs Generator', '#22c55e', 'book-open', S1 + GAP * 2, Y, {
+        systemPrompt: 'Generate OpenAPI spec and developer documentation from the API design',
+      }),
+      specialist('n4', 'code-review', 'Code Review', '#eab308', 'scan-eye', S1 + GAP * 3, Y, {
+        systemPrompt: 'Review API design for breaking changes, security gaps, and consistency issues',
+      }),
+      specialist('n5', 'ship', 'Ship', '#f97316', 'rocket', S1 + GAP * 4, Y, {
+        lookAheadEnabled: true,
+        lookAheadInstruction: 'Block if breaking changes or critical security gaps found',
+      }),
+    ],
+    edges: [
+      edge('t1', 'n1'),
+      edge('n1', 'n2'),
+      edge('n2', 'n3'),
+      edge('n3', 'n4'),
+      edge('n4', 'n5', 'Block ship if breaking changes found'),
+    ],
+  },
+}
+
+// ---------------------------------------------------------------------------
+// Template 16 — Cloud Infrastructure Review (BuildPack + SecurityPack)
+// Architecture → Security → Cost → Notify (fan-out/fan-in)
+// ---------------------------------------------------------------------------
+
+const cloudInfraReview: WorkflowTemplate = {
+  id: 'cloud-infra-review',
+  name: 'Cloud Infrastructure Review',
+  description: 'Review cloud architecture for security, cost, and reliability — alert on issues',
+  triggerType: 'cron',
+  pluginIds: ['cloud-architect', 'database-architect', 'security-auditor', 'devops-engineer', 'slack'],
+  canvas: {
+    nodes: [
+      trigger('t1', 'cron', TX, Y, 'Weekly Monday 09:00'),
+      specialist('n1', 'cloud-architect', 'Cloud Architect', '#ec4899', 'globe', S1, Y, {
+        systemPrompt: 'Review cloud architecture — availability zones, auto-scaling, disaster recovery, network topology',
+      }),
+      specialist('n2', 'database-architect', 'Database Architect', '#ec4899', 'database', S1 + GAP, 80, {
+        systemPrompt: 'Audit database layer — indexing, replication, backup strategy, connection pooling, query performance',
+      }),
+      specialist('n3', 'security-auditor', 'Security Auditor', '#ef4444', 'shield-check', S1 + GAP, 360, {
+        systemPrompt: 'Security posture review — IAM policies, network ACLs, encryption at rest/transit, secrets management',
+      }),
+      specialist('n4', 'devops-engineer', 'DevOps Engineer', '#ec4899', 'server', S1 + GAP * 2, Y, {
+        systemPrompt: 'Compile infrastructure health report — uptime, cost trends, capacity forecast, action items',
+      }),
+      specialist('n5', 'slack', 'Slack', '#4A154B', 'message-square', S1 + GAP * 3, Y, {
+        systemPrompt: 'Post weekly infra review to #platform-eng with priority action items',
+      }),
+    ],
+    edges: [
+      edge('t1', 'n1'),
+      edge('n1', 'n2'),
+      edge('n1', 'n3'),
+      edge('n2', 'n4'),
+      edge('n3', 'n4'),
+      edge('n4', 'n5'),
+    ],
+  },
+}
+
+// ---------------------------------------------------------------------------
+// Template 17 — SEO Content Machine (GrowthPack + ContentPack)
+// Research → Write → Optimize → Distribute (fan-out)
+// ---------------------------------------------------------------------------
+
+const seoContentMachine: WorkflowTemplate = {
+  id: 'seo-content-machine',
+  name: 'SEO Content Machine',
+  description: 'Keyword research, article writing, SEO optimization, and social distribution',
+  triggerType: 'chat',
+  pluginIds: ['seo-strategist', 'blog-writer', 'seo-writer', 'linkedin-copy', 'twitter-copy'],
+  canvas: {
+    nodes: [
+      trigger('t1', 'chat', TX, 240),
+      specialist('n1', 'seo-strategist', 'SEO Strategist', '#8b5cf6', 'search', S1, 240, {
+        systemPrompt: 'Keyword research — find high-intent, low-competition keywords. Provide topic cluster and content brief',
+      }),
+      specialist('n2', 'blog-writer', 'Blog Writer', '#0ea5e9', 'pen-line', S1 + GAP, 240, {
+        systemPrompt: 'Write SEO-optimized article from brief — headings, internal link suggestions, meta description',
+      }),
+      specialist('n3', 'seo-writer', 'SEO Writer', '#0ea5e9', 'search', S1 + GAP * 2, 240, {
+        systemPrompt: 'Final SEO pass — keyword density, heading structure, schema markup, readability score',
+      }),
+      specialist('n4', 'linkedin-copy', 'LinkedIn Copy', '#ec4899', 'linkedin', S1 + GAP * 3, 120, {
+        systemPrompt: 'Write LinkedIn post promoting the article — hook, key insight, CTA to read',
+      }),
+      specialist('n5', 'twitter-copy', 'Twitter Copy', '#ec4899', 'twitter', S1 + GAP * 3, 360, {
+        systemPrompt: 'Write X/Twitter thread summarizing key points — 5 tweets with hook and CTA',
+      }),
+    ],
+    edges: [
+      edge('t1', 'n1'),
+      edge('n1', 'n2'),
+      edge('n2', 'n3'),
+      edge('n3', 'n4'),
+      edge('n3', 'n5'),
+    ],
+  },
+}
+
+// ---------------------------------------------------------------------------
 // Registry
 // ---------------------------------------------------------------------------
 
@@ -544,4 +780,10 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
   blogToSocialDistribution,
   pressReleasePipeline,
   ecommerceEmailFlows,
+  securityAuditPipeline,
+  dataPipelineBuilder,
+  mlModelReview,
+  apiDesignAndShip,
+  cloudInfraReview,
+  seoContentMachine,
 ]

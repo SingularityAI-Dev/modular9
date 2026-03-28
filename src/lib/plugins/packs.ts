@@ -46,6 +46,9 @@ export const PLUGIN_PACKS: PluginPack[] = [
       'perf-optimizer',
       'audit-project',
       'documentation-generator',
+      'feature-architect',
+      'code-simplifier',
+      'api-designer',
     ],
   },
   {
@@ -59,6 +62,8 @@ export const PLUGIN_PACKS: PluginPack[] = [
       'customer-support',
       'product-management',
       'design',
+      'seo-strategist',
+      'ads-optimizer',
     ],
   },
   {
@@ -94,6 +99,9 @@ export const PLUGIN_PACKS: PluginPack[] = [
       'connect-apps',
       'developer-growth',
       'skill-bus',
+      'devops-engineer',
+      'database-architect',
+      'cloud-architect',
     ],
   },
   {
@@ -177,6 +185,34 @@ export const PLUGIN_PACKS: PluginPack[] = [
       'merch-copy',
     ],
   },
+  {
+    id: 'security-pack',
+    label: 'SecurityPack',
+    icon: 'shield-check',
+    color: '#ef4444',
+    pluginIds: [
+      'security-auditor',
+      'dependency-scanner',
+      'secrets-detector',
+      'compliance-checker',
+      'penetration-tester',
+      'threat-modeler',
+    ],
+  },
+  {
+    id: 'data-pack',
+    label: 'DataPack',
+    icon: 'database',
+    color: '#06b6d4',
+    pluginIds: [
+      'data-engineer',
+      'ml-engineer',
+      'vector-db-specialist',
+      'data-pipeline-debugger',
+      'analytics-engineer',
+      'dataset-curator',
+    ],
+  },
 ]
 
 /**
@@ -203,6 +239,7 @@ export const CONNECTOR_IDS: string[] = [
   'instagram',
   'youtube-connector',
   'facebook-pages',
+  'supabase',
 ]
 
 /** Ordered pack IDs — controls render order in sidebar and dropdowns */

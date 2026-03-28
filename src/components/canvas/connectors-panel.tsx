@@ -43,6 +43,7 @@ const CONNECTOR_CATEGORIES = [
   { id: 'social', label: 'Social Media', icon: Share2, ids: ['twitter', 'linkedin-connector', 'instagram', 'youtube-connector', 'facebook-pages'] },
   { id: 'webhooks', label: 'Webhooks', icon: Webhook, ids: ['webhook'] },
   { id: 'knowledge', label: 'Knowledge', icon: Database, ids: ['knowledge-base'] },
+  { id: 'database', label: 'Database', icon: Database, ids: ['supabase'] },
 ] as const
 
 interface ConnectorsPanelProps {

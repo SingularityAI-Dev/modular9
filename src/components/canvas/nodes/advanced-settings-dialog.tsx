@@ -394,6 +394,30 @@ export const CONNECTOR_META: Record<string, ConnectorMeta> = {
       ]},
     ],
   },
+  supabase: {
+    label: 'Supabase',
+    color: '#3ecf8e',
+    authFields: [
+      { key: 'supabase_url', label: 'Project URL', type: 'text', placeholder: 'https://xyz.supabase.co' },
+      { key: 'anon_key', label: 'Anon Key', type: 'password', placeholder: 'eyJhbG...' },
+      { key: 'service_key', label: 'Service Key (optional)', type: 'password', placeholder: 'eyJhbG...' },
+    ],
+    actions: [
+      { value: 'select', label: 'Select (Query)', params: [
+        { key: 'table', label: 'Table', placeholder: 'users' },
+        { key: 'filter', label: 'PostgREST Filter', placeholder: 'id=eq.1&select=*' },
+      ]},
+      { value: 'insert', label: 'Insert Row', params: [
+        { key: 'table', label: 'Table', placeholder: 'users' },
+      ]},
+      { value: 'rpc', label: 'Call RPC Function', params: [
+        { key: 'function', label: 'Function Name', placeholder: 'my_function' },
+      ]},
+      { value: 'invoke', label: 'Invoke Edge Function', params: [
+        { key: 'function', label: 'Function Name', placeholder: 'my-edge-fn' },
+      ]},
+    ],
+  },
   webhook: {
     label: 'Webhook',
     color: '#888780',
