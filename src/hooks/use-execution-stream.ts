@@ -109,7 +109,7 @@ export function useExecutionStream(runId: string | null): ExecutionStreamResult 
           nodeId: payload.nodeId,
           nodeName: payload.nodeName,
           status: 'running',
-          input: null,
+          input: payload.input ?? null,
           output: null,
           tokens: { prompt: 0, completion: 0 },
           durationMs: 0,
@@ -149,6 +149,7 @@ export function useExecutionStream(runId: string | null): ExecutionStreamResult 
           next.set(payload.nodeId, {
             ...existing,
             status: 'complete',
+            input: payload.input ?? existing.input,
             output: payload.output,
             tokens: payload.tokens,
             durationMs: payload.durationMs,

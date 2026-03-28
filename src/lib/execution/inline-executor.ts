@@ -272,10 +272,12 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
 
         nodeOutputs.set(node.id, triggerOutput)
 
-        await publish({ event: "node:start", nodeId: node.id, nodeName: triggerName })
+        const triggerInput = triggerOutput || null
+        await publish({ event: "node:start", nodeId: node.id, nodeName: triggerName, input: triggerInput })
         await publish({
           event: "node:complete",
           nodeId: node.id,
+          input: triggerInput,
           output: triggerOutput,
           tokens: { prompt: 0, completion: 0 },
           durationMs: 0,
@@ -285,7 +287,7 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
           nodeId: node.id,
           nodeName: triggerName,
           status: "complete",
-          input: null,
+          input: triggerInput,
           output: triggerOutput,
           tokens: { prompt: 0, completion: 0 },
           durationMs: 0,
@@ -331,7 +333,7 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
       }
 
       // Notify: node starting
-      await publish({ event: "node:start", nodeId: node.id, nodeName })
+      await publish({ event: "node:start", nodeId: node.id, nodeName, input: nodeInput })
 
       const nodePluginId = (node.data as { pluginId?: string }).pluginId
 
@@ -367,6 +369,7 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
           await publish({
             event: "node:complete",
             nodeId: node.id,
+            input: nodeInput,
             output: responseText,
             tokens: { prompt: 0, completion: 0 },
             durationMs,
@@ -429,6 +432,7 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
           await publish({
             event: "node:complete",
             nodeId: node.id,
+            input: nodeInput,
             output: responseText,
             tokens: { prompt: 0, completion: 0 },
             durationMs,
@@ -495,6 +499,7 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
         await publish({
           event: "node:complete",
           nodeId: node.id,
+          input: nodeInput,
           output: result.text,
           tokens: {
             prompt: result.usage.promptTokens,

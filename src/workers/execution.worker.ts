@@ -256,10 +256,12 @@ const worker = new Worker<ExecutionJobData>(
 
           nodeOutputs.set(node.id, triggerOutput)
 
-          await publish({ event: "node:start", nodeId: node.id, nodeName: triggerName })
+          const triggerInput = triggerOutput || null
+          await publish({ event: "node:start", nodeId: node.id, nodeName: triggerName, input: triggerInput })
           await publish({
             event: "node:complete",
             nodeId: node.id,
+            input: triggerInput,
             output: triggerOutput,
             tokens: { prompt: 0, completion: 0 },
             durationMs: 0,
@@ -269,7 +271,7 @@ const worker = new Worker<ExecutionJobData>(
             nodeId: node.id,
             nodeName: triggerName,
             status: "complete",
-            input: null,
+            input: triggerInput,
             output: triggerOutput,
             tokens: { prompt: 0, completion: 0 },
             durationMs: 0,
@@ -325,7 +327,7 @@ const worker = new Worker<ExecutionJobData>(
         }
 
         // Notify monitor that this node is starting
-        await publish({ event: "node:start", nodeId: node.id, nodeName })
+        await publish({ event: "node:start", nodeId: node.id, nodeName, input: nodeInput })
 
         const nodePluginId = (node.data as { pluginId?: string }).pluginId
 
@@ -361,6 +363,7 @@ const worker = new Worker<ExecutionJobData>(
             await publish({
               event: "node:complete",
               nodeId: node.id,
+              input: nodeInput,
               output: responseText,
               tokens: { prompt: 0, completion: 0 },
               durationMs,
@@ -423,6 +426,7 @@ const worker = new Worker<ExecutionJobData>(
             await publish({
               event: "node:complete",
               nodeId: node.id,
+              input: nodeInput,
               output: responseText,
               tokens: { prompt: 0, completion: 0 },
               durationMs,
@@ -493,6 +497,7 @@ const worker = new Worker<ExecutionJobData>(
           await publish({
             event: "node:complete",
             nodeId: node.id,
+            input: nodeInput,
             output: result.text,
             tokens: {
               prompt: result.usage.promptTokens,

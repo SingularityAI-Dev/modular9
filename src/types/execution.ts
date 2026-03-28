@@ -55,6 +55,8 @@ export type ExecutionEvent =
       event: "node:start"
       nodeId: string
       nodeName: string
+      /** Input text this node will process (from upstream node or trigger payload) */
+      input?: string | null
     }
   | {
       event: "node:chunk"
@@ -65,6 +67,8 @@ export type ExecutionEvent =
   | {
       event: "node:complete"
       nodeId: string
+      /** Input text this node received (from upstream node or trigger payload) */
+      input?: string | null
       output: string
       tokens: {
         prompt: number

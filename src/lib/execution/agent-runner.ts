@@ -138,8 +138,10 @@ export async function runAgentNode({
   // Step 3: Build the input prompt
   // First node in the DAG receives a standard "begin execution" prompt.
   // Subsequent nodes receive the prior node's output as their input.
+  // Use || (not ??) so empty strings also get the fallback — an empty user
+  // message produces useless "I didn't get any text" LLM responses.
   const prompt =
-    previousOutput ??
+    previousOutput ||
     "You are the first node in the workflow. Begin by introducing your task and producing your initial output."
 
   // Step 4: Record start time
