@@ -19,6 +19,8 @@ import { useShallow } from 'zustand/react/shallow'
 import { saveWorkflow, exportWorkflow } from '@/actions/workflows'
 import { WorkflowImportDialog } from './workflow-import-dialog'
 import { cn } from '@/lib/utils'
+import type { Node } from '@xyflow/react'
+import type { TriggerConfig } from './nodes/trigger-settings-dialog'
 
 interface CanvasToolbarProps {
   onToggleSidebar: () => void
@@ -94,6 +96,12 @@ export function CanvasToolbar({
       markClean()
       setSavedFlash(true)
       setTimeout(() => setSavedFlash(false), 2000)
+
+      // Auto-sync cron/webhook triggers to DB after save
+      syncTriggersAfterSave(id, nodes).catch((err) =>
+        console.error('[CanvasToolbar] Trigger sync failed:', err)
+      )
+
       return id
     } catch (err) {
       console.error('[CanvasToolbar] Failed to save workflow:', err)
@@ -119,12 +127,19 @@ export function CanvasToolbar({
       return
     }
 
+    // Extract chat prompt from trigger node (if any) to use as execution payload
+    const triggerNode = nodes.find((n) => n.type === 'trigger')
+    const chatPrompt = (triggerNode?.data as { triggerConfig?: { chatPrompt?: string } })?.triggerConfig?.chatPrompt
+
     setRunning(true)
     try {
       const res = await fetch('/api/executions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ workflowId: savedId }),
+        body: JSON.stringify({
+          workflowId: savedId,
+          ...(chatPrompt ? { payload: chatPrompt } : {}),
+        }),
       })
 
       if (!res.ok) {
@@ -384,4 +399,57 @@ export function CanvasToolbar({
       </AlertDialog>
     </>
   )
+}
+
+// ---------------------------------------------------------------------------
+// Trigger DB sync — auto-creates/updates cron and webhook triggers on save
+// ---------------------------------------------------------------------------
+
+interface TriggerNodeData {
+  type: 'cron' | 'webhook' | 'chat'
+  triggerConfig?: TriggerConfig
+}
+
+async function syncTriggersAfterSave(
+  workflowId: string,
+  nodes: Node[]
+): Promise<void> {
+  const triggerNode = nodes.find((n) => n.type === 'trigger')
+  if (!triggerNode) return
+
+  const td = triggerNode.data as unknown as TriggerNodeData
+  if (!td.type || td.type === 'chat') return // chat triggers don't need DB records
+
+  const config = td.triggerConfig
+  if (!config) return
+
+  // Cron needs a pattern, webhook just needs to exist
+  if (td.type === 'cron' && !config.cronPattern) return
+
+  try {
+    if (config.triggerId) {
+      // Update existing trigger
+      await fetch('/api/triggers', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          triggerId: config.triggerId,
+          config: td.type === 'cron' ? { pattern: config.cronPattern } : {},
+        }),
+      })
+    } else {
+      // Create new trigger
+      await fetch('/api/triggers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          workflowId,
+          type: td.type,
+          config: td.type === 'cron' ? { pattern: config.cronPattern } : {},
+        }),
+      })
+    }
+  } catch {
+    // Non-fatal — trigger sync is best-effort during save
+  }
 }
