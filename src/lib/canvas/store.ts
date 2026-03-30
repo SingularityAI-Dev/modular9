@@ -42,8 +42,18 @@ export interface CanvasStore {
   reset: () => void
 }
 
+/** Default trigger node placed at canvas origin for every new workflow */
+function createDefaultTriggerNode(): Node {
+  return {
+    id: crypto.randomUUID(),
+    type: 'trigger',
+    position: { x: 0, y: 0 },
+    data: { type: 'chat', enabled: true },
+  }
+}
+
 const INITIAL_STATE = {
-  nodes: [] as Node[],
+  nodes: [createDefaultTriggerNode()] as Node[],
   edges: [] as Edge[],
   workflow: {
     id: null,
@@ -152,7 +162,8 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
 
   reset: () => {
     set({
-      ...INITIAL_STATE,
+      nodes: [createDefaultTriggerNode()],
+      edges: [],
       workflow: {
         id: null,
         name: 'Untitled Workflow',

@@ -263,6 +263,9 @@ function CanvasFlowArea({
   )
 
   const handleAddTrigger = useCallback(() => {
+    // Only one trigger node per canvas — skip if one already exists
+    if (nodes.some((n) => n.type === 'trigger')) return
+
     // Place trigger node at left-center of viewport with default type 'chat'
     const pos = screenToFlowPosition({ x: window.innerWidth / 3, y: window.innerHeight / 2 })
     const snapped = {
@@ -279,7 +282,7 @@ function CanvasFlowArea({
       position: snapped,
       data: nodeData as unknown as Record<string, unknown>,
     })
-  }, [screenToFlowPosition, addNode])
+  }, [nodes, screenToFlowPosition, addNode])
 
   const handleAgentResponse = useCallback((response: AgentResponse) => {
     setAgentSummary(response.summary)
