@@ -203,6 +203,17 @@
   border-radius: 50%;
 }
 
+/* ── React Flow node cursors — pointer on hover, grabbing on drag ── */
+.react-flow__node.draggable { cursor: pointer; }
+.react-flow__node.dragging  { cursor: grabbing; }
+
+/* ── Selection rectangle — visible on dark theme ── */
+.react-flow__selection {
+  background: rgba(99, 102, 241, 0.08) !important;
+  border: 1px solid rgba(99, 102, 241, 0.4) !important;
+  border-radius: 4px;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

@@ -322,6 +322,9 @@ function CanvasFlowArea({
           onNodeDragStart={closeContextMenu}
           reconnectRadius={20}
           onReconnect={onReconnect}
+          selectionOnDrag={false}
+          selectionKeyCode="Shift"
+          multiSelectionKeyCode="Meta"
         >
           <Background
             variant={BackgroundVariant.Dots}

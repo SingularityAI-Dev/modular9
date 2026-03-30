@@ -72,14 +72,15 @@ export const TriggerNode = memo(({ id, data, selected }: NodeProps) => {
 
   // Show a brief summary of the config below the type selector
   const configSummary = getConfigSummary(nodeData.type, triggerConfig)
+  const triggerColor = HANDLE_COLORS[nodeData.type] ?? '#22c55e'
 
   return (
     <>
       <div
-        className={cn(
-          'relative w-52 rounded-xl border bg-background shadow-lg transition-all duration-300',
-          selected ? 'ring-2 ring-primary' : 'border-border'
-        )}
+        className="relative w-52 rounded-xl border border-border bg-background shadow-lg transition-all duration-300"
+        style={selected ? {
+          boxShadow: `0 0 0 1.5px ${triggerColor}44, 0 0 8px 0 ${triggerColor}22`,
+        } : undefined}
       >
         {/* Header */}
         <div className="px-3 pt-3 pb-2 flex items-start justify-between">

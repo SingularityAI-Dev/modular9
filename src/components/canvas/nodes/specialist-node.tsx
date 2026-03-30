@@ -85,11 +85,10 @@ const STATUS_COLORS: Record<SpecialistNodeData['status'], string> = {
  *   - red glow = error
  *   - default = idle/pending with optional selection ring
  */
-function getStatusClasses(status: SpecialistNodeData['status'], selected: boolean): string {
-  const base = 'relative w-52 rounded-lg border bg-card shadow-md transition-all duration-300'
-  const sel = selected ? 'ring-2 ring-primary' : ''
+function getStatusClasses(status: SpecialistNodeData['status']): string {
+  const base = 'relative w-52 rounded-lg border border-border bg-card shadow-md transition-all duration-300'
   // Status is conveyed via the header status dot, not the card border
-  return `${base} border-border ${sel}`
+  return base
 }
 
 const STATUS_LABELS: Record<SpecialistNodeData['status'], string> = {
@@ -218,7 +217,12 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
 
   return (
     <>
-      <div className={getStatusClasses(status, selected ?? false)}>
+      <div
+        className={getStatusClasses(status)}
+        style={selected ? {
+          boxShadow: `0 0 0 1.5px ${pluginColor}44, 0 0 8px 0 ${pluginColor}22`,
+        } : undefined}
+      >
         {/* Look-ahead indicator: outgoing (top-right) — thin bar on card outline */}
         {hasOutgoing && (
           <div
