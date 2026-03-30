@@ -30,6 +30,12 @@ const LABELS: Record<string, string> = {
   webhook: 'Webhook Entry',
 }
 
+const HANDLE_COLORS: Record<string, string> = {
+  cron: '#a855f7',
+  webhook: '#3b82f6',
+  chat: '#22c55e',
+}
+
 export const TriggerNode = memo(({ id, data, selected }: NodeProps) => {
   const nodeData = data as unknown as TriggerNodeData
   const { setNodes } = useReactFlow()
@@ -139,9 +145,10 @@ export const TriggerNode = memo(({ id, data, selected }: NodeProps) => {
           style={{
             width: 14,
             height: 14,
-            background: '#22c55e',
+            background: HANDLE_COLORS[nodeData.type] ?? '#22c55e',
             border: '2px solid hsl(var(--background))',
             right: -7,
+            transition: 'background 0.2s ease',
           }}
         />
       </div>
