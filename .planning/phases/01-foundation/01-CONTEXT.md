@@ -18,7 +18,7 @@ Auth, encrypted BYOK credential storage, data layer, and project scaffold. Users
 - **Providers:** Email/password + Google OAuth + GitHub OAuth
 - **Email verification:** Required — user must verify email before accessing the platform
 - **Error messaging:** Generic messages only — "Email or password is incorrect" (never reveal which field is wrong)
-- **Auth screens:** Branded — Vulpin Modular wordmark/logo, dark-themed background, sets the visual tone from the very first interaction
+- **Auth screens:** Branded — Modular9 wordmark/logo, dark-themed background, sets the visual tone from the very first interaction
 
 ### BYOK Settings Panel
 

@@ -2,15 +2,15 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: vulpin
-      POSTGRES_PASSWORD: vulpin_dev
-      POSTGRES_DB: vulpin_modular
+      POSTGRES_USER: modular9
+      POSTGRES_PASSWORD: modular9_dev
+      POSTGRES_DB: modular9_modular
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "vulpin"]
+      test: ["CMD", "pg_isready", "-U", "modular9"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -34,7 +34,7 @@ services:
       target: runner
     command: npm run db:migrate
     environment:
-      DATABASE_URL: postgresql://vulpin:vulpin_dev@postgres:5432/vulpin_modular
+      DATABASE_URL: postgresql://modular9:modular9_dev@postgres:5432/modular9_modular
     depends_on:
       postgres:
         condition: service_healthy
@@ -48,7 +48,7 @@ services:
     ports:
       - "3001:3000"
     environment:
-      DATABASE_URL: postgresql://vulpin:vulpin_dev@postgres:5432/vulpin_modular
+      DATABASE_URL: postgresql://modular9:modular9_dev@postgres:5432/modular9_modular
       REDIS_URL: redis://redis:6379
       NODE_ENV: development
     env_file:
@@ -70,7 +70,7 @@ services:
       dockerfile: Dockerfile
       target: runner
     environment:
-      DATABASE_URL: postgresql://vulpin:vulpin_dev@postgres:5432/vulpin_modular
+      DATABASE_URL: postgresql://modular9:modular9_dev@postgres:5432/modular9_modular
       REDIS_URL: redis://redis:6379
       NODE_ENV: development
     env_file:

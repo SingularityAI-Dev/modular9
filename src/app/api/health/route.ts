@@ -20,7 +20,7 @@ export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
 /** Heartbeat key written by the execution worker every 30 seconds */
-const WORKER_HEARTBEAT_KEY = "vulpin:worker:heartbeat"
+const WORKER_HEARTBEAT_KEY = "modular9:worker:heartbeat"
 
 /** Maximum age (ms) for a worker heartbeat before it is considered stale */
 const WORKER_HEARTBEAT_MAX_AGE_MS = 60_000

@@ -2,7 +2,7 @@
 
 **Domain:** Agentic Visual Scripting SaaS Platform
 **Researched:** 2026-02-24
-**Confidence:** MEDIUM-HIGH (ecosystem patterns verified across Flowise, n8n, Dify; Vulpin-specific innovations LOW confidence)
+**Confidence:** MEDIUM-HIGH (ecosystem patterns verified across Flowise, n8n, Dify; Modular9-specific innovations LOW confidence)
 
 ---
 
@@ -105,7 +105,7 @@
 ## Recommended Project Structure
 
 ```
-vulpin-modular/
+modular9/
 ├── apps/
 │   ├── web/                      # Frontend SPA
 │   │   ├── src/
@@ -202,7 +202,7 @@ async function lookAheadFilter(
 
 **What:** A plugin is not executable code — it is a context package. When an Agent Runner fires for a node, it loads the plugin's `skills/*.md` as system prompt fragments, `commands/` as available slash-command definitions, and `.mcp.json` as the list of MCP servers to connect. The underlying LLM is then called with this assembled context.
 
-**When to use:** All nodes. This is what separates Vulpin from n8n (where nodes are TypeScript classes) and Dify (where plugins require Python code). The plugin is declarative.
+**When to use:** All nodes. This is what separates Modular9 from n8n (where nodes are TypeScript classes) and Dify (where plugins require Python code). The plugin is declarative.
 
 **Trade-offs:** Non-code plugins can't implement arbitrary logic — complex transformations need command handlers (thin server-side functions). This is a feature, not a bug: keeps plugins accessible to non-devs.
 
@@ -509,5 +509,5 @@ These component dependencies determine the safe build sequence:
 
 ---
 
-*Architecture research for: Agentic Visual Scripting SaaS Platform (Vulpin Modular)*
+*Architecture research for: Agentic Visual Scripting SaaS Platform (Modular9)*
 *Researched: 2026-02-24*

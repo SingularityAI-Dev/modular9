@@ -2,7 +2,7 @@
 node_modules/
 
 # temporary knowledge base export
-vulpin-kb/
+modular9-kb/
 
 # Next.js
 .next/

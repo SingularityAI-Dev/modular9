@@ -43,7 +43,7 @@ key-files:
 key-decisions:
   - "tsx moved from devDependencies to dependencies — worker and migrate containers run npx tsx at runtime outside Next.js standalone bundle"
   - "Runner stage copies full node_modules from deps stage — worker/migrate are separate processes needing full dep access; Next.js app uses standalone traced files only"
-  - "docker-compose.self-host.yml uses ghcr.io/vulpin/vulpin-modular as image placeholder — same image for app/worker/migrate, only command differs"
+  - "docker-compose.self-host.yml uses ghcr.io/modular9/modular9 as image placeholder — same image for app/worker/migrate, only command differs"
   - "worker command is npx tsx src/workers/execution.worker.ts (not compiled) — tsx as prodDep is simplest reliable approach avoiding separate tsc worker build step"
   - "migrate command is npx tsx scripts/migrate.ts (not npm run db:migrate) — drizzle-kit stays devDep, migration only needs drizzle-orm + postgres + tsx"
   - "SELF_HOST_MODE=true set on app service only — worker/migrate/backup do not need it; setup gate reads it in middleware"
@@ -104,7 +104,7 @@ Each task was committed atomically:
 - **Full node_modules in runner stage:** Copied from deps stage (not builder) so tsx and all dependencies are available for worker/migrate containers. Next.js standalone handles its own traced deps separately.
 - **migrate uses `npx tsx scripts/migrate.ts` directly:** drizzle-kit stays in devDependencies — the migration script only needs `drizzle-orm`, `postgres`, and `tsx`. `npm run db:migrate` would work too but uses drizzle-kit indirectly.
 - **SELF_HOST_MODE=true on app service only:** Other services (worker, migrate, backup) don't need the flag. Future middleware checks `process.env.SELF_HOST_MODE === "true"` to gate the setup flow.
-- **Image placeholder `ghcr.io/vulpin/vulpin-modular`:** Same image used for app, worker, and migrate — command override distinguishes them. Registry path will be updated when CI/CD is set up.
+- **Image placeholder `ghcr.io/modular9/modular9`:** Same image used for app, worker, and migrate — command override distinguishes them. Registry path will be updated when CI/CD is set up.
 
 ## Deviations from Plan
 

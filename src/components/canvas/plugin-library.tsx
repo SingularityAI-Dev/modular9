@@ -157,7 +157,7 @@ function PluginCard({ plugin }: { plugin: PluginManifest }) {
   const IconComponent = ICON_MAP[plugin.icon]
 
   function handleDragStart(e: React.DragEvent<HTMLDivElement>) {
-    e.dataTransfer.setData('application/vulpin-plugin', JSON.stringify(plugin))
+    e.dataTransfer.setData('application/modular9-plugin', JSON.stringify(plugin))
     e.dataTransfer.effectAllowed = 'copy'
   }
 

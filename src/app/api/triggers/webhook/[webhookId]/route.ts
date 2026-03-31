@@ -4,7 +4,7 @@
  * This is a PUBLIC endpoint — no auth session required.
  * Security is enforced exclusively via HMAC-SHA256 signature verification.
  *
- * Callers must include the `x-vulpin-signature` header with:
+ * Callers must include the `x-modular9-signature` header with:
  *   HMAC-SHA256(requestBody, webhookSecret).hexdigest()
  *
  * Invalid or missing signatures are rejected with 403.
@@ -47,7 +47,7 @@ export async function POST(
   const { webhookId } = await params
 
   // Extract signature before reading body (must read body as text for HMAC)
-  const signature = request.headers.get("x-vulpin-signature") ?? ""
+  const signature = request.headers.get("x-modular9-signature") ?? ""
 
   // Step 1: Look up the webhook trigger by ID
   const trigger = await db.query.workflowTriggers.findFirst({

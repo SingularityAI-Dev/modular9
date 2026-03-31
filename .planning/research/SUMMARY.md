@@ -1,13 +1,13 @@
 # Project Research Summary
 
-**Project:** Vulpin Modular
+**Project:** Modular9
 **Domain:** Agentic Visual Scripting SaaS Platform
 **Researched:** 2026-02-24
 **Confidence:** MEDIUM-HIGH
 
 ## Executive Summary
 
-Vulpin Modular is an agentic visual scripting platform where each canvas node is a full AI specialist (not a simple operation), wired together with a proprietary AI-powered look-ahead that filters inter-node data before it reaches the next agent. The product competes with n8n, Dify, Flowise, and Gumloop, but differentiates fundamentally on three vectors: (1) nodes as declarative agent context packages (markdown + JSON, no compiled code), (2) AI look-ahead between every node edge to reduce noise and token waste, and (3) domain-specialist plugins pre-wired with real tool connectors. The recommended build path is a Next.js 16 monorepo (app + worker), PostgreSQL + BullMQ + Redis for durable execution, and the Vercel AI SDK v6 for multi-provider LLM abstraction. Self-host via Docker Compose and SaaS hosted mode must be maintained in parallel from day one — divergence post-launch is expensive to reconcile.
+Modular9 is an agentic visual scripting platform where each canvas node is a full AI specialist (not a simple operation), wired together with a proprietary AI-powered look-ahead that filters inter-node data before it reaches the next agent. The product competes with n8n, Dify, Flowise, and Gumloop, but differentiates fundamentally on three vectors: (1) nodes as declarative agent context packages (markdown + JSON, no compiled code), (2) AI look-ahead between every node edge to reduce noise and token waste, and (3) domain-specialist plugins pre-wired with real tool connectors. The recommended build path is a Next.js 16 monorepo (app + worker), PostgreSQL + BullMQ + Redis for durable execution, and the Vercel AI SDK v6 for multi-provider LLM abstraction. Self-host via Docker Compose and SaaS hosted mode must be maintained in parallel from day one — divergence post-launch is expensive to reconcile.
 
 The core architectural insight from research is that workflow execution must be entirely queue-backed and deterministic: LLMs reason within bounded decision points, but all routing, retry, and state management is deterministic code. This prevents the "orchestration as prompting" anti-pattern that makes production systems non-reproducible. The plugin-as-context model (markdown + JSON skills, not executable TypeScript classes) is the primary moat — it lowers plugin authoring to a non-developer task and makes every plugin AI-generatable. MCP connectors declared in `.mcp.json` are spawned per-execution per-node with user credentials, never shared across tenants.
 
@@ -133,7 +133,7 @@ Based on combined research findings and the build order dependencies identified 
 
 **Avoids:** Pitfall 1 (sandbox escape — Zod validation with unknown key rejection at plugin load time), Pitfall 4 (bag of agents — input/output schema declared in plugin spec from day one), Pitfall 7 (canvas performance — React.memo and selective subscriptions from first component).
 
-**Research flag:** Canvas performance optimization patterns are well-documented (React Flow official docs); standard patterns apply. Plugin spec design is novel to Vulpin — this phase may benefit from a brief `/gsd:research-phase` focused on the `plugin.json` + skills schema format before implementation.
+**Research flag:** Canvas performance optimization patterns are well-documented (React Flow official docs); standard patterns apply. Plugin spec design is novel to Modular9 — this phase may benefit from a brief `/gsd:research-phase` focused on the `plugin.json` + skills schema format before implementation.
 
 ---
 
@@ -205,7 +205,7 @@ Based on combined research findings and the build order dependencies identified 
 ### Research Flags
 
 Phases likely needing `/gsd:research-phase` during planning:
-- **Phase 2 (Plugin System):** Plugin spec format (`plugin.json` + skills schema) is novel to Vulpin. No reference implementation exists. Needs research on: what fields the plugin manifest needs, how skills are structured, how MCP config maps to the SDK's tool call format.
+- **Phase 2 (Plugin System):** Plugin spec format (`plugin.json` + skills schema) is novel to Modular9. No reference implementation exists. Needs research on: what fields the plugin manifest needs, how skills are structured, how MCP config maps to the SDK's tool call format.
 - **Phase 3 (Execution Engine):** Agent Runner + MCP client lifecycle is not well-documented in official sources. BullMQ worker concurrency tuning for I/O-bound LLM workloads has only LOW-confidence single-source coverage in research.
 - **Phase 4 (Look-Ahead):** Prompt engineering for the look-ahead summarizer + schema normalizer. Fast-model benchmarks for summarization quality vs. cost (GPT-4o-mini vs Claude Haiku vs Gemini Flash). Look-ahead cache safety analysis.
 
@@ -219,15 +219,15 @@ Phases with standard, well-documented patterns (skip research-phase):
 | Area | Confidence | Notes |
 |------|------------|-------|
 | Stack | HIGH | All versions verified via npm registry on 2026-02-24. Technology choices validated against official docs and multi-source web research. Version compatibility matrix cross-checked. |
-| Features | MEDIUM | Competitive analysis based on 10+ sources, all third-party or community (except Dify and n8n official docs). Vulpin-specific differentiators (look-ahead, plugin-as-context) have no direct comparators to validate against. |
-| Architecture | MEDIUM-HIGH | Ecosystem patterns (n8n, Flowise, Dify) verified across multiple sources. Vulpin-specific patterns (look-ahead intercept, plugin-as-agent-context) are architectural designs, not documented implementations — LOW confidence on those specific innovations. BullMQ for AI workflows is LOW confidence (single source). |
+| Features | MEDIUM | Competitive analysis based on 10+ sources, all third-party or community (except Dify and n8n official docs). Modular9-specific differentiators (look-ahead, plugin-as-context) have no direct comparators to validate against. |
+| Architecture | MEDIUM-HIGH | Ecosystem patterns (n8n, Flowise, Dify) verified across multiple sources. Modular9-specific patterns (look-ahead intercept, plugin-as-agent-context) are architectural designs, not documented implementations — LOW confidence on those specific innovations. BullMQ for AI workflows is LOW confidence (single source). |
 | Pitfalls | MEDIUM-HIGH | Critical security pitfalls backed by real CVEs (HIGH confidence). Multi-agent error compounding backed by peer-reviewed research (HIGH confidence). Performance and UX pitfalls from practitioner guides (MEDIUM confidence). |
 
 **Overall confidence:** MEDIUM-HIGH
 
 ### Gaps to Address
 
-- **Plugin spec format (`plugin.json` + skills schema):** Research confirms the concept is sound and the pattern exists in competitor tools, but no reference implementation for the Vulpin format was found. The exact fields, versioning strategy, and input/output schema syntax need to be designed and validated during Phase 2 planning.
+- **Plugin spec format (`plugin.json` + skills schema):** Research confirms the concept is sound and the pattern exists in competitor tools, but no reference implementation for the Modular9 format was found. The exact fields, versioning strategy, and input/output schema syntax need to be designed and validated during Phase 2 planning.
 - **MCP client lifecycle per execution:** The MCP SDK v1.27.0 is documented for server construction, but the pattern of spawning short-lived MCP clients scoped to a single workflow execution (per-node, per-user credentials) is not covered in official tutorials. Needs validation during Phase 3 planning.
 - **Look-ahead cache safety with BYOK:** If two users have different API keys but send identical payloads through the same workflow structure, does content-hash caching produce correct results? The cache key strategy needs explicit design to avoid cross-user result reuse.
 - **BullMQ worker concurrency for LLM workloads:** Research found only a single low-confidence source on optimal worker concurrency settings for I/O-bound LLM tasks. This needs empirical testing or a more authoritative source during Phase 3.

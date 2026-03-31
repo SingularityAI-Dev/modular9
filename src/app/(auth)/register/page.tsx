@@ -5,7 +5,7 @@ export default function RegisterPage() {
     <div className="space-y-8">
       <div className="text-center space-y-2">
         <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          Vulpin Modular
+          Modular9
         </h1>
         <p className="text-sm text-muted-foreground">
           Create your account

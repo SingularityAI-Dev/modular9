@@ -39,7 +39,7 @@
 - Error message tone and format (direct-technical vs friendly-guiding, per error context)
 - Whether error messages include actionable next steps (per error type)
 - Whether to include unique error codes (e.g., VLX-E001) — assess if they add value at v1 stage
-- LLM provider error handling approach (map to Vulpin messages vs pass-through with context)
+- LLM provider error handling approach (map to Modular9 messages vs pass-through with context)
 - Report structure (single combined vs separate per domain)
 - Whether to produce a final LAUNCH-CHECKLIST.md sign-off artifact
 
@@ -528,14 +528,14 @@ npm outdated
 | No nonce CSP for Next.js App Router | Nonce-based CSP (experimental Next.js 16 feature) | Next.js 15+ | Nonce eliminates need for `'unsafe-inline'` but requires custom middleware. v1 uses `'unsafe-inline'`; flag for v2. |
 
 **Deprecated/outdated:**
-- `vm2` for plugin sandboxing: NOT needed — Vulpin plugins are markdown files read as strings, never eval'd. The security property is already safe.
+- `vm2` for plugin sandboxing: NOT needed — Modular9 plugins are markdown files read as strings, never eval'd. The security property is already safe.
 - Server-Side Template Injection (SSTI) in traditional sense: NOT applicable — no template engine (EJS, Pug, etc.) is used. The SC-1 concern is specifically that `${process.env.SECRET}` in a plugin file is read literally, which `fs.readFile()` guarantees.
 
 ---
 
-## OWASP 2025 Coverage Map for Vulpin
+## OWASP 2025 Coverage Map for Modular9
 
-| OWASP Category | Vulpin Risk Areas | Evidence (Current) | Gap / Action Needed |
+| OWASP Category | Modular9 Risk Areas | Evidence (Current) | Gap / Action Needed |
 |----------------|-------------------|--------------------|---------------------|
 | A01: Broken Access Control | IDOR on workflow/execution queries, SSE stream access, cancel endpoint | All queries scope by `userId AND id`; `getSessionUserId()` on all auth routes | Verify every API route has userId scoping; check SSE stream endpoint |
 | A02: Security Misconfiguration | HTTP security headers, CORS, error exposure | Next.js defaults; no explicit headers config | Add security headers in `next.config.ts` |
@@ -562,7 +562,7 @@ Based on codebase analysis, here are recommendations for the discretion areas:
 
 **Unique error codes (VLX-E001 style):** Do NOT add error codes at v1 stage. The codebase has < 15 distinct user-facing error paths; codes add more complexity than value. Codes are valuable when a support team needs to look up error meanings. Ship without codes.
 
-**LLM provider error handling:** Keep the current `normalizeError()` "map to Vulpin messages" approach. Do NOT pass through raw provider errors — they can contain API key fragments and are always unactionable for users. The current normalizer covers all realistic provider failure modes.
+**LLM provider error handling:** Keep the current `normalizeError()` "map to Modular9 messages" approach. Do NOT pass through raw provider errors — they can contain API key fragments and are always unactionable for users. The current normalizer covers all realistic provider failure modes.
 
 **Report structure:** Produce a single combined audit report (`06-AUDIT-REPORT.md`) that covers all four tracks. Separate reports create coordination overhead with no benefit at this scale.
 

@@ -26,7 +26,7 @@ services:
     restart: unless-stopped
 
   app:
-    image: ghcr.io/vulpin/vulpin-modular:${VERSION:-latest}
+    image: ghcr.io/modular9/modular9:${VERSION:-latest}
     environment:
       DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@postgres:5432/${DB_NAME}
       REDIS_URL: redis://redis:6379
@@ -55,7 +55,7 @@ services:
     restart: unless-stopped
 
   worker:
-    image: ghcr.io/vulpin/vulpin-modular:${VERSION:-latest}
+    image: ghcr.io/modular9/modular9:${VERSION:-latest}
     command: ["npx", "tsx", "src/workers/execution.worker.ts"]
     environment:
       DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@postgres:5432/${DB_NAME}
@@ -107,7 +107,7 @@ services:
     restart: unless-stopped
 
   migrate:
-    image: ghcr.io/vulpin/vulpin-modular:${VERSION:-latest}
+    image: ghcr.io/modular9/modular9:${VERSION:-latest}
     command: ["npx", "tsx", "scripts/migrate.ts"]
     environment:
       DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@postgres:5432/${DB_NAME}

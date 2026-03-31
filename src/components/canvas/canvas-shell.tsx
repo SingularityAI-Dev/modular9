@@ -169,8 +169,8 @@ function CanvasFlowArea({
   }, [runJustCompleted, executionOutput])
 
   const handleDragOver = useCallback((event: React.DragEvent<HTMLDivElement>) => {
-    // Only accept vulpin-plugin drags
-    if (event.dataTransfer.types.includes('application/vulpin-plugin')) {
+    // Only accept modular9-plugin drags
+    if (event.dataTransfer.types.includes('application/modular9-plugin')) {
       event.preventDefault()
       event.dataTransfer.dropEffect = 'copy'
     }
@@ -179,7 +179,7 @@ function CanvasFlowArea({
   const handleDrop = useCallback(
     (event: React.DragEvent<HTMLDivElement>) => {
       event.preventDefault()
-      const raw = event.dataTransfer.getData('application/vulpin-plugin')
+      const raw = event.dataTransfer.getData('application/modular9-plugin')
       if (!raw) return
 
       let plugin: PluginManifest
@@ -532,15 +532,15 @@ export function CanvasShell({ initialShowComposer = false }: { initialShowCompos
       setShowComposer(true)
       setPendingPrompt(null)
     }
-    window.addEventListener('vulpin:sidebar:plugins', handlePlugins)
-    window.addEventListener('vulpin:sidebar:workflows', handleWorkflows)
-    window.addEventListener('vulpin:sidebar:templates', handleTemplates)
-    window.addEventListener('vulpin:composer:open', handleComposerOpen)
+    window.addEventListener('modular9:sidebar:plugins', handlePlugins)
+    window.addEventListener('modular9:sidebar:workflows', handleWorkflows)
+    window.addEventListener('modular9:sidebar:templates', handleTemplates)
+    window.addEventListener('modular9:composer:open', handleComposerOpen)
     return () => {
-      window.removeEventListener('vulpin:sidebar:plugins', handlePlugins)
-      window.removeEventListener('vulpin:sidebar:workflows', handleWorkflows)
-      window.removeEventListener('vulpin:sidebar:templates', handleTemplates)
-      window.removeEventListener('vulpin:composer:open', handleComposerOpen)
+      window.removeEventListener('modular9:sidebar:plugins', handlePlugins)
+      window.removeEventListener('modular9:sidebar:workflows', handleWorkflows)
+      window.removeEventListener('modular9:sidebar:templates', handleTemplates)
+      window.removeEventListener('modular9:composer:open', handleComposerOpen)
     }
   }, [])
 

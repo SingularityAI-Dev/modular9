@@ -41,7 +41,7 @@ The platform passes a systematic security, performance, and correctness checklis
 - Error message tone and format (direct-technical vs friendly-guiding, per error context)
 - Whether error messages include actionable next steps (per error type)
 - Whether to include unique error codes (e.g., VLX-E001) — assess if they add value at v1 stage
-- LLM provider error handling approach (map to Vulpin messages vs pass-through with context)
+- LLM provider error handling approach (map to Modular9 messages vs pass-through with context)
 - Report structure (single combined vs separate per domain)
 - Whether to produce a final LAUNCH-CHECKLIST.md sign-off artifact
 

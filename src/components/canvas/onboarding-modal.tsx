@@ -4,7 +4,7 @@ import { useEffect, useCallback } from 'react'
 import { Sparkles, LayoutTemplate, PlusCircle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-const STORAGE_KEY = 'vulpin-onboarded'
+const STORAGE_KEY = 'modular9-onboarded'
 
 interface OnboardingModalProps {
   /** Open the Composer AI builder */

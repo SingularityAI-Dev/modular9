@@ -22,7 +22,7 @@ interface WorkflowImportDialogProps {
 }
 
 /**
- * WorkflowImportDialog — file picker dialog for importing a Vulpin workflow JSON.
+ * WorkflowImportDialog — file picker dialog for importing a Modular9 workflow JSON.
  *
  * Reads the selected .json file via FileReader, calls the importWorkflow server
  * action, and notifies the parent via onImported on success. Displays validation
@@ -83,7 +83,7 @@ export function WorkflowImportDialog({
         <DialogHeader>
           <DialogTitle>Import Workflow</DialogTitle>
           <DialogDescription>
-            Upload a workflow JSON file exported from Vulpin Modular.
+            Upload a workflow JSON file exported from Modular9.
           </DialogDescription>
         </DialogHeader>
 

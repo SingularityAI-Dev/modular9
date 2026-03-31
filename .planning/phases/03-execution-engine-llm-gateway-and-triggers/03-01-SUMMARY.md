@@ -130,7 +130,7 @@ None - plan executed exactly as written. Docker containers were started locally 
 
 ## Issues Encountered
 
-- DATABASE_URL in .env.local uses container hostname `postgres` (not `localhost`) — migration was run with `DATABASE_URL=postgresql://vulpin:vulpin_dev@localhost:5432/vulpin_modular` directly since Docker containers were not running at execution start. Containers were started with `docker compose up -d postgres redis` as part of execution.
+- DATABASE_URL in .env.local uses container hostname `postgres` (not `localhost`) — migration was run with `DATABASE_URL=postgresql://modular9:modular9_dev@localhost:5432/modular9` directly since Docker containers were not running at execution start. Containers were started with `docker compose up -d postgres redis` as part of execution.
 
 ## User Setup Required
 

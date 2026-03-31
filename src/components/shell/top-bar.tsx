@@ -12,7 +12,7 @@ export function TopBar({ user }: TopBarProps) {
   return (
     <header className="h-14 flex items-center justify-between px-4 border-b border-border bg-background shrink-0">
       <div className="text-sm font-semibold tracking-tight text-foreground">
-        Vulpin Modular
+        Modular9
       </div>
       <div className="flex items-center gap-2">
         <ComposerNavButton />

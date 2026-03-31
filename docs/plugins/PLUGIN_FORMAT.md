@@ -2,7 +2,7 @@
 
 ## Context
 
-Exploring https://github.com/anthropics/knowledge-work-plugins to understand how the official Claude Cowork plugin system actually works, what makes up a plugin, and how this informs Vulpin Modular's future marketplace (n8n community-node style, not programming-based).
+Exploring https://github.com/anthropics/knowledge-work-plugins to understand how the official Claude Cowork plugin system actually works, what makes up a plugin, and how this informs Modular9's future marketplace (n8n community-node style, not programming-based).
 
 ---
 
@@ -57,15 +57,15 @@ Skills are the foundation — they define what the plugin *knows*. Commands defi
 }
 ```
 
-That's it. No skill lists, no icon, no color. Just name + version + description + author. Much simpler than Vulpin's current schema which includes `id`, `icon`, `color`, `skills[]`, and `mcp[]`.
+That's it. No skill lists, no icon, no color. Just name + version + description + author. Much simpler than Modular9's current schema which includes `id`, `icon`, `color`, `skills[]`, and `mcp[]`.
 
 **No `marketplace.json` found in the repo** — marketplace metadata would be a separate concern.
 
 ---
 
-## Vulpin Extensions (vulpin.json)
+## Modular9 Extensions (modular9.json)
 
-Vulpin adds its own metadata alongside the Anthropic standard:
+Modular9 adds its own metadata alongside the Anthropic standard:
 
 ```json
 {
@@ -106,22 +106,22 @@ Vulpin adds its own metadata alongside the Anthropic standard:
 
 ---
 
-## Vulpin Implementation Status
+## Modular9 Implementation Status
 
 ### What's aligned with Anthropic format
 
-| Aspect | Anthropic Standard | Vulpin Status |
+| Aspect | Anthropic Standard | Modular9 Status |
 |--------|-------------------|---------------|
 | Manifest location | `.claude-plugin/plugin.json` | Aligned (all 45 plugins) |
 | Skill format | `skills/skill-name/SKILL.md` | Aligned (148 skills) |
 | Commands | `commands/*.md` | Aligned (financial services plugins have commands) |
 | MCP config | `.mcp.json` | Aligned (declared for plugins with connectors) |
 
-### What Vulpin adds
+### What Modular9 adds
 
 | Extension | Purpose |
 |-----------|---------|
-| `vulpin.json` | UI metadata (icon, color, category) |
+| `modular9.json` | UI metadata (icon, color, category) |
 | Category system | 6 categories for sidebar grouping |
 | Dual-format registry | Loads both Anthropic-aligned and legacy formats |
 | `loadAllSkillsContent()` | Combines all skills into single LLM system prompt |
@@ -136,7 +136,7 @@ Vulpin adds its own metadata alongside the Anthropic standard:
 
 ---
 
-## Implications for Vulpin Marketplace (n8n Community Node Style)
+## Implications for Modular9 Marketplace (n8n Community Node Style)
 
 Key observations:
 1. Plugins are **entirely file-based** (markdown + JSON) — no code, no infrastructure, no build steps

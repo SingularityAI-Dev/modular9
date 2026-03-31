@@ -6,7 +6,7 @@
 <domain>
 ## Phase Boundary
 
-Production Docker Compose for self-hosting Vulpin Modular on user-owned infrastructure. Includes first-run bootstrap, Traefik HTTPS, BullMQ worker container, automated backups, and workflow import/export for SaaS/self-host portability. The self-host deployment uses the same application image as SaaS — only environment configuration differs.
+Production Docker Compose for self-hosting Modular9 on user-owned infrastructure. Includes first-run bootstrap, Traefik HTTPS, BullMQ worker container, automated backups, and workflow import/export for SaaS/self-host portability. The self-host deployment uses the same application image as SaaS — only environment configuration differs.
 
 </domain>
 

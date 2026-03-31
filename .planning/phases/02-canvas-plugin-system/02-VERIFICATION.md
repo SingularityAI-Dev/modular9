@@ -91,7 +91,7 @@ human_verification:
 
 | Artifact | Expected | Status | Details |
 |----------|----------|--------|---------|
-| `src/components/canvas/plugin-library.tsx` | Plugin card list with search filter and drag-to-canvas | VERIFIED | 143 lines. `Input` search with `useMemo` filter. `PluginCard` with `draggable` and `onDragStart` setting `application/vulpin-plugin` dataTransfer. |
+| `src/components/canvas/plugin-library.tsx` | Plugin card list with search filter and drag-to-canvas | VERIFIED | 143 lines. `Input` search with `useMemo` filter. `PluginCard` with `draggable` and `onDragStart` setting `application/modular9-plugin` dataTransfer. |
 | `src/components/canvas/workflow-list.tsx` | Saved workflow list with load/rename/duplicate/delete | VERIFIED | 213 lines. 3-dot `DropdownMenu`. All 4 actions wired to server actions. Inline rename with input/blur/enter. Active workflow highlight. |
 | `src/components/canvas/canvas-sidebar.tsx` | Tabbed sidebar container (Plugins + Workflows tabs) | VERIFIED | 100 lines. `translate-x` slide animation. Two tabs: Plugins → `PluginLibrary`, Workflows → `WorkflowList`. Fetches workflows on mount and on Workflows tab click. |
 | `src/components/canvas/canvas-toolbar.tsx` | Toolbar with workflow name editor, save button, sidebar toggle | VERIFIED | 147 lines. Sidebar toggle button. Click-to-edit workflow name with Enter/blur commit. Save button disabled when `!isDirty`. "Saved" flash indicator + unsaved orange dot. |

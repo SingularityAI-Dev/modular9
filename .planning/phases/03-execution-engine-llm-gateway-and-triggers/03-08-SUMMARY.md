@@ -74,7 +74,7 @@ completed: 2026-03-01
 - **Files modified:** 0
 
 ## Accomplishments
-- Human verified Phase 3 complete on live Vercel deployment (https://vulpin-modular.vercel.app)
+- Human verified Phase 3 complete on live Vercel deployment (https://modular9.vercel.app)
 - Confirmed webhook trigger (TRIG-04) saves correctly and displays URL + HMAC secret in the triggers popover
 - Confirmed triggers popover CRUD UI (TRIG-03) functional — webhook trigger creation, display, and copyable credentials work
 - Documented environment constraint: BullMQ worker requires Docker self-host; Vercel serverless cannot run persistent worker processes

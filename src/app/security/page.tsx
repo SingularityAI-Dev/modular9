@@ -4,9 +4,9 @@ import { Button } from '@/components/ui/button'
 import { SiteFooter } from '@/components/shell/site-footer'
 
 export const metadata = {
-  title: 'Security — Vulpin Modular',
+  title: 'Security — Modular9',
   description:
-    'How Vulpin protects your data: AES-256 encryption, BYOK, Docker self-host, execution isolation, and access control.',
+    'How Modular9 protects your data: AES-256 encryption, BYOK, Docker self-host, execution isolation, and access control.',
 }
 
 /* ─── Section wrapper ─────────────────────────────────────── */
@@ -56,7 +56,7 @@ export default function SecurityPage() {
           <ArrowLeft className="w-4 h-4" />
           Back to app
         </Link>
-        <div className="text-sm font-semibold tracking-tight">Vulpin Modular</div>
+        <div className="text-sm font-semibold tracking-tight">Modular9</div>
         <Link href="/register">
           <Button size="sm" variant="secondary">
             Sign Up
@@ -105,7 +105,7 @@ export default function SecurityPage() {
           <Section icon={Key} title="Bring Your Own Keys (BYOK)">
             <ul className="space-y-2">
               <Bullet>Your API keys never leave your account.</Bullet>
-              <Bullet>Vulpin never stores plaintext keys — encrypted before write, decrypted only at execution time in memory.</Bullet>
+              <Bullet>Modular9 never stores plaintext keys — encrypted before write, decrypted only at execution time in memory.</Bullet>
               <Bullet>Delete your keys at any time from Settings. Deletion is immediate and permanent.</Bullet>
               <Bullet>Available on every plan, including Free. You pay LLM providers directly at their rates.</Bullet>
             </ul>
@@ -119,8 +119,8 @@ export default function SecurityPage() {
                 7-service stack: app, worker, Postgres, Redis, Caddy, and supporting services —
                 deployed with a single <code className="text-xs bg-white/5 px-1.5 py-0.5 rounded">docker compose up</code>.
               </Bullet>
-              <Bullet>Your data never touches Vulpin infrastructure. Everything runs on your hardware.</Bullet>
-              <Bullet>Air-gapped deployment supported — no outbound calls to Vulpin required.</Bullet>
+              <Bullet>Your data never touches Modular9 infrastructure. Everything runs on your hardware.</Bullet>
+              <Bullet>Air-gapped deployment supported — no outbound calls to Modular9 required.</Bullet>
               <Bullet>Ideal for HIPAA, GDPR, and regulated industries where data residency matters.</Bullet>
             </ul>
           </Section>
@@ -186,7 +186,7 @@ export default function SecurityPage() {
           <Section icon={Mail} title="Contact & Responsible Disclosure">
             <ul className="space-y-2">
               <Bullet>
-                Security issues: <a href="mailto:security@vulpin.com" className="text-purple-400 hover:text-purple-300 underline underline-offset-2">security@vulpin.com</a>
+                Security issues: <a href="mailto:security@modular9.com" className="text-purple-400 hover:text-purple-300 underline underline-offset-2">security@modular9.com</a>
               </Bullet>
               <Bullet>Response SLA: 48 hours for initial acknowledgment.</Bullet>
               <Bullet>We follow a coordinated disclosure policy — report privately and we&apos;ll work with you on a timeline before any public disclosure.</Bullet>
@@ -201,7 +201,7 @@ export default function SecurityPage() {
             Reach out to our team — we&apos;re happy to walk through our architecture.
           </p>
           <div className="flex items-center justify-center gap-3">
-            <a href="mailto:security@vulpin.com">
+            <a href="mailto:security@modular9.com">
               <Button size="lg" variant="outline" className="border-white/20 hover:border-white/40">
                 Contact Security Team
               </Button>

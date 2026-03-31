@@ -180,7 +180,7 @@ function ConnectorCard({
   const IconComponent = ICON_MAP[connector.icon]
 
   function handleDragStart(e: React.DragEvent<HTMLDivElement>) {
-    e.dataTransfer.setData('application/vulpin-plugin', JSON.stringify(connector))
+    e.dataTransfer.setData('application/modular9-plugin', JSON.stringify(connector))
     e.dataTransfer.effectAllowed = 'copy'
   }
 

@@ -45,8 +45,8 @@ export const CATEGORY_LABELS: Record<PluginCategory, string> = {
   "data": "Data",
 }
 
-/** Vulpin-specific extensions (lives in vulpin.json) */
-export const VulpinExtensionsSchema = z.object({
+/** Modular9-specific extensions (lives in modular9.json) */
+export const Modular9ExtensionsSchema = z.object({
   id: z.string().min(1),
   icon: z.string(),
   color: z.string(),
@@ -80,7 +80,7 @@ export type CommandDefinition = z.infer<typeof CommandDefinitionSchema>
 // Backward-compatible with the existing PluginManifest shape.
 
 export const PluginManifestSchema = z.object({
-  // Vulpin identity (from vulpin.json or legacy plugin.json)
+  // Modular9 identity (from modular9.json or legacy plugin.json)
   id: z.string().min(1),
   icon: z.string(),
   color: z.string(),

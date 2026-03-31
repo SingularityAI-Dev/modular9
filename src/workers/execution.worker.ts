@@ -674,7 +674,7 @@ console.log("[worker] Execution worker started, waiting for jobs...")
 // The /api/health endpoint reads this key to determine if the worker is alive.
 // ---------------------------------------------------------------------------
 
-const HEARTBEAT_KEY = "vulpin:worker:heartbeat"
+const HEARTBEAT_KEY = "modular9:worker:heartbeat"
 const HEARTBEAT_INTERVAL = 30_000
 
 // Create a dedicated Redis client for heartbeat (not the BullMQ internal one)

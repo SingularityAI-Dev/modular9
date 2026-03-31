@@ -12,7 +12,7 @@ export function ComposerNavButton() {
       type="button"
       onClick={() => {
         if (pathname === '/canvas') {
-          window.dispatchEvent(new CustomEvent('vulpin:composer:open'))
+          window.dispatchEvent(new CustomEvent('modular9:composer:open'))
         } else {
           router.push('/canvas?view=composer')
         }

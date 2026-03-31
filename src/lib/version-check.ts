@@ -55,12 +55,12 @@ export async function checkVersion(): Promise<void> {
     let latest: string | null = null
     try {
       const response = await fetch(
-        "https://api.github.com/repos/vulpin/vulpin-modular/releases/latest",
+        "https://api.github.com/repos/modular9/modular9/releases/latest",
         {
           signal: controller.signal,
           headers: {
             Accept: "application/vnd.github.v3+json",
-            "User-Agent": "vulpin-modular-self-host",
+            "User-Agent": "modular9-self-host",
           },
         }
       )

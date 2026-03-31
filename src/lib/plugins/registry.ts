@@ -2,7 +2,7 @@ import fs from "fs"
 import path from "path"
 import {
   ClaudePluginSchema,
-  VulpinExtensionsSchema,
+  Modular9ExtensionsSchema,
   McpConfigSchema,
   PluginManifestSchema,
   type PluginManifest,
@@ -19,7 +19,7 @@ const PLUGINS_DIR = path.join(process.cwd(), "src/plugins")
 /**
  * Reads all plugin directories and returns validated plugin manifests.
  * Supports two layouts:
- *   NEW:    .claude-plugin/plugin.json + vulpin.json + .mcp.json + skills/x/SKILL.md + commands/*.md
+ *   NEW:    .claude-plugin/plugin.json + modular9.json + .mcp.json + skills/x/SKILL.md + commands/*.md
  *   LEGACY: plugin.json (flat, all-in-one) + skills/*.md
  *
  * Invalid plugins are logged and skipped — they do not crash the registry.
@@ -60,7 +60,7 @@ export async function loadPlugins(): Promise<PluginManifest[]> {
 }
 
 // ---------------------------------------------------------------------------
-// New format loader (.claude-plugin/plugin.json + vulpin.json + .mcp.json)
+// New format loader (.claude-plugin/plugin.json + modular9.json + .mcp.json)
 // ---------------------------------------------------------------------------
 
 async function loadNewFormatPlugin(pluginDir: string): Promise<PluginManifest> {
@@ -68,9 +68,9 @@ async function loadNewFormatPlugin(pluginDir: string): Promise<PluginManifest> {
   const claudeRaw = await readJSON(path.join(pluginDir, ".claude-plugin", "plugin.json"))
   const claude = ClaudePluginSchema.parse(claudeRaw)
 
-  // 2. Read Vulpin extensions
-  const vulpinRaw = await readJSON(path.join(pluginDir, "vulpin.json"))
-  const vulpin = VulpinExtensionsSchema.parse(vulpinRaw)
+  // 2. Read Modular9 extensions
+  const modular9Raw = await readJSON(path.join(pluginDir, "modular9.json"))
+  const modular9 = Modular9ExtensionsSchema.parse(modular9Raw)
 
   // 3. Read MCP config (optional)
   let mcp: PluginManifest["mcp"]
@@ -88,10 +88,10 @@ async function loadNewFormatPlugin(pluginDir: string): Promise<PluginManifest> {
   const commands = await discoverCommands(pluginDir)
 
   const merged: PluginManifest = {
-    id: vulpin.id,
-    icon: vulpin.icon,
-    color: vulpin.color,
-    category: vulpin.category,
+    id: modular9.id,
+    icon: modular9.icon,
+    color: modular9.color,
+    category: modular9.category,
     name: claude.name,
     version: claude.version,
     description: claude.description,
@@ -327,7 +327,7 @@ function parseSkillMarkdown(raw: string, fallbackName: string): ParsedSkill {
 
 /**
  * Loads the systemPrompt field from a plugin's manifest.
- * Checks legacy plugin.json first, then new-format vulpin.json.
+ * Checks legacy plugin.json first, then new-format modular9.json.
  * Returns null if no systemPrompt is defined.
  */
 export async function loadPluginSystemPrompt(pluginId: string): Promise<string | null> {

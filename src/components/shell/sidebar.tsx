@@ -27,26 +27,26 @@ const navItems: NavItem[] = [
     label: "Composer",
     href: "/canvas",
     icon: Sparkles,
-    canvasEvent: "vulpin:composer:open",
+    canvasEvent: "modular9:composer:open",
     navigationHref: "/canvas?view=composer",
   },
   {
     label: "Plugin Library",
     href: "/canvas",
     icon: Layers,
-    canvasEvent: "vulpin:sidebar:plugins",
+    canvasEvent: "modular9:sidebar:plugins",
   },
   {
     label: "Workflows",
     href: "/canvas",
     icon: GitBranch,
-    canvasEvent: "vulpin:sidebar:workflows",
+    canvasEvent: "modular9:sidebar:workflows",
   },
   {
     label: "Templates",
     href: "/canvas",
     icon: LayoutTemplate,
-    canvasEvent: "vulpin:sidebar:templates",
+    canvasEvent: "modular9:sidebar:templates",
   },
   {
     label: "Settings",
@@ -86,7 +86,7 @@ export function Sidebar() {
             <span className="text-sm font-bold text-sidebar-foreground">V</span>
           ) : (
             <span className="text-sm font-semibold text-sidebar-foreground tracking-tight truncate">
-              Vulpin Modular
+              Modular9
             </span>
           )}
         </div>

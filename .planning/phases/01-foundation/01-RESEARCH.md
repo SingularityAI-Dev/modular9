@@ -15,7 +15,7 @@
 - Providers: Email/password + Google OAuth + GitHub OAuth
 - Email verification: Required — user must verify email before accessing the platform
 - Error messaging: Generic messages only — "Email or password is incorrect" (never reveal which field is wrong)
-- Auth screens: Branded — Vulpin Modular wordmark/logo, dark-themed background, sets the visual tone from the very first interaction
+- Auth screens: Branded — Modular9 wordmark/logo, dark-themed background, sets the visual tone from the very first interaction
 
 **BYOK Settings Panel**
 - Key display after save: Masked with last 4 characters visible (e.g., `sk-...abc1`) — confirms saved, identifies which key, never exposes it
@@ -76,7 +76,7 @@
 
 ## Summary
 
-Phase 1 establishes the full technical foundation of Vulpin Modular: authentication, encrypted secret storage, database schema, and a working dev environment — all before any canvas or AI functionality. The technology choices are well-validated in the 2025/2026 Next.js ecosystem: Next.js 15 App Router as the full-stack framework, Auth.js v5 (beta but production-grade) for auth, Drizzle ORM with PostgreSQL for the data layer, and the Node.js built-in `crypto` module for AES-256-GCM encryption.
+Phase 1 establishes the full technical foundation of Modular9: authentication, encrypted secret storage, database schema, and a working dev environment — all before any canvas or AI functionality. The technology choices are well-validated in the 2025/2026 Next.js ecosystem: Next.js 15 App Router as the full-stack framework, Auth.js v5 (beta but production-grade) for auth, Drizzle ORM with PostgreSQL for the data layer, and the Node.js built-in `crypto` module for AES-256-GCM encryption.
 
 The single highest-risk area is email verification with credentials + OAuth. Auth.js v5 handles OAuth verification natively, but credentials-based email verification requires custom implementation on top — a verification token flow using a separate email provider (Resend recommended). The second highest-risk area is the Docker Compose setup: automatic migrations on first start require careful service ordering and an entrypoint migration script to avoid race conditions between the app and Postgres.
 
@@ -425,15 +425,15 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: vulpin
-      POSTGRES_PASSWORD: vulpin_dev
-      POSTGRES_DB: vulpin_modular
+      POSTGRES_USER: modular9
+      POSTGRES_PASSWORD: modular9_dev
+      POSTGRES_DB: modular9
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "vulpin"]
+      test: ["CMD", "pg_isready", "-U", "modular9"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -453,7 +453,7 @@ services:
     build: .
     command: npm run db:migrate
     environment:
-      DATABASE_URL: postgresql://vulpin:vulpin_dev@postgres:5432/vulpin_modular
+      DATABASE_URL: postgresql://modular9:modular9_dev@postgres:5432/modular9
     depends_on:
       postgres:
         condition: service_healthy
@@ -465,7 +465,7 @@ services:
     ports:
       - "3000:3000"
     environment:
-      DATABASE_URL: postgresql://vulpin:vulpin_dev@postgres:5432/vulpin_modular
+      DATABASE_URL: postgresql://modular9:modular9_dev@postgres:5432/modular9
       REDIS_URL: redis://redis:6379
     env_file:
       - .env.local          # AUTH_SECRET, ENCRYPTION_KEY, OAuth credentials
@@ -704,9 +704,9 @@ export async function registerUser(email: string, password: string) {
   })
 
   await resend.emails.send({
-    from: "noreply@vulpin.app",
+    from: "noreply@modular9.app",
     to: email,
-    subject: "Verify your Vulpin Modular account",
+    subject: "Verify your Modular9 account",
     html: `<a href="${process.env.NEXTAUTH_URL}/verify-email?token=${token}">Verify email</a>`,
   })
 }

@@ -120,7 +120,7 @@ Recent decisions affecting current work:
 - [03-05]: ExecutionMonitor calls useExecutionStream internally — runId is only coupling point, no prop drilling of event state through CanvasShell
 - [03-05]: Stop confirmation uses AlertDialog (modal) per locked user decision — "One-click stop with brief confirmation dialog"
 - [Phase 03-execution-engine-llm-gateway-and-triggers]: [03-06]: triggerId as BullMQ scheduler key — idempotent upsert, updating schedule without duplicating
-- [Phase 03-execution-engine-llm-gateway-and-triggers]: [03-06]: Webhook endpoint is PUBLIC (no auth session) — security via HMAC-SHA256 x-vulpin-signature header only
+- [Phase 03-execution-engine-llm-gateway-and-triggers]: [03-06]: Webhook endpoint is PUBLIC (no auth session) — security via HMAC-SHA256 x-modular9-signature header only
 - [Phase 03-execution-engine-llm-gateway-and-triggers]: [03-06]: timingSafeEqual requires equal-length buffers — explicit length check returns false before comparison
 - [Phase 03-execution-engine-llm-gateway-and-triggers]: [03-06]: runtime='nodejs' required on webhook route — node:crypto HMAC fails on Edge Runtime
 - [Phase 03-execution-engine-llm-gateway-and-triggers]: [03-07]: ExecutionMonitor exposes onCurrentNodeChange + onNodeStatusChange callbacks — CanvasShell owns currentNodeId state to drive auto-pan without prop drilling through ReactFlow
@@ -141,7 +141,7 @@ Recent decisions affecting current work:
 - [Phase 05-docker-self-host-packaging-and-deployment]: [05-01]: migrate command is npx tsx scripts/migrate.ts (not npm run db:migrate) — drizzle-kit stays devDep, migration only needs drizzle-orm + postgres + tsx
 - [Phase 05-docker-self-host-packaging-and-deployment]: [05-01]: Traefik exposedbydefault=false + explicit traefik.enable=true labels on app service only — only ports 80/443 exposed, all backend services on internal network
 - [Phase 05-docker-self-host-packaging-and-deployment]: [05-01]: SELF_HOST_MODE=true set on app service only — worker/migrate/backup do not need it; setup gate reads it in middleware
-- [Phase 05-docker-self-host-packaging-and-deployment]: [05-03]: Setup gate is cookie-based sentinel (vulpin-setup-complete, non-HttpOnly) — middleware reads it directly, not a security token; avoids DB lookup on every request
+- [Phase 05-docker-self-host-packaging-and-deployment]: [05-03]: Setup gate is cookie-based sentinel (modular9-setup-complete, non-HttpOnly) — middleware reads it directly, not a security token; avoids DB lookup on every request
 - [Phase 05-docker-self-host-packaging-and-deployment]: [05-03]: export const dynamic=force-dynamic on setup page — prevents build-time prerender failure when no database is available at build time
 - [Phase 05-docker-self-host-packaging-and-deployment]: [05-03]: Export v1 schema includes only name + canvas (nodes/edges/viewport) — no user IDs, workflow IDs, API keys, or run history; locked portability decision
 - [Phase 06-launch-hardening-and-validation]: [06-01]: next lint removed from Next.js 16 CLI — switched npm run lint to eslint src/ --max-warnings 0 with ESLint 9 flat config (eslint.config.mjs)

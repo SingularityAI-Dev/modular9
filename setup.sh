@@ -8,11 +8,11 @@ if [ -f "$ENV_FILE" ]; then
   exit 1
 fi
 
-echo "Generating secrets for Vulpin Modular self-host..."
+echo "Generating secrets for Modular9 self-host..."
 echo ""
 
 # Prompt for required operator input
-read -p "Enter your domain (e.g., vulpin.yourdomain.com): " DOMAIN
+read -p "Enter your domain (e.g., modular9.yourdomain.com): " DOMAIN
 read -p "Enter email for Let's Encrypt notifications: " ACME_EMAIL
 
 echo ""
@@ -20,8 +20,8 @@ echo "Generating crypto-grade secrets..."
 
 # Generate crypto-grade secrets
 DB_PASSWORD=$(openssl rand -base64 32 | tr -d '/+=\n' | head -c 32)
-DB_USER="vulpin"
-DB_NAME="vulpin_modular"
+DB_USER="modular9"
+DB_NAME="modular9"
 NEXTAUTH_SECRET=$(openssl rand -base64 48 | tr -d '/+=\n' | head -c 48)
 # AES-256-GCM key must be 32 bytes -> 64 hex chars
 ENCRYPTION_KEY=$(openssl rand -hex 32)

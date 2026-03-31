@@ -79,7 +79,7 @@ None.
 
 Human must verify the following before Phase 5 is considered complete:
 
-**DEPL-01:** `docker build -t vulpin-test .` succeeds; `next.config.ts` has `output: "standalone"`; runner uses `CMD ["node", "server.js"]`
+**DEPL-01:** `docker build -t modular9-test .` succeeds; `next.config.ts` has `output: "standalone"`; runner uses `CMD ["node", "server.js"]`
 
 **DEPL-02:** `docker compose -f docker-compose.self-host.yml config` validates; 7 services present (traefik, app, worker, postgres, redis, migrate, backup); only traefik has ports 80/443; postgres and redis have no port mappings
 

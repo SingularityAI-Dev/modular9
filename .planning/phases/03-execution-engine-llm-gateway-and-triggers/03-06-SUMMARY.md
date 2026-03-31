@@ -27,7 +27,7 @@ tech-stack:
   added: []
   patterns:
     - "Cron triggers use BullMQ upsertJobScheduler with triggerId as stable scheduler key (idempotent)"
-    - "Webhook endpoints are PUBLIC (no session) — security via HMAC-SHA256 x-vulpin-signature header"
+    - "Webhook endpoints are PUBLIC (no session) — security via HMAC-SHA256 x-modular9-signature header"
     - "Webhook trigger auto-generates 32-byte hex secret on create, stored in config.webhookSecret"
     - "Chat trigger uses Fuse.js: name weight 2, description weight 1, 0.4 threshold"
     - "timingSafeEqual for HMAC comparison — prevents timing attacks, requires equal-length buffers"
@@ -71,7 +71,7 @@ completed: 2026-02-27
 
 # Phase 03 Plan 06: Trigger Backends (Cron, Webhook, Chat) Summary
 
-**BullMQ cron schedulers, HMAC-SHA256 webhook verification with timingSafeEqual, and Fuse.js chat-to-workflow fuzzy matching — turning Vulpin into an automation platform**
+**BullMQ cron schedulers, HMAC-SHA256 webhook verification with timingSafeEqual, and Fuse.js chat-to-workflow fuzzy matching — turning Modular9 into an automation platform**
 
 ## Performance
 
@@ -109,7 +109,7 @@ Each task was committed atomically:
 ## Decisions Made
 
 - `triggerId` used as BullMQ job scheduler key — makes `upsertCronTrigger` fully idempotent; calling with the same ID updates the schedule without creating duplicates
-- Webhook endpoint is PUBLIC (no auth session) — security is exclusively HMAC-SHA256 via `x-vulpin-signature` header, matching industry standard (Stripe, GitHub webhooks)
+- Webhook endpoint is PUBLIC (no auth session) — security is exclusively HMAC-SHA256 via `x-modular9-signature` header, matching industry standard (Stripe, GitHub webhooks)
 - `timingSafeEqual` requires equal-length buffers — explicit length check returns `false` before comparison to prevent early-exit timing leaks on length mismatch
 - Config merge on `updateTrigger` (spread existing + new) — preserves `webhookSecret` which must never be overwritten by client config updates
 - `chat-matcher` double-guards threshold: Fuse.js threshold option + explicit score > 0.4 check — Fuse.js threshold can behave inconsistently near boundary

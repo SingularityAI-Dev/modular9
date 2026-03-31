@@ -1,4 +1,4 @@
-# Progress: Vulpin Modular
+# Progress: Modular9
 
 ## Milestone 1: Core Platform (Week 1) — COMPLETE
 
@@ -62,7 +62,7 @@
 ### Anthropic Plugin Format Alignment (2026-03-11)
 - ✅ Migrated all 13 plugins from legacy single `plugin.json` to Anthropic-aligned 3-file format:
   - `.claude-plugin/plugin.json` (Anthropic standard: name, version, description, author)
-  - `vulpin.json` (Vulpin extensions: id, icon, color)
+  - `modular9.json` (Modular9 extensions: id, icon, color)
   - `.mcp.json` (MCP server config — for plugins with connectors)
 - ✅ Converted 65 skill files from flat `skills/*.md` to directory format `skills/*/SKILL.md`
 - ✅ Added `commands/*.md` system — marketing plugin has 4 commands as proof of concept
@@ -86,7 +86,7 @@
 - 📋 **Current state: 45 plugins, 148 skills, 6 categories**
 
 ### Vercel Production Deployment (2026-03-11)
-- ✅ Linked to new Vercel account and deployed to `https://vulpin-modular-nine.vercel.app`
+- ✅ Linked to new Vercel account and deployed to `https://modular9.vercel.app`
 - ✅ Provisioned Neon Postgres (free tier, US East) via Vercel Storage integration
 - ✅ Provisioned Upstash Redis (free tier) via Vercel KV integration
 - ✅ Ran Drizzle migrations — all tables created on hosted Neon database
@@ -103,7 +103,7 @@
 - 📋 **Current state: 45 plugins, 148 skills, 5 packs**
 
 ### Plugin UX & Documentation (2026-03-12)
-- ✅ Created `docs/plugins/PLUGIN_FORMAT.md` — Anthropic format reference, Vulpin extensions, implementation status
+- ✅ Created `docs/plugins/PLUGIN_FORMAT.md` — Anthropic format reference, Modular9 extensions, implementation status
 - ✅ Cleared Skill tab dropdown — built-in skills auto-load during execution, no selection needed
 - ✅ Skill tab repurposed for future custom skills (matches "Custom Skills — Coming Soon" in Advanced Settings gear icon)
 
@@ -167,7 +167,7 @@
 - 📋 **Users can upload PDFs and run workflows against real document content**
 
 ### First-Time Onboarding Modal (2026-03-13)
-- ✅ Onboarding modal shown once per user on first canvas visit (localStorage `vulpin-onboarded`)
+- ✅ Onboarding modal shown once per user on first canvas visit (localStorage `modular9-onboarded`)
 - ✅ 3 starting options: Build with AI (Composer), Load a template (Templates tab), Start from scratch
 - ✅ "Build with AI" card accent-highlighted, ESC = Start from scratch
 - ✅ Created `onboarding-modal.tsx` with `shouldShowOnboarding()` / `markOnboarded()` exports
@@ -185,7 +185,7 @@
 
 ### README & Project Assets (2026-03-13)
 - ✅ Added professional `README.md` — hero SVG, shield badges, features, quick start, env vars, tech stack, roadmap
-- ✅ Created `assets/vulpin-workflow.svg` — animated workflow diagram with data pulse animations
+- ✅ Created `assets/modular9-workflow.svg` — animated workflow diagram with data pulse animations
 - 📋 **Repository now has a complete GitHub-ready README**
 
 ### Phase 2 Packs, Connectors & Templates (2026-03-13)

@@ -1,4 +1,4 @@
-# Vulpin Modular — Development Plan
+# Modular9 — Development Plan
 
 ## Vision
 

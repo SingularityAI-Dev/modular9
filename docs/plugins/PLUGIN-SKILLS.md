@@ -1,4 +1,4 @@
-# Vulpin Modular - Deep Plugin Analysis
+# Modular9 - Deep Plugin Analysis
 
 ## How Plugins Work (Architecture)
 

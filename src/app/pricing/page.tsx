@@ -141,7 +141,7 @@ export default function PricingPage() {
           <ArrowLeft className="w-4 h-4" />
           Back to app
         </Link>
-        <div className="text-sm font-semibold tracking-tight">Vulpin Modular</div>
+        <div className="text-sm font-semibold tracking-tight">Modular9</div>
         <Link href="/register">
           <Button size="sm" variant="secondary">Sign Up</Button>
         </Link>

@@ -63,7 +63,7 @@ completed: 2026-02-26
 
 ## Accomplishments
 
-- Login page with Vulpin Modular wordmark, email/password form, Google/GitHub OAuth buttons, and register link
+- Login page with Modular9 wordmark, email/password form, Google/GitHub OAuth buttons, and register link
 - Register page with 3-field form (email, password, confirm password) that transitions to email confirmation state on success
 - Auth layout providing full-screen centered container used by both auth pages
 

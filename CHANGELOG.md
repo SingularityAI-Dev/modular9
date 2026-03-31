@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Vulpin Modular are documented here.
+All notable changes to Modular9 are documented here.
 
 ## [Unreleased]
 
@@ -183,7 +183,7 @@ All notable changes to Vulpin Modular are documented here.
 
 **Documentation**
 - Added professional `README.md` with hero SVG, shield badges, feature sections, quick start, env var table, tech stack, roadmap
-- Created `assets/vulpin-workflow.svg` — animated workflow diagram showing 4-node pipeline with data pulse animations, per-node color coding, and token badges
+- Created `assets/modular9-workflow.svg` — animated workflow diagram showing 4-node pipeline with data pulse animations, per-node color coding, and token badges
 
 ### Output Tab Accordion (2026-03-13)
 
@@ -199,7 +199,7 @@ All notable changes to Vulpin Modular are documented here.
 ### First-Time Onboarding Modal (2026-03-13)
 
 **Onboarding Flow**
-- Added onboarding modal shown once on first canvas visit (localStorage key `vulpin-onboarded`)
+- Added onboarding modal shown once on first canvas visit (localStorage key `modular9-onboarded`)
 - 3 starting options: "Build with AI" (opens Composer), "Load a template" (opens Templates sidebar tab), "Start from scratch" (blank canvas)
 - "Build with AI" card subtly accent-highlighted with primary border/background tint
 - ESC key = "Start from scratch" behavior
@@ -228,7 +228,7 @@ All notable changes to Vulpin Modular are documented here.
 - Added 4th "Connectors" tab to right-hand `LivePreviewDrawer` (was: Output | Summary | Code)
 - Created `src/components/canvas/connectors-panel.tsx` — standalone panel with search, category grouping, drag-to-canvas, click-to-add
 - 6 connector categories: Communication (Slack), Project Management (GitHub, Notion), CRM & Support (HubSpot, Zendesk), Storage (Google Drive), Automation (Zapier), Knowledge (Knowledge Base)
-- Connector cards use same `application/vulpin-plugin` drag MIME type — existing canvas drop handler works unchanged
+- Connector cards use same `application/modular9-plugin` drag MIME type — existing canvas drop handler works unchanged
 - Click "+" button adds connector node at viewport center via `onAddPlugin` callback chain (drawer → shell → addNode)
 
 **Sidebar Pack Cleanup**
@@ -336,7 +336,7 @@ All notable changes to Vulpin Modular are documented here.
 - Removed unused `handleSkillChange` handler
 
 **Documentation**
-- Created `docs/plugins/PLUGIN_FORMAT.md` — comprehensive reference for Anthropic plugin format, Vulpin extensions, implementation status, and marketplace implications
+- Created `docs/plugins/PLUGIN_FORMAT.md` — comprehensive reference for Anthropic plugin format, Modular9 extensions, implementation status, and marketplace implications
 
 ### Vercel Production Deployment (2026-03-11)
 
@@ -350,7 +350,7 @@ All notable changes to Vulpin Modular are documented here.
 **Deployment Verification**
 - `/api/health` returns `db: ok`, `redis: ok` (worker expected offline on Vercel — BullMQ is for self-host)
 - Workflow save/load confirmed working on production
-- Live at `https://vulpin-modular-nine.vercel.app`
+- Live at `https://modular9-modular-nine.vercel.app`
 
 ### Plugin Marketplace Expansion (2026-03-11)
 
@@ -370,7 +370,7 @@ All notable changes to Vulpin Modular are documented here.
 - Integrations (3): Connect Apps (500+ apps via Composio), Developer Growth, Skill Bus
 
 **Plugin Category System**
-- Added `category` field to `VulpinExtensionsSchema` and `PluginManifestSchema`
+- Added `category` field to `Modular9ExtensionsSchema` and `PluginManifestSchema`
 - 6 categories: Knowledge Work, Financial Services, Frontend & Design, Code & Quality, Backend & DevOps, Integrations
 - `PLUGIN_CATEGORIES` and `CATEGORY_LABELS` constants for type-safe category handling
 
@@ -384,12 +384,12 @@ All notable changes to Vulpin Modular are documented here.
 ### Anthropic Plugin Format Alignment (2026-03-11)
 
 **Plugin Architecture Migration**
-- Migrated all 13 plugins from legacy `plugin.json` to Anthropic-aligned 3-file manifest: `.claude-plugin/plugin.json` + `vulpin.json` + `.mcp.json`
+- Migrated all 13 plugins from legacy `plugin.json` to Anthropic-aligned 3-file manifest: `.claude-plugin/plugin.json` + `modular9.json` + `.mcp.json`
 - Converted 65 skills from flat `skills/*.md` to directory format `skills/*/SKILL.md` (matching Anthropic knowledge-work-plugins repo)
 - Added `commands/*.md` command system — marketing plugin has 4 commands (draft-content, brand-review, campaign-plan, seo-audit)
 
 **Plugin System Updates**
-- `src/types/plugin.ts`: Added `ClaudePluginSchema`, `VulpinExtensionsSchema`, `McpConfigSchema`, `CommandDefinitionSchema` sub-schemas
+- `src/types/plugin.ts`: Added `ClaudePluginSchema`, `Modular9ExtensionsSchema`, `McpConfigSchema`, `CommandDefinitionSchema` sub-schemas
 - `src/lib/plugins/registry.ts`: Complete rewrite — dual-format loader (new + legacy), auto-discovery for skills and commands, `loadAllSkillsContent()` for combined skill loading
 - `src/lib/execution/agent-runner.ts`: `selectedSkill: null` now loads ALL skills combined (Anthropic auto-activation behaviour)
 - `src/components/canvas/nodes/specialist-node.tsx`: Skill tab repurposed for future custom skill additions, default placeholder shows "All skills (default)"

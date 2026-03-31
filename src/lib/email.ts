@@ -6,14 +6,14 @@ export async function sendVerificationEmail(email: string, token: string) {
   const verifyUrl = `${process.env.AUTH_URL}/verify-email?token=${encodeURIComponent(token)}`
 
   await resend.emails.send({
-    from: "Vulpin Modular <noreply@vulpin.app>",
+    from: "Modular9 <noreply@modular9.app>",
     to: email,
-    subject: "Verify your Vulpin Modular account",
+    subject: "Verify your Modular9 account",
     html: `
       <div style="font-family: system-ui, sans-serif; max-width: 480px; margin: 0 auto; padding: 24px;">
         <h2 style="color: #f5f5f5; margin-bottom: 16px;">Verify your email</h2>
         <p style="color: #a0a0a0; margin-bottom: 24px;">
-          Click the button below to verify your email and access Vulpin Modular.
+          Click the button below to verify your email and access Modular9.
           This link expires in 24 hours.
         </p>
         <a href="${verifyUrl}"

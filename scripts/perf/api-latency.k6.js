@@ -1,6 +1,6 @@
 // scripts/perf/api-latency.k6.js
 //
-// k6 load test for Vulpin API endpoint latency validation.
+// k6 load test for Modular9 API endpoint latency validation.
 // Asserts p95 < 200ms for all public endpoints.
 //
 // Usage:
@@ -96,7 +96,7 @@ export default function () {
 //
 // To test authenticated endpoints with k6:
 //
-// 1. Log in to Vulpin in a browser and capture the session cookie from DevTools:
+// 1. Log in to Modular9 in a browser and capture the session cookie from DevTools:
 //    Network tab → any request → Request Headers → Cookie: next-auth.session-token=...
 //
 // 2. Set the cookie value as an environment variable:

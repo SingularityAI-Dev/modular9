@@ -381,7 +381,7 @@ function WebhookSettings({
           Send a POST request with header:
         </p>
         <p className="text-[10px] font-mono text-foreground">
-          x-vulpin-signature: HMAC-SHA256(body, secret)
+          x-modular9-signature: HMAC-SHA256(body, secret)
         </p>
       </div>
     </>

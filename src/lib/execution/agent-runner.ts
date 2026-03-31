@@ -1,5 +1,5 @@
 /**
- * Per-node agent execution runner for Vulpin workflows.
+ * Per-node agent execution runner for Modular9 workflows.
  *
  * The agent runner handles a single specialist node's execution:
  * 1. Validates node configuration (pluginId, selectedSkill, selectedModel)

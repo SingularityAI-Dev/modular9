@@ -42,7 +42,7 @@ export function assertSecureSecrets(): void {
     process.stderr.write(
       [
         "",
-        "[VULPIN] FATAL: Insecure or missing secrets detected.",
+        "[MODULAR9] FATAL: Insecure or missing secrets detected.",
         `  Affected variables: ${problems.join(", ")}`,
         "  Run ./setup.sh to generate secure secrets before starting.",
         "  See .env.self-host.example for required variables.",

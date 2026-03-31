@@ -190,7 +190,7 @@ export function CanvasToolbar({
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '')
       a.href = url
-      a.download = `${slug || 'workflow'}.vulpin.json`
+      a.download = `${slug || 'workflow'}.modular9.json`
       a.click()
       URL.revokeObjectURL(url)
     } catch (err) {

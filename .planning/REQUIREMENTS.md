@@ -1,4 +1,4 @@
-# Requirements: Vulpin Modular
+# Requirements: Modular9
 
 **Defined:** 2026-02-24
 **Core Value:** Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.

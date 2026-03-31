@@ -2,7 +2,7 @@
  * Webhook trigger utilities — HMAC-SHA256 signature verification and secret generation.
  *
  * The contract for external webhook callers:
- *   - Include the HMAC-SHA256 signature in the `x-vulpin-signature` request header
+ *   - Include the HMAC-SHA256 signature in the `x-modular9-signature` request header
  *   - Signature is computed as: HMAC-SHA256(requestBody, webhookSecret).hexdigest()
  *
  * Uses timingSafeEqual to prevent timing attacks when comparing signatures.
@@ -47,7 +47,7 @@ export function generateWebhookUrl(webhookId: string): string {
  * Returns false if signature is missing, malformed, or doesn't match.
  *
  * @param body - Raw request body string (read before JSON.parse to preserve bytes)
- * @param signature - Value from `x-vulpin-signature` header
+ * @param signature - Value from `x-modular9-signature` header
  * @param secret - Stored webhookSecret from trigger config
  */
 export function verifyHmacSignature(

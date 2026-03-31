@@ -60,17 +60,17 @@ The `register()` export (stable since Next.js 14) dynamically imports and calls 
 `GET /api/health` runs three checks in parallel via `Promise.allSettled`:
 - **db**: `SELECT 1` via drizzle — validates PostgreSQL connectivity
 - **redis**: `PING` via short-lived ioredis client — validates Redis connectivity
-- **worker**: reads `HGET vulpin:worker:heartbeat last_seen` and checks age <= 60s
+- **worker**: reads `HGET modular9:worker:heartbeat last_seen` and checks age <= 60s
 
 Returns `{ ok, db, redis, worker }` with HTTP 200 if all pass, 503 if any fail. Uses `runtime="nodejs"` and `dynamic="force-dynamic"`.
 
 ### Worker Heartbeat (`src/workers/execution.worker.ts`)
 
-After startup, creates a dedicated `heartbeatClient` and immediately writes `last_seen = Date.now()` to `vulpin:worker:heartbeat`. A `setInterval` at 30 seconds keeps the heartbeat current. Both SIGTERM and SIGINT handlers clear the interval and disconnect the heartbeat client before closing the BullMQ worker.
+After startup, creates a dedicated `heartbeatClient` and immediately writes `last_seen = Date.now()` to `modular9:worker:heartbeat`. A `setInterval` at 30 seconds keeps the heartbeat current. Both SIGTERM and SIGINT handlers clear the interval and disconnect the heartbeat client before closing the BullMQ worker.
 
 ### Version Check (`src/lib/version-check.ts`)
 
-`checkVersion()` fetches `https://api.github.com/repos/vulpin/vulpin-modular/releases/latest` with a 5-second AbortSignal timeout. Strips the leading `v` from `tag_name`, compares against `npm_package_version` using numeric semver parts. Stores result in a module-level `versionStatus` variable. Any error sets `latest: null, updateAvailable: false` and returns silently.
+`checkVersion()` fetches `https://api.github.com/repos/modular9/modular9/releases/latest` with a 5-second AbortSignal timeout. Strips the leading `v` from `tag_name`, compares against `npm_package_version` using numeric semver parts. Stores result in a module-level `versionStatus` variable. Any error sets `latest: null, updateAvailable: false` and returns silently.
 
 ### Version API (`src/app/api/version/route.ts`)
 

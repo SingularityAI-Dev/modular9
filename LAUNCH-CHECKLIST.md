@@ -1,4 +1,4 @@
-# Vulpin Modular — Launch Checklist
+# Modular9 — Launch Checklist
 
 **Date:** 2026-03-01
 **Auditor:** Claude (automated) + Human (manual verification)

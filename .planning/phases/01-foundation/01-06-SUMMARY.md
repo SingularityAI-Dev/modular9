@@ -80,7 +80,7 @@ completed: 2026-02-26
 
 - Platform layout.tsx replaced from one-line placeholder to real authenticated shell with Sidebar + TopBar, auth gate redirecting unauthenticated users to /login
 - Left sidebar with three labelled nav items: Plugin Library (placeholder/disabled), Workflows (placeholder/disabled), Settings (active link)
-- TopBar with Vulpin Modular wordmark, gear icon (href=/settings), and UserMenu avatar dropdown with sign-out
+- TopBar with Modular9 wordmark, gear icon (href=/settings), and UserMenu avatar dropdown with sign-out
 - Full /settings page: OpenAI and Anthropic provider sections each with masked key display, TestConnectionButton, delete, ApiKeyForm, and DefaultModelSelector — all wired to credentials server actions
 
 ## Task Commits

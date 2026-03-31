@@ -23,24 +23,24 @@ Features that every workflow builder in this category provides. Missing these ma
 | LLM provider connectivity | Workflows without an LLM attached are just automation tools | LOW | At minimum: OpenAI. Multi-provider is differentiating but single-provider is table stakes. |
 | Self-host option | The technically savvy target audience expects Docker deploy as a trust/control signal | MEDIUM | n8n, Dify, Flowise all support Docker self-host. Absence here is a trust issue for the ICP. |
 | User authentication | Login, account, session management | MEDIUM | No SaaS ships without auth; Supabase Auth simplifies this |
-| Error visibility | When a node fails, users must see what failed and why — raw or human-readable | MEDIUM | n8n pain point: errors point to raw API stack traces. Vulpin should surface human-readable errors |
-| Basic node configuration | Users expect to click a node and configure its parameters without writing code | LOW | Three-selector model (Plugin / Skill / Model) fulfills this for Vulpin's architecture |
+| Error visibility | When a node fails, users must see what failed and why — raw or human-readable | MEDIUM | n8n pain point: errors point to raw API stack traces. Modular9 should surface human-readable errors |
+| Basic node configuration | Users expect to click a node and configure its parameters without writing code | LOW | Three-selector model (Plugin / Skill / Model) fulfills this for Modular9's architecture |
 | Integration with at least one external tool per domain | Users expect Marketing nodes to connect to marketing tools, not be generic | HIGH | Domain-specific connectors (HubSpot, Canva, Snowflake) are load-bearing for specialist plugins |
 
 ### Differentiators (Competitive Advantage)
 
-Features that set Vulpin apart. Users don't arrive expecting these — but they become the reason users stay and evangelize.
+Features that set Modular9 apart. Users don't arrive expecting these — but they become the reason users stay and evangelize.
 
 | Feature | Value Proposition | Complexity | Notes |
 |---------|-------------------|------------|-------|
-| Nodes as full AI specialists (not operations) | n8n nodes do one thing (HTTP request, transform). Vulpin nodes ARE an agent — with skills, commands, memory, and tool wiring baked in. Fundamentally different mental model. | HIGH | The core product bet. Each node is a plugin with Skills + Commands + MCP connectors. Must be clear in the UI. |
+| Nodes as full AI specialists (not operations) | n8n nodes do one thing (HTTP request, transform). Modular9 nodes ARE an agent — with skills, commands, memory, and tool wiring baked in. Fundamentally different mental model. | HIGH | The core product bet. Each node is a plugin with Skills + Commands + MCP connectors. Must be clear in the UI. |
 | AI look-ahead between nodes | LLM filters and summarizes what the next node actually needs from the previous node's output — reduces noise, reduces token waste, makes flows more reliable | HIGH | No competitor offers this. Closest analogs are "reasoning panels" (Make.com) or field extraction (n8n) — neither is LLM-driven look-ahead. Latency cost must be acceptable. |
 | Plugin-as-markdown+JSON (no compiled code) | Plugin authors write markdown skills + JSON connectors, not TypeScript classes. Vastly lower barrier than n8n's custom node SDK or Flowise's LangChain wrappers. | MEDIUM | This makes the plugin spec auditable, human-readable, and AI-generatable. Strong moat once the spec is stable. |
 | BYOK multi-provider LLM selection per node | Users can assign a different model to each node (GPT-4o for analysis, Claude for writing, Gemini for cost). AgenticFlow, JetBrains already offer BYOK; per-node selection is rare. | MEDIUM | Provider-agnostic from day one. OpenAI, Anthropic, Google, OpenRouter, HuggingFace, NVIDIA API. |
-| Chat interface trigger | Users type a conversational prompt that routes to the first node — not just a button click or webhook. Feels like talking to a specialist team, not running a script. | MEDIUM | Dify has this; n8n has a Chat Trigger node. Vulpin's version routes through plugin-aware first node. |
+| Chat interface trigger | Users type a conversational prompt that routes to the first node — not just a button click or webhook. Feels like talking to a specialist team, not running a script. | MEDIUM | Dify has this; n8n has a Chat Trigger node. Modular9's version routes through plugin-aware first node. |
 | Domain-specialist plugins with pre-wired tool connections | Marketing plugin ships already knowing about Canva, HubSpot, Buffer — users don't wire up 50 integrations first. The specialist comes ready to work. | HIGH | 4 MVP plugins (Marketing, Sales, Data Analyst, Productivity) each pre-wired. This is the "ready for work out of the box" claim. |
-| Hybrid execution engine (AI reasoning + deterministic code) | Pure AI pipelines are slow and expensive for simple steps. Pure code loses intelligence. Vulpin routes: reasoning/decisions through LLM, deterministic steps (API calls, transforms) through code. | HIGH | No visual builder explicitly markets this split. It's architectural but surfaces as speed and cost reliability to users. |
-| Execution monitor with live data flow visualization | Real-time view of running nodes, what data is flowing, which node is active. Goes beyond logs — shows the workflow "thinking" in real time. | HIGH | Dify's 1.5.0 added node-level variable inspection. Vulpin's version should show look-ahead activity and node state. |
+| Hybrid execution engine (AI reasoning + deterministic code) | Pure AI pipelines are slow and expensive for simple steps. Pure code loses intelligence. Modular9 routes: reasoning/decisions through LLM, deterministic steps (API calls, transforms) through code. | HIGH | No visual builder explicitly markets this split. It's architectural but surfaces as speed and cost reliability to users. |
+| Execution monitor with live data flow visualization | Real-time view of running nodes, what data is flowing, which node is active. Goes beyond logs — shows the workflow "thinking" in real time. | HIGH | Dify's 1.5.0 added node-level variable inspection. Modular9's version should show look-ahead activity and node state. |
 | Sidebar plugin library with drag-to-canvas | Browse domain specialists, search, drag directly onto canvas. Faster than n8n's node search (which requires knowing what you want). | LOW | Discovery-first vs search-first. Target audience includes users who don't know the exact tool they need yet. |
 | Plugin format supports AI generation | Because plugins are markdown+JSON, a user can ask an LLM to write them a plugin. This is a community growth flywheel. | MEDIUM | Post-MVP potential but architecture must support it from day one |
 | Workflow template gallery | Start from proven patterns (e.g., "Marketing Campaign Pipeline", "Sales Lead Qualifier"). Reduces cold-start friction massively. | LOW | Template gallery is a community feature; MVP can ship 4 templates (one per plugin domain) |
@@ -224,7 +224,7 @@ Features to defer until product-market fit is established.
 
 ## Competitor Feature Analysis
 
-| Feature | n8n | Dify | Flowise | Gumloop | Vulpin (planned) |
+| Feature | n8n | Dify | Flowise | Gumloop | Modular9 (planned) |
 |---------|-----|------|---------|---------|-----------------|
 | Visual drag-and-drop canvas | Yes (node-based) | Yes (infinite canvas) | Yes | Yes | Yes (linear default + branching) |
 | Node = full AI specialist | No (operations/functions) | Partial (agent nodes exist) | Partial (LangChain agents) | No (task blocks) | YES — core differentiator |
@@ -265,5 +265,5 @@ Features to defer until product-market fit is established.
 
 ---
 
-*Feature research for: agentic visual scripting / AI workflow SaaS platform (Vulpin Modular)*
+*Feature research for: agentic visual scripting / AI workflow SaaS platform (Modular9)*
 *Researched: 2026-02-24*

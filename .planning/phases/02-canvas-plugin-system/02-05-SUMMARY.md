@@ -26,7 +26,7 @@ affects:
 tech-stack:
   added: []
   patterns:
-    - "HTML5 drag API: plugin cards set application/vulpin-plugin dataTransfer; canvas shell reads on onDrop"
+    - "HTML5 drag API: plugin cards set application/modular9-plugin dataTransfer; canvas shell reads on onDrop"
     - "screenToFlowPosition + 16px grid snap for precise node placement from drag events"
     - "Module-level plugin cache (pluginCache variable) to avoid redundant /api/plugins fetches"
     - "Zustand store write-only access via useCanvasStore.getState() in event handlers to skip re-render subscriptions"

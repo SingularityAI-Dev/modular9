@@ -42,7 +42,7 @@ export default function VersionBanner() {
       className="flex items-center justify-between gap-4 bg-amber-900 px-4 py-2 text-sm text-amber-100"
     >
       <span>
-        A new version of Vulpin Modular is available (v{status.latest}). You are running v
+        A new version of Modular9 is available (v{status.latest}). You are running v
         {status.current}.
       </span>
       <button

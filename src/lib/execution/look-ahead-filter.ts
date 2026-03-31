@@ -1,5 +1,5 @@
 /**
- * Look-ahead filter engine for Vulpin workflows.
+ * Look-ahead filter engine for Modular9 workflows.
  *
  * Runs between connected nodes during execution. Applies LLM-powered data
  * filtering and schema normalization to upstream node output before passing

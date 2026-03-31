@@ -18,7 +18,7 @@ export async function chatWithDemoAgent(
 ): Promise<AgentResponse & { rateLimited?: boolean }> {
   // ── Rate limiting via cookie ──────────────────────────────
   const cookieStore = await cookies()
-  const rateCookie = cookieStore.get("vulpin-demo-builds")
+  const rateCookie = cookieStore.get("modular9-demo-builds")
   let builds: number[] = []
 
   if (rateCookie?.value) {
@@ -61,7 +61,7 @@ export async function chatWithDemoAgent(
     skills: p.skills,
   }))
 
-  const systemPrompt = `You are the Vulpin Agent, an expert AI workflow architect.
+  const systemPrompt = `You are the Modular9 Agent, an expert AI workflow architect.
 Your goal is to build COMPLETE, connected workflows based on user requirements.
 
 AVAILABLE PLUGINS:
@@ -150,7 +150,7 @@ Return JSON ONLY. No preamble.
 
     // ── Record successful build in cookie ─────────────────
     builds.push(now)
-    cookieStore.set("vulpin-demo-builds", JSON.stringify(builds), {
+    cookieStore.set("modular9-demo-builds", JSON.stringify(builds), {
       maxAge: 3600,
       path: "/",
       httpOnly: true,

@@ -15,7 +15,7 @@ requires:
   - phase: 02-canvas-plugin-system
     provides: canvas-toolbar.tsx, workflows server actions, CanvasStore
 provides:
-  - First-run setup gate: middleware redirects all routes to /setup until vulpin-setup-complete cookie is set
+  - First-run setup gate: middleware redirects all routes to /setup until modular9-setup-complete cookie is set
   - src/app/(setup)/setup/page.tsx: server component checking isSetupComplete, renders SetupForm
   - src/app/(setup)/setup/setup-form.tsx: client component with live /api/health polling and admin creation form
   - src/actions/setup.ts: isSetupComplete, createAdminAccount, getHealthStatus server actions
@@ -31,7 +31,7 @@ tech-stack:
   added: [shadcn/ui Dialog component]
   patterns:
     - Setup gate pattern: middleware checks SELF_HOST_MODE + cookie before NextAuth authorized callback
-    - Cookie sentinel pattern: document.cookie sets non-HttpOnly vulpin-setup-complete gate cookie after admin creation
+    - Cookie sentinel pattern: document.cookie sets non-HttpOnly modular9-setup-complete gate cookie after admin creation
     - Workflow portability schema: version 1 JSON with name + canvas (nodes/edges/viewport), NO user IDs or credentials
     - Dynamic export on server components querying DB: export const dynamic = "force-dynamic"
 
@@ -50,7 +50,7 @@ key-files:
 
 key-decisions:
   - "[05-03]: Setup gate checks SELF_HOST_MODE env var — SaaS deployments (no env var) skip the gate entirely, zero middleware overhead"
-  - "[05-03]: vulpin-setup-complete is a non-HttpOnly cookie — middleware reads it directly (not session-based), intentional since it is a UI gate not a security token"
+  - "[05-03]: modular9-setup-complete is a non-HttpOnly cookie — middleware reads it directly (not session-based), intentional since it is a UI gate not a security token"
   - "[05-03]: Setup page uses export const dynamic = 'force-dynamic' — prevents build-time prerender failure when no DB is available at build time"
   - "[05-03]: Export schema version 1 includes only name + canvas (nodes/edges/viewport) — no user IDs, workflow IDs, API keys, or run history; locked portability decision"
   - "[05-03]: Import appends (imported) suffix to workflow name — prevents name collision, signals provenance to user"
@@ -81,7 +81,7 @@ completed: 2026-03-01
 
 ## Accomplishments
 
-- Built setup gate in middleware: SELF_HOST_MODE check + vulpin-setup-complete cookie blocks all routes until admin exists, SaaS mode untouched
+- Built setup gate in middleware: SELF_HOST_MODE check + modular9-setup-complete cookie blocks all routes until admin exists, SaaS mode untouched
 - Created setup page with live /api/health polling (3s interval) showing DB/Redis/Worker status indicators, plus admin account creation form with bcrypt hashing
 - Added exportWorkflow and importWorkflow server actions to workflows.ts: v1 schema exports only structural canvas data, import validates and creates with "(imported)" suffix
 - Created WorkflowImportDialog with FileReader-based file picking, inline validation, and error display
@@ -100,7 +100,7 @@ Each task was committed atomically:
 ## Files Created/Modified
 
 - `src/actions/setup.ts` - New: isSetupComplete (user count), createAdminAccount (bcrypt, unique guard), getHealthStatus (fetch /api/health)
-- `middleware.ts` - Updated: setup gate wraps NextAuth auth(), checks SELF_HOST_MODE + vulpin-setup-complete cookie
+- `middleware.ts` - Updated: setup gate wraps NextAuth auth(), checks SELF_HOST_MODE + modular9-setup-complete cookie
 - `src/app/(setup)/setup/page.tsx` - New: server component with dynamic export, isSetupComplete check, redirects if complete
 - `src/app/(setup)/setup/setup-form.tsx` - New: client component, polls /api/health every 3s, admin creation form, sets cookie on success
 - `src/actions/workflows.ts` - Added exportWorkflow and importWorkflow at end of file
@@ -111,7 +111,7 @@ Each task was committed atomically:
 
 ## Decisions Made
 
-- **Setup gate is cookie-based, not session-based:** The `vulpin-setup-complete` cookie is a non-HttpOnly UI gate set via `document.cookie` on the client after admin creation. It is not a security token — the actual admin account is the real gate. This keeps the middleware simple (no DB lookup on every request).
+- **Setup gate is cookie-based, not session-based:** The `modular9-setup-complete` cookie is a non-HttpOnly UI gate set via `document.cookie` on the client after admin creation. It is not a security token — the actual admin account is the real gate. This keeps the middleware simple (no DB lookup on every request).
 - **SaaS mode skips gate entirely:** `if (process.env.SELF_HOST_MODE === "true")` — if the env var is absent or falsy, the entire gate block is skipped. Zero overhead for SaaS deployments.
 - **`export const dynamic = "force-dynamic"` on setup page:** Without this, Next.js prerendering at build time queries the database and fails. Dynamic rendering ensures the check happens per-request.
 - **Export v1 schema exclusions are locked:** Deliberately excludes workflow IDs, user IDs, API keys, execution history, and trigger configs. Only `name`, `nodes`, `edges`, `viewport` are portable.

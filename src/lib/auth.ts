@@ -36,7 +36,7 @@ export async function getSessionUserId(): Promise<string> {
       .insert(users)
       .values({
         id: GUEST_USER_ID,
-        email: "guest@vulpin.local",
+        email: "guest@modular9.local",
         name: "Guest",
       })
       .onConflictDoNothing()

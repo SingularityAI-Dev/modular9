@@ -89,7 +89,7 @@ human_verification:
 
 | Artifact | Provides | Status | Evidence |
 |----------|----------|--------|----------|
-| `src/app/(auth)/login/page.tsx` | Login page with form and OAuth buttons | VERIFIED | 59 lines; imports `LoginForm`; has Google + GitHub server action forms; "Vulpin Modular" wordmark present |
+| `src/app/(auth)/login/page.tsx` | Login page with form and OAuth buttons | VERIFIED | 59 lines; imports `LoginForm`; has Google + GitHub server action forms; "Modular9" wordmark present |
 | `src/app/(auth)/register/page.tsx` | Register page with form | VERIFIED | 26 lines; imports `RegisterForm`; has wordmark and "Already have an account?" link |
 | `src/app/(auth)/layout.tsx` | Auth route group layout | VERIFIED | Full-screen centered container with `max-w-sm` |
 | `src/components/auth/login-form.tsx` | Client login form with react-hook-form + zod | VERIFIED | Exports `LoginForm`; calls `signIn("credentials", { redirect: false })`; error message is generic "Email or password is incorrect" |

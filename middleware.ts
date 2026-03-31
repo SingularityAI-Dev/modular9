@@ -8,7 +8,7 @@ export default auth((req) => {
   // Setup gate — self-host mode only
   // In SaaS mode (no SELF_HOST_MODE), this block is skipped entirely.
   if (process.env.SELF_HOST_MODE === "true") {
-    const setupComplete = req.cookies.get("vulpin-setup-complete")?.value
+    const setupComplete = req.cookies.get("modular9-setup-complete")?.value
     const isSetupRoute = req.nextUrl.pathname.startsWith("/setup")
     const isAllowedRoute =
       req.nextUrl.pathname.startsWith("/api/health") ||

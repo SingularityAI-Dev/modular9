@@ -1,5 +1,5 @@
 /**
- * Unified LLM gateway for Vulpin workflows.
+ * Unified LLM gateway for Modular9 workflows.
  * 
  * Uses direct fetch for NVIDIA to ensure maximum precision and endpoint compatibility.
  */

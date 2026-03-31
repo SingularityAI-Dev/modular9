@@ -1,8 +1,8 @@
-# Roadmap: Vulpin Modular
+# Roadmap: Modular9
 
 ## Overview
 
-Vulpin Modular ships in six phases, ordered by architectural dependency. The foundation (auth, data layer, encrypted credential storage) comes first because every other feature is gated on user identity and durable storage. The visual canvas and plugin system come second because the plugin interface contract must be stable before the execution engine builds against it. The execution engine, LLM gateway, and triggers come third because they activate the canvas into a working product. The AI look-ahead layer comes fourth because it requires both the plugin system and execution engine beneath it. Docker self-host packaging comes fifth to formalize parity between hosted and self-host targets. Pre-launch hardening and security validation come last as a verification gate before any external user touches the system.
+Modular9 ships in six phases, ordered by architectural dependency. The foundation (auth, data layer, encrypted credential storage) comes first because every other feature is gated on user identity and durable storage. The visual canvas and plugin system come second because the plugin interface contract must be stable before the execution engine builds against it. The execution engine, LLM gateway, and triggers come third because they activate the canvas into a working product. The AI look-ahead layer comes fourth because it requires both the plugin system and execution engine beneath it. Docker self-host packaging comes fifth to formalize parity between hosted and self-host targets. Pre-launch hardening and security validation come last as a verification gate before any external user touches the system.
 
 ## Phases
 
@@ -102,7 +102,7 @@ Plans:
 - [x] 04-04-PLAN.md — Human verification checkpoint for complete Phase 4
 
 ### Phase 5: Docker Self-Host Packaging and Deployment
-**Goal**: Anyone can deploy Vulpin Modular on their own infrastructure with a single command, and the self-host deployment is functionally identical to the hosted SaaS version
+**Goal**: Anyone can deploy Modular9 on their own infrastructure with a single command, and the self-host deployment is functionally identical to the hosted SaaS version
 **Depends on**: Phase 4
 **Requirements**: DEPL-01, DEPL-02, DEPL-03, DEPL-04
 **Success Criteria** (what must be TRUE):

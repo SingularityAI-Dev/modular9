@@ -215,7 +215,7 @@ services:
     restart: unless-stopped
 
   app:
-    image: ghcr.io/your-org/vulpin-modular:${VERSION:-latest}
+    image: ghcr.io/your-org/modular9:${VERSION:-latest}
     environment:
       DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@postgres:5432/${DB_NAME}
       REDIS_URL: redis://redis:6379
@@ -242,7 +242,7 @@ services:
     restart: unless-stopped
 
   worker:
-    image: ghcr.io/your-org/vulpin-modular:${VERSION:-latest}
+    image: ghcr.io/your-org/modular9:${VERSION:-latest}
     command: ["node", "src/workers/execution.worker.js"]
     environment:
       DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@postgres:5432/${DB_NAME}
@@ -291,7 +291,7 @@ services:
     restart: unless-stopped
 
   migrate:
-    image: ghcr.io/your-org/vulpin-modular:${VERSION:-latest}
+    image: ghcr.io/your-org/modular9:${VERSION:-latest}
     command: ["npm", "run", "db:migrate"]
     environment:
       DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@postgres:5432/${DB_NAME}
@@ -350,16 +350,16 @@ if [ -f "$ENV_FILE" ]; then
   exit 1
 fi
 
-echo "Generating secrets for Vulpin Modular self-host..."
+echo "Generating secrets for Modular9 self-host..."
 
 # Prompt for required operator input
-read -p "Enter your domain (e.g., vulpin.yourdomain.com): " DOMAIN
+read -p "Enter your domain (e.g., modular9.yourdomain.com): " DOMAIN
 read -p "Enter email for Let's Encrypt notifications: " ACME_EMAIL
 
 # Generate crypto-grade secrets
 DB_PASSWORD=$(openssl rand -base64 32 | tr -d '/+=\n' | head -c 32)
-DB_USER="vulpin"
-DB_NAME="vulpin_modular"
+DB_USER="modular9"
+DB_NAME="modular9"
 NEXTAUTH_SECRET=$(openssl rand -base64 48 | tr -d '/+=\n' | head -c 48)
 # AES-256-GCM key must be 32 bytes -> 64 hex chars
 ENCRYPTION_KEY=$(openssl rand -hex 32)
@@ -477,7 +477,7 @@ The existing `middleware.ts` uses NextAuth. The setup gate must be added BEFORE 
 // Middleware reads the flag (cookie or env check); actual DB validation is in /setup route handler
 ```
 
-**Recommended sentinel:** After the operator creates the admin account through the `/setup` page, the server action sets a cookie `vulpin-setup-complete=1` (HttpOnly, Secure). Middleware checks for this cookie. If absent AND `SELF_HOST_MODE=true`, redirect to `/setup`. If `SELF_HOST_MODE` is unset (SaaS), skip gate entirely.
+**Recommended sentinel:** After the operator creates the admin account through the `/setup` page, the server action sets a cookie `modular9-setup-complete=1` (HttpOnly, Secure). Middleware checks for this cookie. If absent AND `SELF_HOST_MODE=true`, redirect to `/setup`. If `SELF_HOST_MODE` is unset (SaaS), skip gate entirely.
 
 This avoids any DB call in the Edge-runtime middleware (same constraint as existing auth.config.ts pattern).
 
@@ -508,7 +508,7 @@ export async function GET() {
 }
 ```
 
-**Worker heartbeat pattern:** Worker writes `HSET vulpin:worker:heartbeat last_seen <timestamp>` to Redis every 30s. Health check reads this key and considers worker healthy if last_seen < 60s ago.
+**Worker heartbeat pattern:** Worker writes `HSET modular9:worker:heartbeat last_seen <timestamp>` to Redis every 30s. Health check reads this key and considers worker healthy if last_seen < 60s ago.
 
 ### Pattern 7: Workflow Export/Import
 
@@ -549,7 +549,7 @@ if (process.env.SELF_HOST_MODE === "true" && process.env.NEXT_RUNTIME === "nodej
 }
 ```
 
-Fetch from `https://registry.npmjs.org/vulpin-modular/latest` (or a GitHub releases API endpoint). Parse version, compare with `process.env.npm_package_version`. If newer, write to a module-level variable. Frontend polls `/api/version` route which returns this variable. UI reads it and shows banner.
+Fetch from `https://registry.npmjs.org/modular9/latest` (or a GitHub releases API endpoint). Parse version, compare with `process.env.npm_package_version`. If newer, write to a module-level variable. Frontend polls `/api/version` route which returns this variable. UI reads it and shows banner.
 
 **Non-fatal design:** Version check errors (no network, registry down) are caught and ignored. Self-host still starts normally.
 
@@ -722,7 +722,7 @@ export async function register() {
 ### Worker Heartbeat in Redis
 ```typescript
 // In execution.worker.ts — run at startup and every 30s
-const HEARTBEAT_KEY = "vulpin:worker:heartbeat"
+const HEARTBEAT_KEY = "modular9:worker:heartbeat"
 const HEARTBEAT_INTERVAL = 30_000
 
 setInterval(() => {
@@ -768,7 +768,7 @@ redis.hset(HEARTBEAT_KEY, "last_seen", Date.now()).catch(() => {})
 
 4. **Version check source: npm registry vs GitHub releases**
    - What we know: Package will be published to Docker Hub/GHCR, may or may not be on npm registry.
-   - What's unclear: Whether `vulpin-modular` will be published to npm.
+   - What's unclear: Whether `modular9` will be published to npm.
    - Recommendation: Use GitHub API (`https://api.github.com/repos/{owner}/{repo}/releases/latest`) — works regardless of npm publishing. Compare tag name against `VERSION` env var set at build time.
 
 ---

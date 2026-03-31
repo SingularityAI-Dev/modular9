@@ -370,7 +370,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 
 export async function POST(request: Request, { params }) {
   const { webhookId } = params
-  const signature = request.headers.get('x-vulpin-signature') ?? ''
+  const signature = request.headers.get('x-modular9-signature') ?? ''
 
   // Look up webhook config
   const trigger = await db.query.webhookTriggers.findFirst({

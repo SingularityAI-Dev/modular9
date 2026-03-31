@@ -88,7 +88,7 @@
 
 ```bash
 # 1. Bootstrap Next.js 16 project
-bunx create-next-app@latest vulpin-modular --typescript --tailwind --eslint --app
+bunx create-next-app@latest modular9 --typescript --tailwind --eslint --app
 
 # 2. Core dependencies
 bun add @xyflow/react ai @ai-sdk/openai @ai-sdk/anthropic @ai-sdk/google @ai-sdk/openai-compatible
@@ -212,5 +212,5 @@ bun add @sentry/nextjs react-hook-form @hookform/resolvers
 
 ---
 
-*Stack research for: Agentic Visual Scripting SaaS Platform (Vulpin Modular)*
+*Stack research for: Agentic Visual Scripting SaaS Platform (Modular9)*
 *Researched: 2026-02-24*

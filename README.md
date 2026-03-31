@@ -1,23 +1,23 @@
-# Vulpin Modular
+# Modular9
 
-> Build AI workflows in plain English. Describe what you need — Vulpin designs, builds and runs it automatically.
+> Build AI workflows in plain English. Describe what you need — Modular9 designs, builds and runs it automatically.
 
-![Vulpin Workflow](assets/vulpin-workflow.svg)
+![Modular9 Workflow](assets/modular9-workflow.svg)
 
 [![Next.js](https://img.shields.io/badge/Next.js-15-black?style=flat-square&logo=next.js)](https://nextjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?style=flat-square&logo=typescript)](https://typescriptlang.org)
 [![Vercel](https://img.shields.io/badge/Deployed-Vercel-black?style=flat-square&logo=vercel)](https://vercel.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
 
-**[Live Demo →](https://vulpin-modular-nine.vercel.app/demo)** · [Pricing](https://vulpin-modular-nine.vercel.app/pricing) · [Security](https://vulpin-modular-nine.vercel.app/security)
+**[Live Demo →](https://modular9-nine.vercel.app/demo)** · [Pricing](https://modular9-nine.vercel.app/pricing) · [Security](https://modular9-nine.vercel.app/security)
 
 ---
 
-## What is Vulpin Modular?
+## What is Modular9?
 
-Most AI tools give you a generic chatbot. Vulpin gives you a team of specialists. Each node on the canvas is an AI expert with deep domain knowledge — Legal thinks like a lawyer, Code Review thinks like a senior engineer, Finance thinks like an analyst. Chain them together and they pass their work to each other automatically.
+Most AI tools give you a generic chatbot. Modular9 gives you a team of specialists. Each node on the canvas is an AI expert with deep domain knowledge — Legal thinks like a lawyer, Code Review thinks like a senior engineer, Finance thinks like an analyst. Chain them together and they pass their work to each other automatically.
 
-Unlike automation platforms (n8n, Make) that bolt AI onto rule-based pipelines, Vulpin is AI-native from the ground up. Unlike AI assistant platforms (Dust, Cassidy) that lack a visual canvas, Vulpin gives you full control over the execution graph.
+Unlike automation platforms (n8n, Make) that bolt AI onto rule-based pipelines, Modular9 is AI-native from the ground up. Unlike AI assistant platforms (Dust, Cassidy) that lack a visual canvas, Modular9 gives you full control over the execution graph.
 
 The result: workflows that are genuinely intelligent at every step, not just at the edges.
 
@@ -71,8 +71,8 @@ Full 7-service Docker stack for teams that can't send data to third-party infras
 ## Quick Start
 
 ```bash
-git clone https://github.com/SingleSourceStudios/vulpin-modular.git
-cd vulpin-modular
+git clone https://github.com/SingleSourceStudios/modular9.git
+cd modular9
 cp .env.example .env.local
 # Add your environment variables (see below)
 npm install
@@ -159,7 +159,7 @@ Contributions are welcome. Please open an issue before submitting a pull request
 Built and maintained by:
 
 **Gareth** — Solo founder, Durban, South Africa
-Designed, architected, and shipped Vulpin Modular from zero to production as a solo technical founder.
+Designed, architected, and shipped Modular9 from zero to production as a solo technical founder.
 
 ---
 
@@ -171,6 +171,6 @@ MIT — see [LICENSE](LICENSE) for details.
 
 ## Security
 
-Security issues: security@vulpin.com
+Security issues: security@modular9.com
 Response SLA: 48 hours
-Full security details: [vulpin.com/security](https://vulpin-modular-nine.vercel.app/security)
+Full security details: [modular9.com/security](https://modular9-nine.vercel.app/security)

@@ -528,7 +528,7 @@ async function executeGoogleDrive(
       }
 
       // Multipart upload
-      const boundary = '---vulpin-upload-boundary'
+      const boundary = '---modular9-upload-boundary'
       const body = [
         `--${boundary}`,
         'Content-Type: application/json; charset=UTF-8',
@@ -646,7 +646,7 @@ async function executeGmail(
   switch (config.action) {
     case 'send_email': {
       const to = config.params.to
-      const subject = config.params.subject || 'Vulpin Workflow Output'
+      const subject = config.params.subject || 'Modular9 Workflow Output'
       const body = upstream || config.params.body || ''
 
       const rawMessage = [
@@ -669,7 +669,7 @@ async function executeGmail(
 
     case 'create_draft': {
       const to = config.params.to
-      const subject = config.params.subject || 'Vulpin Draft'
+      const subject = config.params.subject || 'Modular9 Draft'
       const body = upstream || config.params.body || ''
 
       const rawMessage = [
@@ -740,7 +740,7 @@ async function executeOutlook(
         headers,
         body: JSON.stringify({
           message: {
-            subject: config.params.subject || 'Vulpin Workflow Output',
+            subject: config.params.subject || 'Modular9 Workflow Output',
             body: { contentType: 'Text', content: upstream || config.params.body || '' },
             toRecipients: [{ emailAddress: { address: config.params.to || '' } }],
           },
@@ -752,7 +752,7 @@ async function executeOutlook(
         method: 'POST',
         headers,
         body: JSON.stringify({
-          subject: config.params.subject || 'Vulpin Draft',
+          subject: config.params.subject || 'Modular9 Draft',
           body: { contentType: 'Text', content: upstream || config.params.body || '' },
           toRecipients: [{ emailAddress: { address: config.params.to || '' } }],
         }),
@@ -850,8 +850,8 @@ async function executeMailchimp(
           type: 'regular',
           recipients: { list_id: listId },
           settings: {
-            subject_line: config.params.subject || 'Vulpin Campaign',
-            from_name: config.params.fromName || 'Vulpin',
+            subject_line: config.params.subject || 'Modular9 Campaign',
+            from_name: config.params.fromName || 'Modular9',
             reply_to: config.params.fromEmail || '',
           },
         }),
@@ -915,7 +915,7 @@ async function executeSendGrid(
         body: JSON.stringify({
           personalizations: [{ to: [{ email: config.params.to || '' }] }],
           from: { email: config.params.from || '' },
-          subject: config.params.subject || 'Vulpin Workflow Output',
+          subject: config.params.subject || 'Modular9 Workflow Output',
           content: [{ type: isHtml ? 'text/html' : 'text/plain', value: body }],
         }),
       }, signal, timeout)
@@ -1003,10 +1003,10 @@ async function executeMailerlite(
         method: 'POST',
         headers,
         body: JSON.stringify({
-          name: config.params.name || 'Vulpin Campaign',
+          name: config.params.name || 'Modular9 Campaign',
           type: 'regular',
           emails: [{
-            subject: config.params.subject || 'Vulpin Campaign',
+            subject: config.params.subject || 'Modular9 Campaign',
             content,
           }],
           groups: groupIds,
@@ -1104,7 +1104,7 @@ async function executeKlaviyo(
           data: {
             type: 'campaign',
             attributes: {
-              name: config.params.name || 'Vulpin Campaign',
+              name: config.params.name || 'Modular9 Campaign',
               audiences: { included: [config.params.listId || ''] },
               send_strategy: { method: 'immediate' },
               campaign_messages: {
@@ -1113,7 +1113,7 @@ async function executeKlaviyo(
                   attributes: {
                     channel: 'email',
                     label: 'Email',
-                    content: { subject: config.params.subject || 'Vulpin Campaign', body: content },
+                    content: { subject: config.params.subject || 'Modular9 Campaign', body: content },
                   },
                 }],
               },
@@ -1577,7 +1577,7 @@ async function executeYouTube(
     case 'upload_video': {
       // Full resumable upload in Phase 3
       // For now, initiate a resumable upload session and return the upload URL
-      const title = config.params.title || 'Vulpin Upload'
+      const title = config.params.title || 'Modular9 Upload'
       const description = upstream || config.params.description || ''
       const tags = config.params.tags ? config.params.tags.split(',').map((t) => t.trim()) : []
       const categoryId = config.params.categoryId || config.params.category_id || '22' // People & Blogs
@@ -1840,7 +1840,7 @@ async function executeWebhook(
     )
     const sig = await crypto.subtle.sign('HMAC', key, encoder.encode(body))
     const hex = Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, '0')).join('')
-    signatureHeaders = { 'X-Vulpin-Signature': `sha256=${hex}` }
+    signatureHeaders = { 'X-Modular9-Signature': `sha256=${hex}` }
   }
 
   return apiCall(url, {
@@ -2123,7 +2123,7 @@ export async function testConnectorAuth(
         const res = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ vulpin_test: true, timestamp: new Date().toISOString() }),
+          body: JSON.stringify({ modular9_test: true, timestamp: new Date().toISOString() }),
           signal: AbortSignal.timeout(10_000),
         })
         return res.ok

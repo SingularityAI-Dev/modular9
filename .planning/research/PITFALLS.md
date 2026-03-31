@@ -405,5 +405,5 @@ How roadmap phases should address these pitfalls.
 - [Best Practices for AI API Cost & Throughput Management | Skywork AI](https://skywork.ai/blog/ai-api-cost-throughput-pricing-token-math-budgets-2025/) — MEDIUM confidence, multi-source synthesis
 
 ---
-*Pitfalls research for: Agentic Visual Scripting SaaS Platform (Vulpin Modular)*
+*Pitfalls research for: Agentic Visual Scripting SaaS Platform (Modular9)*
 *Researched: 2026-02-24*

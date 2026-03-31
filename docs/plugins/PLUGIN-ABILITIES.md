@@ -1,4 +1,4 @@
-# Vulpin Modular — Plugin Abilities (Cowork Vision)
+# Modular9 — Plugin Abilities (Cowork Vision)
 
 Analysis of each plugin's full abilities as defined by the Anthropic cowork plugin reference images. These images represent the **complete vision** — skills + commands + MCP connectors working together.
 
@@ -259,9 +259,9 @@ Natural language query -> Search across chat, email, docs, wikis simultaneously 
 
 ---
 
-## Implementation Status: Cowork Vision vs. Vulpin Current State
+## Implementation Status: Cowork Vision vs. Modular9 Current State
 
-| Plugin | Image Vision (Commands + Connectors) | Vulpin Current State |
+| Plugin | Image Vision (Commands + Connectors) | Modular9 Current State |
 |--------|--------------------------------------|---------------------|
 | **Customer Support** | `/triage`, `/escalate`, `/kb-article` + Intercom, HubSpot, Guru, Jira, Notion, Slack | 5 skills (system prompts), no commands, no MCP connectors |
 | **Sales** | `/forecast`, `/call-summary` + HubSpot, Close, Clay, Zoominfo, Fireflies, Slack | 4 skills + HubSpot MCP declared (not wired) |

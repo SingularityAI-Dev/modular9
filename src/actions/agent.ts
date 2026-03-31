@@ -88,7 +88,7 @@ ${edgesSummary}`
 - Focus on what the user asked to change — do not redesign the entire workflow.`
       : ''
 
-    const systemPrompt = `You are the Vulpin Agent, an expert AI workflow architect.
+    const systemPrompt = `You are the Modular9 Agent, an expert AI workflow architect.
 Your goal is to build COMPLETE, connected workflows based on user requirements.
 
 AVAILABLE PLUGINS:

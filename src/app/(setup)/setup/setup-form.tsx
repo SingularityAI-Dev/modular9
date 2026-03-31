@@ -19,7 +19,7 @@ interface HealthStatus {
  *
  * - Polls /api/health every 3 seconds to display live service status indicators.
  * - Provides an admin account creation form (name, email, password, confirm password).
- * - On success: sets the vulpin-setup-complete cookie, then navigates to /login.
+ * - On success: sets the modular9-setup-complete cookie, then navigates to /login.
  */
 export function SetupForm() {
   const router = useRouter()
@@ -78,7 +78,7 @@ export function SetupForm() {
 
       // Set the setup-complete cookie (non-HttpOnly — middleware reads it client-side)
       // Max-Age is 10 years — effectively permanent for this gate purpose
-      document.cookie = "vulpin-setup-complete=1; path=/; max-age=315360000; SameSite=Lax"
+      document.cookie = "modular9-setup-complete=1; path=/; max-age=315360000; SameSite=Lax"
 
       router.push("/login")
     } catch {
