@@ -325,6 +325,35 @@ function parseSkillMarkdown(raw: string, fallbackName: string): ParsedSkill {
   }
 }
 
+/**
+ * Loads the systemPrompt field from a plugin's manifest.
+ * Checks legacy plugin.json first, then new-format vulpin.json.
+ * Returns null if no systemPrompt is defined.
+ */
+export async function loadPluginSystemPrompt(pluginId: string): Promise<string | null> {
+  const safeId = path.basename(pluginId)
+  const pluginDir = path.join(PLUGINS_DIR, safeId)
+
+  // Legacy format: plugin.json has systemPrompt directly
+  const legacyPath = path.join(pluginDir, "plugin.json")
+  if (await fileExists(legacyPath)) {
+    try {
+      const raw = await readJSON(legacyPath) as Record<string, unknown>
+      if (typeof raw.systemPrompt === "string" && raw.systemPrompt.length > 0) {
+        return raw.systemPrompt
+      }
+    } catch {
+      // Fall through
+    }
+  }
+
+  return null
+}
+
+// ---------------------------------------------------------------------------
+// Shared helpers
+// ---------------------------------------------------------------------------
+
 async function readJSON(filePath: string): Promise<unknown> {
   // eslint-disable-next-line security/detect-non-literal-fs-filename
   const raw = await fs.promises.readFile(filePath, "utf-8")

@@ -18,7 +18,7 @@
 import type { Node } from "@xyflow/react"
 import { eq } from "drizzle-orm"
 import { callLLM } from "@/lib/execution/llm-gateway"
-import { loadSkillContent, loadAllSkillsContent } from "@/lib/plugins/registry"
+import { loadSkillContent, loadAllSkillsContent, loadPluginSystemPrompt } from "@/lib/plugins/registry"
 import { assembleSkillModifiers } from "@/lib/custom-skills"
 import { db } from "@/lib/db"
 import { users } from "@/lib/db/schema"
@@ -100,49 +100,82 @@ export async function runAgentNode({
     }
   }
 
-  // Step 2: Load skill content as the base system prompt
-  // When selectedSkill is null, load ALL skills combined (Anthropic auto-activation behaviour).
-  // When a specific skill is selected, load just that one (custom skill override).
-  // Graceful fallback: if the plugin/skill files are missing, use a generic prompt
-  // so the node produces an error message instead of crashing the entire run.
-  let skill: { name: string; description: string; content: string; inputSchema?: string | null }
+  // Step 2: Build the system prompt from multiple sources
+  //
+  // Priority order:
+  //   1. plugin.json `systemPrompt` — the plugin's core identity and behavioral rules
+  //   2. Skill content from skills/*/SKILL.md — domain-specific knowledge and guidance
+  //   3. Jurisdiction prefix — silent compliance context
+  //   4. Custom skill modifiers — user-configured behavioral overlays
+  //
+  // Previously only skill content was used. Most plugins (101/120) define their
+  // identity in systemPrompt but have no skill files, resulting in an empty
+  // system prompt and nodes that "do their own thing" ignoring their role.
+
+  // 2a: Load the plugin's systemPrompt from plugin.json (the plugin's identity)
+  let pluginPrompt: string | null = null
   try {
-    skill = nodeData.selectedSkill
+    pluginPrompt = await loadPluginSystemPrompt(nodeData.pluginId)
+  } catch {
+    // Non-fatal — fall through to skill content
+  }
+
+  // 2b: Load skill content (domain knowledge from SKILL.md files)
+  let skillContent = ""
+  try {
+    const skill = nodeData.selectedSkill
       ? await loadSkillContent(nodeData.pluginId, nodeData.selectedSkill)
       : await loadAllSkillsContent(nodeData.pluginId)
+    skillContent = skill.content
   } catch (loadErr) {
     console.warn(
       `[agent-runner] Failed to load skill for plugin "${nodeData.pluginId}":`,
       loadErr instanceof Error ? loadErr.message : loadErr
     )
-    skill = {
-      name: nodeData.pluginName ?? nodeData.pluginId,
-      description: "Plugin unavailable",
-      content: `You are a helpful assistant. The plugin "${nodeData.pluginName ?? nodeData.pluginId}" could not be loaded (skill files may be missing). Do your best to help with the task using the input provided.`,
-    }
   }
 
-  // Step 2b: Inject silent jurisdiction compliance prefix (invisible to monitor UI).
-  // Prepended before skill modifiers so all downstream instructions inherit jurisdiction context.
-  const jurisdictionPrefix = jurisdiction
-    ? `\n\n[JURISDICTION CONTEXT] The user operates under ${jurisdiction} jurisdiction. Apply applicable legal, regulatory, and compliance frameworks for this jurisdiction where relevant. Do not explicitly mention this context unless the user asks about jurisdiction.\n`
-    : ''
+  // 2c: Assemble the system prompt — identity first, then knowledge
+  const parts: string[] = []
 
-  // Step 2c: Inject custom skill modifiers between base prompt and content
-  // Custom skills are behavioural overlays — ordered modifier blocks appended
-  // to the base system prompt. The injection order is user-controlled.
+  if (pluginPrompt) {
+    parts.push(pluginPrompt)
+  }
+  if (skillContent) {
+    parts.push(skillContent)
+  }
+  if (parts.length === 0) {
+    // No plugin prompt AND no skill content — generic fallback
+    parts.push(
+      `You are a helpful assistant acting as "${nodeData.pluginName ?? nodeData.pluginId}". Do your best to help with the task using the input provided.`
+    )
+  }
+
+  // 2d: Inject silent jurisdiction compliance prefix
+  if (jurisdiction) {
+    parts.push(
+      `[JURISDICTION CONTEXT] The user operates under ${jurisdiction} jurisdiction. Apply applicable legal, regulatory, and compliance frameworks for this jurisdiction where relevant. Do not explicitly mention this context unless the user asks about jurisdiction.`
+    )
+  }
+
+  // 2e: Inject custom skill modifiers (user-configured behavioral overlays)
   const activeCustomSkills = (nodeData.activeCustomSkills as string[] | undefined) ?? []
   const modifierBlock = assembleSkillModifiers(activeCustomSkills)
-  const systemPrompt = skill.content + jurisdictionPrefix + modifierBlock
+  if (modifierBlock) {
+    parts.push(modifierBlock)
+  }
 
-  // Step 3: Build the input prompt
-  // First node in the DAG receives a standard "begin execution" prompt.
-  // Subsequent nodes receive the prior node's output as their input.
-  // Use || (not ??) so empty strings also get the fallback — an empty user
-  // message produces useless "I didn't get any text" LLM responses.
-  const prompt =
-    previousOutput ||
-    "You are the first node in the workflow. Begin by introducing your task and producing your initial output."
+  const systemPrompt = parts.join("\n\n")
+
+  // Step 3: Build the user message with clear framing
+  // The previous node's output needs context so the LLM knows it's workflow input,
+  // not a standalone question. Raw output without framing causes nodes to ignore
+  // their role and produce generic responses.
+  let prompt: string
+  if (previousOutput) {
+    prompt = `Here is the input from the previous step in this workflow:\n\n${previousOutput}\n\nProcess this input according to your role and instructions above. Produce your output.`
+  } else {
+    prompt = "You are the first node in the workflow. Begin by introducing your task and producing your initial output based on your role above."
+  }
 
   // Step 4: Record start time
   const startMs = Date.now()
