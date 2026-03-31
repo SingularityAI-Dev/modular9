@@ -4,6 +4,70 @@ All notable changes to Vulpin Modular are documented here.
 
 ## [Unreleased]
 
+### Execution Prompt Fix (2026-03-31)
+
+**System Prompt Assembly**
+- Agent-runner now loads `systemPrompt` from `plugin.json` as the primary identity prompt — previously only skill content from `skills/*/SKILL.md` was used as the system prompt, but 101/120 plugins have no skill files, resulting in an empty system prompt and nodes that ignored their specialist role
+- System prompt assembly order: plugin identity (`systemPrompt`) → skill content → jurisdiction context → custom skill modifiers
+- Added `loadPluginSystemPrompt()` to `registry.ts` for server-side manifest access
+
+**User Message Framing**
+- Previous node output is now wrapped with "Here is the input from the previous step in this workflow… Process this input according to your role and instructions above" instead of being passed as raw text
+- This tells the LLM it's receiving workflow input, not a standalone question, so it applies its specialist instructions to the content
+
+### Canvas Layout, Default Trigger & Zoom (2026-03-30)
+
+**Sidebar & Zoom**
+- Left sidebar narrowed from 288px (`w-72`) to 272px — ~5% more canvas space
+- Right drawer narrowed from 384px (`w-96`) to 345px — ~10% more canvas space
+- Default fitView zoom increased from 0.8 to 0.9 — nodes appear 10% larger on load
+
+**Default Trigger Node**
+- New/blank canvases now start with a chat trigger node at the origin
+- Reset (e.g. deleting active workflow) also seeds a fresh trigger node
+- Toolbar "Trigger" button prevents adding duplicate trigger nodes (one per canvas)
+
+### Canvas Cursor, Selection & Multi-Select UX (2026-03-30)
+
+**Node Cursors**
+- Nodes now show `pointer` cursor on hover instead of `grab` hand — canvas background retains the grab cursor for panning
+- Dragging a node shows `grabbing` cursor as expected
+
+**Selection Glow**
+- Replaced hard-to-see `ring-2 ring-primary` (white ring) with colored `box-shadow` glow matching the node's plugin/trigger color
+- Specialist nodes glow with their plugin color at low opacity (1.5px outline + 8px soft glow)
+- Trigger nodes glow with their type color (purple cron, blue webhook, green chat)
+
+**Multi-Select**
+- Shift+drag on canvas draws an indigo selection rectangle (styled for dark theme visibility)
+- Cmd/Ctrl+click adds nodes to selection — selected nodes move together
+- Explicit `selectionKeyCode`, `selectionOnDrag`, `multiSelectionKeyCode` props on ReactFlow
+
+### Trigger Node Settings Dialog (2026-03-29)
+
+**Settings Dialog (gear icon on trigger node)**
+- Cron: schedule preset dropdown (5 presets) + custom cron expression input, syncs to BullMQ job scheduler when workflow is saved
+- Webhook: displays webhook URL + HMAC secret with copy buttons after workflow save, "Save first" placeholder for unsaved workflows
+- Chat: textarea for input prompt, passed as execution `payload` when Run is clicked — first specialist node receives this as input
+
+**Trigger Node Enhancements**
+- Handle color matches selected trigger type: purple (cron), blue (webhook), green (chat) with smooth CSS transition
+- Config summary shown below type selector buttons (schedule name, "Webhook active", or prompt preview)
+- Auto-syncs cron/webhook triggers to DB on workflow save via `syncTriggersAfterSave`
+- Added `PATCH /api/triggers` endpoint for updating trigger config
+
+### Execution Data Flow & Plugin Category Fix (2026-03-28)
+
+**Execution Input Visibility**
+- Added `input` field to `node:start` and `node:complete` SSE event types — execution monitor now displays what each node received as input instead of "First node — no input"
+- Updated `ExecutionEvent` discriminated union, inline-executor (Vercel), BullMQ worker (Docker), and `useExecutionStream` hook to propagate input through the SSE pipeline
+- Fixed `agent-runner.ts`: changed `previousOutput ?? fallback` to `previousOutput || fallback` so empty trigger payloads (webhook without body, manual run without chat) get a meaningful default prompt instead of producing garbage "I didn't get any text" LLM responses
+
+**Plugin Category Enum Fix**
+- Added `security` and `data` to `PLUGIN_CATEGORIES` Zod enum and `CATEGORY_LABELS` map in `src/types/plugin.ts`
+- Root cause: all 12 SecurityPack and DataPack plugins had `"category": "security"` / `"category": "data"` in their `plugin.json`, but these values weren't in the Zod enum — the registry's `.safeParse()` silently rejected them, so they never appeared in the API response
+- All 120 plugins now load and display correctly
+
 ### Plugin Marketplace Expansion Phase 3 & Supabase Connector (2026-03-28)
 
 **21 New Specialist Plugins (80 → 120 plugins, 9 → 11 packs)**

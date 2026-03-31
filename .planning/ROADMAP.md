@@ -176,6 +176,14 @@ Work completed outside the formal phase system:
 | Supabase Connector (select/insert/rpc/edge functions) | Complete | 2026-03-28 |
 | 6 New Templates (security, data, ML, API, cloud, SEO) | Complete | 2026-03-28 |
 | Composer Preset Prompts (showcase new packs) | Complete | 2026-03-28 |
+| Plugin Category Enum Fix (security + data categories) | Complete | 2026-03-28 |
+| Execution Data Flow Fix (SSE input field + empty prompt) | Complete | 2026-03-28 |
+| Trigger Node Settings Dialog (cron/webhook/chat config) | Complete | 2026-03-29 |
+| Trigger Handle Color Matching (purple/blue/green) | Complete | 2026-03-29 |
+| Canvas Cursor, Selection Glow & Multi-Select UX | Complete | 2026-03-30 |
+| Default Trigger Node on New Canvas | Complete | 2026-03-30 |
+| Narrower Sidebars + Closer Default Zoom | Complete | 2026-03-30 |
+| Execution Prompt Fix (systemPrompt + input framing) | Complete | 2026-03-31 |
 
 ### Known Gaps (Remaining)
 
@@ -202,4 +210,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 
 ---
 *Roadmap created: 2026-02-24*
-*Last updated: 2026-03-28 — Milestone 1 complete (6/6 phases). Milestone 2 in progress (24 features shipped, 120 plugins, 11 packs, 20 connectors, 17 templates). Known gaps tracked above.*
+*Last updated: 2026-03-31 — Milestone 1 complete (6/6 phases). Milestone 2 in progress (32 features shipped, 120 plugins, 11 packs, 20 connectors, 17 templates). Known gaps tracked above.*

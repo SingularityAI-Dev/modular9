@@ -273,6 +273,49 @@
   - DataPack: "Build an ETL pipeline spec with data quality checks and analytics models"
   - CreatorPack: "Create a YouTube script, thumbnail concept, and SEO-optimised description"
 
+### Execution Prompt Fix (2026-03-31)
+- ✅ Agent-runner now loads `systemPrompt` from `plugin.json` as the primary identity prompt — previously only skill markdown was used, leaving 101/120 plugins with an empty system prompt
+- ✅ Skill content from `skills/*/SKILL.md` appended as additional domain knowledge after systemPrompt
+- ✅ User message now framed with "Here is the input from the previous step… Process this according to your role" instead of raw output dump
+- ✅ Added `loadPluginSystemPrompt()` to registry.ts for server-side access
+- 📋 **Nodes now act according to their specialist role and properly process upstream input**
+
+### Canvas Layout & Zoom (2026-03-30)
+- ✅ Left sidebar narrowed from 288px to 272px (~5%)
+- ✅ Right drawer narrowed from 384px to 345px (~10%)
+- ✅ Default fitView zoom increased from 0.8 to 0.9 (10% closer)
+- ✅ New canvas starts with a default chat trigger node at origin
+- ✅ Toolbar "Trigger" button prevents adding duplicate trigger nodes
+- 📋 **More canvas real estate and closer default zoom**
+
+### Canvas Cursor, Selection & Multi-Select UX (2026-03-30)
+- ✅ Cursor: pointer on node hover, grabbing while dragging, grab hand on canvas background only
+- ✅ Selection glow: nodes show subtle colored box-shadow using plugin/trigger color instead of hard-to-see white ring
+- ✅ Multi-select: Shift+drag draws indigo selection rectangle (styled for dark theme), Cmd/Ctrl+click adds to selection
+- ✅ Selected nodes move together when dragged
+- 📋 **Node selection is now clearly visible and multi-select is discoverable**
+
+### Trigger Node Settings Dialog (2026-03-29)
+- ✅ Added gear icon to trigger node that opens a settings dialog
+- ✅ **Cron**: preset dropdown (every hour, daily 9am, weekly Monday, etc.) + custom cron expression, syncs to BullMQ scheduler on save
+- ✅ **Webhook**: shows URL + HMAC secret with copy buttons after workflow save
+- ✅ **Chat**: textarea for input prompt, passed as payload when Run is clicked
+- ✅ Trigger node handle color matches selected type (purple cron / blue webhook / green chat)
+- ✅ Config summary shown below type selector on the node card
+- ✅ Auto-syncs cron/webhook triggers to DB when workflow is saved
+- ✅ Added PATCH endpoint to triggers API for updating trigger config
+- 📋 **Triggers are now fully configurable from the canvas — no external setup needed**
+
+### Plugin Category Fix (2026-03-28)
+- ✅ Added `security` and `data` to `PLUGIN_CATEGORIES` Zod enum and `CATEGORY_LABELS` — SecurityPack and DataPack plugins were silently rejected by Zod validation
+- 📋 **All 120 plugins now load correctly**
+
+### Execution Data Flow Fix (2026-03-28)
+- ✅ Added `input` field to `node:start` and `node:complete` SSE events — execution monitor now shows what each node received as input
+- ✅ Updated `ExecutionEvent` types, inline-executor, BullMQ worker, and `useExecutionStream` hook
+- ✅ Fixed `agent-runner.ts`: changed `previousOutput ?? fallback` to `previousOutput || fallback` — empty trigger payloads now get a meaningful default prompt instead of empty string
+- 📋 **Execution monitor shows full data flow: trigger payload → node 1 output → node 2 input → …**
+
 ### Known Gaps for Milestone 2 (Remaining)
 - Gemini and OpenRouter LLM gateway routing.
 - ~~Vercel deployment execution (worker bypass).~~ ✅ **Resolved — inline executor handles Vercel, BullMQ handles Docker**
@@ -281,4 +324,4 @@
 - OAuth flow implementation for social connectors (Phase 3).
 
 ---
-*Last updated: 2026-03-28 (21 new plugins, Supabase connector, 6 templates, composer prompts)*
+*Last updated: 2026-03-31 (execution prompt fix, layout, canvas UX, trigger settings, 120 plugins, 11 packs)*
