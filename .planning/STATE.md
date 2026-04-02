@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-04-02)
 
 **Core value:** Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
-**Current focus:** Milestone v1.1 — Phase 8: Plugin SDK and Middleware Engine Core
+**Current focus:** Milestone v1.1 — Phase 9: Contract Validation, Quality Gates, and Circuit Breaker
 
 ## Current Position
 
-Phase: 8 of 11 (Plugin SDK and Middleware Engine Core)
-Plan: 2 of 2 in current phase (phase complete)
+Phase: 9 of 11 (Contract Validation, Quality Gates, and Circuit Breaker)
+Plan: 1 of 3 in current phase
 Status: In Progress
-Last activity: 2026-04-02 — 08-02: LogicMiddleware class with three-layer merge cascade wired into agent-runner, inline-executor, and BullMQ worker
+Last activity: 2026-04-02 — 09-01: Post-call output contract validation with ajv wired into LogicMiddleware and agent-runner
 
-Progress: [█████████░░░░░░] 55% (v1.1: 2/9 plans complete)
+Progress: [█████████░░░░░░] 58% (v1.1: 3/9 plans complete)
 
 ## Performance Metrics
 
@@ -41,6 +41,7 @@ Progress: [█████████░░░░░░] 55% (v1.1: 2/9 plans c
 *Updated after each plan completion*
 | Phase 08 P01 | 7 | 2 tasks | 4 files |
 | Phase 08 P02 | 8 | 2 tasks | 4 files |
+| Phase 09 P01 | 5 | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -56,6 +57,9 @@ Progress: [█████████░░░░░░] 55% (v1.1: 2/9 plans c
 - [Phase 08]: loadPluginLogicSpec() exported standalone so middleware can load LOGIC.md for a single plugin without full registry reload
 - [Phase 08]: LogicMiddleware instantiated per-run with undefined workflow-level config (forward-compat for future canvas.logicConfig field)
 - [Phase 08]: Synthetic step injected when LogicSpec has no steps field enabling reasoning preamble from strategy-only configs
+- [Phase 09]: getMergedSpec() private helper with pluginId-keyed cache avoids duplicate filesystem loads when compile() and validateOutput() run in sequence
+- [Phase 09]: ajv allErrors:true collects all contract field failures in a single pass for complete violation reporting
+- [Phase 09]: Contract violation throw is re-raised; unexpected validation infra errors are swallowed — execution never crashes for validation bugs
 
 ### Pending Todos
 
@@ -71,5 +75,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-04-02
-Stopped at: Completed 08-02-PLAN.md — LogicMiddleware class with three-layer merge cascade, wired into agent-runner, inline-executor, and BullMQ worker. Phase 08 complete.
+Stopped at: Completed 09-01-PLAN.md — Post-call output contract validation (MW-05): ContractValidator module, LogicMiddleware.validateOutput(), agent-runner validation hook, node:contract-violation SSE event.
 Resume file: None
