@@ -1,5 +1,6 @@
 'use client'
 
+import type { LogicSpec } from '@logic-md/core'
 import { memo, useState, useEffect, useMemo, useCallback } from 'react'
 import { Handle, Position, type NodeProps } from '@xyflow/react'
 import { Code, Settings, Layers, Plug, CheckCircle2, AlertCircle } from 'lucide-react'
@@ -49,6 +50,8 @@ export interface SpecialistNodeData {
   connectorConfig?: ConnectorConfig
   /** Knowledge Base retrieval config — only used when pluginId is 'knowledge-base' */
   kbConfig?: KBRetrievalConfig
+  /** Per-node LOGIC.md override — written by the visual editor (Phase 10), read by middleware (Phase 8 Plan 02) */
+  logicConfig?: LogicSpec
 }
 
 // ---- Constants ----

@@ -98,6 +98,11 @@ export const PluginManifestSchema = z.object({
   mcp: z.record(z.string(), McpServerSchema).optional(),
   // Commands — from commands/*.md (Anthropic standard, execution deferred)
   commands: z.array(CommandDefinitionSchema).optional(),
+  // Logic-MD — optional relative path to LOGIC.md within the plugin directory
+  logic: z.string().optional(),
+  // logicSpec — parsed LogicSpec, populated by registry at load time when `logic` is set.
+  // Uses z.any() because LogicSpec is validated by @logic-md/core's own parser, not Zod.
+  logicSpec: z.any().optional(),
 })
 
 export type PluginManifest = z.infer<typeof PluginManifestSchema>

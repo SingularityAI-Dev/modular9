@@ -2,6 +2,9 @@
   "name": "modular9",
   "version": "1.0.0",
   "description": "Multi-agent AI workflow builder",
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -18,6 +21,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@logic-md/core": "file:/Users/rainierpotgieter/development/logic-md/packages/core",
     "@ai-sdk/anthropic": "^3.0.49",
     "@ai-sdk/openai": "^3.0.36",
     "@auth/drizzle-adapter": "^1.11.1",
