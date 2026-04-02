@@ -1,5 +1,6 @@
 import fs from "fs"
 import path from "path"
+import { parse, type LogicSpec } from "@logic-md/core"
 import {
   ClaudePluginSchema,
   Modular9ExtensionsSchema,
@@ -101,7 +102,31 @@ async function loadNewFormatPlugin(pluginDir: string): Promise<PluginManifest> {
     commands: commands.length > 0 ? commands : undefined,
   }
 
-  return PluginManifestSchema.parse(merged)
+  const validated = PluginManifestSchema.parse(merged)
+
+  // Load LOGIC.md if the manifest declares one (SDK-01)
+  if (validated.logic) {
+    const logicFilePath = path.join(pluginDir, validated.logic)
+    if (await fileExists(logicFilePath)) {
+      // eslint-disable-next-line security/detect-non-literal-fs-filename
+      const content = await fs.promises.readFile(logicFilePath, "utf-8")
+      const result = parse(content)
+      if (result.ok) {
+        validated.logicSpec = result.data
+      } else {
+        console.warn(
+          `[registry] Failed to parse LOGIC.md for plugin "${modular9.id}":`,
+          result.errors.map((e) => e.message).join("; ")
+        )
+      }
+    } else {
+      console.warn(
+        `[registry] Plugin "${modular9.id}" declares logic: "${validated.logic}" but file not found`
+      )
+    }
+  }
+
+  return validated
 }
 
 // ---------------------------------------------------------------------------
@@ -131,7 +156,31 @@ async function loadLegacyPlugin(pluginDir: string, dirName: string): Promise<Plu
     )
   }
 
-  return result.data
+  const manifest = result.data
+
+  // Load LOGIC.md if the manifest declares one (SDK-01)
+  if (manifest.logic) {
+    const logicFilePath = path.join(pluginDir, manifest.logic)
+    if (await fileExists(logicFilePath)) {
+      // eslint-disable-next-line security/detect-non-literal-fs-filename
+      const content = await fs.promises.readFile(logicFilePath, "utf-8")
+      const parseResult = parse(content)
+      if (parseResult.ok) {
+        manifest.logicSpec = parseResult.data
+      } else {
+        console.warn(
+          `[registry] Failed to parse LOGIC.md for plugin "${dirName}":`,
+          parseResult.errors.map((e) => e.message).join("; ")
+        )
+      }
+    } else {
+      console.warn(
+        `[registry] Plugin "${dirName}" declares logic: "${manifest.logic}" but file not found`
+      )
+    }
+  }
+
+  return manifest
 }
 
 // ---------------------------------------------------------------------------
@@ -323,6 +372,34 @@ function parseSkillMarkdown(raw: string, fallbackName: string): ParsedSkill {
     argumentHint: argumentHintMatch ? argumentHintMatch[1].trim() : null,
     inputSchema,
   }
+}
+
+/**
+ * Loads and parses the LOGIC.md file for a plugin by ID.
+ * Returns the parsed LogicSpec if the file exists and parses successfully.
+ * Returns null if the file is absent or malformed (graceful skip).
+ *
+ * Follows the same pattern as loadSkillContent — sanitize, build path, read, parse.
+ */
+export async function loadPluginLogicSpec(pluginId: string): Promise<LogicSpec | null> {
+  const safeId = path.basename(pluginId)
+  const logicPath = path.join(PLUGINS_DIR, safeId, "LOGIC.md")
+
+  if (!(await fileExists(logicPath))) return null
+
+  // eslint-disable-next-line security/detect-non-literal-fs-filename
+  const content = await fs.promises.readFile(logicPath, "utf-8")
+  const result = parse(content)
+
+  if (result.ok) {
+    return result.data
+  }
+
+  console.warn(
+    `[registry] Failed to parse LOGIC.md for plugin "${pluginId}":`,
+    result.errors.map((e) => e.message).join("; ")
+  )
+  return null
 }
 
 /**
