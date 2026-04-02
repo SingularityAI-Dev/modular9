@@ -9,10 +9,10 @@ Requirements for Logic-MD reasoning middleware integration. Each maps to roadmap
 
 ### Middleware Engine
 
-- [ ] **MW-01**: LogicMiddleware class wraps LLM calls with reasoning scaffold injection via compileStep()
-- [ ] **MW-02**: Middleware loads node-level LOGIC.md from plugin definitions at execution time
-- [ ] **MW-03**: Middleware merges workflow-level LOGIC.md with node-level LOGIC.md (node overrides workflow, specificity cascade)
-- [ ] **MW-04**: Compiled systemPromptSegment is injected between system prompt and user message in agent-runner
+- [x] **MW-01**: LogicMiddleware class wraps LLM calls with reasoning scaffold injection via compileStep()
+- [x] **MW-02**: Middleware loads node-level LOGIC.md from plugin definitions at execution time
+- [x] **MW-03**: Middleware merges workflow-level LOGIC.md with node-level LOGIC.md (node overrides workflow, specificity cascade)
+- [x] **MW-04**: Compiled systemPromptSegment is injected between system prompt and user message in agent-runner
 - [ ] **MW-05**: Middleware validates LLM outputs against contract output schemas post-call
 - [ ] **MW-06**: Middleware runs quality gate validators using expression engine evaluate()
 - [ ] **MW-07**: Quality gate failures trigger retry, escalate, or fallback per step config
@@ -65,10 +65,10 @@ Deferred to future release. Tracked but not in current roadmap.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| MW-01 | Phase 8 | Pending |
-| MW-02 | Phase 8 | Pending |
-| MW-03 | Phase 8 | Pending |
-| MW-04 | Phase 8 | Pending |
+| MW-01 | Phase 8 | Complete |
+| MW-02 | Phase 8 | Complete |
+| MW-03 | Phase 8 | Complete |
+| MW-04 | Phase 8 | Complete |
 | MW-05 | Phase 9 | Pending |
 | MW-06 | Phase 9 | Pending |
 | MW-07 | Phase 9 | Pending |

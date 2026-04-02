@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-04-02)
 ## Current Position
 
 Phase: 8 of 11 (Plugin SDK and Middleware Engine Core)
-Plan: 1 of 2 in current phase
+Plan: 2 of 2 in current phase (phase complete)
 Status: In Progress
-Last activity: 2026-04-02 — 08-01: @logic-md/core workspace link, plugin manifest logic fields, registry LOGIC.md loader
+Last activity: 2026-04-02 — 08-02: LogicMiddleware class with three-layer merge cascade wired into agent-runner, inline-executor, and BullMQ worker
 
-Progress: [████████░░░░░░░] 50% (v1.1: 1/9 plans complete)
+Progress: [█████████░░░░░░] 55% (v1.1: 2/9 plans complete)
 
 ## Performance Metrics
 
@@ -40,6 +40,7 @@ Progress: [████████░░░░░░░] 50% (v1.1: 1/9 plans c
 
 *Updated after each plan completion*
 | Phase 08 P01 | 7 | 2 tasks | 4 files |
+| Phase 08 P02 | 8 | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -53,6 +54,8 @@ Progress: [████████░░░░░░░] 50% (v1.1: 1/9 plans c
 - [v1.1]: Execution trace extends the existing SSE event system — new event types, not a new transport
 - [Phase 08]: Used z.any() for logicSpec in PluginManifestSchema — LogicSpec validated by @logic-md/core's own parser, not Zod
 - [Phase 08]: loadPluginLogicSpec() exported standalone so middleware can load LOGIC.md for a single plugin without full registry reload
+- [Phase 08]: LogicMiddleware instantiated per-run with undefined workflow-level config (forward-compat for future canvas.logicConfig field)
+- [Phase 08]: Synthetic step injected when LogicSpec has no steps field enabling reasoning preamble from strategy-only configs
 
 ### Pending Todos
 
@@ -68,5 +71,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-04-02
-Stopped at: Completed 08-01-PLAN.md — @logic-md/core workspace link, plugin manifest logic fields, registry LOGIC.md loader, SpecialistNodeData logicConfig field. Ready for 08-02.
+Stopped at: Completed 08-02-PLAN.md — LogicMiddleware class with three-layer merge cascade, wired into agent-runner, inline-executor, and BullMQ worker. Phase 08 complete.
 Resume file: None
