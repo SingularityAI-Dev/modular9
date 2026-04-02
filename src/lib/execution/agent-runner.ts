@@ -19,6 +19,7 @@ import type { Node } from "@xyflow/react"
 import { eq } from "drizzle-orm"
 import { callLLM } from "@/lib/execution/llm-gateway"
 import { loadSkillContent, loadAllSkillsContent, loadPluginSystemPrompt } from "@/lib/plugins/registry"
+import { LogicMiddleware } from "@/lib/execution/logic-middleware"
 import { assembleSkillModifiers } from "@/lib/custom-skills"
 import { db } from "@/lib/db"
 import { users } from "@/lib/db/schema"
@@ -47,6 +48,13 @@ export interface AgentNodeParams {
    * Called with node:chunk events during streaming.
    */
   onEvent: (event: ExecutionEvent) => Promise<void>
+  /**
+   * Optional LogicMiddleware instance — instantiated once per run by the executor
+   * when workflow logic config is available. When provided, the compiled reasoning
+   * scaffold is appended to the system prompt. When absent, execution is identical
+   * to today (backward compat guarantee — SDK-03).
+   */
+  logicMiddleware?: LogicMiddleware
 }
 
 export interface AgentNodeResult {
@@ -80,6 +88,7 @@ export async function runAgentNode({
   jurisdiction,
   signal,
   onEvent,
+  logicMiddleware,
 }: AgentNodeParams): Promise<AgentNodeResult> {
   // Step 1: Extract and validate node data
   const nodeData = node.data as unknown as SpecialistNodeData
@@ -166,6 +175,25 @@ export async function runAgentNode({
 
   const systemPrompt = parts.join("\n\n")
 
+  // Step 2f: Inject Logic-MD reasoning scaffold (if middleware provided and config exists)
+  // When logicMiddleware is undefined or compile() returns null, finalSystemPrompt === systemPrompt
+  // — the execution path is byte-for-byte identical to today (SDK-03 backward compat guarantee).
+  let finalSystemPrompt = systemPrompt
+  if (logicMiddleware) {
+    try {
+      const compiled = await logicMiddleware.compile(
+        nodeData.pluginId,
+        nodeData.logicConfig  // per-node override from SpecialistNodeData
+      )
+      if (compiled) {
+        // Append compiled scaffold after existing system prompt (per user decision)
+        finalSystemPrompt = systemPrompt + '\n\n' + compiled.systemPromptSegment
+      }
+    } catch (err) {
+      console.warn('[agent-runner] Logic middleware compile failed, proceeding without scaffold:', err)
+    }
+  }
+
   // Step 3: Build the user message with clear framing
   // The previous node's output needs context so the LLM knows it's workflow input,
   // not a standalone question. Raw output without framing causes nodes to ignore
@@ -185,7 +213,7 @@ export async function runAgentNode({
   const result = await callLLM({
     userId,
     model: nodeData.selectedModel,
-    system: systemPrompt,
+    system: finalSystemPrompt,
     prompt,
     signal,
     onChunk: (textDelta) => {

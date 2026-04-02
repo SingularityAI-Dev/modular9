@@ -38,6 +38,7 @@ import { db } from "@/lib/db"
 import { executionHistory } from "@/lib/db/schema"
 import { topologicalSort } from "@/lib/execution/dag"
 import { runAgentNode } from "@/lib/execution/agent-runner"
+import { LogicMiddleware } from "@/lib/execution/logic-middleware"
 import { runLookAheadFilter } from "@/lib/execution/look-ahead-filter"
 import type { LookAheadEdgeData } from "@/lib/execution/look-ahead-filter"
 import { loadSkillContent } from "@/lib/plugins/registry"
@@ -46,6 +47,7 @@ import { normalizeError } from "@/lib/execution/error-normalizer"
 import type { ExecutionJobData, ExecutionEvent, NodeLog, EdgeFilterLog } from "@/types/execution"
 import { CONNECTOR_PLUGIN_IDS, executeConnector, type ConnectorConfig } from "@/lib/execution/connector-executor"
 import { retrieveKnowledgeContext, type KBRetrievalConfig } from "@/lib/knowledge-base/retriever"
+import type { LogicSpec } from "@logic-md/core"
 
 // ---------------------------------------------------------------------------
 // Types
@@ -168,6 +170,14 @@ function getIncomingEdges(nodeId: string, edges: Edge[]): Edge[] {
 export async function executeInline({ jobData, send }: InlineExecutorParams): Promise<void> {
   const { runId, userId, nodes, edges, tokenCeiling, timeoutMinutes, payload, jurisdiction } = jobData
   console.log(`[inline-executor] processing run ${runId}`)
+
+  // Instantiate LogicMiddleware once per run. The middleware holds the workflow-level
+  // LogicSpec as the base layer for the three-layer merge cascade. Currently workflow-level
+  // logic config is not part of ExecutionJobData (no canvas.logicConfig field yet), so we
+  // pass undefined — the middleware degrades gracefully to per-plugin and per-node layers only.
+  // When canvas-level logicConfig is added to ExecutionJobData in a future phase, update here.
+  const canvasLogicConfig = (jobData as unknown as { logicConfig?: LogicSpec }).logicConfig
+  const logicMiddleware = new LogicMiddleware(canvasLogicConfig)
 
   // Upstash REST client — used for event publishing (RPUSH) and cancel polling (GET).
   // This is the primary cross-instance communication channel on Vercel.
@@ -475,6 +485,7 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
           jurisdiction,
           signal: controller.signal,
           onEvent: publish,
+          logicMiddleware,
         })
 
         nodeOutputs.set(node.id, result.text)
