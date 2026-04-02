@@ -224,6 +224,38 @@ export async function runAgentNode({
     },
   })
 
+  // Step 5b: Validate output against declared contract (MW-05)
+  // When logicMiddleware is present and the merged LOGIC.md declares
+  // contracts.outputs, validate the LLM response. On failure, emit a
+  // contract-violation event and throw to prevent malformed data downstream.
+  if (logicMiddleware) {
+    try {
+      const validation = await logicMiddleware.validateOutput(
+        nodeData.pluginId,
+        nodeData.logicConfig,
+        result.text
+      )
+      if (validation && !validation.valid) {
+        // Emit violation event so execution monitor shows which fields failed
+        await onEvent({
+          event: "node:contract-violation",
+          nodeId: node.id,
+          errors: validation.errors,
+        })
+        throw new Error(
+          `Output contract violation: ${validation.errors.map(e => `${e.field}: ${e.message}`).join('; ')}`
+        )
+      }
+    } catch (err) {
+      // Re-throw contract violation errors (they are intentional failures)
+      if (err instanceof Error && err.message.startsWith('Output contract violation:')) {
+        throw err
+      }
+      // Swallow unexpected validation errors — never crash execution for validation bugs
+      console.warn('[agent-runner] Contract validation error, proceeding:', err)
+    }
+  }
+
   // Step 6: Calculate wall-clock duration
   const durationMs = Date.now() - startMs
 
