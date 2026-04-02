@@ -186,7 +186,7 @@ Plans:
   2. When a node executes, the agent-runner receives a compiled systemPromptSegment from @logic-md/core and injects it between the system prompt and user message — the LLM call includes the reasoning scaffold
   3. A workflow with a workflow-level LOGIC.md and a node with its own LOGIC.md override produces a merged scaffold where the node-level definition takes precedence over the workflow default
   4. A per-node LOGIC.md override set by the user at runtime merges on top of the plugin default — the final scaffold reflects the most specific definition
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
 - [ ] 08-01: Plugin manifest schema extension (SDK-01, SDK-02, SDK-03) — add optional `logic` field, registry loads and parses LOGIC.md, backward compatibility verified
