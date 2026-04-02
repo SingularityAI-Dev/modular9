@@ -106,6 +106,12 @@ export type ExecutionEvent =
       runId: string
     }
   | {
+      event: "node:contract-violation"
+      nodeId: string
+      /** Which contract fields failed validation */
+      errors: Array<{ field: string; message: string }>
+    }
+  | {
       event: "edge:filter:complete"
       /** React Flow edge ID */
       edgeId: string

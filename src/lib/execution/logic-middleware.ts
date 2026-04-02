@@ -14,6 +14,7 @@
 
 import { compileStep, type LogicSpec, type CompiledStep, type ExecutionContext } from '@logic-md/core'
 import { loadPluginLogicSpec } from '@/lib/plugins/registry'
+import { validateOutputContract, type ContractValidationResult } from '@/lib/execution/contract-validator'
 
 // ---------------------------------------------------------------------------
 // Deep merge helper
@@ -72,10 +73,71 @@ function deepMerge(
  */
 export class LogicMiddleware {
   private readonly workflowLogicConfig: LogicSpec | undefined
+  /** Cache of merged specs keyed by pluginId — avoids redundant merges within a run */
+  private readonly mergedSpecCache = new Map<string, LogicSpec | null>()
 
   constructor(workflowLogicConfig?: LogicSpec) {
     this.workflowLogicConfig = workflowLogicConfig
   }
+
+  // ---------------------------------------------------------------------------
+  // Private helpers
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Performs the three-layer deep merge and returns the merged LogicSpec, or
+   * null when all three layers are absent (SDK-03: no-op path).
+   *
+   * Results are cached by pluginId so compile() and validateOutput() share the
+   * same merged spec without duplicating the filesystem load.
+   *
+   * NOTE: node-level config is NOT included in the cache key intentionally —
+   * per-node overrides are uncommon and cache invalidation complexity is not
+   * worth the marginal gain. When nodeLogicConfig is provided, the cache is
+   * bypassed for that call.
+   */
+  private async getMergedSpec(
+    pluginId: string,
+    nodeLogicConfig: LogicSpec | undefined
+  ): Promise<LogicSpec | null> {
+    // Bypass cache when a node-level override is present (rare path)
+    const useCache = !nodeLogicConfig
+
+    if (useCache && this.mergedSpecCache.has(pluginId)) {
+      return this.mergedSpecCache.get(pluginId)!
+    }
+
+    // Layer 2: Load plugin-level LOGIC.md from filesystem
+    const pluginLogicSpec = await loadPluginLogicSpec(pluginId)
+
+    // If all three layers are absent, no merged spec (SDK-03)
+    if (!this.workflowLogicConfig && !pluginLogicSpec && !nodeLogicConfig) {
+      if (useCache) this.mergedSpecCache.set(pluginId, null)
+      return null
+    }
+
+    // Three-layer deep merge: workflow <- plugin <- node
+    let merged: Record<string, unknown> = {}
+
+    if (this.workflowLogicConfig) {
+      merged = deepMerge(merged, this.workflowLogicConfig as unknown as Record<string, unknown>)
+    }
+    if (pluginLogicSpec) {
+      merged = deepMerge(merged, pluginLogicSpec as unknown as Record<string, unknown>)
+    }
+    if (nodeLogicConfig) {
+      merged = deepMerge(merged, nodeLogicConfig as unknown as Record<string, unknown>)
+    }
+
+    const mergedSpec = merged as unknown as LogicSpec
+
+    if (useCache) this.mergedSpecCache.set(pluginId, mergedSpec)
+    return mergedSpec
+  }
+
+  // ---------------------------------------------------------------------------
+  // Public API
+  // ---------------------------------------------------------------------------
 
   /**
    * Compiles a reasoning scaffold for a single node execution.
@@ -96,28 +158,11 @@ export class LogicMiddleware {
     nodeLogicConfig?: LogicSpec
   ): Promise<CompiledStep | null> {
     try {
-      // Layer 2: Load plugin-level LOGIC.md from filesystem
-      const pluginLogicSpec = await loadPluginLogicSpec(pluginId)
+      const mergedSpec = await this.getMergedSpec(pluginId, nodeLogicConfig)
 
-      // If all three layers are absent, skip entirely (SDK-03)
-      if (!this.workflowLogicConfig && !pluginLogicSpec && !nodeLogicConfig) {
+      if (!mergedSpec) {
         return null
       }
-
-      // Three-layer deep merge: workflow <- plugin <- node
-      let merged: Record<string, unknown> = {}
-
-      if (this.workflowLogicConfig) {
-        merged = deepMerge(merged, this.workflowLogicConfig as unknown as Record<string, unknown>)
-      }
-      if (pluginLogicSpec) {
-        merged = deepMerge(merged, pluginLogicSpec as unknown as Record<string, unknown>)
-      }
-      if (nodeLogicConfig) {
-        merged = deepMerge(merged, nodeLogicConfig as unknown as Record<string, unknown>)
-      }
-
-      const mergedSpec = merged as unknown as LogicSpec
 
       // Determine step name to compile
       let stepName: string
@@ -155,6 +200,43 @@ export class LogicMiddleware {
     } catch (err) {
       console.warn(
         `[logic-middleware] compile() failed for plugin "${pluginId}", proceeding without scaffold:`,
+        err instanceof Error ? err.message : err
+      )
+      return null
+    }
+  }
+
+  /**
+   * Validates LLM output against the merged LogicSpec's contract output schema.
+   * Returns null when no contract exists (no validation needed).
+   * Returns ContractValidationResult when a contract is declared.
+   *
+   * Uses the same merged spec computed by getMergedSpec() — call after compile()
+   * to benefit from the spec cache (no extra filesystem I/O).
+   *
+   * Performance: < 50ms — pure ajv schema comparison, no LLM call.
+   *
+   * @param pluginId        - The plugin ID for the executing node
+   * @param nodeLogicConfig - Optional per-node LogicSpec override from SpecialistNodeData
+   * @param output          - Raw LLM response text to validate
+   */
+  async validateOutput(
+    pluginId: string,
+    nodeLogicConfig: LogicSpec | undefined,
+    output: string
+  ): Promise<ContractValidationResult | null> {
+    try {
+      const mergedSpec = await this.getMergedSpec(pluginId, nodeLogicConfig)
+
+      // No merged spec or no output contracts declared → null (no validation)
+      if (!mergedSpec || !mergedSpec.contracts?.outputs || mergedSpec.contracts.outputs.length === 0) {
+        return null
+      }
+
+      return validateOutputContract(output, mergedSpec)
+    } catch (err) {
+      console.warn(
+        `[logic-middleware] validateOutput() failed for plugin "${pluginId}", skipping contract validation:`,
         err instanceof Error ? err.message : err
       )
       return null
