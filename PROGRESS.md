@@ -316,6 +316,9 @@
 - ✅ Fixed `agent-runner.ts`: changed `previousOutput ?? fallback` to `previousOutput || fallback` — empty trigger payloads now get a meaningful default prompt instead of empty string
 - 📋 **Execution monitor shows full data flow: trigger payload → node 1 output → node 2 input → …**
 
+### Rebrand (2026-04-02)
+- ✅ Renamed project from "Vulpin Modular" to "Modular9" across all references
+
 ### Known Gaps for Milestone 2 (Remaining)
 - Gemini and OpenRouter LLM gateway routing.
 - ~~Vercel deployment execution (worker bypass).~~ ✅ **Resolved — inline executor handles Vercel, BullMQ handles Docker**
@@ -324,4 +327,4 @@
 - OAuth flow implementation for social connectors (Phase 3).
 
 ---
-*Last updated: 2026-03-31 (execution prompt fix, layout, canvas UX, trigger settings, 120 plugins, 11 packs)*
+*Last updated: 2026-04-02 (rebrand to Modular9)*

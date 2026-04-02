@@ -4,6 +4,10 @@ All notable changes to Modular9 are documented here.
 
 ## [Unreleased]
 
+### Rebrand (2026-04-02)
+
+- Renamed project from "Vulpin Modular" to "Modular9" across all references
+
 ### Execution Prompt Fix (2026-03-31)
 
 **System Prompt Assembly**
