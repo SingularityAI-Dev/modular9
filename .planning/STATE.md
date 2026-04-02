@@ -2,19 +2,19 @@
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-02-24)
+See: .planning/PROJECT.md (updated 2026-04-02)
 
 **Core value:** Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
-**Current focus:** Phase 6 — Launch Hardening and Validation (executing)
+**Current focus:** Milestone v1.1 — Logic-MD Reasoning Middleware
 
 ## Current Position
 
-Phase: 6 of 6 (Launch Hardening and Validation)
-Plan: 4 of 4 in current phase (06-01, 06-02, 06-03, 06-04 complete — awaiting human sign-off on SC-02 canvas profiling)
-Status: Checkpoint — Phase 6 Task 1 complete; audit report and launch checklist created; awaiting human verification of SC-02 (React DevTools Profiler) and LAUNCH-CHECKLIST.md sign-off
-Last activity: 2026-03-01 — Completed 06-04: combined audit report (249 lines), LAUNCH-CHECKLIST.md at project root, 66/66 tests pass, build succeeds
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-04-02 — Milestone v1.1 started
 
-Progress: [███████████████] 98%
+Progress: [░░░░░░░░░░░░░░░] 0%
 
 ## Performance Metrics
 

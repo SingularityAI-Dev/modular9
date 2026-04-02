@@ -8,33 +8,45 @@ An agentic visual scripting SaaS platform where each node is a full AI specialis
 
 Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
 
+## Current Milestone: v1.1 Logic-MD Reasoning Middleware
+
+**Goal:** Integrate @logic-md/core into the agent-runner as a structured reasoning middleware layer, with visual editor support in the node configuration panel.
+
+**Target features:**
+- LogicMiddleware class wrapping LLM calls with reasoning scaffold injection
+- Plugin SDK update: optional LOGIC.md per plugin with merge/override cascade
+- Visual LOGIC.md editor in node configuration panel (strategy, contracts, quality gates)
+- Execution trace with reasoning steps viewable in run inspector
+
 ## Requirements
 
 ### Validated
 
-(None yet — ship to validate)
+- ✓ Visual hybrid canvas with drag-and-drop node placement — v1.0 Phase 2
+- ✓ Node component: specialist plugins with Plugin, Skill, Model selectors — v1.0 Phase 2
+- ✓ AI-powered look-ahead intelligence filtering data between nodes — v1.0 Phase 4
+- ✓ Hybrid execution engine: AI reasoning + deterministic code — v1.0 Phase 3
+- ✓ Plugin system: markdown + JSON, skills, commands, MCP connectors — v1.0 Phase 2
+- ✓ 120 specialist plugins across 11 packs — M2
+- ✓ Sidebar plugin library with search, drag-to-canvas — v1.0 Phase 2
+- ✓ Global settings: BYOK API keys, default LLM, connected accounts — v1.0 Phase 1
+- ✓ Workflow manager: save, load, duplicate — v1.0 Phase 2
+- ✓ Execution monitor: live node status, data flow, logs — v1.0 Phase 3
+- ✓ All trigger types: manual Run, chat, cron, webhook — v1.0 Phase 3, M2
+- ✓ User authentication (email/password, Google, GitHub OAuth) — v1.0 Phase 1
+- ✓ Hosted SaaS on Vercel + Docker self-host — v1.0 Phase 5
+- ✓ Multi-provider LLM: OpenAI, Anthropic, NVIDIA NIM — v1.0 Phase 3
 
 ### Active
 
-- [ ] Visual hybrid canvas with drag-and-drop node placement (default linear, supports branching/parallel)
-- [ ] Node component: each node represents a full AI specialist plugin with three selectors (Plugin, Skill, Model)
-- [ ] JSON editor per node for advanced plugin/skill configuration
-- [ ] AI-powered look-ahead intelligence that filters/summarizes data between nodes via LLM
-- [ ] Hybrid execution engine: AI handles reasoning/decisions, deterministic steps run as code
-- [ ] Plugin system based on markdown + JSON structure (skills, commands, MCP connectors)
-- [ ] 4 built-in plugins for MVP: Marketing, Sales, Data Analyst, Productivity
-- [ ] Sidebar plugin library for browsing, searching, and dragging plugins onto canvas
-- [ ] Global settings panel: BYOK API keys, default LLM models, connected accounts
-- [ ] Workflow manager: save, load, duplicate workflows with version history
-- [ ] Execution monitor: live view of running workflows, active nodes, data flow, logs
-- [ ] Manual run trigger (click "Run")
-- [ ] Chat interface trigger (conversational prompt routes to first node)
-- [ ] Scheduled triggers (cron/timer)
-- [ ] Webhook/event triggers (external events kick off workflows)
-- [ ] User authentication and account management
-- [ ] Hosted SaaS deployment
-- [ ] Docker self-host option
-- [ ] Multi-provider LLM support: OpenAI, Anthropic, Google, OpenRouter, HuggingFace, NVIDIA API
+(Defined in REQUIREMENTS.md for v1.1 milestone)
+
+### Out of Scope
+
+- Community plugin marketplace — defer until platform has traction
+- Mobile app — web-first
+- Real-time collaboration (multiple users editing same workflow) — v2
+- Billing/subscription system — MVP is pre-revenue or invite-only
 
 ### Out of Scope
 
@@ -102,4 +114,4 @@ A plugin = Skills (auto-activated domain knowledge) + Commands (explicit actions
 | Hybrid canvas (linear default + branching) | Clean UX for simple flows, flexibility for power users | — Pending |
 
 ---
-*Last updated: 2026-02-24 after initialization*
+*Last updated: 2026-04-02 after milestone v1.1 start*
