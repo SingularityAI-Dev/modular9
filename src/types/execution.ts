@@ -128,6 +128,28 @@ export type ExecutionEvent =
       /** true = Redis cache hit (no LLM call made), false = LLM was called */
       fromCache: boolean
     }
+  | {
+      event: "node:quality-gate"
+      nodeId: string
+      /** Whether all quality gates passed */
+      passed: boolean
+      /** Current attempt number */
+      attemptNumber: number
+      /** Action being taken: pass, retry, escalate, fallback, circuit-open */
+      action: string
+      /** Failed gates with names and messages */
+      failures: Array<{ gateName: string; message: string; action: string }>
+    }
+  | {
+      event: "node:circuit-breaker"
+      nodeId: string
+      /** Current circuit breaker state */
+      state: string
+      /** Consecutive failure count */
+      failureCount: number
+      /** Cooldown remaining in ms (0 if closed) */
+      cooldownRemainingMs: number
+    }
 
 // ---------------------------------------------------------------------------
 // Per-edge filter log record (Phase 4 — look-ahead filter)
