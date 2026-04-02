@@ -21,10 +21,10 @@ Requirements for Logic-MD reasoning middleware integration. Each maps to roadmap
 
 ### Plugin SDK
 
-- [ ] **SDK-01**: Plugin manifest schema accepts optional `logic` field pointing to a LOGIC.md file
-- [ ] **SDK-02**: Plugin registry loads and parses LOGIC.md from plugin directory when `logic` field is present
-- [ ] **SDK-03**: Plugins without a LOGIC.md field continue to work unchanged (backward compatible)
-- [ ] **SDK-04**: User can provide per-node LOGIC.md overrides that merge on top of plugin defaults at runtime
+- [x] **SDK-01**: Plugin manifest schema accepts optional `logic` field pointing to a LOGIC.md file
+- [x] **SDK-02**: Plugin registry loads and parses LOGIC.md from plugin directory when `logic` field is present
+- [x] **SDK-03**: Plugins without a LOGIC.md field continue to work unchanged (backward compatible)
+- [x] **SDK-04**: User can provide per-node LOGIC.md overrides that merge on top of plugin defaults at runtime
 
 ### Visual Editor
 
@@ -74,10 +74,10 @@ Deferred to future release. Tracked but not in current roadmap.
 | MW-07 | Phase 9 | Pending |
 | MW-08 | Phase 9 | Pending |
 | MW-09 | Phase 11 | Pending |
-| SDK-01 | Phase 8 | Pending |
-| SDK-02 | Phase 8 | Pending |
-| SDK-03 | Phase 8 | Pending |
-| SDK-04 | Phase 8 | Pending |
+| SDK-01 | Phase 8 | Complete |
+| SDK-02 | Phase 8 | Complete |
+| SDK-03 | Phase 8 | Complete |
+| SDK-04 | Phase 8 | Complete |
 | VE-01 | Phase 10 | Pending |
 | VE-02 | Phase 10 | Pending |
 | VE-03 | Phase 10 | Pending |

@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-04-02)
 ## Current Position
 
 Phase: 8 of 11 (Plugin SDK and Middleware Engine Core)
-Plan: 0 of 2 in current phase
-Status: Ready to plan
-Last activity: 2026-04-02 — v1.1 roadmap created (Phases 8-11, 23 requirements mapped)
+Plan: 1 of 2 in current phase
+Status: In Progress
+Last activity: 2026-04-02 — 08-01: @logic-md/core workspace link, plugin manifest logic fields, registry LOGIC.md loader
 
-Progress: [███████░░░░░░░░] 47% (v1.1: 0/9 plans complete)
+Progress: [████████░░░░░░░] 50% (v1.1: 1/9 plans complete)
 
 ## Performance Metrics
 
@@ -39,6 +39,7 @@ Progress: [███████░░░░░░░░] 47% (v1.1: 0/9 plans c
 - Trend: Stable
 
 *Updated after each plan completion*
+| Phase 08 P01 | 7 | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -50,6 +51,8 @@ Progress: [███████░░░░░░░░] 47% (v1.1: 0/9 plans c
 - [v1.1]: Contract validation must be < 50ms — pure schema comparison only, no LLM-based validation
 - [v1.1]: Visual editor adds a "Logic" tab to the existing node config panel (specialist-node.tsx Advanced Settings) — not a new dialog or route
 - [v1.1]: Execution trace extends the existing SSE event system — new event types, not a new transport
+- [Phase 08]: Used z.any() for logicSpec in PluginManifestSchema — LogicSpec validated by @logic-md/core's own parser, not Zod
+- [Phase 08]: loadPluginLogicSpec() exported standalone so middleware can load LOGIC.md for a single plugin without full registry reload
 
 ### Pending Todos
 
@@ -57,11 +60,13 @@ None.
 
 ### Blockers/Concerns
 
-- @logic-md/core package API (compileStep, compileWorkflow, evaluate signatures) must be confirmed before Phase 8 planning — integration depends on its exact interface
 - LOGIC.md schema definition needs to be understood before VE-05 (raw YAML + live validation) can be implemented in Phase 10
+
+**Resolved blockers:**
+- @logic-md/core API confirmed and workspace-linked in 08-01 — compileStep, compileWorkflow, parse, evaluate, resolve all importable
 
 ## Session Continuity
 
 Last session: 2026-04-02
-Stopped at: Roadmap created for v1.1 — Phases 8-11 defined, 23/23 requirements mapped. Ready to plan Phase 8.
+Stopped at: Completed 08-01-PLAN.md — @logic-md/core workspace link, plugin manifest logic fields, registry LOGIC.md loader, SpecialistNodeData logicConfig field. Ready for 08-02.
 Resume file: None
