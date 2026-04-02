@@ -20,6 +20,7 @@ import { eq } from "drizzle-orm"
 import { callLLM } from "@/lib/execution/llm-gateway"
 import { loadSkillContent, loadAllSkillsContent, loadPluginSystemPrompt } from "@/lib/plugins/registry"
 import { LogicMiddleware } from "@/lib/execution/logic-middleware"
+import { runWithQualityGates } from "@/lib/execution/quality-gate-runner"
 import { assembleSkillModifiers } from "@/lib/custom-skills"
 import { db } from "@/lib/db"
 import { users } from "@/lib/db/schema"
@@ -178,16 +179,23 @@ export async function runAgentNode({
   // Step 2f: Inject Logic-MD reasoning scaffold (if middleware provided and config exists)
   // When logicMiddleware is undefined or compile() returns null, finalSystemPrompt === systemPrompt
   // — the execution path is byte-for-byte identical to today (SDK-03 backward compat guarantee).
+  //
+  // We capture the compiled step and merged spec here so Step 5 can reuse them for quality gate
+  // enforcement without making duplicate filesystem calls.
   let finalSystemPrompt = systemPrompt
+  let compiledStep: import('@logic-md/core').CompiledStep | null = null
+  let mergedSpecForGates: import('@logic-md/core').LogicSpec | null = null
   if (logicMiddleware) {
     try {
-      const compiled = await logicMiddleware.compile(
+      compiledStep = await logicMiddleware.compile(
         nodeData.pluginId,
         nodeData.logicConfig  // per-node override from SpecialistNodeData
       )
-      if (compiled) {
+      if (compiledStep) {
         // Append compiled scaffold after existing system prompt (per user decision)
-        finalSystemPrompt = systemPrompt + '\n\n' + compiled.systemPromptSegment
+        finalSystemPrompt = systemPrompt + '\n\n' + compiledStep.systemPromptSegment
+        // Pre-load the merged spec for quality gate extraction (served from cache — no extra I/O)
+        mergedSpecForGates = await logicMiddleware.getMergedSpec(nodeData.pluginId, nodeData.logicConfig)
       }
     } catch (err) {
       console.warn('[agent-runner] Logic middleware compile failed, proceeding without scaffold:', err)
@@ -208,21 +216,78 @@ export async function runAgentNode({
   // Step 4: Record start time
   const startMs = Date.now()
 
-  // Step 5: Call the LLM gateway with streaming
-  // onChunk fires for every text delta — emit as node:chunk event for SSE
-  const result = await callLLM({
-    userId,
-    model: nodeData.selectedModel,
-    system: finalSystemPrompt,
-    prompt,
-    signal,
-    onChunk: (textDelta) => {
-      // Fire-and-forget: onEvent is async but we don't await in onChunk
-      // to avoid blocking the streaming pipeline. Errors from publish are
-      // non-fatal — the chunk was still generated.
-      void onEvent({ event: "node:chunk", nodeId: node.id, textDelta })
-    },
-  })
+  // Step 5: Execute LLM call with optional quality gate enforcement
+  //
+  // When quality gates are compiled into the step, wrap the LLM call in a retry loop.
+  // The loop respects max_retries from the retry policy and dispatches to
+  // escalate/fallback when gates are exhausted.
+  //
+  // When no quality gates exist, falls through to single-call path — zero
+  // behavioral change for workflows without quality gates (SDK-03).
+  let resultText: string
+  let resultUsage = { promptTokens: 0, completionTokens: 0 }
+
+  // Determine whether quality gates need enforcement
+  const gateOpts = (compiledStep && mergedSpecForGates && logicMiddleware)
+    ? logicMiddleware.getQualityGateOpts(node.id, compiledStep, mergedSpecForGates, onEvent)
+    : null
+
+  if (gateOpts && gateOpts.gates.length > 0) {
+    // Quality gates present — wrap LLM call in retry loop
+    const gateResult = await runWithQualityGates(gateOpts, async (attemptNumber) => {
+      const llmResult = await callLLM({
+        userId,
+        model: nodeData.selectedModel!,
+        system: finalSystemPrompt,
+        prompt: attemptNumber > 1
+          ? `${prompt}\n\n[RETRY ATTEMPT ${attemptNumber}] Previous output failed quality checks. Please review and improve your response.`
+          : prompt,
+        signal,
+        onChunk: (textDelta) => {
+          void onEvent({ event: "node:chunk", nodeId: node.id, textDelta })
+        },
+      })
+      // Accumulate tokens across attempts
+      resultUsage.promptTokens += llmResult.usage.promptTokens
+      resultUsage.completionTokens += llmResult.usage.completionTokens
+      return llmResult.text
+    })
+
+    resultText = gateResult.output
+
+    if (!gateResult.passed) {
+      // All retries exhausted or escalation/fallback triggered
+      if (gateResult.action === 'circuit-open') {
+        throw new Error(`Circuit breaker open for node "${node.id}" — cooldown in effect, skipping LLM call`)
+      }
+      if (gateResult.action === 'escalate') {
+        // Emit escalation event but continue with last output
+        // (Phase 11 trace will show the escalation)
+        console.warn(`[agent-runner] Node "${node.id}" escalated after quality gate failure`)
+      }
+      if (gateResult.action === 'fallback') {
+        // Retries exhausted — use last output (may be empty on first attempt failure)
+        console.warn(`[agent-runner] Node "${node.id}" entering fallback — ${gateResult.attemptNumber} attempts exhausted`)
+      }
+    }
+  } else {
+    // No quality gates — single LLM call (existing behavior)
+    const llmResult = await callLLM({
+      userId,
+      model: nodeData.selectedModel,
+      system: finalSystemPrompt,
+      prompt,
+      signal,
+      onChunk: (textDelta) => {
+        // Fire-and-forget: onEvent is async but we don't await in onChunk
+        // to avoid blocking the streaming pipeline. Errors from publish are
+        // non-fatal — the chunk was still generated.
+        void onEvent({ event: "node:chunk", nodeId: node.id, textDelta })
+      },
+    })
+    resultText = llmResult.text
+    resultUsage = llmResult.usage
+  }
 
   // Step 5b: Validate output against declared contract (MW-05)
   // When logicMiddleware is present and the merged LOGIC.md declares
@@ -233,7 +298,7 @@ export async function runAgentNode({
       const validation = await logicMiddleware.validateOutput(
         nodeData.pluginId,
         nodeData.logicConfig,
-        result.text
+        resultText
       )
       if (validation && !validation.valid) {
         // Emit violation event so execution monitor shows which fields failed
@@ -260,8 +325,8 @@ export async function runAgentNode({
   const durationMs = Date.now() - startMs
 
   return {
-    text: result.text,
-    usage: result.usage,
+    text: resultText,
+    usage: resultUsage,
     durationMs,
   }
 }

@@ -12,9 +12,33 @@
  * SERVER-SIDE ONLY — runs inside the BullMQ worker / inline executor.
  */
 
-import { compileStep, type LogicSpec, type CompiledStep, type ExecutionContext } from '@logic-md/core'
+import { compileStep, type LogicSpec, type CompiledStep, type ExecutionContext, type OnFailAction } from '@logic-md/core'
 import { loadPluginLogicSpec } from '@/lib/plugins/registry'
 import { validateOutputContract, type ContractValidationResult } from '@/lib/execution/contract-validator'
+import { CircuitBreaker } from '@/lib/execution/circuit-breaker'
+import { runWithQualityGates, type QualityGateResult, type QualityGateRunnerOpts } from '@/lib/execution/quality-gate-runner'
+import type { ExecutionEvent } from '@/types/execution'
+
+// ---------------------------------------------------------------------------
+// Duration parsing helper
+// ---------------------------------------------------------------------------
+
+/**
+ * Parses a simple duration string to milliseconds.
+ * Supports: ms, s, m, h. Falls back to 30s on unrecognized format.
+ */
+function parseDurationToMs(duration: string): number {
+  const match = duration.match(/^(\d+)(ms|s|m|h)$/)
+  if (!match) return 30000 // default 30s
+  const value = parseInt(match[1]!, 10)
+  switch (match[2]) {
+    case 'ms': return value
+    case 's':  return value * 1000
+    case 'm':  return value * 60 * 1000
+    case 'h':  return value * 60 * 60 * 1000
+    default:   return 30000
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Deep merge helper
@@ -75,6 +99,8 @@ export class LogicMiddleware {
   private readonly workflowLogicConfig: LogicSpec | undefined
   /** Cache of merged specs keyed by pluginId — avoids redundant merges within a run */
   private readonly mergedSpecCache = new Map<string, LogicSpec | null>()
+  /** Per-node circuit breakers keyed by nodeId — instantiated lazily */
+  private readonly circuitBreakers = new Map<string, CircuitBreaker>()
 
   constructor(workflowLogicConfig?: LogicSpec) {
     this.workflowLogicConfig = workflowLogicConfig
@@ -96,7 +122,7 @@ export class LogicMiddleware {
    * worth the marginal gain. When nodeLogicConfig is provided, the cache is
    * bypassed for that call.
    */
-  private async getMergedSpec(
+  async getMergedSpec(
     pluginId: string,
     nodeLogicConfig: LogicSpec | undefined
   ): Promise<LogicSpec | null> {
@@ -242,4 +268,89 @@ export class LogicMiddleware {
       return null
     }
   }
+
+  // ---------------------------------------------------------------------------
+  // Quality gate and circuit breaker API
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Gets or creates a circuit breaker for the given nodeId.
+   * Circuit breaker config is extracted from the merged spec's fallback section.
+   * Defaults: maxFailures = 3, cooldownMs = 30000 (30s).
+   */
+  private getCircuitBreaker(nodeId: string, mergedSpec: LogicSpec): CircuitBreaker {
+    if (this.circuitBreakers.has(nodeId)) {
+      return this.circuitBreakers.get(nodeId)!
+    }
+    const cbConfig = (mergedSpec.fallback as unknown as Record<string, unknown>)?.circuit_breaker as Record<string, unknown> | undefined
+    const maxFailures = (cbConfig?.max_failures as number | undefined) ?? 3
+    const cooldownMs = parseDurationToMs((cbConfig?.cooldown as string | undefined) ?? '30s')
+    const breaker = new CircuitBreaker({ maxFailures, cooldownMs })
+    this.circuitBreakers.set(nodeId, breaker)
+    return breaker
+  }
+
+  /**
+   * Builds QualityGateRunnerOpts from a CompiledStep and merged LogicSpec.
+   * Returns null when no quality gates exist (no enforcement needed).
+   *
+   * Call this after compile() — the merged spec is already cached, so
+   * there is no extra filesystem I/O.
+   *
+   * @param nodeId      - Node ID for circuit breaker keying and event emission
+   * @param compiled    - CompiledStep from compile()
+   * @param mergedSpec  - Merged LogicSpec from getMergedSpec()
+   * @param onEvent     - SSE event emission callback
+   */
+  getQualityGateOpts(
+    nodeId: string,
+    compiled: CompiledStep,
+    mergedSpec: LogicSpec,
+    onEvent: (event: ExecutionEvent) => Promise<void>
+  ): QualityGateRunnerOpts | null {
+    // Only enforce when there are actual gates to check
+    if (compiled.qualityGates.length === 0) return null
+
+    // Build gate metadata from the spec's quality_gates section.
+    // The compiled validators are ordered: step verification first, then pre_output gates.
+    const gateMeta: Array<{ name: string; onFail: OnFailAction }> = []
+
+    // Step verification gate (first in compiled.qualityGates when present)
+    const stepName = compiled.metadata.stepName
+    const step = mergedSpec.steps?.[stepName]
+    if (step?.verification) {
+      gateMeta.push({
+        name: step.verification.on_fail_message ?? 'step-verification',
+        onFail: step.verification.on_fail,
+      })
+    }
+
+    // Pre-output quality gates
+    const specGates = mergedSpec.quality_gates
+    if (specGates?.pre_output) {
+      for (const gate of specGates.pre_output) {
+        gateMeta.push({
+          name: gate.name,
+          onFail: gate.on_fail ?? 'retry',
+        })
+      }
+    }
+
+    // Pad gateMeta to match compiled.qualityGates length if needed (defensive)
+    while (gateMeta.length < compiled.qualityGates.length) {
+      gateMeta.push({ name: `gate-${gateMeta.length}`, onFail: 'retry' })
+    }
+
+    return {
+      gates: compiled.qualityGates,
+      gateMeta,
+      retryPolicy: compiled.retryPolicy,
+      circuitBreaker: this.getCircuitBreaker(nodeId, mergedSpec),
+      nodeId,
+      onEvent,
+    }
+  }
 }
+
+// Re-export QualityGateResult for consumers
+export type { QualityGateResult, QualityGateRunnerOpts }
