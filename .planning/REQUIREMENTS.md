@@ -65,35 +65,35 @@ Deferred to future release. Tracked but not in current roadmap.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| MW-01 | — | Pending |
-| MW-02 | — | Pending |
-| MW-03 | — | Pending |
-| MW-04 | — | Pending |
-| MW-05 | — | Pending |
-| MW-06 | — | Pending |
-| MW-07 | — | Pending |
-| MW-08 | — | Pending |
-| MW-09 | — | Pending |
-| SDK-01 | — | Pending |
-| SDK-02 | — | Pending |
-| SDK-03 | — | Pending |
-| SDK-04 | — | Pending |
-| VE-01 | — | Pending |
-| VE-02 | — | Pending |
-| VE-03 | — | Pending |
-| VE-04 | — | Pending |
-| VE-05 | — | Pending |
-| VE-06 | — | Pending |
-| TR-01 | — | Pending |
-| TR-02 | — | Pending |
-| TR-03 | — | Pending |
-| TR-04 | — | Pending |
+| MW-01 | Phase 8 | Pending |
+| MW-02 | Phase 8 | Pending |
+| MW-03 | Phase 8 | Pending |
+| MW-04 | Phase 8 | Pending |
+| MW-05 | Phase 9 | Pending |
+| MW-06 | Phase 9 | Pending |
+| MW-07 | Phase 9 | Pending |
+| MW-08 | Phase 9 | Pending |
+| MW-09 | Phase 11 | Pending |
+| SDK-01 | Phase 8 | Pending |
+| SDK-02 | Phase 8 | Pending |
+| SDK-03 | Phase 8 | Pending |
+| SDK-04 | Phase 8 | Pending |
+| VE-01 | Phase 10 | Pending |
+| VE-02 | Phase 10 | Pending |
+| VE-03 | Phase 10 | Pending |
+| VE-04 | Phase 10 | Pending |
+| VE-05 | Phase 10 | Pending |
+| VE-06 | Phase 10 | Pending |
+| TR-01 | Phase 11 | Pending |
+| TR-02 | Phase 11 | Pending |
+| TR-03 | Phase 11 | Pending |
+| TR-04 | Phase 11 | Pending |
 
 **Coverage:**
 - v1.1 requirements: 23 total
-- Mapped to phases: 0
-- Unmapped: 23
+- Mapped to phases: 23
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-04-02*
-*Last updated: 2026-04-02 after initial definition*
+*Last updated: 2026-04-02 — all 23 requirements mapped to Phases 8-11*

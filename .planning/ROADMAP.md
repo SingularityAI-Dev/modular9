@@ -4,6 +4,12 @@
 
 Modular9 ships in six phases, ordered by architectural dependency. The foundation (auth, data layer, encrypted credential storage) comes first because every other feature is gated on user identity and durable storage. The visual canvas and plugin system come second because the plugin interface contract must be stable before the execution engine builds against it. The execution engine, LLM gateway, and triggers come third because they activate the canvas into a working product. The AI look-ahead layer comes fourth because it requires both the plugin system and execution engine beneath it. Docker self-host packaging comes fifth to formalize parity between hosted and self-host targets. Pre-launch hardening and security validation come last as a verification gate before any external user touches the system.
 
+## Milestones
+
+- ✅ **v1.0 Core Platform** - Phases 1-6 (shipped 2026-03-01)
+- ✅ **M2 AI Orchestration & UI** - Phase 7 + ad-hoc (shipped 2026-03-31)
+- 🚧 **v1.1 Logic-MD Reasoning Middleware** - Phases 8-11 (in progress)
+
 ## Phases
 
 **Phase Numbering:**
@@ -12,13 +18,33 @@ Modular9 ships in six phases, ordered by architectural dependency. The foundatio
 
 Decimal phases appear between their surrounding integers in numeric order.
 
+<details>
+<summary>✅ v1.0 Core Platform (Phases 1-6) — SHIPPED 2026-03-01</summary>
+
 - [x] **Phase 1: Foundation** - Auth, encrypted BYOK credential storage, data layer, and project scaffold (completed 2026-02-26)
 - [x] **Phase 2: Canvas, Plugin System, and Workflow Manager** - Visual canvas with specialist nodes, plugin registry, 4 MVP plugins, plugin library sidebar, and workflow save/load (completed 2026-02-27)
 - [x] **Phase 3: Execution Engine, LLM Gateway, and Triggers** - Queue-backed DAG execution, multi-provider LLM calls, all four trigger types, and live execution monitor (completed 2026-03-01)
 - [x] **Phase 4: AI Look-Ahead System** - LLM-powered inter-node filter with token ceiling, caching, schema normalization, and per-edge cost visibility (completed 2026-03-01)
 - [x] **Phase 5: Docker Self-Host Packaging and Deployment** - Production Docker Compose, first-run secret bootstrap, Traefik HTTPS, and SaaS/self-host parity verification (completed 2026-03-01)
 - [x] **Phase 6: Launch Hardening and Validation** - Security audit, performance profiling, execution engine correctness tests, and human-readable error mapping (completed 2026-03-01)
+
+</details>
+
+<details>
+<summary>✅ M2 AI Orchestration & UI (Phase 7) — SHIPPED 2026-03-31</summary>
+
 - [x] **Phase 7: AI Orchestration** - AI-powered workflow building via chat, NVIDIA NIM precision routing, and visual trigger nodes (completed 2026-03-04)
+
+</details>
+
+### 🚧 v1.1 Logic-MD Reasoning Middleware (In Progress)
+
+**Milestone Goal:** Integrate @logic-md/core into the agent-runner as a structured reasoning middleware layer, with visual editor support in the node configuration panel and full execution trace visibility.
+
+- [ ] **Phase 8: Plugin SDK and Middleware Engine Core** - Extend plugin manifest schema for LOGIC.md, wire @logic-md/core compiler into agent-runner as LogicMiddleware
+- [ ] **Phase 9: Contract Validation, Quality Gates, and Circuit Breaker** - Post-call output validation, expression-based quality gate evaluation, retry/escalate/fallback loop with circuit breaker
+- [ ] **Phase 10: Visual LOGIC.md Editor** - Logic tab in node config panel with strategy selector, contract editor, quality gate builder, raw YAML view, and file import/export
+- [ ] **Phase 11: Execution Trace** - Per-run reasoning trace emitted as SSE events and surfaced in the run inspector with step-by-step breakdown
 
 ## Phase Details
 
@@ -136,6 +162,83 @@ Plans:
 - [x] 06-03-PLAN.md -- Automated security and correctness test suite (SC-01 through SC-05)
 - [x] 06-04-PLAN.md -- Combined audit report, launch checklist, and human verification checkpoint
 
+### Phase 7: AI Orchestration
+**Goal**: Users can build workflows via natural-language chat with AI, routed through NVIDIA NIM with precision model selection, using canvas-native trigger nodes
+**Depends on**: Phase 6
+**Requirements**: (M2 ad-hoc — no formal requirement IDs)
+**Success Criteria** (what must be TRUE):
+  1. User can describe a workflow in the Composer chat and see a draft workflow appear on the canvas
+  2. Canvas-native trigger nodes render with type selector and settings dialog for cron/webhook/chat configuration
+  3. NVIDIA NIM routes to the correct specialist model based on task domain
+**Plans**: 1 plan
+
+Plans:
+- [x] 07-01 — AI Orchestration (AI agent chat, NIM routing, visual trigger nodes)
+
+---
+
+### Phase 8: Plugin SDK and Middleware Engine Core
+**Goal**: Plugins can declare a LOGIC.md file and the agent-runner injects compiled reasoning scaffolds into LLM calls at execution time
+**Depends on**: Phase 7
+**Requirements**: SDK-01, SDK-02, SDK-03, SDK-04, MW-01, MW-02, MW-03, MW-04
+**Success Criteria** (what must be TRUE):
+  1. A plugin with a `logic` field in plugin.json has its LOGIC.md loaded and parsed by the plugin registry on startup — a plugin without the field loads identically to before
+  2. When a node executes, the agent-runner receives a compiled systemPromptSegment from @logic-md/core and injects it between the system prompt and user message — the LLM call includes the reasoning scaffold
+  3. A workflow with a workflow-level LOGIC.md and a node with its own LOGIC.md override produces a merged scaffold where the node-level definition takes precedence over the workflow default
+  4. A per-node LOGIC.md override set by the user at runtime merges on top of the plugin default — the final scaffold reflects the most specific definition
+**Plans**: TBD
+
+Plans:
+- [ ] 08-01: Plugin manifest schema extension (SDK-01, SDK-02, SDK-03) — add optional `logic` field, registry loads and parses LOGIC.md, backward compatibility verified
+- [ ] 08-02: LogicMiddleware class and compileStep integration (MW-01, MW-02, MW-03, MW-04) — wrap agent-runner LLM calls, merge cascade, inject systemPromptSegment
+
+### Phase 9: Contract Validation, Quality Gates, and Circuit Breaker
+**Goal**: LLM outputs are validated against declared contracts post-call, quality gates run against the output, and failures trigger a configurable retry/escalate/fallback loop
+**Depends on**: Phase 8
+**Requirements**: MW-05, MW-06, MW-07, MW-08
+**Success Criteria** (what must be TRUE):
+  1. An LLM response that does not match the declared output contract schema causes the execution to surface a validation error on that node — it does not silently pass malformed data downstream
+  2. A quality gate expression that evaluates to false triggers the configured action (retry, escalate, or fallback) — the execution monitor shows which gate failed and what action was taken
+  3. A node configured with `max_retries: 2` that fails its quality gate on every attempt exhausts all retries and enters the fallback path — it never retries indefinitely
+  4. Circuit breaker cooldown is respected: a node that hits the breaker threshold does not fire another LLM call until the cooldown period has elapsed
+**Plans**: TBD
+
+Plans:
+- [ ] 09-01: Output contract validation (MW-05) — post-call schema comparison against contract output fields, error surface to execution monitor
+- [ ] 09-02: Quality gate evaluator and retry/escalate/fallback loop (MW-06, MW-07, MW-08) — expression engine evaluate(), configurable action dispatch, circuit breaker enforcement
+
+### Phase 10: Visual LOGIC.md Editor
+**Goal**: Users can configure LOGIC.md reasoning settings for any node directly in the node configuration panel, with live validation and file import/export
+**Depends on**: Phase 8
+**Requirements**: VE-01, VE-02, VE-03, VE-04, VE-05, VE-06
+**Success Criteria** (what must be TRUE):
+  1. Opening a node's configuration panel shows a "Logic" tab — clicking it reveals the LOGIC.md editor without any page navigation
+  2. The strategy selector dropdown shows all available reasoning strategies with description tooltips — selecting one updates the node's LOGIC.md config immediately
+  3. The contract editor allows the user to add input and output field definitions with type selectors — changes are reflected in the raw YAML tab in real time
+  4. The quality gate builder accepts an expression with autocomplete suggestions for available variables — invalid expressions are flagged inline before saving
+  5. The user can click "Import" to load a LOGIC.md file from disk and "Export" to download the current config — both actions work without leaving the node panel
+**Plans**: TBD
+
+Plans:
+- [ ] 10-01: Logic tab scaffold + strategy selector (VE-01, VE-02) — new tab in node config panel, strategy dropdown with tooltips
+- [ ] 10-02: Contract editor and quality gate builder (VE-03, VE-04) — field definitions UI, expression input with autocomplete
+- [ ] 10-03: Raw YAML tab + import/export (VE-05, VE-06) — syntax highlighting, live schema validation, file import/export handlers
+
+### Phase 11: Execution Trace
+**Goal**: Each workflow run produces a structured reasoning trace that is streamed live and viewable in the run inspector with step-by-step breakdown per node
+**Depends on**: Phase 9
+**Requirements**: MW-09, TR-01, TR-02, TR-03, TR-04
+**Success Criteria** (what must be TRUE):
+  1. During a workflow run, the execution monitor receives reasoning trace SSE events in real time — trace events appear as the run progresses, not only after completion
+  2. Opening the run inspector for a completed run shows a step-by-step reasoning breakdown for each node — steps, branches taken, and confidence scores are all visible
+  3. The trace view shows each quality gate by name, whether it passed or failed, and which action was triggered (retry, escalate, fallback) — the user can see exactly why a retry occurred
+  4. The trace shows which branch the DAG resolver selected and what alternative branches were available but not taken — non-deterministic decisions are fully auditable
+**Plans**: TBD
+
+Plans:
+- [ ] 11-01: Trace emission (MW-09, TR-01) — middleware produces structured trace per run, emits as SSE events during execution
+- [ ] 11-02: Run inspector trace UI (TR-02, TR-03, TR-04) — step-by-step breakdown panel, gate pass/fail display, branch decision view
+
 ## Post-Milestone 1: Fixes & Enhancements (2026-03-02)
 
 Completed between Milestone 1 and Milestone 2 planning:
@@ -194,20 +297,25 @@ Work completed outside the formal phase system:
 - OAuth flow implementation for social connectors
 - ~~Vercel deployment has no execution capability~~ ✅ Resolved — inline executor
 
-## Milestone 1 Progress
+## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10 → 11
 
-| Phase | Plans Complete | Status | Completed |
-|-------|----------------|--------|-----------|
-| 1. Foundation | 6/6 | Complete    | 2026-02-26 |
-| 2. Canvas, Plugin System, and Workflow Manager | 5/5 | Complete    | 2026-02-27 |
-| 3. Execution Engine, LLM Gateway, and Triggers | 8/8 | Complete   | 2026-03-01 |
-| 4. AI Look-Ahead System | 4/4 | Complete   | 2026-03-01 |
-| 5. Docker Self-Host Packaging and Deployment | 4/4 | Complete   | 2026-03-01 |
-| 6. Launch Hardening and Validation | 4/4 | Complete   | 2026-03-01 |
+| Phase | Milestone | Plans Complete | Status | Completed |
+|-------|-----------|----------------|--------|-----------|
+| 1. Foundation | v1.0 | 6/6 | Complete | 2026-02-26 |
+| 2. Canvas, Plugin System, and Workflow Manager | v1.0 | 5/5 | Complete | 2026-02-27 |
+| 3. Execution Engine, LLM Gateway, and Triggers | v1.0 | 8/8 | Complete | 2026-03-01 |
+| 4. AI Look-Ahead System | v1.0 | 4/4 | Complete | 2026-03-01 |
+| 5. Docker Self-Host Packaging and Deployment | v1.0 | 4/4 | Complete | 2026-03-01 |
+| 6. Launch Hardening and Validation | v1.0 | 4/4 | Complete | 2026-03-01 |
+| 7. AI Orchestration | M2 | 1/1 | Complete | 2026-03-04 |
+| 8. Plugin SDK and Middleware Engine Core | v1.1 | 0/2 | Not started | - |
+| 9. Contract Validation, Quality Gates, and Circuit Breaker | v1.1 | 0/2 | Not started | - |
+| 10. Visual LOGIC.md Editor | v1.1 | 0/3 | Not started | - |
+| 11. Execution Trace | v1.1 | 0/2 | Not started | - |
 
 ---
 *Roadmap created: 2026-02-24*
-*Last updated: 2026-03-31 — Milestone 1 complete (6/6 phases). Milestone 2 in progress (32 features shipped, 120 plugins, 11 packs, 20 connectors, 17 templates). Known gaps tracked above.*
+*Last updated: 2026-04-02 — v1.1 Logic-MD Reasoning Middleware roadmap added (Phases 8-11, 23 requirements).*
