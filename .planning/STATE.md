@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-04-02)
 ## Current Position
 
 Phase: 9 of 11 (Contract Validation, Quality Gates, and Circuit Breaker)
-Plan: 1 of 3 in current phase
+Plan: 2 of 3 in current phase
 Status: In Progress
-Last activity: 2026-04-02 — 09-01: Post-call output contract validation with ajv wired into LogicMiddleware and agent-runner
+Last activity: 2026-04-02 — 09-02: Quality gate runner, circuit breaker, retry loop wired into agent-runner and LogicMiddleware
 
-Progress: [█████████░░░░░░] 58% (v1.1: 3/9 plans complete)
+Progress: [█████████░░░░░░] 62% (v1.1: 4/9 plans complete)
 
 ## Performance Metrics
 
@@ -42,6 +42,7 @@ Progress: [█████████░░░░░░] 58% (v1.1: 3/9 plans c
 | Phase 08 P01 | 7 | 2 tasks | 4 files |
 | Phase 08 P02 | 8 | 2 tasks | 4 files |
 | Phase 09 P01 | 5 | 2 tasks | 4 files |
+| Phase 09 P02 | 481 | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -60,6 +61,9 @@ Progress: [█████████░░░░░░] 58% (v1.1: 3/9 plans c
 - [Phase 09]: getMergedSpec() private helper with pluginId-keyed cache avoids duplicate filesystem loads when compile() and validateOutput() run in sequence
 - [Phase 09]: ajv allErrors:true collects all contract field failures in a single pass for complete violation reporting
 - [Phase 09]: Contract violation throw is re-raised; unexpected validation infra errors are swallowed — execution never crashes for validation bugs
+- [Phase 09]: getMergedSpec() made public on LogicMiddleware — agent-runner needs merged spec for gate metadata extraction without duplicate filesystem I/O
+- [Phase 09]: Per-node CircuitBreaker map on LogicMiddleware instance — keyed by nodeId, lazily instantiated with config from merged spec fallback section
+- [Phase 09]: Quality gate action priority: escalate > fallback > retry — escalate is most severe and stops retry immediately
 
 ### Pending Todos
 
@@ -75,5 +79,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-04-02
-Stopped at: Completed 09-01-PLAN.md — Post-call output contract validation (MW-05): ContractValidator module, LogicMiddleware.validateOutput(), agent-runner validation hook, node:contract-violation SSE event.
+Stopped at: Completed 09-02-PLAN.md — Quality gate evaluation loop (MW-06), retry/escalate/fallback dispatch (MW-07), circuit breaker enforcement (MW-08): CircuitBreaker, QualityGateRunner, agent-runner retry loop, quality gate SSE events.
 Resume file: None

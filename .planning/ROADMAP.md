@@ -42,7 +42,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Milestone Goal:** Integrate @logic-md/core into the agent-runner as a structured reasoning middleware layer, with visual editor support in the node configuration panel and full execution trace visibility.
 
 - [x] **Phase 8: Plugin SDK and Middleware Engine Core** - Extend plugin manifest schema for LOGIC.md, wire @logic-md/core compiler into agent-runner as LogicMiddleware (completed 2026-04-02)
-- [ ] **Phase 9: Contract Validation, Quality Gates, and Circuit Breaker** - Post-call output validation, expression-based quality gate evaluation, retry/escalate/fallback loop with circuit breaker
+- [x] **Phase 9: Contract Validation, Quality Gates, and Circuit Breaker** - Post-call output validation, expression-based quality gate evaluation, retry/escalate/fallback loop with circuit breaker (completed 2026-04-02)
 - [ ] **Phase 10: Visual LOGIC.md Editor** - Logic tab in node config panel with strategy selector, contract editor, quality gate builder, raw YAML view, and file import/export
 - [ ] **Phase 11: Execution Trace** - Per-run reasoning trace emitted as SSE events and surfaced in the run inspector with step-by-step breakdown
 
@@ -312,7 +312,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 6. Launch Hardening and Validation | v1.0 | 4/4 | Complete | 2026-03-01 |
 | 7. AI Orchestration | M2 | 1/1 | Complete | 2026-03-04 |
 | 8. Plugin SDK and Middleware Engine Core | 2/2 | Complete   | 2026-04-02 | - |
-| 9. Contract Validation, Quality Gates, and Circuit Breaker | 1/2 | In Progress|  | - |
+| 9. Contract Validation, Quality Gates, and Circuit Breaker | 2/2 | Complete    | 2026-04-02 | - |
 | 10. Visual LOGIC.md Editor | v1.1 | 0/3 | Not started | - |
 | 11. Execution Trace | v1.1 | 0/2 | Not started | - |
 
