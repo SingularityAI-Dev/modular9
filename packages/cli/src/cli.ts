@@ -5,6 +5,7 @@ import { registerValidateCommand } from './commands/validate.js'
 import { registerLintCommand } from './commands/lint.js'
 import { registerFmtCommand } from './commands/fmt.js'
 import { registerCompileCommand } from './commands/compile.js'
+import { registerInitCommand } from './commands/init.js'
 
 const require = createRequire(import.meta.url)
 const pkg = require('../package.json') as { version: string }
@@ -58,6 +59,7 @@ registerValidateCommand(program, colors)
 registerLintCommand(program, colors)
 registerFmtCommand(program, colors)
 registerCompileCommand(program, colors)
+registerInitCommand(program, colors)
 
 // Show help and exit 0 when called with no arguments
 if (process.argv.length <= 2) {

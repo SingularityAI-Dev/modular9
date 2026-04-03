@@ -1,0 +1,678 @@
+#!/usr/bin/env node
+
+// src/cli.ts
+import { Command } from "commander";
+import { createRequire } from "module";
+
+// src/output/color.ts
+import { createColors } from "picocolors";
+function makeColors(enabled) {
+  return createColors(enabled);
+}
+function detectColorSupport() {
+  return !process.env["NO_COLOR"] && !process.argv.includes("--no-color");
+}
+
+// src/commands/validate.ts
+import { readFileSync, writeFileSync } from "fs";
+import { dirname } from "path";
+import { parse, validate, resolveImports } from "@logic-md/core";
+
+// src/output/formatter.ts
+function formatError(file, err, colors2) {
+  const loc = `${err.line ?? 0}:${err.column ?? 0}`;
+  const label = colors2.red("[ERROR]");
+  return `${file}:${loc} ${label} ${err.message}`;
+}
+function formatWarning(file, issue, colors2) {
+  const loc = `${issue.line ?? 0}:${issue.column ?? 0}`;
+  const label = colors2.yellow("[WARN]");
+  return `${file}:${loc} ${label} ${issue.message}`;
+}
+function formatSuccess(file, colors2) {
+  return `${colors2.green("\u2713")} ${file}`;
+}
+
+// src/commands/validate.ts
+import { glob } from "tinyglobby";
+function applySpecVersionFix(filePath, content) {
+  const lines = content.split("\n");
+  const fmStart = lines.indexOf("---");
+  const fmEnd = lines.indexOf("---", fmStart + 1);
+  if (fmStart === -1 || fmEnd === -1) {
+    return null;
+  }
+  const frontmatterLines = lines.slice(fmStart + 1, fmEnd);
+  const specVersionIdx = frontmatterLines.findIndex(
+    (l) => l.startsWith("spec_version:")
+  );
+  if (specVersionIdx !== -1) {
+    frontmatterLines[specVersionIdx] = 'spec_version: "1.0"';
+  } else {
+    frontmatterLines.unshift('spec_version: "1.0"');
+  }
+  const before = lines.slice(0, fmStart + 1).join("\n");
+  const middle = frontmatterLines.join("\n");
+  const after = lines.slice(fmEnd).join("\n");
+  const separator = before.length > 0 ? "\n" : "";
+  return [before + separator + middle + "\n" + after].join("");
+}
+function validateFile(filePath, content) {
+  const parsed = parse(content);
+  if (!parsed.ok) {
+    return parsed.errors.map((e) => ({
+      message: e.message,
+      path: "",
+      line: e.line,
+      column: e.column,
+      file: filePath
+    }));
+  }
+  const validated = validate(content);
+  if (!validated.ok) {
+    return validated.errors.map((e) => ({
+      ...e,
+      file: filePath
+    }));
+  }
+  const imports = resolveImports(validated.data, dirname(filePath));
+  if (!imports.ok) {
+    return imports.errors.map((e) => ({
+      message: e.message,
+      path: "",
+      file: filePath
+    }));
+  }
+  return [];
+}
+function processFile(filePath, options) {
+  let content;
+  try {
+    content = readFileSync(filePath, "utf8");
+  } catch {
+    return [
+      {
+        message: `File not found: ${filePath}`,
+        path: "",
+        line: void 0,
+        column: void 0,
+        file: filePath
+      }
+    ];
+  }
+  const initialErrors = validateFile(filePath, content);
+  if (options.fix && initialErrors.length > 0) {
+    const hasSpecVersionError = initialErrors.some(
+      (e) => e.path === "/spec_version" || e.message.toLowerCase().includes("spec_version")
+    );
+    if (hasSpecVersionError) {
+      const fixedContent = applySpecVersionFix(filePath, content);
+      if (fixedContent !== null) {
+        writeFileSync(filePath, fixedContent, "utf8");
+        process.stderr.write(`${filePath}: fixed spec_version
+`);
+        const reErrors = validateFile(filePath, fixedContent);
+        return reErrors;
+      }
+    }
+  }
+  return initialErrors;
+}
+function registerValidateCommand(program2, colors2) {
+  program2.command("validate").description("Validate LOGIC.md files against schema").argument("<files...>", "file paths or glob patterns").option("--json", "output machine-readable JSON").option("--fix", "auto-fix safe issues").option("--no-color", "disable colored output").action(async (patterns, options) => {
+    const files = await glob(patterns, { expandDirectories: false });
+    if (files.length === 0) {
+      program2.error("No files matched the given pattern(s)", { exitCode: 2 });
+      return;
+    }
+    if (options.json) {
+      const allErrors = [];
+      for (const filePath of files) {
+        const fileErrors = processFile(filePath, options);
+        allErrors.push(...fileErrors);
+      }
+      process.stdout.write(JSON.stringify(allErrors, null, 2) + "\n");
+      if (allErrors.length > 0) {
+        process.exitCode = 1;
+      }
+    } else {
+      let errorCount = 0;
+      for (const filePath of files) {
+        const fileErrors = processFile(filePath, options);
+        if (fileErrors.length > 0) {
+          for (const err of fileErrors) {
+            process.stderr.write(formatError(filePath, err, colors2) + "\n");
+          }
+          errorCount++;
+        } else {
+          process.stdout.write(formatSuccess(filePath, colors2) + "\n");
+        }
+      }
+      process.stderr.write(
+        `${files.length} file(s) checked, ${errorCount} with errors
+`
+      );
+      if (errorCount > 0) {
+        process.exitCode = 1;
+      }
+    }
+  });
+}
+
+// src/commands/lint.ts
+import { readFileSync as readFileSync2, writeFileSync as writeFileSync2 } from "fs";
+import { parse as parse2 } from "@logic-md/core";
+import { glob as glob2 } from "tinyglobby";
+import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
+
+// src/rules/lint-rules.ts
+function checkMissingDescriptions(spec, file) {
+  const issues = [];
+  if (!spec.description) {
+    issues.push({
+      rule: "missing-description",
+      message: "Top-level description is missing",
+      file,
+      severity: "warning"
+    });
+  }
+  if (spec.steps) {
+    for (const [name, step] of Object.entries(spec.steps)) {
+      if (!step.description) {
+        issues.push({
+          rule: "missing-step-description",
+          message: `Step "${name}" has no description`,
+          file,
+          severity: "warning"
+        });
+      }
+    }
+  }
+  return issues;
+}
+function checkUnreachableSteps(spec, file) {
+  const issues = [];
+  if (!spec.steps || Object.keys(spec.steps).length < 2) {
+    return [];
+  }
+  const referenced = /* @__PURE__ */ new Set();
+  for (const step of Object.values(spec.steps)) {
+    if (step.needs) {
+      for (const dep of step.needs) {
+        referenced.add(dep);
+      }
+    }
+  }
+  for (const name of Object.keys(spec.steps)) {
+    if (!referenced.has(name)) {
+      const step = spec.steps[name];
+      const hasOutgoing = step.needs && step.needs.length > 0;
+      if (!hasOutgoing) {
+        issues.push({
+          rule: "unreachable-step",
+          message: `Step "${name}" is not reachable from any other step`,
+          file,
+          severity: "warning"
+        });
+      }
+    }
+  }
+  return issues;
+}
+function checkUnusedImports(spec, file) {
+  const issues = [];
+  if (!spec.imports || spec.imports.length === 0) {
+    return [];
+  }
+  const allNeeds = [];
+  if (spec.steps) {
+    for (const step of Object.values(spec.steps)) {
+      if (step.needs) {
+        allNeeds.push(...step.needs);
+      }
+    }
+  }
+  for (const imp of spec.imports) {
+    const namespace = imp.as;
+    const isReferenced = allNeeds.some((need) => need.startsWith(`${namespace}.`));
+    if (!isReferenced) {
+      issues.push({
+        rule: "unused-import",
+        message: `Import "${imp.as}" (from "${imp.ref}") is never referenced`,
+        file,
+        severity: "info"
+      });
+    }
+  }
+  return issues;
+}
+function runAllRules(spec, file) {
+  return [
+    ...checkMissingDescriptions(spec, file),
+    ...checkUnreachableSteps(spec, file),
+    ...checkUnusedImports(spec, file)
+  ];
+}
+
+// src/commands/lint.ts
+function applyFix(filePath, issues) {
+  const missingDescIssues = issues.filter(
+    (i) => i.rule === "missing-description" || i.rule === "missing-step-description"
+  );
+  if (missingDescIssues.length === 0) {
+    return false;
+  }
+  const content = readFileSync2(filePath, "utf8");
+  const fmMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  if (!fmMatch) {
+    return false;
+  }
+  const frontmatterRaw = fmMatch[1];
+  const afterFrontmatter = content.slice(fmMatch[0].length);
+  const doc = parseYaml(frontmatterRaw);
+  let changed = false;
+  if (missingDescIssues.some((i) => i.rule === "missing-description")) {
+    if (!doc["description"]) {
+      doc["description"] = "TODO: Add description";
+      changed = true;
+    }
+  }
+  const stepIssues = missingDescIssues.filter((i) => i.rule === "missing-step-description");
+  if (stepIssues.length > 0 && doc["steps"] && typeof doc["steps"] === "object") {
+    for (const issue of stepIssues) {
+      const match = issue.message.match(/^Step "(.+)" has no description$/);
+      if (match) {
+        const stepName = match[1];
+        if (doc["steps"][stepName] && !doc["steps"][stepName]["description"]) {
+          doc["steps"][stepName]["description"] = "TODO: Add description";
+          changed = true;
+        }
+      }
+    }
+  }
+  if (!changed) {
+    return false;
+  }
+  const newFrontmatter = stringifyYaml(doc, { lineWidth: 0 }).trimEnd();
+  const newContent = `---
+${newFrontmatter}
+---${afterFrontmatter}`;
+  writeFileSync2(filePath, newContent, "utf8");
+  return true;
+}
+function lintFile(filePath, fix) {
+  const content = readFileSync2(filePath, "utf8");
+  const parsed = parse2(content);
+  if (!parsed.ok) {
+    const parseIssues = parsed.errors.map((err) => ({
+      rule: "parse-error",
+      message: err.message,
+      file: filePath,
+      line: err.line,
+      column: err.column,
+      severity: "warning"
+    }));
+    return { issues: parseIssues, didFix: false };
+  }
+  let issues = runAllRules(parsed.data, filePath);
+  let didFix = false;
+  if (fix) {
+    didFix = applyFix(filePath, issues);
+    if (didFix) {
+      const fixedContent = readFileSync2(filePath, "utf8");
+      const reParsed = parse2(fixedContent);
+      if (reParsed.ok) {
+        issues = runAllRules(reParsed.data, filePath);
+      }
+    }
+  }
+  return { issues, didFix };
+}
+function registerLintCommand(program2, colors2) {
+  program2.command("lint").description("Lint LOGIC.md files for advisory issues").argument("<files...>", "file paths or glob patterns").option("--json", "output machine-readable JSON").option("--fix", "auto-fix safe issues (adds placeholder descriptions)").option("--no-color", "disable colored output").action(async (files, opts) => {
+    const jsonMode = opts.json ?? false;
+    const fixMode = opts.fix ?? false;
+    const expanded = await glob2(files, { absolute: true });
+    if (expanded.length === 0) {
+      process.stderr.write(`No files matched: ${files.join(", ")}
+`);
+      process.exit(2);
+    }
+    const allIssues = [];
+    let totalIssues = 0;
+    for (const filePath of expanded) {
+      const { issues, didFix } = lintFile(filePath, fixMode);
+      allIssues.push(...issues);
+      totalIssues += issues.length;
+      if (fixMode && didFix) {
+        process.stderr.write(`${filePath}: added missing description(s)
+`);
+      }
+      if (!jsonMode) {
+        if (issues.length === 0) {
+          process.stdout.write(formatSuccess(filePath, colors2) + "\n");
+        } else {
+          for (const issue of issues) {
+            process.stderr.write(formatWarning(filePath, issue, colors2) + "\n");
+          }
+        }
+      }
+    }
+    if (jsonMode) {
+      process.stdout.write(JSON.stringify(allIssues, null, 2) + "\n");
+    }
+    process.stderr.write(
+      `${expanded.length} file(s) linted, ${totalIssues} issue(s) found
+`
+    );
+    process.exit(0);
+  });
+}
+
+// src/commands/fmt.ts
+import { readFileSync as readFileSync3, writeFileSync as writeFileSync3 } from "fs";
+import { glob as glob3 } from "tinyglobby";
+import { parse as parseYaml2, stringify as stringifyYaml2 } from "yaml";
+var CANONICAL_ORDER = [
+  "spec_version",
+  "name",
+  "description",
+  "imports",
+  "reasoning",
+  "steps",
+  "contracts",
+  "quality_gates",
+  "decision_trees",
+  "fallback",
+  "global",
+  "nodes",
+  "edges",
+  "visual",
+  "metadata"
+];
+function toCanonical(content) {
+  const fmMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  if (!fmMatch) {
+    return null;
+  }
+  const body = content.slice(fmMatch[0].length);
+  const parsed = parseYaml2(fmMatch[1]);
+  const reordered = {};
+  for (const key of CANONICAL_ORDER) {
+    if (Object.prototype.hasOwnProperty.call(parsed, key)) {
+      reordered[key] = parsed[key];
+    }
+  }
+  for (const key of Object.keys(parsed)) {
+    if (!CANONICAL_ORDER.includes(key)) {
+      reordered[key] = parsed[key];
+    }
+  }
+  const canonical = stringifyYaml2(reordered, { lineWidth: 0, indent: 2 }).trimEnd();
+  return `---
+${canonical}
+---${body}`;
+}
+function registerFmtCommand(program2, colors2) {
+  program2.command("fmt").description("Format LOGIC.md files to canonical style").argument("<files...>", "files or glob patterns to format").option("--check", "check formatting without writing (exits 1 if not canonical)").option("--no-color", "disable colored output").action(async (files, options) => {
+    const checkMode = options.check ?? false;
+    const expanded = await glob3(files, { absolute: true });
+    if (expanded.length === 0) {
+      process.stderr.write(`No files matched: ${files.join(", ")}
+`);
+      process.exit(2);
+    }
+    let hasNonCanonical = false;
+    for (const filePath of expanded) {
+      const content = readFileSync3(filePath, "utf8");
+      const canonical = toCanonical(content);
+      if (canonical === null) {
+        process.stderr.write(`${filePath}: skipped (no YAML frontmatter)
+`);
+        continue;
+      }
+      if (checkMode) {
+        if (content !== canonical) {
+          process.stderr.write(`${filePath}: not in canonical format
+`);
+          hasNonCanonical = true;
+        }
+      } else {
+        if (content !== canonical) {
+          writeFileSync3(filePath, canonical, "utf8");
+          process.stderr.write(`${filePath}: formatted
+`);
+        } else {
+          process.stdout.write(formatSuccess(filePath, colors2) + "\n");
+        }
+      }
+    }
+    if (checkMode && hasNonCanonical) {
+      process.exitCode = 1;
+    }
+  });
+}
+
+// src/commands/compile.ts
+import { readFileSync as readFileSync4, existsSync } from "fs";
+import { parse as parse3, validate as validate2, compileWorkflow } from "@logic-md/core";
+function registerCompileCommand(program2, colors2) {
+  program2.command("compile").description("Compile a LOGIC.md file to JSON workflow").argument("<file>", "path to .logic.md file").option("--no-color", "disable colored output").action(async (file) => {
+    if (!existsSync(file)) {
+      process.stderr.write(`error: file not found: ${file}
+`);
+      process.exit(2);
+    }
+    const content = readFileSync4(file, "utf8");
+    const parsed = parse3(content);
+    if (!parsed.ok) {
+      for (const err of parsed.errors) {
+        process.stderr.write(formatError(file, err, colors2) + "\n");
+      }
+      process.exitCode = 1;
+      return;
+    }
+    const validated = validate2(content);
+    if (!validated.ok) {
+      for (const err of validated.errors) {
+        process.stderr.write(formatError(file, err, colors2) + "\n");
+      }
+      process.exitCode = 1;
+      return;
+    }
+    const ctx = {
+      currentStep: "",
+      previousOutputs: {},
+      input: null,
+      attemptNumber: 1,
+      branchReason: null,
+      previousFailureReason: null,
+      totalSteps: 0,
+      completedSteps: [],
+      dagLevels: []
+    };
+    const compiled = compileWorkflow(validated.data, ctx);
+    process.stdout.write(JSON.stringify(compiled, null, 2) + "\n");
+  });
+}
+
+// src/commands/init.ts
+import { fileURLToPath } from "url";
+import { dirname as dirname2, join } from "path";
+import { readFileSync as readFileSync5, writeFileSync as writeFileSync4, readdirSync } from "fs";
+import { createInterface } from "readline/promises";
+import { parse as parseYaml3, stringify as stringifyYaml3 } from "yaml";
+var __dirname = dirname2(fileURLToPath(import.meta.url));
+var TEMPLATES_DIR = join(__dirname, "../templates");
+var STRATEGIES = ["cot", "react", "tot", "got", "plan-execute"];
+function loadTemplate(name) {
+  const templatePath = join(TEMPLATES_DIR, `${name}.logic.md`);
+  return readFileSync5(templatePath, "utf8");
+}
+function listTemplates() {
+  return readdirSync(TEMPLATES_DIR).filter((f) => f.endsWith(".logic.md")).map((f) => f.replace(".logic.md", "")).sort();
+}
+function parseFrontmatter(content) {
+  const lines = content.split("\n");
+  const start = lines.indexOf("---");
+  const end = lines.indexOf("---", start + 1);
+  if (start === -1 || end === -1) {
+    return { doc: {}, body: content };
+  }
+  const yamlStr = lines.slice(start + 1, end).join("\n");
+  const doc = parseYaml3(yamlStr) ?? {};
+  const body = lines.slice(end + 1).join("\n");
+  return { doc, body };
+}
+function reconstructFile(doc, body) {
+  const yamlStr = stringifyYaml3(doc, { lineWidth: 0 });
+  const agentName = typeof doc["name"] === "string" ? doc["name"] : void 0;
+  let updatedBody = body;
+  if (agentName) {
+    updatedBody = body.replace(/^# .+/m, `# ${agentName}`);
+  }
+  return `---
+${yamlStr}---
+${updatedBody}`;
+}
+function registerInitCommand(program2, _colors) {
+  program2.command("init").description("Scaffold a new LOGIC.md file from a template or interactive wizard").option("--template <name>", "use named template non-interactively").option("--output <file>", "write to file instead of stdout").option("--name <name>", "agent name for generated file").option("--list", "list available templates").option("--no-color", "disable colored output").action(async (opts) => {
+    if (opts.list) {
+      const templates = listTemplates();
+      process.stdout.write("Available templates:\n");
+      for (const t of templates) {
+        process.stdout.write(`  ${t}
+`);
+      }
+      return;
+    }
+    if (opts.template) {
+      const available = listTemplates();
+      if (!available.includes(opts.template)) {
+        process.stderr.write(`error: unknown template "${opts.template}"
+`);
+        process.stderr.write(`Available templates: ${available.join(", ")}
+`);
+        process.exit(2);
+      }
+      let content = loadTemplate(opts.template);
+      if (opts.name) {
+        const { doc, body } = parseFrontmatter(content);
+        doc["name"] = opts.name;
+        content = reconstructFile(doc, body);
+      }
+      if (opts.output) {
+        writeFileSync4(opts.output, content, "utf8");
+        process.stderr.write(`Created ${opts.output}
+`);
+      } else {
+        process.stdout.write(content);
+      }
+      return;
+    }
+    if (process.stdin.isTTY !== true) {
+      process.stderr.write("error: logic-md init requires an interactive terminal\n");
+      process.stderr.write("hint: use --template <name> for non-interactive mode\n");
+      process.stderr.write("hint: use --list to see available templates\n");
+      process.exit(2);
+    }
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    try {
+      const name = (await rl.question("Agent name [my-agent]: ")).trim() || "my-agent";
+      const description = (await rl.question("Description [An AI agent]: ")).trim() || "An AI agent";
+      const templateList = listTemplates();
+      process.stdout.write("Agent types:\n");
+      for (let i = 0; i < templateList.length; i++) {
+        process.stdout.write(`  ${i + 1}. ${templateList[i]}
+`);
+      }
+      const templateChoiceRaw = (await rl.question(`Agent type [1]: `)).trim() || "1";
+      const templateIndex = parseInt(templateChoiceRaw, 10) - 1;
+      const chosenTemplate = templateIndex >= 0 && templateIndex < templateList.length ? templateList[templateIndex] : "minimal";
+      const strategyRaw = (await rl.question(`Reasoning strategy (${STRATEGIES.join("|")}) [cot]: `)).trim() || "cot";
+      const strategy = STRATEGIES.includes(strategyRaw) ? strategyRaw : (process.stderr.write(`warning: unknown strategy "${strategyRaw}", defaulting to "cot"
+`), "cot");
+      const addContracts = (await rl.question("Include output contracts? [y/N]: ")).trim().toLowerCase() === "y";
+      const addGates = (await rl.question("Include quality gates? [y/N]: ")).trim().toLowerCase() === "y";
+      const outputPath = (await rl.question("Output file [./LOGIC.md]: ")).trim() || "./LOGIC.md";
+      rl.close();
+      let content = loadTemplate(chosenTemplate);
+      const { doc, body } = parseFrontmatter(content);
+      doc["name"] = name;
+      doc["description"] = description;
+      if (doc["reasoning"] && typeof doc["reasoning"] === "object") {
+        ;
+        doc["reasoning"]["strategy"] = strategy;
+      } else {
+        doc["reasoning"] = { strategy };
+      }
+      if (!addContracts && "contracts" in doc) {
+        delete doc["contracts"];
+      }
+      if (!addGates && "quality_gates" in doc) {
+        delete doc["quality_gates"];
+      }
+      content = reconstructFile(doc, body);
+      const { existsSync: existsSync2 } = await import("fs");
+      if (existsSync2(outputPath)) {
+        const overwriteRl = createInterface({ input: process.stdin, output: process.stdout });
+        const confirm = (await overwriteRl.question(`Overwrite ${outputPath}? [y/N]: `)).trim().toLowerCase();
+        overwriteRl.close();
+        if (confirm !== "y") {
+          process.stderr.write("Aborted.\n");
+          return;
+        }
+      }
+      writeFileSync4(outputPath, content, "utf8");
+      process.stderr.write(`Created ${outputPath}
+`);
+    } catch (err) {
+      rl.close();
+      throw err;
+    }
+  });
+}
+
+// src/cli.ts
+var require2 = createRequire(import.meta.url);
+var pkg = require2("../package.json");
+var VERSION = pkg.version;
+var colorEnabled = detectColorSupport();
+var colors = makeColors(colorEnabled);
+var program = new Command();
+program.name("logic-md").description("LOGIC.md authoring CLI").version(VERSION).configureOutput({
+  writeErr: (str) => process.stderr.write(str),
+  writeOut: (str) => process.stdout.write(str)
+}).showHelpAfterError(true).exitOverride((err) => {
+  const usageErrorCodes = [
+    "commander.unknownCommand",
+    "commander.unknownOption",
+    "commander.invalidArgument",
+    "commander.missingArgument",
+    "commander.missingMandatoryOptionValue",
+    "commander.optionMissingArgument",
+    "commander.excessArguments"
+  ];
+  if (usageErrorCodes.includes(err.code)) {
+    process.exit(2);
+  }
+  if (err.code === "commander.helpDisplayed" || err.code === "commander.help" || err.code === "commander.version") {
+    process.exit(0);
+  }
+  if (err.code === "commander.error" && typeof err.exitCode === "number") {
+    process.exit(err.exitCode);
+  }
+  process.exit(1);
+});
+registerValidateCommand(program, colors);
+registerLintCommand(program, colors);
+registerFmtCommand(program, colors);
+registerCompileCommand(program, colors);
+registerInitCommand(program, colors);
+if (process.argv.length <= 2) {
+  program.help();
+}
+program.parseAsync(process.argv);
+export {
+  program
+};
