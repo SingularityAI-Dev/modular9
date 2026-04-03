@@ -21,11 +21,11 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "@logic-md/core": "file:/Users/rainierpotgieter/development/logic-md/packages/core",
     "@ai-sdk/anthropic": "^3.0.49",
     "@ai-sdk/openai": "^3.0.36",
     "@auth/drizzle-adapter": "^1.11.1",
     "@hookform/resolvers": "^5.2.2",
+    "@logic-md/core": "file:/Users/rainierpotgieter/development/logic-md/packages/core",
     "@radix-ui/react-slider": "^1.3.6",
     "@radix-ui/react-tooltip": "^1.2.8",
     "@upstash/redis": "^1.37.0",
@@ -56,6 +56,7 @@
     "tailwind-merge": "^3.5.0",
     "tsx": "^4.21.0",
     "vercel": "^50.32.2",
+    "yaml": "^2.8.3",
     "zod": "^4.3.6",
     "zustand": "^5.0.11"
   },
