@@ -150,6 +150,36 @@ export type ExecutionEvent =
       /** Cooldown remaining in ms (0 if closed) */
       cooldownRemainingMs: number
     }
+  | {
+      event: "node:trace"
+      nodeId: string
+      /** Plugin ID for this node */
+      pluginId: string
+      /** Step-by-step reasoning trace */
+      steps: Array<{
+        stepName: string
+        strategy: string | null
+        dagLevel: number
+        confidenceScore: number | null
+        branchDecisions: Array<{
+          condition: string
+          selectedBranch: string
+          alternativeBranches: string[]
+          reason: string
+        }>
+        gateResults: Array<{
+          gateName: string
+          passed: boolean
+          actionTaken: string | null
+          attemptNumber: number
+          failureMessage: string | null
+        }>
+        retryAttempts: number
+        scaffoldInjected: boolean
+      }>
+      durationMs: number
+      timestamp: number
+    }
 
 // ---------------------------------------------------------------------------
 // Per-edge filter log record (Phase 4 — look-ahead filter)
