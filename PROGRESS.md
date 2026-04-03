@@ -326,5 +326,51 @@
 - Plugin tool wiring (actual MCP server execution).
 - OAuth flow implementation for social connectors (Phase 3).
 
+## Milestone v1.1: Logic-MD Reasoning Middleware — COMPLETE
+
+**Timeline**: Apr 2–3, 2026
+**Phases**: 4/4 complete (8–11), 9/9 plans executed, 23/23 requirements verified
+**Tag**: v1.1
+
+### Phase 8: Plugin SDK & Middleware Engine Core (2026-04-02)
+- ✅ Extended plugin manifest schema with optional `logic` field for LOGIC.md
+- ✅ Registry loads and parses LOGIC.md from plugin directory at startup
+- ✅ `LogicMiddleware` class with three-layer merge cascade (workflow → plugin → node)
+- ✅ Agent-runner injects compiled reasoning scaffold into LLM calls
+- ✅ Backward-compatible: plugins without LOGIC.md work unchanged
+
+### Phase 9: Contract Validation, Quality Gates & Circuit Breaker (2026-04-02)
+- ✅ Post-call output validation against contract schemas (ajv)
+- ✅ Expression-based quality gate runners with retry/escalate/fallback actions
+- ✅ Circuit breaker state machine with per-node failure tracking and cooldown
+- ✅ `node:contract-violation` and quality gate SSE events
+
+### Phase 10: Visual LOGIC.md Editor (2026-04-03)
+- ✅ Logic Configuration section in advanced settings with 4 sub-tabs (Strategy, Contracts, Gates, Raw YAML)
+- ✅ Strategy selector with 6 reasoning strategies and description tooltips
+- ✅ Contract editor with input/output field definitions and type selectors
+- ✅ Quality gate builder with expression autocomplete and inline validation
+- ✅ Raw YAML tab with live schema validation
+- ✅ Import/export bar for LOGIC.md file loading and download
+
+### Phase 11: Execution Trace (2026-04-03)
+- ✅ `TraceCollector` class building structured per-node execution traces
+- ✅ `node:trace` SSE event type in execution pipeline
+- ✅ `TraceInspector` component with step breakdown, confidence scores, branch decisions, gate results
+- ✅ Trace renders inline in execution cards
+
+### Templates & UI Polish (2026-04-03)
+- ✅ All 17 templates ship with per-node `logicConfig` (reasoning strategy, contracts, quality gates)
+- ✅ Updated 6 composer preset prompts to showcase reasoning middleware
+- ✅ Left sidebar: 272px → 256px, right drawer: 345px → 320px
+- ✅ Vendored `@logic-md/core` as workspace package for Vercel deployment
+
+| Phase | Status | Completed |
+|-------|--------|-----------|
+| 8. Plugin SDK & Middleware Engine Core | Complete | 2026-04-02 |
+| 9. Contract Validation, Quality Gates & Circuit Breaker | Complete | 2026-04-02 |
+| 10. Visual LOGIC.md Editor | Complete | 2026-04-03 |
+| 11. Execution Trace | Complete | 2026-04-03 |
+
 ---
-*Last updated: 2026-04-02 (rebrand to Modular9)*
+*Last updated: 2026-04-03 (v1.1 milestone complete)*

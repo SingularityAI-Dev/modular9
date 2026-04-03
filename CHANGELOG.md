@@ -2,6 +2,49 @@
 
 All notable changes to Modular9 are documented here.
 
+## [v1.1] - 2026-04-03
+
+### Logic-MD Reasoning Middleware (Phases 8-11)
+
+**Plugin SDK & Middleware Engine (Phase 8)**
+- Extended plugin manifest schema with optional `logic` field pointing to LOGIC.md
+- Plugin registry loads and parses LOGIC.md from plugin directory at startup
+- Created `LogicMiddleware` class with three-layer merge cascade (workflow → plugin → node)
+- Agent-runner injects compiled `systemPromptSegment` between system prompt and user message
+- Backward-compatible: plugins without LOGIC.md continue working unchanged (SDK-03)
+
+**Contract Validation, Quality Gates & Circuit Breaker (Phase 9)**
+- Post-call output validation against contract schemas using ajv with `node:contract-violation` SSE events
+- Expression-based quality gate runners with `evaluate()` from @logic-md/core
+- Retry/escalate/fallback action dispatch per gate configuration
+- Circuit breaker state machine: closed → open → half-open with per-node failure tracking and cooldown
+
+**Visual LOGIC.md Editor (Phase 10)**
+- Logic Configuration section in node advanced settings dialog with 4 sub-tabs
+- Strategy selector dropdown with 6 reasoning strategies and description tooltips
+- Contract editor with input/output field definitions, type selectors, required toggle
+- Quality gate builder with expression autocomplete via Popover and inline validation
+- Raw YAML tab with live schema validation and inline error display
+- Import/export bar for LOGIC.md file loading (YAML frontmatter extraction) and download
+
+**Execution Trace (Phase 11)**
+- `TraceCollector` class building structured per-node execution traces
+- `node:trace` SSE event type added to execution pipeline
+- `useExecutionStream` hook handles `node:trace` events, stores `TraceData` per nodeId
+- `TraceInspector` component with step breakdown, confidence scores, branch decisions, quality gate results
+- Trace renders inline in execution cards between output and error sections
+
+### Templates & UI Polish (2026-04-03)
+
+- All 17 workflow templates now ship with per-node `logicConfig` — reasoning strategy, output contracts, and quality gates active out of the box
+- Updated 6 composer preset prompts to showcase quality gates, contracts, and multi-step reasoning
+- Left sidebar narrowed from 272px to 256px
+- Right drawer narrowed from 345px to 320px
+
+### Fixed
+
+- Vendored `@logic-md/core` as workspace package (`packages/logic-md-core/`) for Vercel deployment — was previously linked to absolute local path
+
 ## [Unreleased]
 
 ### Rebrand (2026-04-02)
