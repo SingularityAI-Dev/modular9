@@ -1,0 +1,20 @@
+{
+	"name": "@logic-md/core",
+	"version": "0.0.0",
+	"type": "module",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js"
+		}
+	},
+	"files": [
+		"dist"
+	],
+	"dependencies": {
+		"ajv": "^8.0.0",
+		"ajv-formats": "^3.0.1",
+		"gray-matter": "^4.0.3",
+		"yaml": "^2.8.3"
+	}
+}
