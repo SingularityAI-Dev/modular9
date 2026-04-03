@@ -1,0 +1,155 @@
+# Requirements: Modular9 — v1.2 CLI Extension
+
+**Defined:** 2026-04-03
+**Core Value:** Developers can author, validate, test, and iterate on LOGIC.md files from the command line — fast, offline, and deterministic.
+
+## v1.2 Requirements
+
+Requirements for CLI developer experience milestone. Each maps to roadmap phases.
+
+### Package Foundation
+
+- [ ] **PKG-01**: CLI package exists at packages/cli/ with ESM-only config, bin entry point, and monorepo integration
+- [ ] **PKG-02**: `logic-md --version` prints version from package.json
+- [ ] **PKG-03**: `logic-md --help` shows all subcommands with descriptions and examples
+- [ ] **PKG-04**: All commands use correct exit codes (0 success, 1 validation failure, 2 usage error)
+- [ ] **PKG-05**: All commands write errors to stderr and clean output to stdout
+- [ ] **PKG-06**: All commands respect NO_COLOR env and --no-color flag
+
+### Validation & Linting
+
+- [ ] **VAL-01**: `logic-md validate <file|glob>` parses, validates schema, and resolves imports
+- [ ] **VAL-02**: Validation errors display as file:line:col with colorized severity
+- [ ] **VAL-03**: `logic-md validate --json` outputs machine-readable ValidationError array
+- [ ] **VAL-04**: `logic-md lint <file|glob>` reports advisory issues (missing descriptions, unreachable steps, unused imports)
+- [ ] **VAL-05**: `logic-md lint --json` outputs machine-readable LintIssue array
+- [ ] **VAL-06**: `logic-md validate --fix` and `logic-md lint --fix` auto-fix safe issues (missing descriptions, wrong spec_version)
+
+### Compile
+
+- [ ] **CMP-01**: `logic-md compile <file>` outputs compiled workflow as JSON to stdout
+- [ ] **CMP-02**: Compile validates the file first and fails with exit 1 if invalid
+
+### Init & Templates
+
+- [ ] **INIT-01**: `logic-md init` runs interactive wizard prompting agent type, reasoning strategy, contracts, quality gates
+- [ ] **INIT-02**: `logic-md init --template <name>` generates from named template non-interactively
+- [ ] **INIT-03**: `logic-md init` detects non-TTY and exits with usage message instead of hanging
+- [ ] **INIT-04**: 10+ built-in templates covering: analyst, researcher, reviewer, planner, classifier, generator, validator, summarizer, orchestrator, debugger, extractor, minimal
+- [ ] **INIT-05**: Templates stored as static .logic.md files in packages/cli/templates/
+- [ ] **INIT-06**: Generated files pass `logic-md validate` without errors
+
+### Dry-Run Testing
+
+- [ ] **TEST-01**: `logic-md test <file>` parses, validates, resolves DAG, and simulates execution order
+- [ ] **TEST-02**: Test output shows step count, parallel groups (DAG levels), and estimated token budget per step
+- [ ] **TEST-03**: Test output shows contract compatibility check results
+- [ ] **TEST-04**: `logic-md test --step <name>` tests a single step in isolation
+- [ ] **TEST-05**: `logic-md test --input '{"key":"val"}'` injects sample context and evaluates branch conditions
+- [ ] **TEST-06**: `logic-md test --json` outputs machine-readable test results
+
+### Format
+
+- [ ] **FMT-01**: `logic-md fmt <file|glob>` normalizes YAML key order to canonical sequence and 2-space indentation
+- [ ] **FMT-02**: `logic-md fmt --check` exits 1 if file is not in canonical format (for CI)
+- [ ] **FMT-03**: Formatted files pass `logic-md validate` without errors
+
+### Semantic Diff
+
+- [ ] **DIFF-01**: `logic-md diff <file1> <file2>` shows structural differences grouped by section
+- [ ] **DIFF-02**: Diff reports added/removed/changed steps, contracts, gates, and reasoning config
+- [ ] **DIFF-03**: Diff output uses human-readable labels, not raw JSON paths
+
+### Watch Mode
+
+- [ ] **WATCH-01**: `logic-md watch <file|dir>` watches .logic.md and LOGIC.md files for changes
+- [ ] **WATCH-02**: Watch re-runs validate + lint on each file change with debounce
+- [ ] **WATCH-03**: Watch uses clear/replace terminal output (not scrolling)
+- [ ] **WATCH-04**: `logic-md watch --fix` auto-formats files on save using fmt logic
+
+### Shell Completion
+
+- [ ] **COMP-01**: `logic-md completion bash|zsh|fish` outputs shell completion script
+- [ ] **COMP-02**: Completion covers all commands, flags, and .logic.md file paths
+
+## v2 Requirements
+
+Deferred to future release. Tracked but not in current roadmap.
+
+### Enhanced Testing
+
+- **TEST-07**: `logic-md test --graph` shows ASCII DAG visualization of step dependencies
+- **TEST-08**: `logic-md validate --strict` promotes lint warnings to errors
+
+### Editor Integration
+
+- **EDIT-01**: `logic-md validate --schema` prints JSON Schema for editor language server integration
+- **EDIT-02**: VSCode extension using CLI as language server backend
+
+### Migration
+
+- **MIG-01**: `logic-md migrate` provides semi-automated spec version migration guidance
+
+## Out of Scope
+
+| Feature | Reason |
+|---------|--------|
+| `logic-md run` (actual execution) | Requires LLM keys, full execution engine — CLI is authoring tool only |
+| LLM-based lint suggestions | Breaks offline/CI guarantee, adds latency, non-deterministic |
+| Custom format config | Opinionated no-config is the right model (terraform fmt lesson) |
+| Watch + re-execute | Re-running requires LLM calls — watch validates only |
+| Plugin system for custom lint rules | Premature — stabilize built-in rules first |
+| Interactive REPL | Visual editor + watch covers iterative authoring |
+| Auto-migration between spec versions | Structural migrations need manual review — too risky to automate |
+
+## Traceability
+
+| Requirement | Phase | Status |
+|-------------|-------|--------|
+| PKG-01 | — | Pending |
+| PKG-02 | — | Pending |
+| PKG-03 | — | Pending |
+| PKG-04 | — | Pending |
+| PKG-05 | — | Pending |
+| PKG-06 | — | Pending |
+| VAL-01 | — | Pending |
+| VAL-02 | — | Pending |
+| VAL-03 | — | Pending |
+| VAL-04 | — | Pending |
+| VAL-05 | — | Pending |
+| VAL-06 | — | Pending |
+| CMP-01 | — | Pending |
+| CMP-02 | — | Pending |
+| INIT-01 | — | Pending |
+| INIT-02 | — | Pending |
+| INIT-03 | — | Pending |
+| INIT-04 | — | Pending |
+| INIT-05 | — | Pending |
+| INIT-06 | — | Pending |
+| TEST-01 | — | Pending |
+| TEST-02 | — | Pending |
+| TEST-03 | — | Pending |
+| TEST-04 | — | Pending |
+| TEST-05 | — | Pending |
+| TEST-06 | — | Pending |
+| FMT-01 | — | Pending |
+| FMT-02 | — | Pending |
+| FMT-03 | — | Pending |
+| DIFF-01 | — | Pending |
+| DIFF-02 | — | Pending |
+| DIFF-03 | — | Pending |
+| WATCH-01 | — | Pending |
+| WATCH-02 | — | Pending |
+| WATCH-03 | — | Pending |
+| WATCH-04 | — | Pending |
+| COMP-01 | — | Pending |
+| COMP-02 | — | Pending |
+
+**Coverage:**
+- v1.2 requirements: 38 total
+- Mapped to phases: 0 ⚠️
+- Unmapped: 38
+
+---
+*Requirements defined: 2026-04-03*
+*Last updated: 2026-04-03 after initial definition*
