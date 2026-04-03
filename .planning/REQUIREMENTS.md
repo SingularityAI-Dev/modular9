@@ -27,8 +27,8 @@ Requirements for CLI developer experience milestone. Each maps to roadmap phases
 
 ### Compile
 
-- [ ] **CMP-01**: `logic-md compile <file>` outputs compiled workflow as JSON to stdout
-- [ ] **CMP-02**: Compile validates the file first and fails with exit 1 if invalid
+- [x] **CMP-01**: `logic-md compile <file>` outputs compiled workflow as JSON to stdout
+- [x] **CMP-02**: Compile validates the file first and fails with exit 1 if invalid
 
 ### Init & Templates
 
@@ -118,8 +118,8 @@ Deferred to future release. Tracked but not in current roadmap.
 | VAL-04 | Phase 12 | Complete |
 | VAL-05 | Phase 12 | Complete |
 | VAL-06 | Phase 12 | Complete |
-| CMP-01 | Phase 13 | Pending |
-| CMP-02 | Phase 13 | Pending |
+| CMP-01 | Phase 13 | Complete |
+| CMP-02 | Phase 13 | Complete |
 | FMT-01 | Phase 13 | Complete |
 | FMT-02 | Phase 13 | Complete |
 | FMT-03 | Phase 13 | Complete |

@@ -12,7 +12,7 @@ See: .planning/PROJECT.md (updated 2026-04-03)
 Phase: 13 of 16 (Compile, Format, Init, Templates)
 Plan: 2 of 4 in current phase
 Status: In progress
-Last activity: 2026-04-03 — Phase 13 Plan 02 completed (logic-md fmt command with canonical YAML key reordering and --check mode)
+Last activity: 2026-04-03 — Phase 13 Plan 01 completed (logic-md compile command with validate-then-compile pipeline and JSON stdout output)
 
 Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD complete)
 
@@ -38,6 +38,7 @@ Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD comple
 | Phase 12-package-scaffold-core-validation P03 | 3 | 2 tasks | 3 files |
 | Phase 12 P02 | 5 | 2 tasks | 2 files |
 | Phase 13-compile-format-init-templates P02 | 8 | 2 tasks | 2 files |
+| Phase 13-compile-format-init-templates P01 | 4 | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -56,6 +57,8 @@ Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD comple
 - [Phase 12]: commander.error exit code passthrough in exitOverride required for program.error({ exitCode: 2 }) to correctly exit 2 from command action handlers
 - [Phase 13-compile-format-init-templates]: toCanonical() returns null for files with no YAML frontmatter — skipped with stderr warning, exit 0
 - [Phase 13-compile-format-init-templates]: process.exitCode = 1 used in fmt --check mode rather than process.exit(1) to allow event loop cleanup
+- [Phase 13-compile-format-init-templates P01]: compile uses process.exit(2) directly for missing file (not program.error()) — consistent with lint pattern for file-not-found
+- [Phase 13-compile-format-init-templates P01]: compileWorkflow requires WorkflowContext — construct minimal mock with zeroed values; pure function so safe for structural compilation
 
 ### Pending Todos
 
@@ -69,5 +72,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-04-03
-Stopped at: Completed Phase 13 Plan 02 — logic-md fmt command fully implemented, ready for Plan 03+
+Stopped at: Completed Phase 13 Plan 01 — logic-md compile command fully implemented, ready for Plan 03+
 Resume file: None
