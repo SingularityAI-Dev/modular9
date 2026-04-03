@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-04-03)
 ## Current Position
 
 Phase: 13 of 16 (Compile, Format, Init, Templates)
-Plan: 2 of 4 in current phase
+Plan: 3 of 4 in current phase
 Status: In progress
-Last activity: 2026-04-03 — Phase 13 Plan 01 completed (logic-md compile command with validate-then-compile pipeline and JSON stdout output)
+Last activity: 2026-04-03 — Phase 13 Plan 03 completed (12 LOGIC.md archetype templates created, all passing validation)
 
 Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD complete)
 
@@ -39,6 +39,7 @@ Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD comple
 | Phase 12 P02 | 5 | 2 tasks | 2 files |
 | Phase 13-compile-format-init-templates P02 | 8 | 2 tasks | 2 files |
 | Phase 13-compile-format-init-templates P01 | 4 | 2 tasks | 2 files |
+| Phase 13 P03 | 8 | 2 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -59,6 +60,9 @@ Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD comple
 - [Phase 13-compile-format-init-templates]: process.exitCode = 1 used in fmt --check mode rather than process.exit(1) to allow event loop cleanup
 - [Phase 13-compile-format-init-templates P01]: compile uses process.exit(2) directly for missing file (not program.error()) — consistent with lint pattern for file-not-found
 - [Phase 13-compile-format-init-templates P01]: compileWorkflow requires WorkflowContext — construct minimal mock with zeroed values; pure function so safe for structural compilation
+- [Phase 13-compile-format-init-templates P03]: Templates stored as static .logic.md files — no runtime code generation, purely declarative YAML + markdown
+- [Phase 13-compile-format-init-templates P03]: quality_gates.post_output array used for all gate definitions to match QualityGates schema structure (not a flat array)
+- [Phase 13-compile-format-init-templates P03]: orchestrator uses got strategy with dispatch_a/dispatch_b both depending on plan step (DAG fan-out pattern)
 
 ### Pending Todos
 
@@ -72,5 +76,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-04-03
-Stopped at: Completed Phase 13 Plan 01 — logic-md compile command fully implemented, ready for Plan 03+
+Stopped at: Completed Phase 13 Plan 03 — 12 LOGIC.md archetype templates created and validated, ready for Plan 04 (init command)
 Resume file: None

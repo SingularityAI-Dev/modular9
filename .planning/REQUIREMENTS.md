@@ -35,9 +35,9 @@ Requirements for CLI developer experience milestone. Each maps to roadmap phases
 - [ ] **INIT-01**: `logic-md init` runs interactive wizard prompting agent type, reasoning strategy, contracts, quality gates
 - [ ] **INIT-02**: `logic-md init --template <name>` generates from named template non-interactively
 - [ ] **INIT-03**: `logic-md init` detects non-TTY and exits with usage message instead of hanging
-- [ ] **INIT-04**: 10+ built-in templates covering: analyst, researcher, reviewer, planner, classifier, generator, validator, summarizer, orchestrator, debugger, extractor, minimal
-- [ ] **INIT-05**: Templates stored as static .logic.md files in packages/cli/templates/
-- [ ] **INIT-06**: Generated files pass `logic-md validate` without errors
+- [x] **INIT-04**: 10+ built-in templates covering: analyst, researcher, reviewer, planner, classifier, generator, validator, summarizer, orchestrator, debugger, extractor, minimal
+- [x] **INIT-05**: Templates stored as static .logic.md files in packages/cli/templates/
+- [x] **INIT-06**: Generated files pass `logic-md validate` without errors
 
 ### Dry-Run Testing
 
@@ -126,9 +126,9 @@ Deferred to future release. Tracked but not in current roadmap.
 | INIT-01 | Phase 13 | Pending |
 | INIT-02 | Phase 13 | Pending |
 | INIT-03 | Phase 13 | Pending |
-| INIT-04 | Phase 13 | Pending |
-| INIT-05 | Phase 13 | Pending |
-| INIT-06 | Phase 13 | Pending |
+| INIT-04 | Phase 13 | Complete |
+| INIT-05 | Phase 13 | Complete |
+| INIT-06 | Phase 13 | Complete |
 | TEST-01 | Phase 14 | Pending |
 | TEST-02 | Phase 14 | Pending |
 | TEST-03 | Phase 14 | Pending |
