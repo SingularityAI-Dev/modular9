@@ -1,0 +1,31 @@
+{
+  "name": "@logic-md/cli",
+  "version": "0.0.0",
+  "type": "module",
+  "bin": {
+    "logic-md": "./dist/cli.js"
+  },
+  "exports": {
+    ".": "./dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "postbuild": "chmod +x dist/cli.js",
+    "dev": "tsup --watch"
+  },
+  "dependencies": {
+    "@logic-md/core": "*",
+    "commander": "^14.0.0",
+    "picocolors": "^1.1.0",
+    "tinyglobby": "^0.2.0",
+    "yaml": "^2.8.0"
+  },
+  "devDependencies": {
+    "tsup": "^8.0.0",
+    "typescript": "^5.7.0",
+    "@types/node": "^22.0.0"
+  }
+}
