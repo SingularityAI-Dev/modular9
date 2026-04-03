@@ -1,4 +1,3 @@
-import { resolve } from '@logic-md/core'
 import type { LogicSpec } from '@logic-md/core'
 import type { LintIssue } from '../types.js'
 
@@ -46,24 +45,29 @@ export function checkUnreachableSteps(spec: LogicSpec, file: string): LintIssue[
     return []
   }
 
-  const dagResult = resolve(spec.steps)
-
-  // Cycle errors are reported by validate, not lint
-  if (!dagResult.ok) {
-    return []
+  // Collect all step names that appear in any other step's `needs` array
+  const referenced = new Set<string>()
+  for (const step of Object.values(spec.steps)) {
+    if (step.needs) {
+      for (const dep of step.needs) {
+        referenced.add(dep)
+      }
+    }
   }
 
-  const reachableSet = new Set(dagResult.order)
-  const allStepNames = Object.keys(spec.steps)
-
-  for (const name of allStepNames) {
-    if (!reachableSet.has(name)) {
-      issues.push({
-        rule: 'unreachable-step',
-        message: `Step "${name}" is not reachable from any other step`,
-        file,
-        severity: 'warning',
-      })
+  for (const name of Object.keys(spec.steps)) {
+    if (!referenced.has(name)) {
+      // Not depended on by anyone — check if it depends on others itself
+      const step = spec.steps[name]
+      const hasOutgoing = step.needs && step.needs.length > 0
+      if (!hasOutgoing) {
+        issues.push({
+          rule: 'unreachable-step',
+          message: `Step "${name}" is not reachable from any other step`,
+          file,
+          severity: 'warning',
+        })
+      }
     }
   }
 

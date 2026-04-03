@@ -75,12 +75,11 @@ function applyFix(filePath: string, issues: LintIssue[]): boolean {
 /**
  * Lint a single file: parse → run rules → optionally fix → return issues.
  */
-function lintFile(filePath: string, fix: boolean): LintIssue[] {
+function lintFile(filePath: string, fix: boolean): { issues: LintIssue[]; didFix: boolean } {
   const content = readFileSync(filePath, 'utf8')
   const parsed = parse(content)
 
   if (!parsed.ok) {
-    // Parse failure — emit as a single lint warning (advisory, not fatal)
     const parseIssues: LintIssue[] = parsed.errors.map((err) => ({
       rule: 'parse-error',
       message: err.message,
@@ -89,14 +88,15 @@ function lintFile(filePath: string, fix: boolean): LintIssue[] {
       column: err.column,
       severity: 'warning' as const,
     }))
-    return parseIssues
+    return { issues: parseIssues, didFix: false }
   }
 
   let issues = runAllRules(parsed.data, filePath)
+  let didFix = false
 
   if (fix) {
-    const fixed = applyFix(filePath, issues)
-    if (fixed) {
+    didFix = applyFix(filePath, issues)
+    if (didFix) {
       // Re-run lint after fix to report remaining issues
       const fixedContent = readFileSync(filePath, 'utf8')
       const reParsed = parse(fixedContent)
@@ -106,7 +106,7 @@ function lintFile(filePath: string, fix: boolean): LintIssue[] {
     }
   }
 
-  return issues
+  return { issues, didFix }
 }
 
 export function registerLintCommand(program: Command, colors: Colors): void {
@@ -132,20 +132,12 @@ export function registerLintCommand(program: Command, colors: Colors): void {
       let totalIssues = 0
 
       for (const filePath of expanded) {
-        const issues = lintFile(filePath, fixMode)
+        const { issues, didFix } = lintFile(filePath, fixMode)
         allIssues.push(...issues)
         totalIssues += issues.length
 
-        if (fixMode) {
-          // Report what was fixed to stderr
-          const fixedCount = issues.filter(
-            (i) => i.rule === 'missing-description' || i.rule === 'missing-step-description',
-          ).length
-          if (fixedCount === 0) {
-            // No fixable issues remaining — may have been fixed already
-          } else {
-            process.stderr.write(`${filePath}: added missing description(s)\n`)
-          }
+        if (fixMode && didFix) {
+          process.stderr.write(`${filePath}: added missing description(s)\n`)
         }
 
         if (!jsonMode) {
