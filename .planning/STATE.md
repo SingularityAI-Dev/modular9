@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-04-02)
 
 **Core value:** Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
-**Current focus:** Milestone v1.1 — Phase 9: Contract Validation, Quality Gates, and Circuit Breaker
+**Current focus:** Milestone v1.1 — Phase 10: Visual Logic MD Editor
 
 ## Current Position
 
-Phase: 9 of 11 (Contract Validation, Quality Gates, and Circuit Breaker)
+Phase: 10 of 11 (Visual Logic MD Editor)
 Plan: 2 of 3 in current phase
 Status: In Progress
-Last activity: 2026-04-02 — 09-02: Quality gate runner, circuit breaker, retry loop wired into agent-runner and LogicMiddleware
+Last activity: 2026-04-03 — 10-01: Logic tab, StrategySelector, LogicTab wired into advanced-settings-dialog
 
-Progress: [█████████░░░░░░] 62% (v1.1: 4/9 plans complete)
+Progress: [██████████░░░░░] 67% (v1.1: 5/9 plans complete)
 
 ## Performance Metrics
 
@@ -43,6 +43,7 @@ Progress: [█████████░░░░░░] 62% (v1.1: 4/9 plans c
 | Phase 08 P02 | 8 | 2 tasks | 4 files |
 | Phase 09 P01 | 5 | 2 tasks | 4 files |
 | Phase 09 P02 | 481 | 2 tasks | 5 files |
+| Phase 10-visual-logic-md-editor P01 | 3 | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -64,6 +65,8 @@ Progress: [█████████░░░░░░] 62% (v1.1: 4/9 plans c
 - [Phase 09]: getMergedSpec() made public on LogicMiddleware — agent-runner needs merged spec for gate metadata extraction without duplicate filesystem I/O
 - [Phase 09]: Per-node CircuitBreaker map on LogicMiddleware instance — keyed by nodeId, lazily instantiated with config from merged spec fallback section
 - [Phase 09]: Quality gate action priority: escalate > fallback > retry — escalate is most severe and stops retry immediately
+- [Phase 10-visual-logic-md-editor]: Logic section is a plain scroll section (not a dialog tab) — consistent with Knowledge Base and Connector Config sections
+- [Phase 10-visual-logic-md-editor]: Connector nodes (isConnectorNode) excluded from Logic Configuration section — pass-through nodes have no reasoning
 
 ### Pending Todos
 

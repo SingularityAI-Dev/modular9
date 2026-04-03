@@ -28,8 +28,8 @@ Requirements for Logic-MD reasoning middleware integration. Each maps to roadmap
 
 ### Visual Editor
 
-- [ ] **VE-01**: Node configuration panel includes a "Logic" tab for LOGIC.md editing
-- [ ] **VE-02**: Strategy selector dropdown with description tooltips for each reasoning strategy
+- [x] **VE-01**: Node configuration panel includes a "Logic" tab for LOGIC.md editing
+- [x] **VE-02**: Strategy selector dropdown with description tooltips for each reasoning strategy
 - [ ] **VE-03**: Contract editor with input/output field definitions and type selectors
 - [ ] **VE-04**: Quality gate builder with expression input and autocomplete for available variables
 - [ ] **VE-05**: Raw YAML tab with syntax highlighting and live validation against LOGIC.md schema
@@ -78,8 +78,8 @@ Deferred to future release. Tracked but not in current roadmap.
 | SDK-02 | Phase 8 | Complete |
 | SDK-03 | Phase 8 | Complete |
 | SDK-04 | Phase 8 | Complete |
-| VE-01 | Phase 10 | Pending |
-| VE-02 | Phase 10 | Pending |
+| VE-01 | Phase 10 | Complete |
+| VE-02 | Phase 10 | Complete |
 | VE-03 | Phase 10 | Pending |
 | VE-04 | Phase 10 | Pending |
 | VE-05 | Phase 10 | Pending |
