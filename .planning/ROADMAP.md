@@ -80,7 +80,10 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. Developer pipes `logic-md validate --json` into a script and receives a machine-readable `ValidationError[]` array on stdout with errors on stderr
   4. Running `logic-md validate` against a valid file exits 0, an invalid file exits 1, and a bad invocation exits 2 — CI pipelines can rely on these codes
   5. `logic-md --help` and `logic-md --version` work on every subcommand, and `NO_COLOR=1` suppresses all ANSI output
-**Plans**: TBD
+**Plans**: 3 plans
+- [ ] 12-01-PLAN.md — Package scaffold, build pipeline, CLI entry point, types, and output utilities
+- [ ] 12-02-PLAN.md — Validate command (parse-validate-resolveImports pipeline, --json, --fix)
+- [ ] 12-03-PLAN.md — Lint command (advisory rules, --json, --fix)
 
 ### Phase 13: Compile, Format, Init, and Templates
 **Goal**: Developers can compile LOGIC.md to JSON, format files to canonical style for CI checks, and scaffold new agent configs from 10+ archetype templates via an interactive wizard
