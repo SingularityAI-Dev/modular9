@@ -63,7 +63,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Milestone Goal:** Build `packages/cli/` as the primary developer interface for LOGIC.md files — init scaffolding, dry-run testing, watch mode, formatting, semantic diff, 10+ templates, and shell completion.
 
 - [x] **Phase 12: Package Scaffold and Core Validation Commands** — ESM-only CLI package with `logic-md validate` and `logic-md lint` — the foundation all other commands build on (completed 2026-04-03)
-- [ ] **Phase 13: Compile, Format, Init, and Templates** — `logic-md compile`, `logic-md fmt`, `logic-md init` interactive wizard with 10+ archetype templates, and `--fix` flag
+- [x] **Phase 13: Compile, Format, Init, and Templates** — `logic-md compile`, `logic-md fmt`, `logic-md init` interactive wizard with 10+ archetype templates, and `--fix` flag (completed 2026-04-03)
 - [ ] **Phase 14: Test Command (DAG Simulation)** — `logic-md test` dry-run DAG execution simulation — the primary differentiator with no competitor analog
 - [ ] **Phase 15: Watch Mode and Semantic Diff** — `logic-md watch` validate-on-save daemon and `logic-md diff` structural comparison between LOGIC.md files
 - [ ] **Phase 16: Shell Completion, Packaging, and Release** — `logic-md completion` for bash/zsh/fish, verified npm packaging, and global install validation
@@ -152,7 +152,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 10. Visual LOGIC.md Editor | v1.1 | 3/3 | Complete | 2026-04-03 |
 | 11. Execution Trace | v1.1 | 2/2 | Complete | 2026-04-03 |
 | 12. Package Scaffold and Core Validation Commands | 3/3 | Complete    | 2026-04-03 | - |
-| 13. Compile, Format, Init, and Templates | 3/4 | In Progress|  | - |
+| 13. Compile, Format, Init, and Templates | 4/4 | Complete   | 2026-04-03 | - |
 | 14. Test Command (DAG Simulation) | v1.2 | 0/TBD | Not started | - |
 | 15. Watch Mode and Semantic Diff | v1.2 | 0/TBD | Not started | - |
 | 16. Shell Completion, Packaging, and Release | v1.2 | 0/TBD | Not started | - |

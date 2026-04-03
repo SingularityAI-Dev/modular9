@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-04-03)
 ## Current Position
 
 Phase: 13 of 16 (Compile, Format, Init, Templates)
-Plan: 3 of 4 in current phase
-Status: In progress
-Last activity: 2026-04-03 — Phase 13 Plan 03 completed (12 LOGIC.md archetype templates created, all passing validation)
+Plan: 4 of 4 in current phase
+Status: Phase 13 complete
+Last activity: 2026-04-03 — Phase 13 Plan 04 completed (init command with wizard + --template mode, all INIT requirements met)
 
 Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD complete)
 
@@ -40,6 +40,7 @@ Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD comple
 | Phase 13-compile-format-init-templates P02 | 8 | 2 tasks | 2 files |
 | Phase 13-compile-format-init-templates P01 | 4 | 2 tasks | 2 files |
 | Phase 13 P03 | 8 | 2 tasks | 13 files |
+| Phase 13-compile-format-init-templates P04 | 12 | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -63,6 +64,9 @@ Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD comple
 - [Phase 13-compile-format-init-templates P03]: Templates stored as static .logic.md files — no runtime code generation, purely declarative YAML + markdown
 - [Phase 13-compile-format-init-templates P03]: quality_gates.post_output array used for all gate definitions to match QualityGates schema structure (not a flat array)
 - [Phase 13-compile-format-init-templates P03]: orchestrator uses got strategy with dispatch_a/dispatch_b both depending on plan step (DAG fan-out pattern)
+- [Phase 13-compile-format-init-templates]: init command: process.exit(2) used directly for invalid template and non-TTY guard — consistent with lint/compile pattern
+- [Phase 13-compile-format-init-templates]: init command: TEMPLATES_DIR resolved via import.meta.url dirname for correct dist/cli.js bundle resolution
+- [Phase 13-compile-format-init-templates]: init command: loadTemplate is lazy (called in action handler) to avoid disk reads at module load time
 
 ### Pending Todos
 
@@ -76,5 +80,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-04-03
-Stopped at: Completed Phase 13 Plan 03 — 12 LOGIC.md archetype templates created and validated, ready for Plan 04 (init command)
+Stopped at: Completed Phase 13 Plan 04 — init command with interactive wizard and --template mode, all INIT-01/02/03 requirements met
 Resume file: None
