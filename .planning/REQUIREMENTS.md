@@ -38,9 +38,9 @@ Requirements for Logic-MD reasoning middleware integration. Each maps to roadmap
 ### Execution Trace
 
 - [x] **TR-01**: Execution trace data (steps, branches, confidence, gates, retries) is emitted as SSE events during run
-- [ ] **TR-02**: Run inspector displays reasoning trace with step-by-step breakdown per node
-- [ ] **TR-03**: Trace shows which quality gates passed/failed and what action was taken (retry, escalate, fallback)
-- [ ] **TR-04**: Trace shows branch decisions taken and alternative branches that were available
+- [x] **TR-02**: Run inspector displays reasoning trace with step-by-step breakdown per node
+- [x] **TR-03**: Trace shows which quality gates passed/failed and what action was taken (retry, escalate, fallback)
+- [x] **TR-04**: Trace shows branch decisions taken and alternative branches that were available
 
 ## v2 Requirements
 
@@ -85,9 +85,9 @@ Deferred to future release. Tracked but not in current roadmap.
 | VE-05 | Phase 10 | Complete |
 | VE-06 | Phase 10 | Complete |
 | TR-01 | Phase 11 | Complete |
-| TR-02 | Phase 11 | Pending |
-| TR-03 | Phase 11 | Pending |
-| TR-04 | Phase 11 | Pending |
+| TR-02 | Phase 11 | Complete |
+| TR-03 | Phase 11 | Complete |
+| TR-04 | Phase 11 | Complete |
 
 **Coverage:**
 - v1.1 requirements: 23 total

@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-04-02)
 
 **Core value:** Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
-**Current focus:** Milestone v1.1 — Phase 11: Execution Trace (In Progress)
+**Current focus:** Milestone v1.1 — Phase 11: Execution Trace (COMPLETE)
 
 ## Current Position
 
-Phase: 11 of 11 (Execution Trace) — IN PROGRESS
-Plan: 1 of 2 in current phase — COMPLETE
-Status: In Progress
-Last activity: 2026-04-03 — 11-01: TraceCollector module, node:trace SSE event, logic-middleware and agent-runner wired
+Phase: 11 of 11 (Execution Trace) — COMPLETE
+Plan: 2 of 2 in current phase — COMPLETE
+Status: Complete
+Last activity: 2026-04-03 — 11-02: TraceInspector UI, node:trace SSE handling in useExecutionStream, execution card integration
 
-Progress: [█████████████░░] 85% (v1.1: 8/9 plans complete)
+Progress: [███████████████] 100% (v1.1: 9/9 plans complete)
 
 ## Performance Metrics
 
@@ -47,6 +47,7 @@ Progress: [█████████████░░] 85% (v1.1: 8/9 plans c
 | Phase 10-visual-logic-md-editor P02 | 4 | 2 tasks | 3 files |
 | Phase 10-visual-logic-md-editor P03 | 8 | 2 tasks | 3 files |
 | Phase 11-execution-trace P01 | 4 | 2 tasks | 4 files |
+| Phase 11-execution-trace P02 | 3 | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -77,6 +78,9 @@ Progress: [█████████████░░] 85% (v1.1: 8/9 plans c
 - [Phase 11-execution-trace]: TraceCollector initialized only when compiledStep exists — zero overhead for nodes without LOGIC.md (SDK-03)
 - [Phase 11-execution-trace]: node:trace event emitted after contract validation (Step 5b) but before Step 6 — captures full execution including gate results
 - [Phase 11-execution-trace]: getTraceMetadata() uses cached mergedSpec — no extra filesystem I/O when called after compile()
+- [Phase 11-execution-trace]: TraceInspector renders inline inside ExecutionCard expanded body — keeps trace co-located with node output
+- [Phase 11-execution-trace]: traceData uses Map<nodeId, TraceData> pattern consistent with nodeLogs Map
+- [Phase 11-execution-trace]: Confidence score color thresholds: >= 0.8 green, >= 0.5 yellow, < 0.5 red
 
 ### Pending Todos
 
@@ -93,5 +97,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-04-03
-Stopped at: Completed 11-01-PLAN.md — TraceCollector module, node:trace SSE event type, getTraceMetadata on LogicMiddleware, agent-runner trace emission wired. Phase 11 Plan 1 complete.
+Stopped at: Completed 11-02-PLAN.md — TraceInspector UI, node:trace SSE handling in useExecutionStream, ExecutionCard integration. Phase 11 complete. Milestone v1.1 complete.
 Resume file: None
