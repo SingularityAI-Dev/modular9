@@ -5,15 +5,14 @@
 See: .planning/PROJECT.md (updated 2026-04-03)
 
 **Core value:** Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
-**Current focus:** Planning next milestone — run `/gsd:new-milestone` to define
+**Current focus:** v1.2 CLI Extension — Developer Experience
 
 ## Current Position
 
-Phase: None — between milestones
-Status: v1.1 shipped, next milestone not yet defined
-Last activity: 2026-04-03 — v1.1 milestone completed and archived
-
-Progress: All milestones shipped (v1.0, M2, v1.1)
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-04-03 — Milestone v1.2 started
 
 ## Performance Metrics
 
@@ -26,7 +25,7 @@ Progress: All milestones shipped (v1.0, M2, v1.1)
 
 ### Decisions
 
-(Cleared for next milestone — see .planning/milestones/ for historical decisions)
+(Cleared for new milestone — see .planning/milestones/ for historical decisions)
 
 ### Pending Todos
 
@@ -34,10 +33,11 @@ None.
 
 ### Blockers/Concerns
 
-None.
+- packages/cli/ does not exist yet — needs to be created from scratch
+- @logic-md/core is compiled (dist/ only) — CLI will import from it
 
 ## Session Continuity
 
 Last session: 2026-04-03
-Stopped at: v1.1 milestone archived. Ready for next milestone.
+Stopped at: Defining requirements for v1.2
 Resume file: None

@@ -8,10 +8,23 @@ An agentic visual scripting SaaS platform where each node is a full AI specialis
 
 Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
 
+## Current Milestone: v1.2 CLI Extension — Developer Experience
+
+**Goal:** Build `packages/cli/` as the primary developer interface for LOGIC.md files — init scaffolding, dry-run testing, watch mode, formatting, semantic diff, 10+ templates, and shell completion.
+
+**Target features:**
+- `logic-md init` — interactive scaffolding with templates
+- `logic-md test` — dry-run DAG execution simulation
+- `logic-md watch` — validate-on-save with auto-fix
+- `logic-md fmt` — format/normalize LOGIC.md files
+- `logic-md diff` — semantic structural comparison
+- `logic-md validate/lint/compile` — base commands wrapping @logic-md/core
+- 10+ built-in templates for common agent archetypes
+- Tab completion for bash/zsh/fish
+
 ## Current State
 
 **Shipped:** v1.1 Logic-MD Reasoning Middleware (2026-04-03)
-**Next milestone:** Not yet planned — run `/gsd:new-milestone` to define
 
 **What's live:**
 - Full visual canvas with 120+ specialist plugins across 11 packs
@@ -47,7 +60,14 @@ Users can build sophisticated multi-agent AI workflows by wiring together specia
 
 ### Active
 
-(No active requirements — define next milestone with `/gsd:new-milestone`)
+- [ ] CLI package with base commands (validate, lint, compile) wrapping @logic-md/core
+- [ ] Interactive init scaffolding with template support
+- [ ] Dry-run test command with DAG simulation
+- [ ] Watch mode with auto-fix
+- [ ] Format/normalize command
+- [ ] Semantic diff command
+- [ ] 10+ built-in templates for agent archetypes
+- [ ] Shell tab completion (bash/zsh/fish)
 
 ### Out of Scope
 
@@ -121,4 +141,4 @@ A plugin = Skills (auto-activated domain knowledge) + Commands (explicit actions
 | Visual editor in existing advanced settings dialog | Reuses existing UI pattern, not a new route | ✓ Good — consistent UX |
 
 ---
-*Last updated: 2026-04-03 after v1.1 milestone completion*
+*Last updated: 2026-04-03 after v1.2 milestone started*
