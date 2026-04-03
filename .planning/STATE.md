@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-04-02)
 ## Current Position
 
 Phase: 10 of 11 (Visual Logic MD Editor)
-Plan: 2 of 3 in current phase
+Plan: 3 of 3 in current phase
 Status: In Progress
-Last activity: 2026-04-03 — 10-01: Logic tab, StrategySelector, LogicTab wired into advanced-settings-dialog
+Last activity: 2026-04-03 — 10-02: ContractEditor, QualityGateBuilder, wired into Logic tab sub-tabs
 
-Progress: [██████████░░░░░] 67% (v1.1: 5/9 plans complete)
+Progress: [███████████░░░░] 72% (v1.1: 6/9 plans complete)
 
 ## Performance Metrics
 
@@ -44,6 +44,7 @@ Progress: [██████████░░░░░] 67% (v1.1: 5/9 plans c
 | Phase 09 P01 | 5 | 2 tasks | 4 files |
 | Phase 09 P02 | 481 | 2 tasks | 5 files |
 | Phase 10-visual-logic-md-editor P01 | 3 | 2 tasks | 4 files |
+| Phase 10-visual-logic-md-editor P02 | 4 | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -67,6 +68,8 @@ Progress: [██████████░░░░░] 67% (v1.1: 5/9 plans c
 - [Phase 09]: Quality gate action priority: escalate > fallback > retry — escalate is most severe and stops retry immediately
 - [Phase 10-visual-logic-md-editor]: Logic section is a plain scroll section (not a dialog tab) — consistent with Knowledge Base and Connector Config sections
 - [Phase 10-visual-logic-md-editor]: Connector nodes (isConnectorNode) excluded from Logic Configuration section — pass-through nodes have no reasoning
+- [Phase 10-visual-logic-md-editor]: Expression validation is client-side format check only ({{ }}) — server-side evaluate() runs at execution time in quality gate middleware
+- [Phase 10-visual-logic-md-editor]: QualityGateBuilder targets pre_output gates array as primary gates collection — aligns with Phase 09 QualityGateRunner processing order
 
 ### Pending Todos
 
@@ -81,6 +84,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-04-02
-Stopped at: Completed 09-02-PLAN.md — Quality gate evaluation loop (MW-06), retry/escalate/fallback dispatch (MW-07), circuit breaker enforcement (MW-08): CircuitBreaker, QualityGateRunner, agent-runner retry loop, quality gate SSE events.
+Last session: 2026-04-03
+Stopped at: Completed 10-02-PLAN.md — ContractEditor, QualityGateBuilder, wired into Logic tab Contracts and Gates sub-tabs.
 Resume file: None
