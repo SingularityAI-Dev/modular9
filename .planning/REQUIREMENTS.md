@@ -18,9 +18,9 @@ Requirements for CLI developer experience milestone. Each maps to roadmap phases
 
 ### Validation & Linting
 
-- [ ] **VAL-01**: `logic-md validate <file|glob>` parses, validates schema, and resolves imports
-- [ ] **VAL-02**: Validation errors display as file:line:col with colorized severity
-- [ ] **VAL-03**: `logic-md validate --json` outputs machine-readable ValidationError array
+- [x] **VAL-01**: `logic-md validate <file|glob>` parses, validates schema, and resolves imports
+- [x] **VAL-02**: Validation errors display as file:line:col with colorized severity
+- [x] **VAL-03**: `logic-md validate --json` outputs machine-readable ValidationError array
 - [x] **VAL-04**: `logic-md lint <file|glob>` reports advisory issues (missing descriptions, unreachable steps, unused imports)
 - [x] **VAL-05**: `logic-md lint --json` outputs machine-readable LintIssue array
 - [x] **VAL-06**: `logic-md validate --fix` and `logic-md lint --fix` auto-fix safe issues (missing descriptions, wrong spec_version)
@@ -112,9 +112,9 @@ Deferred to future release. Tracked but not in current roadmap.
 | PKG-04 | Phase 12 | Complete |
 | PKG-05 | Phase 12 | Complete |
 | PKG-06 | Phase 12 | Complete |
-| VAL-01 | Phase 12 | Pending |
-| VAL-02 | Phase 12 | Pending |
-| VAL-03 | Phase 12 | Pending |
+| VAL-01 | Phase 12 | Complete |
+| VAL-02 | Phase 12 | Complete |
+| VAL-03 | Phase 12 | Complete |
 | VAL-04 | Phase 12 | Complete |
 | VAL-05 | Phase 12 | Complete |
 | VAL-06 | Phase 12 | Complete |
