@@ -4,6 +4,40 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import type { ExecutionEvent, NodeLog } from '@/types/execution'
 
 // ---------------------------------------------------------------------------
+// Trace types (mirrors node:trace SSE event payload shape)
+// ---------------------------------------------------------------------------
+
+export interface TraceStepData {
+  stepName: string
+  strategy: string | null
+  dagLevel: number
+  confidenceScore: number | null
+  branchDecisions: Array<{
+    condition: string
+    selectedBranch: string
+    alternativeBranches: string[]
+    reason: string
+  }>
+  gateResults: Array<{
+    gateName: string
+    passed: boolean
+    actionTaken: string | null
+    attemptNumber: number
+    failureMessage: string | null
+  }>
+  retryAttempts: number
+  scaffoldInjected: boolean
+}
+
+export interface TraceData {
+  nodeId: string
+  pluginId: string
+  steps: TraceStepData[]
+  durationMs: number
+  timestamp: number
+}
+
+// ---------------------------------------------------------------------------
 // State shape
 // ---------------------------------------------------------------------------
 
@@ -35,6 +69,7 @@ interface ExecutionStreamState {
   totalTokens: { prompt: number; completion: number }
   lookAheadTokens: { prompt: number; completion: number }
   error: string | null
+  traceData: Map<string, TraceData>
 }
 
 export interface ExecutionStreamResult extends ExecutionStreamState {
@@ -55,6 +90,7 @@ const INITIAL_STATE: ExecutionStreamState = {
   totalTokens: { prompt: 0, completion: 0 },
   lookAheadTokens: { prompt: 0, completion: 0 },
   error: null,
+  traceData: new Map(),
 }
 
 /**
@@ -199,6 +235,21 @@ export function useExecutionStream(runId: string | null): ExecutionStreamResult 
             completion: prev.lookAheadTokens.completion + payload.tokens.completion,
           },
         }
+      })
+    })
+
+    es.addEventListener('node:trace', (e: MessageEvent) => {
+      const payload = JSON.parse(e.data) as Extract<ExecutionEvent, { event: 'node:trace' }>
+      setState((prev) => {
+        const nextTraceData = new Map(prev.traceData)
+        nextTraceData.set(payload.nodeId, {
+          nodeId: payload.nodeId,
+          pluginId: payload.pluginId,
+          steps: payload.steps,
+          durationMs: payload.durationMs,
+          timestamp: payload.timestamp,
+        })
+        return { ...prev, traceData: nextTraceData }
       })
     })
 
