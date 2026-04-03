@@ -5,6 +5,8 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { StrategySelector } from './strategy-selector'
 import { ContractEditor } from './contract-editor'
 import { QualityGateBuilder } from './quality-gate-builder'
+import { RawYamlTab } from './raw-yaml-tab'
+import { ImportExportBar } from './import-export'
 import type { LogicEditorProps } from './types'
 import type { LogicSpec } from '@logic-md/core'
 
@@ -25,47 +27,58 @@ export function LogicTab({ nodeId, logicConfig, onConfigChange }: LogicEditorPro
     }
   }, [logicConfig, nodeId])
 
-  function updateConfig(partial: Partial<LogicSpec>) {
-    const updated = { ...config, ...partial }
+  function updateConfig(next: Partial<LogicSpec> | LogicSpec) {
+    // Support both partial updates and full config replacements (e.g. from Import)
+    const updated = Object.keys(next).length > 0 && 'spec_version' in next
+      ? (next as LogicSpec)
+      : { ...config, ...(next as Partial<LogicSpec>) }
     setConfig(updated)
     onConfigChange(updated)
   }
 
   return (
-    <Tabs defaultValue="strategy" className="w-full">
-      <TabsList className="w-full grid grid-cols-4 h-8">
-        <TabsTrigger value="strategy" className="text-xs">Strategy</TabsTrigger>
-        <TabsTrigger value="contracts" className="text-xs">Contracts</TabsTrigger>
-        <TabsTrigger value="gates" className="text-xs">Gates</TabsTrigger>
-        <TabsTrigger value="yaml" className="text-xs">Raw YAML</TabsTrigger>
-      </TabsList>
+    <div className="flex flex-col gap-3">
+      <ImportExportBar
+        config={config}
+        onImport={(imported) => updateConfig(imported)}
+      />
 
-      <TabsContent value="strategy" className="mt-3">
-        <StrategySelector
-          reasoning={config.reasoning}
-          onChange={(reasoning) => updateConfig({ reasoning })}
-        />
-      </TabsContent>
+      <Tabs defaultValue="strategy" className="w-full">
+        <TabsList className="w-full grid grid-cols-4 h-8">
+          <TabsTrigger value="strategy" className="text-xs">Strategy</TabsTrigger>
+          <TabsTrigger value="contracts" className="text-xs">Contracts</TabsTrigger>
+          <TabsTrigger value="gates" className="text-xs">Gates</TabsTrigger>
+          <TabsTrigger value="yaml" className="text-xs">Raw YAML</TabsTrigger>
+        </TabsList>
 
-      <TabsContent value="contracts" className="mt-3">
-        <ContractEditor
-          contracts={config.contracts}
-          onChange={(contracts) => updateConfig({ ...config, contracts })}
-        />
-      </TabsContent>
+        <TabsContent value="strategy" className="mt-3">
+          <StrategySelector
+            reasoning={config.reasoning}
+            onChange={(reasoning) => updateConfig({ reasoning })}
+          />
+        </TabsContent>
 
-      <TabsContent value="gates" className="mt-3">
-        <QualityGateBuilder
-          qualityGates={config.quality_gates}
-          onChange={(gates) => updateConfig({ ...config, quality_gates: gates })}
-        />
-      </TabsContent>
+        <TabsContent value="contracts" className="mt-3">
+          <ContractEditor
+            contracts={config.contracts}
+            onChange={(contracts) => updateConfig({ ...config, contracts })}
+          />
+        </TabsContent>
 
-      <TabsContent value="yaml" className="mt-3">
-        <p className="text-xs text-muted-foreground py-2">
-          YAML view — coming in Plan 03
-        </p>
-      </TabsContent>
-    </Tabs>
+        <TabsContent value="gates" className="mt-3">
+          <QualityGateBuilder
+            qualityGates={config.quality_gates}
+            onChange={(gates) => updateConfig({ ...config, quality_gates: gates })}
+          />
+        </TabsContent>
+
+        <TabsContent value="yaml" className="mt-3">
+          <RawYamlTab
+            config={config}
+            onChange={(newConfig) => updateConfig(newConfig)}
+          />
+        </TabsContent>
+      </Tabs>
+    </div>
   )
 }
