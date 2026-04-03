@@ -1,6 +1,8 @@
 import { Command } from 'commander'
 import { createRequire } from 'node:module'
 import { detectColorSupport, makeColors } from './output/color.js'
+import { registerValidateCommand } from './commands/validate.js'
+import { registerLintCommand } from './commands/lint.js'
 
 const require = createRequire(import.meta.url)
 const pkg = require('../package.json') as { version: string }
@@ -43,30 +45,15 @@ program
     ) {
       process.exit(0)
     }
+    // For program.error() calls from command handlers, use the supplied exitCode (e.g., exitCode: 2)
+    if (err.code === 'commander.error' && typeof err.exitCode === 'number') {
+      process.exit(err.exitCode)
+    }
     process.exit(1)
   })
 
-program
-  .command('validate')
-  .description('Validate LOGIC.md files against schema')
-  .argument('<files...>', 'file paths or glob patterns')
-  .option('--json', 'output machine-readable JSON')
-  .option('--fix', 'auto-fix safe issues')
-  .option('--no-color', 'disable colored output')
-  .action(async () => {
-    // Plan 02 implements
-  })
-
-program
-  .command('lint')
-  .description('Lint LOGIC.md files for advisory issues')
-  .argument('<files...>', 'file paths or glob patterns')
-  .option('--json', 'output machine-readable JSON')
-  .option('--fix', 'auto-fix safe issues')
-  .option('--no-color', 'disable colored output')
-  .action(async () => {
-    // Plan 03 implements
-  })
+registerValidateCommand(program, colors)
+registerLintCommand(program, colors)
 
 // Show help and exit 0 when called with no arguments
 if (process.argv.length <= 2) {
