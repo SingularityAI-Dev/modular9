@@ -106,50 +106,50 @@ Deferred to future release. Tracked but not in current roadmap.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| PKG-01 | — | Pending |
-| PKG-02 | — | Pending |
-| PKG-03 | — | Pending |
-| PKG-04 | — | Pending |
-| PKG-05 | — | Pending |
-| PKG-06 | — | Pending |
-| VAL-01 | — | Pending |
-| VAL-02 | — | Pending |
-| VAL-03 | — | Pending |
-| VAL-04 | — | Pending |
-| VAL-05 | — | Pending |
-| VAL-06 | — | Pending |
-| CMP-01 | — | Pending |
-| CMP-02 | — | Pending |
-| INIT-01 | — | Pending |
-| INIT-02 | — | Pending |
-| INIT-03 | — | Pending |
-| INIT-04 | — | Pending |
-| INIT-05 | — | Pending |
-| INIT-06 | — | Pending |
-| TEST-01 | — | Pending |
-| TEST-02 | — | Pending |
-| TEST-03 | — | Pending |
-| TEST-04 | — | Pending |
-| TEST-05 | — | Pending |
-| TEST-06 | — | Pending |
-| FMT-01 | — | Pending |
-| FMT-02 | — | Pending |
-| FMT-03 | — | Pending |
-| DIFF-01 | — | Pending |
-| DIFF-02 | — | Pending |
-| DIFF-03 | — | Pending |
-| WATCH-01 | — | Pending |
-| WATCH-02 | — | Pending |
-| WATCH-03 | — | Pending |
-| WATCH-04 | — | Pending |
-| COMP-01 | — | Pending |
-| COMP-02 | — | Pending |
+| PKG-01 | Phase 12 | Pending |
+| PKG-02 | Phase 12 | Pending |
+| PKG-03 | Phase 12 | Pending |
+| PKG-04 | Phase 12 | Pending |
+| PKG-05 | Phase 12 | Pending |
+| PKG-06 | Phase 12 | Pending |
+| VAL-01 | Phase 12 | Pending |
+| VAL-02 | Phase 12 | Pending |
+| VAL-03 | Phase 12 | Pending |
+| VAL-04 | Phase 12 | Pending |
+| VAL-05 | Phase 12 | Pending |
+| VAL-06 | Phase 12 | Pending |
+| CMP-01 | Phase 13 | Pending |
+| CMP-02 | Phase 13 | Pending |
+| FMT-01 | Phase 13 | Pending |
+| FMT-02 | Phase 13 | Pending |
+| FMT-03 | Phase 13 | Pending |
+| INIT-01 | Phase 13 | Pending |
+| INIT-02 | Phase 13 | Pending |
+| INIT-03 | Phase 13 | Pending |
+| INIT-04 | Phase 13 | Pending |
+| INIT-05 | Phase 13 | Pending |
+| INIT-06 | Phase 13 | Pending |
+| TEST-01 | Phase 14 | Pending |
+| TEST-02 | Phase 14 | Pending |
+| TEST-03 | Phase 14 | Pending |
+| TEST-04 | Phase 14 | Pending |
+| TEST-05 | Phase 14 | Pending |
+| TEST-06 | Phase 14 | Pending |
+| DIFF-01 | Phase 15 | Pending |
+| DIFF-02 | Phase 15 | Pending |
+| DIFF-03 | Phase 15 | Pending |
+| WATCH-01 | Phase 15 | Pending |
+| WATCH-02 | Phase 15 | Pending |
+| WATCH-03 | Phase 15 | Pending |
+| WATCH-04 | Phase 15 | Pending |
+| COMP-01 | Phase 16 | Pending |
+| COMP-02 | Phase 16 | Pending |
 
 **Coverage:**
 - v1.2 requirements: 38 total
-- Mapped to phases: 0 ⚠️
-- Unmapped: 38
+- Mapped to phases: 38 ✓
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-04-03*
-*Last updated: 2026-04-03 after initial definition*
+*Last updated: 2026-04-03 — traceability filled after roadmap creation (Phases 12-16)*
