@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { StrategySelector } from './strategy-selector'
+import { ContractEditor } from './contract-editor'
+import { QualityGateBuilder } from './quality-gate-builder'
 import type { LogicEditorProps } from './types'
 import type { LogicSpec } from '@logic-md/core'
 
@@ -46,15 +48,17 @@ export function LogicTab({ nodeId, logicConfig, onConfigChange }: LogicEditorPro
       </TabsContent>
 
       <TabsContent value="contracts" className="mt-3">
-        <p className="text-xs text-muted-foreground py-2">
-          Contract editor — coming in Plan 02
-        </p>
+        <ContractEditor
+          contracts={config.contracts}
+          onChange={(contracts) => updateConfig({ ...config, contracts })}
+        />
       </TabsContent>
 
       <TabsContent value="gates" className="mt-3">
-        <p className="text-xs text-muted-foreground py-2">
-          Quality gate builder — coming in Plan 02
-        </p>
+        <QualityGateBuilder
+          qualityGates={config.quality_gates}
+          onChange={(gates) => updateConfig({ ...config, quality_gates: gates })}
+        />
       </TabsContent>
 
       <TabsContent value="yaml" className="mt-3">
