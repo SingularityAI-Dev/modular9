@@ -36,6 +36,7 @@ Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD comple
 - Trend: Stable
 | Phase 12 P01 | 5 | 2 tasks | 8 files |
 | Phase 12-package-scaffold-core-validation P03 | 3 | 2 tasks | 3 files |
+| Phase 12 P02 | 5 | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -50,6 +51,8 @@ Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD comple
 - [Phase 12]: commander.help (not commander.helpDisplayed) is the error code fired by program.help() when exitOverride is set
 - [Phase 12]: Lint uses process.exit(2) directly for no-files-matched — program.error() routes through exitOverride and maps to exit 1
 - [Phase 12]: checkUnreachableSteps returns [] when DAG resolve() fails — cycle errors are validate's responsibility, not lint's
+- [Phase 12]: validate.ts uses direct YAML frontmatter line manipulation for --fix mode (not yaml.parse/stringify) — preserves formatting and avoids restructuring valid YAML
+- [Phase 12]: commander.error exit code passthrough in exitOverride required for program.error({ exitCode: 2 }) to correctly exit 2 from command action handlers
 
 ### Pending Todos
 
