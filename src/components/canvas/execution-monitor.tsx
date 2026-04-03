@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils'
 import type { ExecutionStreamResult } from '@/hooks/use-execution-stream'
 import { ExecutionCard } from './execution-card'
 import { EdgeFilterCard } from './edges/edge-filter-card'
+// TraceInspector is rendered inside ExecutionCard — no direct import needed here
 
 // ---------------------------------------------------------------------------
 // Token cost estimation (approximate — for UI display only)
@@ -94,6 +95,7 @@ export function ExecutionMonitor({
     totalTokens,
     lookAheadTokens,
     error,
+    traceData,
   } = stream
 
   // Bubble currentNodeId changes to CanvasShell for auto-pan
@@ -202,6 +204,7 @@ export function ExecutionMonitor({
                   key={`node-${item.nodeId}`}
                   nodeLog={log}
                   isActive={item.nodeId === currentNodeId}
+                  trace={traceData.get(item.nodeId)}
                 />
               )
             }

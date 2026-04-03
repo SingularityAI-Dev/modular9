@@ -5,7 +5,8 @@ import { ChevronDown } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { cn } from '@/lib/utils'
-import type { NodeLogWithStreaming } from '@/hooks/use-execution-stream'
+import type { NodeLogWithStreaming, TraceData } from '@/hooks/use-execution-stream'
+import { TraceInspector } from './trace-inspector'
 
 // ---------------------------------------------------------------------------
 // Status indicator helpers
@@ -42,6 +43,8 @@ interface ExecutionCardProps {
   nodeLog: NodeLogWithStreaming
   isActive: boolean
   defaultExpanded?: boolean
+  /** Reasoning trace data for this node (Phase 11) */
+  trace?: TraceData
 }
 
 // ---------------------------------------------------------------------------
@@ -55,7 +58,7 @@ interface ExecutionCardProps {
  * Shows compact summary row by default; expands to reveal
  * input, streaming/final output, tokens, and errors.
  */
-export function ExecutionCard({ nodeLog, isActive, defaultExpanded = false }: ExecutionCardProps) {
+export function ExecutionCard({ nodeLog, isActive, defaultExpanded = false, trace }: ExecutionCardProps) {
   const [expanded, setExpanded] = useState(defaultExpanded || isActive)
   const [showRaw, setShowRaw] = useState(false)
 
@@ -174,6 +177,11 @@ export function ExecutionCard({ nodeLog, isActive, defaultExpanded = false }: Ex
                 </div>
               )}
             </div>
+          )}
+
+          {/* Reasoning trace (Phase 11) */}
+          {trace && trace.steps.length > 0 && (
+            <TraceInspector trace={trace} />
           )}
 
           {/* Error section */}
