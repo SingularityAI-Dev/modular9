@@ -187,8 +187,8 @@ export function AgentChatInput({
     <div 
       className="absolute bottom-6 flex flex-col items-center gap-4 z-[100] pointer-events-none transition-all duration-300 ease-in-out"
       style={{
-        left: sidebarOpen ? '288px' : '0',
-        right: previewOpen ? '384px' : '0'
+        left: sidebarOpen ? '272px' : '0',
+        right: previewOpen ? '336px' : '0'
       }}
     >
       {/* Response Bubble */}

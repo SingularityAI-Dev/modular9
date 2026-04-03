@@ -384,8 +384,8 @@ function CanvasFlowArea({
           <div
             className="pointer-events-none absolute inset-y-0 flex items-center justify-center transition-all duration-300 ease-in-out"
             style={{
-              left: sidebarOpen ? '288px' : '0',
-              right: previewOpen ? '384px' : '0'
+              left: sidebarOpen ? '272px' : '0',
+              right: previewOpen ? '336px' : '0'
             }}
           >
             <p className="text-sm text-muted-foreground select-none">

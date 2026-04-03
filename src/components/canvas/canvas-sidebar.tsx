@@ -74,7 +74,7 @@ export function CanvasSidebar({ isOpen, onClose, initialTab, onLoadTemplate }: C
       {/* Slide-out panel */}
       <div
         className={cn(
-          'absolute left-0 top-0 z-20 flex h-full w-[272px] flex-col border-r border-border bg-background shadow-xl',
+          'absolute left-0 top-0 z-20 flex h-full w-[256px] flex-col border-r border-border bg-background shadow-xl',
           'transition-transform duration-200 ease-in-out',
           isOpen ? 'translate-x-0' : '-translate-x-full'
         )}

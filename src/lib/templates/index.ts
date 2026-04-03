@@ -7,6 +7,7 @@
  */
 
 import type { Node, Edge } from '@xyflow/react'
+import type { LogicSpec } from '@logic-md/core'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -70,8 +71,10 @@ function specialist(
     lookAheadEnabled?: boolean
     lookAheadInstruction?: string
     systemPrompt?: string
+    logicConfig?: LogicSpec
   }
 ): Node {
+  const { logicConfig, ...settingsOverrides } = overrides ?? {}
   return {
     id,
     type: 'specialist',
@@ -86,9 +89,37 @@ function specialist(
       selectedModel: null,
       status: 'idle',
       customPayload: null,
-      advancedSettings: { ...DEFAULT_SETTINGS, ...overrides },
+      advancedSettings: { ...DEFAULT_SETTINGS, ...settingsOverrides },
+      ...(logicConfig ? { logicConfig } : {}),
     },
   }
+}
+
+// ---------------------------------------------------------------------------
+// Logic presets — reusable logicConfig fragments for template nodes
+// ---------------------------------------------------------------------------
+
+function logic(
+  strategy: 'cot' | 'react' | 'tot' | 'got' | 'plan-execute',
+  opts?: {
+    maxIterations?: number
+    inputs?: Array<{ name: string; type: string; required?: boolean; description?: string }>
+    outputs?: Array<{ name: string; type: string; required?: boolean; description?: string }>
+    gates?: Array<{ name: string; check: string; severity?: string; on_fail?: string }>
+  }
+): LogicSpec {
+  const spec: LogicSpec = {
+    reasoning: { strategy, max_iterations: opts?.maxIterations ?? 5 },
+  }
+  if (opts?.inputs || opts?.outputs) {
+    spec.contracts = {}
+    if (opts.inputs) spec.contracts.inputs = opts.inputs
+    if (opts.outputs) spec.contracts.outputs = opts.outputs
+  }
+  if (opts?.gates) {
+    spec.quality_gates = { pre_output: opts.gates }
+  }
+  return spec
 }
 
 function edge(source: string, target: string, filter?: string): Edge {
@@ -125,13 +156,38 @@ const codeReviewPipeline: WorkflowTemplate = {
   canvas: {
     nodes: [
       trigger('t1', 'webhook', TX, Y, 'GitHub PR Webhook'),
-      specialist('n1', 'engineering', 'Engineering', '#6366f1', 'wrench', S1, Y),
-      specialist('n2', 'code-review', 'Code Review', '#eab308', 'scan-eye', S1 + GAP, Y),
-      specialist('n3', 'pr-review', 'PR Review', '#84cc16', 'search-check', S1 + GAP * 2, Y),
-      specialist('n4', 'test-writer', 'Test Writer', '#a3e635', 'flask-conical', S1 + GAP * 3, Y),
+      specialist('n1', 'engineering', 'Engineering', '#6366f1', 'wrench', S1, Y, {
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'analysis', type: 'string', required: true, description: 'Code analysis summary' }],
+        }),
+      }),
+      specialist('n2', 'code-review', 'Code Review', '#eab308', 'scan-eye', S1 + GAP, Y, {
+        logicConfig: logic('cot', {
+          outputs: [
+            { name: 'findings', type: 'array', required: true, description: 'List of code review findings' },
+            { name: 'severity', type: 'string', required: true, description: 'Overall severity: critical, high, medium, low' },
+          ],
+          gates: [{ name: 'has-findings', check: '{{ output.findings.length > 0 }}', severity: 'warning', on_fail: 'skip' }],
+        }),
+      }),
+      specialist('n3', 'pr-review', 'PR Review', '#84cc16', 'search-check', S1 + GAP * 2, Y, {
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'recommendation', type: 'string', required: true, description: 'approve, request-changes, or reject' }],
+        }),
+      }),
+      specialist('n4', 'test-writer', 'Test Writer', '#a3e635', 'flask-conical', S1 + GAP * 3, Y, {
+        logicConfig: logic('plan-execute', {
+          outputs: [{ name: 'tests', type: 'array', required: true, description: 'Generated test cases' }],
+          gates: [{ name: 'tests-generated', check: '{{ output.tests.length > 0 }}', severity: 'error', on_fail: 'retry' }],
+        }),
+      }),
       specialist('n5', 'ship', 'Ship', '#f97316', 'rocket', S1 + GAP * 4, Y, {
         lookAheadEnabled: true,
         lookAheadInstruction: 'Block release if OWASP critical findings are present in upstream output',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'decision', type: 'string', required: true, description: 'ship or block' }],
+          gates: [{ name: 'no-critical', check: '{{ output.decision !== "block" }}', severity: 'error', on_fail: 'escalate' }],
+        }),
       }),
       specialist('n6', 'github', 'GitHub', '#24292e', 'github', S1 + GAP * 5, Y, {
         systemPrompt: 'Add PR comment with review findings, test results, and ship decision',
@@ -163,13 +219,29 @@ const supportTriageResponder: WorkflowTemplate = {
       trigger('t1', 'webhook', TX, Y, 'Support Ticket Webhook'),
       specialist('n1', 'customer-support', 'Customer Support', '#f97316', 'headphones', S1, Y, {
         systemPrompt: 'Triage incoming support ticket by severity: CRITICAL, HIGH, MEDIUM, LOW',
+        logicConfig: logic('cot', {
+          outputs: [
+            { name: 'severity', type: 'string', required: true, description: 'CRITICAL, HIGH, MEDIUM, or LOW' },
+            { name: 'category', type: 'string', required: true, description: 'Issue category' },
+          ],
+          gates: [{ name: 'valid-severity', check: '{{ ["CRITICAL","HIGH","MEDIUM","LOW"].includes(output.severity) }}', severity: 'error', on_fail: 'retry' }],
+        }),
       }),
-      specialist('n2', 'legal', 'Legal', '#78716c', 'scale', S1 + GAP, Y),
+      specialist('n2', 'legal', 'Legal', '#78716c', 'scale', S1 + GAP, Y, {
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'legal_exposure', type: 'string', required: true, description: 'Legal risk assessment' }],
+        }),
+      }),
       specialist('n3', 'customer-support', 'Customer Support', '#f97316', 'headphones', S1 + GAP * 2, Y, {
         systemPrompt: 'Draft a professional response based on triage and legal review',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'response', type: 'string', required: true, description: 'Customer-facing response' }],
+          gates: [{ name: 'response-length', check: '{{ output.response.length > 50 }}', severity: 'warning', on_fail: 'retry' }],
+        }),
       }),
       specialist('n4', 'customer-support', 'Customer Support', '#f97316', 'headphones', S1 + GAP * 3, Y, {
         systemPrompt: 'Format response and prepare resolution summary',
+        logicConfig: logic('cot'),
       }),
       specialist('n5', 'slack', 'Slack', '#4A154B', 'message-square', S1 + GAP * 4, Y, {
         systemPrompt: 'Post resolution summary to support channel',
@@ -201,15 +273,27 @@ const salesIntelligenceDaily: WorkflowTemplate = {
       trigger('t1', 'cron', TX, Y, '06:00 Weekdays'),
       specialist('n1', 'sales', 'Sales', '#3b82f6', 'handshake', S1, Y, {
         systemPrompt: 'Research prospects from the target account list — key contacts, recent news, pain points',
+        logicConfig: logic('react', {
+          outputs: [{ name: 'prospects', type: 'array', required: true, description: 'Researched prospect profiles' }],
+          gates: [{ name: 'has-prospects', check: '{{ output.prospects.length > 0 }}', severity: 'error', on_fail: 'retry' }],
+        }),
       }),
       specialist('n2', 'finance', 'Finance', '#14b8a6', 'calculator', S1 + GAP, Y, {
         systemPrompt: 'Assess financial health of each prospect company — revenue, funding, risk signals',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'assessments', type: 'array', required: true, description: 'Financial health assessments per prospect' }],
+        }),
       }),
       specialist('n3', 'marketing', 'Marketing', '#8b5cf6', 'megaphone', S1 + GAP * 2, Y, {
         systemPrompt: 'Draft personalised outreach emails using prospect intel and financial context',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'emails', type: 'array', required: true, description: 'Personalised outreach email drafts' }],
+          gates: [{ name: 'email-quality', check: '{{ output.emails.length > 0 }}', severity: 'error', on_fail: 'retry' }],
+        }),
       }),
       specialist('n4', 'productivity', 'Productivity', '#64748b', 'check-square', S1 + GAP * 3, Y, {
         systemPrompt: 'Compile final daily brief with prospect summaries and outreach drafts',
+        logicConfig: logic('cot'),
       }),
       specialist('n5', 'gmail', 'Gmail', '#ea4335', 'mail', S1 + GAP * 4, Y, {
         systemPrompt: 'Email compiled brief to sales team',
@@ -240,15 +324,33 @@ const contentToPublishPipeline: WorkflowTemplate = {
       trigger('t1', 'chat', TX, Y),
       specialist('n1', 'marketing', 'Marketing', '#8b5cf6', 'megaphone', S1, Y, {
         systemPrompt: 'Draft content from the brief — blog post, social copy, or landing page',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'content', type: 'string', required: true, description: 'Draft content' }],
+          gates: [{ name: 'min-length', check: '{{ output.content.length > 200 }}', severity: 'warning', on_fail: 'retry' }],
+        }),
       }),
       specialist('n2', 'design', 'Design', '#ec4899', 'palette', S1 + GAP, Y, {
         systemPrompt: 'Critique the content for visual hierarchy, readability, and brand alignment',
+        logicConfig: logic('cot', {
+          outputs: [
+            { name: 'critique', type: 'string', required: true, description: 'Design critique' },
+            { name: 'score', type: 'number', required: true, description: 'Quality score 1-10' },
+          ],
+          gates: [{ name: 'quality-bar', check: '{{ output.score >= 6 }}', severity: 'warning', on_fail: 'retry' }],
+        }),
       }),
       specialist('n3', 'marketing', 'Marketing', '#8b5cf6', 'megaphone', S1 + GAP * 2, Y, {
         systemPrompt: 'SEO audit — keyword density, meta tags, heading structure, readability score',
+        logicConfig: logic('cot', {
+          outputs: [
+            { name: 'seo_score', type: 'number', required: true, description: 'SEO score 0-100' },
+            { name: 'recommendations', type: 'array', required: true, description: 'SEO improvement suggestions' },
+          ],
+        }),
       }),
       specialist('n4', 'productivity', 'Productivity', '#64748b', 'check-square', S1 + GAP * 3, Y, {
         systemPrompt: 'Final formatting pass — clean markdown, heading levels, link validation',
+        logicConfig: logic('cot'),
       }),
       specialist('n5', 'webhook', 'Webhook', '#888780', 'webhook', S1 + GAP * 4, Y, {
         systemPrompt: 'POST final content to CMS webhook',
@@ -281,15 +383,32 @@ const contractIntakeReview: WorkflowTemplate = {
         systemPrompt: 'Triage contract clauses — NDA, liability caps, IP assignment. Score risk: RED, YELLOW, GREEN',
         lookAheadEnabled: true,
         lookAheadInstruction: 'Only continue if risk score is RED or YELLOW',
+        logicConfig: logic('cot', {
+          outputs: [
+            { name: 'risk_score', type: 'string', required: true, description: 'RED, YELLOW, or GREEN' },
+            { name: 'clauses', type: 'array', required: true, description: 'Flagged contract clauses' },
+          ],
+          gates: [{ name: 'valid-risk', check: '{{ ["RED","YELLOW","GREEN"].includes(output.risk_score) }}', severity: 'error', on_fail: 'retry' }],
+        }),
       }),
       specialist('n2', 'operations', 'Operations', '#64748b', 'settings-2', S1 + GAP, Y, {
         systemPrompt: 'Check contract against internal compliance policies and regulatory requirements',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'compliance_issues', type: 'array', required: true, description: 'Compliance gaps found' }],
+        }),
       }),
       specialist('n3', 'finance', 'Finance', '#14b8a6', 'calculator', S1 + GAP * 2, Y, {
         systemPrompt: 'Assess budget impact — payment terms, penalties, total contract value',
+        logicConfig: logic('cot', {
+          outputs: [
+            { name: 'total_value', type: 'number', required: true, description: 'Total contract value' },
+            { name: 'risk_factors', type: 'array', required: true, description: 'Financial risk factors' },
+          ],
+        }),
       }),
       specialist('n4', 'productivity', 'Productivity', '#64748b', 'check-square', S1 + GAP * 3, Y, {
         systemPrompt: 'Compile risk summary with legal, compliance, and budget findings',
+        logicConfig: logic('cot'),
       }),
       specialist('n5', 'gmail', 'Gmail', '#ea4335', 'mail', S1 + GAP * 4, Y, {
         systemPrompt: 'Notify legal team with risk summary',
@@ -320,18 +439,44 @@ const productLaunchReadiness: WorkflowTemplate = {
       trigger('t1', 'chat', TX, Y),
       specialist('n1', 'product-management', 'Product Management', '#e11d48', 'layout-grid', S1, Y, {
         systemPrompt: 'Structure the PRD — user stories, acceptance criteria, success metrics',
+        logicConfig: logic('plan-execute', {
+          outputs: [
+            { name: 'user_stories', type: 'array', required: true, description: 'User stories with acceptance criteria' },
+            { name: 'success_metrics', type: 'array', required: true, description: 'Measurable success metrics' },
+          ],
+        }),
       }),
       specialist('n2', 'engineering', 'Engineering', '#6366f1', 'wrench', S1 + GAP, Y, {
         systemPrompt: 'Technical feasibility assessment — architecture, dependencies, effort estimate',
+        logicConfig: logic('cot', {
+          outputs: [
+            { name: 'feasibility', type: 'string', required: true, description: 'go, conditional, or no-go' },
+            { name: 'effort_days', type: 'number', required: true, description: 'Estimated effort in days' },
+          ],
+        }),
       }),
       specialist('n3', 'design', 'Design', '#ec4899', 'palette', S1 + GAP * 2, Y, {
         systemPrompt: 'UX audit — user flow gaps, accessibility, design system alignment',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'ux_issues', type: 'array', required: true, description: 'UX gaps and recommendations' }],
+        }),
       }),
       specialist('n4', 'marketing', 'Marketing', '#8b5cf6', 'megaphone', S1 + GAP * 3, Y, {
         systemPrompt: 'Go-to-market plan — positioning, channels, launch timeline, messaging',
+        logicConfig: logic('plan-execute', {
+          outputs: [
+            { name: 'positioning', type: 'string', required: true, description: 'Product positioning statement' },
+            { name: 'channels', type: 'array', required: true, description: 'Launch channels' },
+            { name: 'timeline', type: 'array', required: true, description: 'Launch timeline milestones' },
+          ],
+        }),
       }),
       specialist('n5', 'legal', 'Legal', '#78716c', 'scale', S1 + GAP * 4, Y, {
         systemPrompt: 'Claims check — marketing claims, regulatory compliance, terms of service',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'flagged_claims', type: 'array', required: true, description: 'Claims needing revision' }],
+          gates: [{ name: 'no-violations', check: '{{ output.flagged_claims.length === 0 }}', severity: 'warning', on_fail: 'escalate' }],
+        }),
       }),
       specialist('n6', 'slack', 'Slack', '#4A154B', 'message-square', S1 + GAP * 5, Y, {
         systemPrompt: 'Notify #product channel — launch readiness complete',
@@ -363,9 +508,17 @@ const adCampaignPipeline: WorkflowTemplate = {
       trigger('t1', 'chat', TX, Y),
       specialist('n1', 'ad-copywriter', 'Ad Copywriter', '#0ea5e9', 'megaphone', S1, Y, {
         systemPrompt: 'Write 3 ad copy variations — headline, body, CTA',
+        logicConfig: logic('tot', {
+          maxIterations: 3,
+          outputs: [{ name: 'variations', type: 'array', required: true, description: '3 ad copy variations' }],
+          gates: [{ name: 'three-variations', check: '{{ output.variations.length >= 3 }}', severity: 'error', on_fail: 'retry' }],
+        }),
       }),
       specialist('n2', 'marketing', 'Marketing', '#8b5cf6', 'megaphone', S1 + GAP, Y, {
         systemPrompt: 'A/B test plan for the 3 variations — hypothesis, metrics, sample size',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'test_plan', type: 'object', required: true, description: 'A/B test plan with hypothesis and metrics' }],
+        }),
       }),
       specialist('n3', 'gmail', 'Gmail', '#ea4335', 'mail', S1 + GAP * 2, Y, {
         systemPrompt: 'Email copy variations and A/B plan to team',
@@ -394,12 +547,23 @@ const newsletterProduction: WorkflowTemplate = {
       trigger('t1', 'chat', TX, Y),
       specialist('n1', 'newsletter-writer', 'Newsletter Writer', '#0ea5e9', 'newspaper', S1, Y, {
         systemPrompt: 'Draft newsletter from the topic/brief',
+        logicConfig: logic('cot', {
+          outputs: [
+            { name: 'subject_line', type: 'string', required: true, description: 'Email subject line' },
+            { name: 'body', type: 'string', required: true, description: 'Newsletter body content' },
+          ],
+        }),
       }),
       specialist('n2', 'seo-writer', 'SEO Writer', '#0ea5e9', 'search', S1 + GAP, Y, {
         systemPrompt: 'SEO audit — subject line, keywords, readability',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'seo_score', type: 'number', required: true, description: 'SEO score 0-100' }],
+          gates: [{ name: 'seo-pass', check: '{{ output.seo_score >= 60 }}', severity: 'warning', on_fail: 'retry' }],
+        }),
       }),
       specialist('n3', 'marketing', 'Marketing', '#8b5cf6', 'megaphone', S1 + GAP * 2, Y, {
         systemPrompt: 'Final edit — tone, brand voice, CTA check',
+        logicConfig: logic('cot'),
       }),
       specialist('n4', 'mailchimp', 'Mailchimp', '#ffe01b', 'send', S1 + GAP * 3, Y, {
         systemPrompt: 'Create Mailchimp campaign with final content',
@@ -430,15 +594,35 @@ const blogToSocialDistribution: WorkflowTemplate = {
       trigger('t1', 'webhook', TX, 240, 'New blog post'),
       specialist('n1', 'blog-writer', 'Blog Writer', '#0ea5e9', 'pen-line', S1, 240, {
         systemPrompt: 'Extract key insights, create repurposing brief',
+        logicConfig: logic('cot', {
+          outputs: [
+            { name: 'insights', type: 'array', required: true, description: 'Key insights from blog post' },
+            { name: 'brief', type: 'string', required: true, description: 'Repurposing brief for social channels' },
+          ],
+        }),
       }),
       specialist('n2', 'linkedin-copy', 'LinkedIn Copy', '#ec4899', 'linkedin', S1 + GAP, 80, {
         systemPrompt: 'Write LinkedIn post from insights brief',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'post', type: 'string', required: true, description: 'LinkedIn post' }],
+          gates: [{ name: 'length-check', check: '{{ output.post.length <= 3000 }}', severity: 'warning', on_fail: 'retry' }],
+        }),
       }),
       specialist('n3', 'twitter-copy', 'Twitter Copy', '#ec4899', 'twitter', S1 + GAP, 240, {
         systemPrompt: 'Write X/Twitter thread from insights brief',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'thread', type: 'array', required: true, description: 'Twitter thread tweets' }],
+          gates: [{ name: 'tweet-length', check: '{{ output.thread.every(t => t.length <= 280) }}', severity: 'error', on_fail: 'retry' }],
+        }),
       }),
       specialist('n4', 'instagram-copy', 'Instagram Copy', '#ec4899', 'instagram', S1 + GAP, 400, {
         systemPrompt: 'Write Instagram caption from insights brief',
+        logicConfig: logic('cot', {
+          outputs: [
+            { name: 'caption', type: 'string', required: true, description: 'Instagram caption' },
+            { name: 'hashtags', type: 'array', required: true, description: 'Relevant hashtags' },
+          ],
+        }),
       }),
       specialist('n5', 'gmail', 'Gmail', '#ea4335', 'mail', S1 + GAP * 2, 240, {
         systemPrompt: 'Email all social copy for review and scheduling',
@@ -471,12 +655,24 @@ const pressReleasePipeline: WorkflowTemplate = {
       trigger('t1', 'chat', TX, Y),
       specialist('n1', 'press-release', 'Press Release', '#0ea5e9', 'file-badge', S1, Y, {
         systemPrompt: 'Write press release from story brief',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'press_release', type: 'string', required: true, description: 'Formatted press release' }],
+          gates: [{ name: 'min-length', check: '{{ output.press_release.length > 500 }}', severity: 'warning', on_fail: 'retry' }],
+        }),
       }),
       specialist('n2', 'marketing', 'Marketing', '#8b5cf6', 'megaphone', S1 + GAP, Y, {
         systemPrompt: 'Write 3 personalised media pitch emails',
+        logicConfig: logic('tot', {
+          maxIterations: 3,
+          outputs: [{ name: 'pitches', type: 'array', required: true, description: 'Personalised pitch emails' }],
+          gates: [{ name: 'three-pitches', check: '{{ output.pitches.length >= 3 }}', severity: 'error', on_fail: 'retry' }],
+        }),
       }),
       specialist('n3', 'sales', 'Sales', '#3b82f6', 'handshake', S1 + GAP * 2, Y, {
         systemPrompt: 'Research and score target journalists/outlets',
+        logicConfig: logic('react', {
+          outputs: [{ name: 'targets', type: 'array', required: true, description: 'Scored journalist/outlet targets' }],
+        }),
       }),
       specialist('n4', 'gmail', 'Gmail', '#ea4335', 'mail', S1 + GAP * 3, Y, {
         systemPrompt: 'Create Gmail drafts for each pitch — do not send',
@@ -507,12 +703,23 @@ const ecommerceEmailFlows: WorkflowTemplate = {
       trigger('t1', 'webhook', TX, Y, 'New product added'),
       specialist('n1', 'email-copywriter', 'Email Copywriter', '#0ea5e9', 'mail', S1, Y, {
         systemPrompt: 'Write 3-email welcome sequence for new product',
+        logicConfig: logic('plan-execute', {
+          outputs: [{ name: 'sequence', type: 'array', required: true, description: '3-email welcome sequence' }],
+          gates: [{ name: 'three-emails', check: '{{ output.sequence.length >= 3 }}', severity: 'error', on_fail: 'retry' }],
+        }),
       }),
       specialist('n2', 'marketing', 'Marketing', '#8b5cf6', 'megaphone', S1 + GAP, 80, {
         systemPrompt: 'Write abandoned cart sequence (3 emails) with urgency ladder',
+        logicConfig: logic('plan-execute', {
+          outputs: [{ name: 'cart_sequence', type: 'array', required: true, description: 'Abandoned cart email sequence' }],
+          gates: [{ name: 'urgency-ladder', check: '{{ output.cart_sequence.length >= 3 }}', severity: 'error', on_fail: 'retry' }],
+        }),
       }),
       specialist('n3', 'email-copywriter', 'Email Copywriter', '#0ea5e9', 'mail', S1 + GAP, 320, {
         systemPrompt: 'Write upsell email for 7 days post-purchase',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'upsell_email', type: 'string', required: true, description: 'Upsell email content' }],
+        }),
       }),
       specialist('n4', 'klaviyo', 'Klaviyo', '#1b5e20', 'send', S1 + GAP * 2, Y, {
         systemPrompt: 'Create Klaviyo campaign with all email sequences',
@@ -544,17 +751,40 @@ const securityAuditPipeline: WorkflowTemplate = {
       trigger('t1', 'webhook', TX, Y, 'CI/CD Pipeline Hook'),
       specialist('n1', 'security-auditor', 'Security Auditor', '#ef4444', 'shield-check', S1, Y, {
         systemPrompt: 'Perform OWASP Top 10 code review — map all findings to CWE IDs',
+        logicConfig: logic('cot', {
+          outputs: [
+            { name: 'findings', type: 'array', required: true, description: 'OWASP findings with CWE IDs' },
+            { name: 'critical_count', type: 'number', required: true, description: 'Number of critical findings' },
+          ],
+          gates: [{ name: 'audit-complete', check: '{{ output.findings.length >= 0 }}', severity: 'error', on_fail: 'retry' }],
+        }),
       }),
       specialist('n2', 'dependency-scanner', 'Dependency Scanner', '#f97316', 'search-check', S1 + GAP, Y, {
         systemPrompt: 'Scan all dependencies for known CVEs — flag critical and high severity',
+        logicConfig: logic('cot', {
+          outputs: [
+            { name: 'vulnerabilities', type: 'array', required: true, description: 'CVEs found in dependencies' },
+            { name: 'critical_cves', type: 'number', required: true, description: 'Count of critical CVEs' },
+          ],
+        }),
       }),
       specialist('n3', 'secrets-detector', 'Secrets Detector', '#eab308', 'scan-eye', S1 + GAP * 2, Y, {
         systemPrompt: 'Scan for leaked API keys, tokens, passwords, and private keys in codebase',
         lookAheadEnabled: true,
         lookAheadInstruction: 'Block pipeline if any high-entropy secrets detected',
+        logicConfig: logic('cot', {
+          outputs: [
+            { name: 'secrets_found', type: 'array', required: true, description: 'Detected secrets (redacted)' },
+            { name: 'blocked', type: 'boolean', required: true, description: 'Whether pipeline should be blocked' },
+          ],
+          gates: [{ name: 'no-secrets', check: '{{ output.secrets_found.length === 0 }}', severity: 'error', on_fail: 'escalate' }],
+        }),
       }),
       specialist('n4', 'threat-modeler', 'Threat Modeler', '#8b5cf6', 'shield-alert', S1 + GAP * 3, Y, {
         systemPrompt: 'Build STRIDE threat model from audit findings — prioritise by exploitability',
+        logicConfig: logic('got', {
+          outputs: [{ name: 'threat_model', type: 'object', required: true, description: 'STRIDE threat model' }],
+        }),
       }),
       specialist('n5', 'slack', 'Slack', '#4A154B', 'message-square', S1 + GAP * 4, Y, {
         systemPrompt: 'Post security summary to #security channel — include severity counts and top 3 risks',
@@ -586,15 +816,32 @@ const dataPipelineBuilder: WorkflowTemplate = {
       trigger('t1', 'chat', TX, Y),
       specialist('n1', 'data-engineer', 'Data Engineer', '#06b6d4', 'database', S1, Y, {
         systemPrompt: 'Design the ETL pipeline — define sources, transformations, destination, and SLA',
+        logicConfig: logic('plan-execute', {
+          outputs: [
+            { name: 'pipeline_spec', type: 'object', required: true, description: 'ETL pipeline specification' },
+            { name: 'sla', type: 'object', required: true, description: 'SLA definitions' },
+          ],
+        }),
       }),
       specialist('n2', 'data-pipeline-debugger', 'Pipeline Debugger', '#06b6d4', 'bug-off', S1 + GAP, Y, {
         systemPrompt: 'Review pipeline design for failure modes — missing error handling, schema drift, idempotency gaps',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'failure_modes', type: 'array', required: true, description: 'Identified failure modes' }],
+          gates: [{ name: 'review-complete', check: '{{ output.failure_modes.length >= 0 }}', severity: 'error', on_fail: 'retry' }],
+        }),
       }),
       specialist('n3', 'analytics-engineer', 'Analytics Engineer', '#06b6d4', 'bar-chart-3', S1 + GAP * 2, Y, {
         systemPrompt: 'Define downstream analytics models — dimensions, metrics, grain, freshness SLA',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'models', type: 'array', required: true, description: 'Analytics model definitions' }],
+        }),
       }),
       specialist('n4', 'dataset-curator', 'Dataset Curator', '#06b6d4', 'layout-grid', S1 + GAP * 3, Y, {
         systemPrompt: 'Create data quality rules — completeness, uniqueness, referential integrity checks',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'quality_rules', type: 'array', required: true, description: 'Data quality validation rules' }],
+          gates: [{ name: 'has-rules', check: '{{ output.quality_rules.length > 0 }}', severity: 'error', on_fail: 'retry' }],
+        }),
       }),
     ],
     edges: [
@@ -622,12 +869,29 @@ const mlModelReview: WorkflowTemplate = {
       trigger('t1', 'chat', TX, Y),
       specialist('n1', 'ml-engineer', 'ML Engineer', '#06b6d4', 'flask-conical', S1, Y, {
         systemPrompt: 'Review model architecture — training data quality, bias risks, performance metrics, interpretability',
+        logicConfig: logic('cot', {
+          outputs: [
+            { name: 'bias_risks', type: 'array', required: true, description: 'Identified bias risks' },
+            { name: 'performance_score', type: 'number', required: true, description: 'Model performance score 0-100' },
+          ],
+        }),
       }),
       specialist('n2', 'security-auditor', 'Security Auditor', '#ef4444', 'shield-check', S1 + GAP, Y, {
         systemPrompt: 'Assess model security — adversarial attack surface, data poisoning risk, inference API safety',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'security_risks', type: 'array', required: true, description: 'Model security risks' }],
+          gates: [{ name: 'no-critical-risks', check: '{{ output.security_risks.filter(r => r.severity === "critical").length === 0 }}', severity: 'error', on_fail: 'escalate' }],
+        }),
       }),
       specialist('n3', 'compliance-checker', 'Compliance Checker', '#f59e0b', 'clipboard-list', S1 + GAP * 2, Y, {
         systemPrompt: 'Check AI/ML regulatory compliance — EU AI Act risk level, GDPR data processing, bias audit requirements',
+        logicConfig: logic('cot', {
+          outputs: [
+            { name: 'risk_level', type: 'string', required: true, description: 'EU AI Act risk classification' },
+            { name: 'compliance_gaps', type: 'array', required: true, description: 'Regulatory compliance gaps' },
+          ],
+          gates: [{ name: 'compliance-clear', check: '{{ output.compliance_gaps.length === 0 }}', severity: 'warning', on_fail: 'escalate' }],
+        }),
       }),
       specialist('n4', 'slack', 'Slack', '#4A154B', 'message-square', S1 + GAP * 3, Y, {
         systemPrompt: 'Post model review summary to #ml-ops — include go/no-go recommendation',
@@ -658,19 +922,42 @@ const apiDesignAndShip: WorkflowTemplate = {
       trigger('t1', 'chat', TX, Y),
       specialist('n1', 'api-designer', 'API Designer', '#22c55e', 'plug', S1, Y, {
         systemPrompt: 'Design REST/GraphQL API — endpoints, request/response schemas, auth, rate limits, versioning',
+        logicConfig: logic('plan-execute', {
+          outputs: [
+            { name: 'endpoints', type: 'array', required: true, description: 'API endpoint definitions' },
+            { name: 'auth_scheme', type: 'string', required: true, description: 'Authentication scheme' },
+          ],
+        }),
       }),
       specialist('n2', 'backend-architect', 'Backend Architect', '#22c55e', 'server', S1 + GAP, Y, {
         systemPrompt: 'Architecture plan — service boundaries, database schema, caching strategy, error handling',
+        logicConfig: logic('got', {
+          outputs: [{ name: 'architecture', type: 'object', required: true, description: 'Architecture plan' }],
+        }),
       }),
       specialist('n3', 'documentation-generator', 'Docs Generator', '#22c55e', 'book-open', S1 + GAP * 2, Y, {
         systemPrompt: 'Generate OpenAPI spec and developer documentation from the API design',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'openapi_spec', type: 'object', required: true, description: 'OpenAPI specification' }],
+        }),
       }),
       specialist('n4', 'code-review', 'Code Review', '#eab308', 'scan-eye', S1 + GAP * 3, Y, {
         systemPrompt: 'Review API design for breaking changes, security gaps, and consistency issues',
+        logicConfig: logic('cot', {
+          outputs: [
+            { name: 'breaking_changes', type: 'array', required: true, description: 'Breaking changes found' },
+            { name: 'security_gaps', type: 'array', required: true, description: 'Security gaps found' },
+          ],
+          gates: [{ name: 'no-breaking', check: '{{ output.breaking_changes.length === 0 }}', severity: 'error', on_fail: 'escalate' }],
+        }),
       }),
       specialist('n5', 'ship', 'Ship', '#f97316', 'rocket', S1 + GAP * 4, Y, {
         lookAheadEnabled: true,
         lookAheadInstruction: 'Block if breaking changes or critical security gaps found',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'decision', type: 'string', required: true, description: 'ship or block' }],
+          gates: [{ name: 'ship-clear', check: '{{ output.decision === "ship" }}', severity: 'error', on_fail: 'escalate' }],
+        }),
       }),
     ],
     edges: [
@@ -699,15 +986,31 @@ const cloudInfraReview: WorkflowTemplate = {
       trigger('t1', 'cron', TX, Y, 'Weekly Monday 09:00'),
       specialist('n1', 'cloud-architect', 'Cloud Architect', '#ec4899', 'globe', S1, Y, {
         systemPrompt: 'Review cloud architecture — availability zones, auto-scaling, disaster recovery, network topology',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'architecture_issues', type: 'array', required: true, description: 'Architecture gaps and recommendations' }],
+        }),
       }),
       specialist('n2', 'database-architect', 'Database Architect', '#ec4899', 'database', S1 + GAP, 80, {
         systemPrompt: 'Audit database layer — indexing, replication, backup strategy, connection pooling, query performance',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'db_findings', type: 'array', required: true, description: 'Database audit findings' }],
+        }),
       }),
       specialist('n3', 'security-auditor', 'Security Auditor', '#ef4444', 'shield-check', S1 + GAP, 360, {
         systemPrompt: 'Security posture review — IAM policies, network ACLs, encryption at rest/transit, secrets management',
+        logicConfig: logic('cot', {
+          outputs: [
+            { name: 'posture_score', type: 'number', required: true, description: 'Security posture score 0-100' },
+            { name: 'critical_findings', type: 'array', required: true, description: 'Critical security findings' },
+          ],
+          gates: [{ name: 'posture-check', check: '{{ output.posture_score >= 50 }}', severity: 'warning', on_fail: 'escalate' }],
+        }),
       }),
       specialist('n4', 'devops-engineer', 'DevOps Engineer', '#ec4899', 'server', S1 + GAP * 2, Y, {
         systemPrompt: 'Compile infrastructure health report — uptime, cost trends, capacity forecast, action items',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'health_report', type: 'object', required: true, description: 'Infrastructure health report' }],
+        }),
       }),
       specialist('n5', 'slack', 'Slack', '#4A154B', 'message-square', S1 + GAP * 3, Y, {
         systemPrompt: 'Post weekly infra review to #platform-eng with priority action items',
@@ -740,18 +1043,43 @@ const seoContentMachine: WorkflowTemplate = {
       trigger('t1', 'chat', TX, 240),
       specialist('n1', 'seo-strategist', 'SEO Strategist', '#8b5cf6', 'search', S1, 240, {
         systemPrompt: 'Keyword research — find high-intent, low-competition keywords. Provide topic cluster and content brief',
+        logicConfig: logic('react', {
+          outputs: [
+            { name: 'keywords', type: 'array', required: true, description: 'Target keywords with search volume and difficulty' },
+            { name: 'content_brief', type: 'string', required: true, description: 'Content brief for article' },
+          ],
+          gates: [{ name: 'has-keywords', check: '{{ output.keywords.length > 0 }}', severity: 'error', on_fail: 'retry' }],
+        }),
       }),
       specialist('n2', 'blog-writer', 'Blog Writer', '#0ea5e9', 'pen-line', S1 + GAP, 240, {
         systemPrompt: 'Write SEO-optimized article from brief — headings, internal link suggestions, meta description',
+        logicConfig: logic('cot', {
+          outputs: [
+            { name: 'article', type: 'string', required: true, description: 'SEO-optimized article' },
+            { name: 'meta_description', type: 'string', required: true, description: 'Meta description under 160 chars' },
+          ],
+          gates: [{ name: 'meta-length', check: '{{ output.meta_description.length <= 160 }}', severity: 'warning', on_fail: 'retry' }],
+        }),
       }),
       specialist('n3', 'seo-writer', 'SEO Writer', '#0ea5e9', 'search', S1 + GAP * 2, 240, {
         systemPrompt: 'Final SEO pass — keyword density, heading structure, schema markup, readability score',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'seo_score', type: 'number', required: true, description: 'Final SEO score 0-100' }],
+          gates: [{ name: 'seo-pass', check: '{{ output.seo_score >= 70 }}', severity: 'warning', on_fail: 'retry' }],
+        }),
       }),
       specialist('n4', 'linkedin-copy', 'LinkedIn Copy', '#ec4899', 'linkedin', S1 + GAP * 3, 120, {
         systemPrompt: 'Write LinkedIn post promoting the article — hook, key insight, CTA to read',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'post', type: 'string', required: true, description: 'LinkedIn promotional post' }],
+        }),
       }),
       specialist('n5', 'twitter-copy', 'Twitter Copy', '#ec4899', 'twitter', S1 + GAP * 3, 360, {
         systemPrompt: 'Write X/Twitter thread summarizing key points — 5 tweets with hook and CTA',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'thread', type: 'array', required: true, description: 'Twitter thread tweets' }],
+          gates: [{ name: 'tweet-length', check: '{{ output.thread.every(t => t.length <= 280) }}', severity: 'error', on_fail: 'retry' }],
+        }),
       }),
     ],
     edges: [

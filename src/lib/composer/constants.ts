@@ -11,10 +11,10 @@ export const COMPOSER_SUBTEXT =
   'Tell the AI agent what you need in plain English. It will design and build your workflow automatically.'
 
 export const COMPOSER_EXAMPLES = [
-  'Repurpose my latest blog post into LinkedIn, Twitter, and Instagram content',
-  'Write a 4-email nurture sequence and push it to Mailchimp',
-  'Plan a product launch campaign — positioning, channels, timeline, and social calendar',
-  'Audit my codebase for security vulnerabilities, leaked secrets, and dependency CVEs',
-  'Build an ETL pipeline spec with data quality checks and analytics models',
-  'Create a YouTube script, thumbnail concept, and SEO-optimised description',
+  'Repurpose my blog post into LinkedIn, X, and Instagram — enforce platform character limits with quality gates',
+  'Build a 4-email nurture sequence with A/B subject lines, score each variant, and push the winner to Mailchimp',
+  'Run a full security audit — OWASP scan, dependency CVEs, secret detection — escalate if any critical findings',
+  'Plan a product launch: PRD → engineering feasibility → go-to-market plan → legal claims check → Slack notify',
+  'Design an ETL pipeline with schema validation contracts, data quality gates, and downstream analytics models',
+  'Review a contract for risk clauses, score RED/YELLOW/GREEN, auto-escalate RED to legal team via email',
 ] as const

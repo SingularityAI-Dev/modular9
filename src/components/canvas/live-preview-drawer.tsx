@@ -76,7 +76,7 @@ export function LivePreviewDrawer({
 
       {/* Drawer */}
       <div
-        className={`absolute top-0 right-0 h-full w-[345px] bg-background/95 backdrop-blur-xl border-l z-50 flex flex-col transition-transform duration-300 ease-in-out shadow-2xl ${
+        className={`absolute top-0 right-0 h-full w-[320px] bg-background/95 backdrop-blur-xl border-l z-50 flex flex-col transition-transform duration-300 ease-in-out shadow-2xl ${
           isOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
