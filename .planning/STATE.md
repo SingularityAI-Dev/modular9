@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-04-02)
 
 **Core value:** Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
-**Current focus:** Milestone v1.1 — Phase 10: Visual Logic MD Editor (Complete)
+**Current focus:** Milestone v1.1 — Phase 11: Execution Trace (In Progress)
 
 ## Current Position
 
-Phase: 10 of 11 (Visual Logic MD Editor) — COMPLETE
-Plan: 3 of 3 in current phase — COMPLETE
-Status: Complete
-Last activity: 2026-04-03 — 10-03: RawYamlTab, ImportExportBar, all four Logic sub-tabs wired and synced
+Phase: 11 of 11 (Execution Trace) — IN PROGRESS
+Plan: 1 of 2 in current phase — COMPLETE
+Status: In Progress
+Last activity: 2026-04-03 — 11-01: TraceCollector module, node:trace SSE event, logic-middleware and agent-runner wired
 
-Progress: [████████████░░░] 78% (v1.1: 7/9 plans complete)
+Progress: [█████████████░░] 85% (v1.1: 8/9 plans complete)
 
 ## Performance Metrics
 
@@ -46,6 +46,7 @@ Progress: [████████████░░░] 78% (v1.1: 7/9 plans c
 | Phase 10-visual-logic-md-editor P01 | 3 | 2 tasks | 4 files |
 | Phase 10-visual-logic-md-editor P02 | 4 | 2 tasks | 3 files |
 | Phase 10-visual-logic-md-editor P03 | 8 | 2 tasks | 3 files |
+| Phase 11-execution-trace P01 | 4 | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -73,6 +74,9 @@ Progress: [████████████░░░] 78% (v1.1: 7/9 plans c
 - [Phase 10-visual-logic-md-editor]: QualityGateBuilder targets pre_output gates array as primary gates collection — aligns with Phase 09 QualityGateRunner processing order
 - [Phase 10-visual-logic-md-editor]: RawYamlTab uses client-side field validation (not @logic-md/core validate()) since validate() requires Node.js fs and is server-only
 - [Phase 10-visual-logic-md-editor]: Import replaces entire logicConfig — externalUpdateRef pattern guards against sync loops in RawYamlTab
+- [Phase 11-execution-trace]: TraceCollector initialized only when compiledStep exists — zero overhead for nodes without LOGIC.md (SDK-03)
+- [Phase 11-execution-trace]: node:trace event emitted after contract validation (Step 5b) but before Step 6 — captures full execution including gate results
+- [Phase 11-execution-trace]: getTraceMetadata() uses cached mergedSpec — no extra filesystem I/O when called after compile()
 
 ### Pending Todos
 
@@ -89,5 +93,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-04-03
-Stopped at: Completed 10-03-PLAN.md — RawYamlTab, ImportExportBar, all four Logic sub-tabs (Strategy, Contracts, Gates, Raw YAML) wired and synced. Phase 10 complete.
+Stopped at: Completed 11-01-PLAN.md — TraceCollector module, node:trace SSE event type, getTraceMetadata on LogicMiddleware, agent-runner trace emission wired. Phase 11 Plan 1 complete.
 Resume file: None

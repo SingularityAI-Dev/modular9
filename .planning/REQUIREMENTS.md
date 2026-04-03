@@ -17,7 +17,7 @@ Requirements for Logic-MD reasoning middleware integration. Each maps to roadmap
 - [x] **MW-06**: Middleware runs quality gate validators using expression engine evaluate()
 - [x] **MW-07**: Quality gate failures trigger retry, escalate, or fallback per step config
 - [x] **MW-08**: Circuit breaker enforces max retries + cooldown from fallbacks.circuit_breaker config
-- [ ] **MW-09**: Middleware produces execution trace per run: steps executed, branches taken, confidence scores, gate results, retry attempts
+- [x] **MW-09**: Middleware produces execution trace per run: steps executed, branches taken, confidence scores, gate results, retry attempts
 
 ### Plugin SDK
 
@@ -37,7 +37,7 @@ Requirements for Logic-MD reasoning middleware integration. Each maps to roadmap
 
 ### Execution Trace
 
-- [ ] **TR-01**: Execution trace data (steps, branches, confidence, gates, retries) is emitted as SSE events during run
+- [x] **TR-01**: Execution trace data (steps, branches, confidence, gates, retries) is emitted as SSE events during run
 - [ ] **TR-02**: Run inspector displays reasoning trace with step-by-step breakdown per node
 - [ ] **TR-03**: Trace shows which quality gates passed/failed and what action was taken (retry, escalate, fallback)
 - [ ] **TR-04**: Trace shows branch decisions taken and alternative branches that were available
@@ -73,7 +73,7 @@ Deferred to future release. Tracked but not in current roadmap.
 | MW-06 | Phase 9 | Complete |
 | MW-07 | Phase 9 | Complete |
 | MW-08 | Phase 9 | Complete |
-| MW-09 | Phase 11 | Pending |
+| MW-09 | Phase 11 | Complete |
 | SDK-01 | Phase 8 | Complete |
 | SDK-02 | Phase 8 | Complete |
 | SDK-03 | Phase 8 | Complete |
@@ -84,7 +84,7 @@ Deferred to future release. Tracked but not in current roadmap.
 | VE-04 | Phase 10 | Complete |
 | VE-05 | Phase 10 | Complete |
 | VE-06 | Phase 10 | Complete |
-| TR-01 | Phase 11 | Pending |
+| TR-01 | Phase 11 | Complete |
 | TR-02 | Phase 11 | Pending |
 | TR-03 | Phase 11 | Pending |
 | TR-04 | Phase 11 | Pending |
