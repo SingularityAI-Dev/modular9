@@ -105,7 +105,7 @@ function logic(
     maxIterations?: number
     inputs?: Array<{ name: string; type: string; required?: boolean; description?: string }>
     outputs?: Array<{ name: string; type: string; required?: boolean; description?: string }>
-    gates?: Array<{ name: string; check: string; severity?: string; on_fail?: string }>
+    gates?: Array<{ name: string; check: string; severity?: 'error' | 'warning' | 'info'; on_fail?: string }>
   }
 ): LogicSpec {
   const spec: LogicSpec = {
