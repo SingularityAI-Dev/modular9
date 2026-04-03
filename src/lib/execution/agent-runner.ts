@@ -146,7 +146,7 @@ export async function runAgentNode({
     )
   }
 
-  // 2c: Assemble the system prompt — identity first, then knowledge
+  // 2c: Assemble the system prompt — identity first, then knowledge, then execution mandate
   const parts: string[] = []
 
   if (pluginPrompt) {
@@ -161,6 +161,13 @@ export async function runAgentNode({
       `You are a helpful assistant acting as "${nodeData.pluginName ?? nodeData.pluginId}". Do your best to help with the task using the input provided.`
     )
   }
+
+  // 2c-ii: Execution mandate — force the LLM to produce artifacts, not descriptions.
+  // This is critical for workflow chaining: the next node needs actual data to consume,
+  // not a summary of what this node "would" do.
+  parts.push(
+    `IMPORTANT: You are a node in an automated workflow pipeline. Your output is consumed by the next node in the chain. Do NOT describe what you would do or explain your process — actually DO the work and produce the complete deliverable. Your output IS the artifact.`
+  )
 
   // 2d: Inject silent jurisdiction compliance prefix
   if (jurisdiction) {
@@ -218,14 +225,63 @@ export async function runAgentNode({
   }
 
   // Step 3: Build the user message with clear framing
-  // The previous node's output needs context so the LLM knows it's workflow input,
-  // not a standalone question. Raw output without framing causes nodes to ignore
-  // their role and produce generic responses.
+  //
+  // Two responsibilities:
+  //   a) Tell the LLM to PRODUCE a concrete artifact (not describe what it would do)
+  //   b) When receiving upstream output, frame it as DATA to consume and transform
+  //
+  // When the node has logicConfig.contracts.outputs, append output format instructions
+  // so the LLM knows exactly what fields to produce. This is the bridge between
+  // the contract definitions in templates and actual structured execution output.
+
+  const logicCfg = nodeData.logicConfig as import('@logic-md/core').LogicSpec | undefined
+
+  // Build output format instructions from contracts
+  let outputFormatBlock = ''
+  if (logicCfg?.contracts?.outputs && logicCfg.contracts.outputs.length > 0) {
+    const fields = logicCfg.contracts.outputs as Array<{
+      name: string; type: string; required?: boolean; description?: string
+    }>
+    const fieldLines = fields.map(f =>
+      `- **${f.name}** (${f.type}${f.required ? ', required' : ''}): ${f.description ?? ''}`
+    )
+    outputFormatBlock = [
+      '\n\n## Required Output',
+      'You MUST produce a concrete artifact with the following structure. Do not describe what you would do — actually do it and produce the output.',
+      '',
+      ...fieldLines,
+      '',
+      'Produce the actual content for each field. If the field is an array, produce the full array of items. If the field is a string, produce the complete text.',
+    ].join('\n')
+  } else {
+    // No contracts — still enforce artifact production
+    outputFormatBlock = '\n\nProduce your actual output — the complete deliverable, not a description of what you would do.'
+  }
+
+  // Build input framing from contracts (what the upstream node produced)
+  let inputContextBlock = ''
+  if (logicCfg?.contracts?.inputs && logicCfg.contracts.inputs.length > 0) {
+    const fields = logicCfg.contracts.inputs as Array<{
+      name: string; type: string; description?: string
+    }>
+    const fieldLines = fields.map(f =>
+      `- **${f.name}** (${f.type}): ${f.description ?? ''}`
+    )
+    inputContextBlock = [
+      'The input data contains the following fields:',
+      ...fieldLines,
+      '',
+      'Use this data to produce your output.',
+    ].join('\n')
+  }
+
   let prompt: string
   if (previousOutput) {
-    prompt = `Here is the input from the previous step in this workflow:\n\n${previousOutput}\n\nProcess this input according to your role and instructions above. Produce your output.`
+    prompt = inputContextBlock
+      ? `## Input Data\n\n${previousOutput}\n\n${inputContextBlock}${outputFormatBlock}`
+      : `## Input Data\n\nThe previous specialist in this workflow produced the following output:\n\n${previousOutput}\n\nUse this data to complete your task.${outputFormatBlock}`
   } else {
-    prompt = "You are the first node in the workflow. Begin by introducing your task and producing your initial output based on your role above."
+    prompt = `You are the first node in this workflow. Produce your initial output based on your role and instructions above.${outputFormatBlock}`
   }
 
   // Step 4: Record start time
