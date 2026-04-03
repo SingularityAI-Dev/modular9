@@ -50,9 +50,9 @@ Requirements for CLI developer experience milestone. Each maps to roadmap phases
 
 ### Format
 
-- [ ] **FMT-01**: `logic-md fmt <file|glob>` normalizes YAML key order to canonical sequence and 2-space indentation
-- [ ] **FMT-02**: `logic-md fmt --check` exits 1 if file is not in canonical format (for CI)
-- [ ] **FMT-03**: Formatted files pass `logic-md validate` without errors
+- [x] **FMT-01**: `logic-md fmt <file|glob>` normalizes YAML key order to canonical sequence and 2-space indentation
+- [x] **FMT-02**: `logic-md fmt --check` exits 1 if file is not in canonical format (for CI)
+- [x] **FMT-03**: Formatted files pass `logic-md validate` without errors
 
 ### Semantic Diff
 
@@ -120,9 +120,9 @@ Deferred to future release. Tracked but not in current roadmap.
 | VAL-06 | Phase 12 | Complete |
 | CMP-01 | Phase 13 | Pending |
 | CMP-02 | Phase 13 | Pending |
-| FMT-01 | Phase 13 | Pending |
-| FMT-02 | Phase 13 | Pending |
-| FMT-03 | Phase 13 | Pending |
+| FMT-01 | Phase 13 | Complete |
+| FMT-02 | Phase 13 | Complete |
+| FMT-03 | Phase 13 | Complete |
 | INIT-01 | Phase 13 | Pending |
 | INIT-02 | Phase 13 | Pending |
 | INIT-03 | Phase 13 | Pending |

@@ -5,14 +5,14 @@
 See: .planning/PROJECT.md (updated 2026-04-03)
 
 **Core value:** Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
-**Current focus:** v1.2 CLI Extension — Phase 12: Package Scaffold and Core Validation Commands
+**Current focus:** v1.2 CLI Extension — Phase 13: Compile, Format, Init, Templates
 
 ## Current Position
 
-Phase: 12 of 16 (Package Scaffold and Core Validation Commands)
-Plan: 3 of TBD in current phase
+Phase: 13 of 16 (Compile, Format, Init, Templates)
+Plan: 2 of 4 in current phase
 Status: In progress
-Last activity: 2026-04-03 — Phase 12 Plan 03 completed (logic-md lint command with three advisory rules, --json, --fix modes)
+Last activity: 2026-04-03 — Phase 13 Plan 02 completed (logic-md fmt command with canonical YAML key reordering and --check mode)
 
 Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD complete)
 
@@ -37,6 +37,7 @@ Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD comple
 | Phase 12 P01 | 5 | 2 tasks | 8 files |
 | Phase 12-package-scaffold-core-validation P03 | 3 | 2 tasks | 3 files |
 | Phase 12 P02 | 5 | 2 tasks | 2 files |
+| Phase 13-compile-format-init-templates P02 | 8 | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -53,6 +54,8 @@ Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD comple
 - [Phase 12]: checkUnreachableSteps returns [] when DAG resolve() fails — cycle errors are validate's responsibility, not lint's
 - [Phase 12]: validate.ts uses direct YAML frontmatter line manipulation for --fix mode (not yaml.parse/stringify) — preserves formatting and avoids restructuring valid YAML
 - [Phase 12]: commander.error exit code passthrough in exitOverride required for program.error({ exitCode: 2 }) to correctly exit 2 from command action handlers
+- [Phase 13-compile-format-init-templates]: toCanonical() returns null for files with no YAML frontmatter — skipped with stderr warning, exit 0
+- [Phase 13-compile-format-init-templates]: process.exitCode = 1 used in fmt --check mode rather than process.exit(1) to allow event loop cleanup
 
 ### Pending Todos
 
@@ -66,5 +69,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-04-03
-Stopped at: Completed Phase 12 Plan 03 — logic-md lint command fully implemented, ready for Plan 04+
+Stopped at: Completed Phase 13 Plan 02 — logic-md fmt command fully implemented, ready for Plan 03+
 Resume file: None
