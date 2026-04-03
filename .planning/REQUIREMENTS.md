@@ -32,8 +32,8 @@ Requirements for Logic-MD reasoning middleware integration. Each maps to roadmap
 - [x] **VE-02**: Strategy selector dropdown with description tooltips for each reasoning strategy
 - [x] **VE-03**: Contract editor with input/output field definitions and type selectors
 - [x] **VE-04**: Quality gate builder with expression input and autocomplete for available variables
-- [ ] **VE-05**: Raw YAML tab with syntax highlighting and live validation against LOGIC.md schema
-- [ ] **VE-06**: User can import LOGIC.md from file and export current config to file
+- [x] **VE-05**: Raw YAML tab with syntax highlighting and live validation against LOGIC.md schema
+- [x] **VE-06**: User can import LOGIC.md from file and export current config to file
 
 ### Execution Trace
 
@@ -82,8 +82,8 @@ Deferred to future release. Tracked but not in current roadmap.
 | VE-02 | Phase 10 | Complete |
 | VE-03 | Phase 10 | Complete |
 | VE-04 | Phase 10 | Complete |
-| VE-05 | Phase 10 | Pending |
-| VE-06 | Phase 10 | Pending |
+| VE-05 | Phase 10 | Complete |
+| VE-06 | Phase 10 | Complete |
 | TR-01 | Phase 11 | Pending |
 | TR-02 | Phase 11 | Pending |
 | TR-03 | Phase 11 | Pending |
