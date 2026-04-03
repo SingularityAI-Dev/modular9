@@ -233,11 +233,11 @@ Plans:
   2. Opening the run inspector for a completed run shows a step-by-step reasoning breakdown for each node — steps, branches taken, and confidence scores are all visible
   3. The trace view shows each quality gate by name, whether it passed or failed, and which action was triggered (retry, escalate, fallback) — the user can see exactly why a retry occurred
   4. The trace shows which branch the DAG resolver selected and what alternative branches were available but not taken — non-deterministic decisions are fully auditable
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-- [ ] 11-01: Trace emission (MW-09, TR-01) — middleware produces structured trace per run, emits as SSE events during execution
-- [ ] 11-02: Run inspector trace UI (TR-02, TR-03, TR-04) — step-by-step breakdown panel, gate pass/fail display, branch decision view
+- [ ] 11-01-PLAN.md — Trace emission: TraceCollector module, node:trace SSE event type, middleware and agent-runner integration (MW-09, TR-01)
+- [ ] 11-02-PLAN.md — Run inspector trace UI: TraceInspector component, SSE hook integration, execution monitor inline trace view (TR-02, TR-03, TR-04)
 
 ## Post-Milestone 1: Fixes & Enhancements (2026-03-02)
 
