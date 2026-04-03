@@ -3,6 +3,8 @@ import { createRequire } from 'node:module'
 import { detectColorSupport, makeColors } from './output/color.js'
 import { registerValidateCommand } from './commands/validate.js'
 import { registerLintCommand } from './commands/lint.js'
+import { registerFmtCommand } from './commands/fmt.js'
+import { registerCompileCommand } from './commands/compile.js'
 
 const require = createRequire(import.meta.url)
 const pkg = require('../package.json') as { version: string }
@@ -54,6 +56,8 @@ program
 
 registerValidateCommand(program, colors)
 registerLintCommand(program, colors)
+registerFmtCommand(program, colors)
+registerCompileCommand(program, colors)
 
 // Show help and exit 0 when called with no arguments
 if (process.argv.length <= 2) {
