@@ -12,7 +12,7 @@
  * SERVER-SIDE ONLY — runs inside the BullMQ worker / inline executor.
  */
 
-import { compileStep, type LogicSpec, type CompiledStep, type ExecutionContext, type OnFailAction } from '@logic-md/core'
+import { compileStep, type LogicSpec, type CompiledStep, type ExecutionContext, type OnFailAction, type Branch } from '@logic-md/core'
 import { loadPluginLogicSpec } from '@/lib/plugins/registry'
 import { validateOutputContract, type ContractValidationResult } from '@/lib/execution/contract-validator'
 import { CircuitBreaker } from '@/lib/execution/circuit-breaker'
@@ -349,6 +349,31 @@ export class LogicMiddleware {
       nodeId,
       onEvent,
     }
+  }
+
+  /**
+   * Extracts trace-relevant metadata from a compiled step and merged LogicSpec.
+   *
+   * Returns the reasoning strategy and available branches for the compiled step,
+   * allowing the trace collector to record branch decisions with full context.
+   *
+   * Call this after compile() — the merged spec is served from cache (no extra I/O).
+   *
+   * @param compiled    - CompiledStep from compile()
+   * @param mergedSpec  - Merged LogicSpec from getMergedSpec()
+   */
+  getTraceMetadata(
+    compiled: CompiledStep,
+    mergedSpec: LogicSpec
+  ): {
+    strategy: string | null
+    availableBranches: Branch[]
+  } {
+    const strategy = mergedSpec.reasoning?.strategy ?? null
+    const stepName = compiled.metadata.stepName
+    const step = mergedSpec.steps?.[stepName]
+    const availableBranches = step?.branches ?? []
+    return { strategy, availableBranches }
   }
 }
 

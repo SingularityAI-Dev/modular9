@@ -21,6 +21,8 @@ import { callLLM } from "@/lib/execution/llm-gateway"
 import { loadSkillContent, loadAllSkillsContent, loadPluginSystemPrompt } from "@/lib/plugins/registry"
 import { LogicMiddleware } from "@/lib/execution/logic-middleware"
 import { runWithQualityGates } from "@/lib/execution/quality-gate-runner"
+import { TraceCollector } from "@/lib/execution/trace-collector"
+import type { TraceGateResult } from "@/lib/execution/trace-collector"
 import { assembleSkillModifiers } from "@/lib/custom-skills"
 import { db } from "@/lib/db"
 import { users } from "@/lib/db/schema"
@@ -202,6 +204,19 @@ export async function runAgentNode({
     }
   }
 
+  // Step 2g: Initialize trace collector (when logic middleware produced a compiled step)
+  // Only instantiated when a compiled step exists — zero overhead for workflows without LOGIC.md (SDK-03).
+  let traceCollector: TraceCollector | null = null
+  if (compiledStep && mergedSpecForGates && logicMiddleware) {
+    traceCollector = new TraceCollector(node.id, nodeData.pluginId)
+    const traceMeta = logicMiddleware.getTraceMetadata(compiledStep, mergedSpecForGates)
+    traceCollector.addStepFromCompiled(compiledStep, traceMeta.strategy)
+    traceCollector.recordAvailableBranches(
+      compiledStep.metadata.stepName,
+      traceMeta.availableBranches
+    )
+  }
+
   // Step 3: Build the user message with clear framing
   // The previous node's output needs context so the LLM knows it's workflow input,
   // not a standalone question. Raw output without framing causes nodes to ignore
@@ -255,6 +270,32 @@ export async function runAgentNode({
 
     resultText = gateResult.output
 
+    // Populate trace collector with gate results and retry info
+    if (traceCollector) {
+      traceCollector.setRetryAttempts(gateResult.attemptNumber)
+      // Record each gate failure as a trace gate result
+      for (const failure of gateResult.failures) {
+        const gateTraceResult: TraceGateResult = {
+          gateName: failure.gateName,
+          passed: false,
+          actionTaken: failure.action,
+          attemptNumber: gateResult.attemptNumber,
+          failureMessage: failure.message,
+        }
+        traceCollector.addGateResult(gateTraceResult)
+      }
+      // If all gates passed, record a passing result
+      if (gateResult.passed) {
+        traceCollector.addGateResult({
+          gateName: 'all-gates',
+          passed: true,
+          actionTaken: null,
+          attemptNumber: gateResult.attemptNumber,
+          failureMessage: null,
+        })
+      }
+    }
+
     if (!gateResult.passed) {
       // All retries exhausted or escalation/fallback triggered
       if (gateResult.action === 'circuit-open') {
@@ -287,6 +328,11 @@ export async function runAgentNode({
     })
     resultText = llmResult.text
     resultUsage = llmResult.usage
+
+    // Record single attempt in trace (no retries on no-gate path)
+    if (traceCollector) {
+      traceCollector.setRetryAttempts(1)
+    }
   }
 
   // Step 5b: Validate output against declared contract (MW-05)
@@ -319,6 +365,21 @@ export async function runAgentNode({
       // Swallow unexpected validation errors — never crash execution for validation bugs
       console.warn('[agent-runner] Contract validation error, proceeding:', err)
     }
+  }
+
+  // Step 5c: Emit execution trace event (MW-09, TR-01)
+  // Emitted per-node in real time as each node completes — not batched at run end.
+  // Only emitted when traceCollector was initialized (i.e. LOGIC.md was active for this node).
+  if (traceCollector) {
+    const trace = traceCollector.build()
+    await onEvent({
+      event: "node:trace",
+      nodeId: trace.nodeId,
+      pluginId: trace.pluginId,
+      steps: trace.steps,
+      durationMs: trace.durationMs,
+      timestamp: trace.timestamp,
+    })
   }
 
   // Step 6: Calculate wall-clock duration
