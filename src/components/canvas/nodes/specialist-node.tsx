@@ -517,6 +517,7 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
         jurisdiction={jurisdiction}
         initialConnectorConfig={nodeData.connectorConfig}
         initialKBConfig={nodeData.kbConfig}
+        initialLogicConfig={nodeData.logicConfig}
       />
     </>
   )
