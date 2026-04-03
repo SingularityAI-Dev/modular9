@@ -109,6 +109,8 @@ function logic(
   }
 ): LogicSpec {
   const spec: LogicSpec = {
+    spec_version: '1.0',
+    name: `template-${strategy}`,
     reasoning: { strategy, max_iterations: opts?.maxIterations ?? 5 },
   }
   if (opts?.inputs || opts?.outputs) {
