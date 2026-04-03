@@ -9,12 +9,12 @@ Requirements for CLI developer experience milestone. Each maps to roadmap phases
 
 ### Package Foundation
 
-- [ ] **PKG-01**: CLI package exists at packages/cli/ with ESM-only config, bin entry point, and monorepo integration
-- [ ] **PKG-02**: `logic-md --version` prints version from package.json
-- [ ] **PKG-03**: `logic-md --help` shows all subcommands with descriptions and examples
-- [ ] **PKG-04**: All commands use correct exit codes (0 success, 1 validation failure, 2 usage error)
-- [ ] **PKG-05**: All commands write errors to stderr and clean output to stdout
-- [ ] **PKG-06**: All commands respect NO_COLOR env and --no-color flag
+- [x] **PKG-01**: CLI package exists at packages/cli/ with ESM-only config, bin entry point, and monorepo integration
+- [x] **PKG-02**: `logic-md --version` prints version from package.json
+- [x] **PKG-03**: `logic-md --help` shows all subcommands with descriptions and examples
+- [x] **PKG-04**: All commands use correct exit codes (0 success, 1 validation failure, 2 usage error)
+- [x] **PKG-05**: All commands write errors to stderr and clean output to stdout
+- [x] **PKG-06**: All commands respect NO_COLOR env and --no-color flag
 
 ### Validation & Linting
 
@@ -106,12 +106,12 @@ Deferred to future release. Tracked but not in current roadmap.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| PKG-01 | Phase 12 | Pending |
-| PKG-02 | Phase 12 | Pending |
-| PKG-03 | Phase 12 | Pending |
-| PKG-04 | Phase 12 | Pending |
-| PKG-05 | Phase 12 | Pending |
-| PKG-06 | Phase 12 | Pending |
+| PKG-01 | Phase 12 | Complete |
+| PKG-02 | Phase 12 | Complete |
+| PKG-03 | Phase 12 | Complete |
+| PKG-04 | Phase 12 | Complete |
+| PKG-05 | Phase 12 | Complete |
+| PKG-06 | Phase 12 | Complete |
 | VAL-01 | Phase 12 | Pending |
 | VAL-02 | Phase 12 | Pending |
 | VAL-03 | Phase 12 | Pending |

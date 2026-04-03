@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-04-03)
 ## Current Position
 
 Phase: 12 of 16 (Package Scaffold and Core Validation Commands)
-Plan: — of TBD in current phase
-Status: Ready to plan
-Last activity: 2026-04-03 — v1.2 roadmap created (Phases 12-16, 38 requirements mapped)
+Plan: 2 of TBD in current phase
+Status: In progress
+Last activity: 2026-04-03 — Phase 12 Plan 01 completed (CLI package scaffold, Commander entry point, NO_COLOR output utilities)
 
-Progress: [░░░░░░░░░░] 0% (v1.2 not started)
+Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 01/TBD complete)
 
 ## Performance Metrics
 
@@ -34,6 +34,7 @@ Progress: [░░░░░░░░░░] 0% (v1.2 not started)
 **Recent Trend:**
 - Last 5 plans: v1.1 Phase 11 (Execution Trace, 2 plans) — stable
 - Trend: Stable
+| Phase 12 P01 | 5 | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -43,6 +44,9 @@ Progress: [░░░░░░░░░░] 0% (v1.2 not started)
 - Phase 13: Templates stored as static .logic.md files under packages/cli/templates/, resolved via import.meta.url at runtime (not __dirname)
 - Phase 14: logic-md test requires a synthetic WorkflowContext — inspect packages/logic-md-core/dist/*.d.ts before implementation begins to map required fields
 - Phase 16: omelette ESM interop (createRequire) needs proof-of-concept before committing; fallback is static shell scripts (cobra pattern)
+- [Phase 12]: exitOverride() with code mapping: commander.help/version -> exit 0, usage error codes -> exit 2, else -> exit 1
+- [Phase 12]: Pre-parse no-args check (process.argv.length <= 2) calls program.help() directly to guarantee exit 0 when Commander exitOverride is active
+- [Phase 12]: commander.help (not commander.helpDisplayed) is the error code fired by program.help() when exitOverride is set
 
 ### Pending Todos
 
@@ -50,12 +54,11 @@ None.
 
 ### Blockers/Concerns
 
-- packages/cli/ does not exist yet — needs to be created from scratch in Phase 12
 - @logic-md/core is compiled (dist/ only) — CLI will import from it; monorepo build order must be enforced in CI
 - WorkflowContext mock structure for `logic-md test` is unresolved — needs inspection before Phase 14
 
 ## Session Continuity
 
 Last session: 2026-04-03
-Stopped at: v1.2 roadmap created — ready to plan Phase 12
+Stopped at: Completed Phase 12 Plan 01 — @logic-md/cli scaffold complete, ready for Plan 02 (validate command)
 Resume file: None
