@@ -1,8 +1,24 @@
 # Feature Research
 
-**Domain:** Agentic visual scripting / AI workflow SaaS platform
-**Researched:** 2026-02-24
-**Confidence:** MEDIUM — competitive analysis based on multiple public sources; product-specific claims verified across 3+ sources
+**Domain:** CLI developer tool for LOGIC.md config/schema files
+**Researched:** 2026-04-03
+**Confidence:** HIGH — patterns verified against ESLint, Prettier, Terraform, Helm, jsonnet, docker compose CLIs; Node.js CLI guidelines from clig.dev; @logic-md/core type signatures inspected directly
+
+---
+
+## Context: What Already Exists
+
+`@logic-md/core` exports these pure functions (no I/O, no CLI wrapper):
+
+- `parse(fileContent: string): ParseResult` — extracts YAML frontmatter from LOGIC.md
+- `validate(fileContent: string): ValidationResult` — JSON Schema validation with line numbers
+- `resolve(steps: Record<string, Step>): DagResult` — DAG topological sort, cycle/missing-dep detection
+- `resolveImports(spec: LogicSpec, basedir: string): ImportResult` — follows `imports:` refs, circular-import detection
+- `evaluate(template: string, context: ExpressionContext): unknown` — evaluates `{{ }}` expressions
+- `compileStep(spec, stepName, context): CompiledStep` — compiles a single step
+- `compileWorkflow(spec, context): CompiledWorkflow` — compiles full workflow with DAG levels
+
+The CLI's job is to wire these functions to files, user prompts, watch loops, and formatted output. The CLI adds no new reasoning logic — it is purely a developer experience layer.
 
 ---
 
@@ -10,174 +26,175 @@
 
 ### Table Stakes (Users Expect These)
 
-Features that every workflow builder in this category provides. Missing these makes the product feel broken or incomplete. Users don't give credit for having them — they penalize for missing them.
+Features developers expect from any config-file CLI tool. Missing these makes the tool feel unfinished or untrustworthy.
 
 | Feature | Why Expected | Complexity | Notes |
 |---------|--------------|------------|-------|
-| Visual drag-and-drop canvas | Every competitor (n8n, Dify, Flowise, LangFlow, Gumloop) has this — it's the defining trait of the category | MEDIUM | Must feel fluid; clunky canvas is a deal-breaker. Linear default + branching covers most needs. |
-| Node-based workflow composition | Users expect to wire components together visually, not write YAML or JSON by hand | MEDIUM | IN/OUT port model is the standard mental model across all tools |
-| Manual run trigger | Debug-first workflow: click a button to test | LOW | Required before any automation triggers; without it there's no testability |
-| Save and load workflows | Users cannot lose work; persistence is a baseline expectation | LOW | Must support at least save/load; version history is a differentiator |
-| Basic execution log / run history | When a workflow fails users need to know which node failed and why | MEDIUM | Dify, n8n, Flowise all provide this; Dify's per-node logging is the current high bar |
-| Multiple trigger types | Manual, scheduled (cron), and webhook are the baseline trio | MEDIUM | n8n documents 6 trigger types; missing webhook means can't receive external events |
-| LLM provider connectivity | Workflows without an LLM attached are just automation tools | LOW | At minimum: OpenAI. Multi-provider is differentiating but single-provider is table stakes. |
-| Self-host option | The technically savvy target audience expects Docker deploy as a trust/control signal | MEDIUM | n8n, Dify, Flowise all support Docker self-host. Absence here is a trust issue for the ICP. |
-| User authentication | Login, account, session management | MEDIUM | No SaaS ships without auth; Supabase Auth simplifies this |
-| Error visibility | When a node fails, users must see what failed and why — raw or human-readable | MEDIUM | n8n pain point: errors point to raw API stack traces. Modular9 should surface human-readable errors |
-| Basic node configuration | Users expect to click a node and configure its parameters without writing code | LOW | Three-selector model (Plugin / Skill / Model) fulfills this for Modular9's architecture |
-| Integration with at least one external tool per domain | Users expect Marketing nodes to connect to marketing tools, not be generic | HIGH | Domain-specific connectors (HubSpot, Canva, Snowflake) are load-bearing for specialist plugins |
+| `logic-md validate <file>` — basic file validation | Every schema-based tool (ESLint, Prettier, Helm, Terraform, jsonnet) has a validate/check command as the entry point. Without it there is no core usefulness. | LOW | Wraps `parse()` + `validate()` + `resolveImports()`. Exit 0 on success, exit 1 on any error. Errors to stderr with line:col. |
+| Correct exit codes — 0 success / 1 error / 2 usage | Scripts and CI depend on exit codes. A CLI that exits 0 on validation failure is broken by definition. Terraform, ESLint, and Prettier all follow this pattern. | LOW | Map: 0 = valid, 1 = validation failure, 2 = bad args/usage. Document in `--help`. |
+| Errors to stderr, clean output to stdout | Standard POSIX behavior. Tools that mix errors into stdout break pipes and CI log parsers. clig.dev lists this as mandatory. | LOW | Validation errors, warnings, debug logs → stderr. Machine-readable output (--json), compiled output → stdout. |
+| `--help` on every command and subcommand | Developer instinct is to try `--help` before reading docs. Terraform, ESLint, and Helm all provide per-command help. | LOW | Commander.js auto-generates this; write good descriptions. Include one example per command. |
+| `--version` flag | Standard for any installed CLI tool. Required for bug reports and dependency pinning. | LOW | Pull from `package.json` version field. |
+| Colored, human-readable error output with file:line:col | ESLint, Prettier, TypeScript — all show `file:line:col message`. Developers have muscle memory for this format. | LOW | @logic-md/core `ValidationError` already has `path`, `line`, `column`. Format as `filename:line:col  ERROR  message`. Use chalk/kleur for color; respect NO_COLOR env. |
+| `--json` flag for machine-readable output | Allows CI, editors, and other tools to consume output without text parsing. clig.dev recommends `--json` as standard. Redocly CLI, ESLint all support it. | LOW | Output `{ ok: boolean, errors: ValidationError[], file: string }` to stdout. |
+| Glob pattern support for multi-file operations | `logic-md validate "**/*.logic.md"` is how developers think. ESLint and Prettier both accept globs. Single-file only feels incomplete. | LOW | Use `fast-glob` or `globby`. Works for validate, fmt, lint. |
+| `logic-md lint <file>` — lint warnings beyond schema | ESLint has warnings vs errors. Prettier has --check. Terraform has tflint. A lint command reports advisory issues (missing `description`, empty steps, unused imports) without being fatal. | MEDIUM | Separate from validate (schema errors = fatal). Lint rules: missing step descriptions, unreachable steps, expressions referencing undefined variables. Uses `resolve()` + `evaluate()`. |
+| `logic-md compile <file>` — output compiled form | Terraform plan, helm template, jsonnet — all have a "show me what this compiles to" command. Compile wraps `compileWorkflow()` and writes the result. | LOW | Output to stdout as JSON. Requires valid file first (validate before compile). |
+| Non-interactive mode when stdin is not a TTY | CI environments, pipes, scripts. A CLI that prompts in a non-TTY context hangs forever. ESLint, Prettier, Terraform all detect TTY. | LOW | Check `process.stdin.isTTY`. Skip prompts, disable spinners, output plain text in non-TTY. |
+| `--no-color` / `NO_COLOR` env variable respect | Standard across all developer tooling. clig.dev mandates it. Without this, CI logs have ANSI escape codes. | LOW | Check `process.env.NO_COLOR` and `--no-color` flag. Use chalk with `{level: 0}` when disabled. |
+| Graceful Ctrl-C handling | Watch mode, long operations. Leaving zombie processes or corrupted temp files is a DX failure. Terraform and Docker compose both clean up on SIGINT. | LOW | Catch `SIGINT`/`SIGTERM`. Call chokidar `.close()` before exit in watch mode. |
 
 ### Differentiators (Competitive Advantage)
 
-Features that set Modular9 apart. Users don't arrive expecting these — but they become the reason users stay and evangelize.
+Features that make `logic-md` CLI meaningfully better than what developers would build themselves or expect from a generic YAML tool.
 
 | Feature | Value Proposition | Complexity | Notes |
 |---------|-------------------|------------|-------|
-| Nodes as full AI specialists (not operations) | n8n nodes do one thing (HTTP request, transform). Modular9 nodes ARE an agent — with skills, commands, memory, and tool wiring baked in. Fundamentally different mental model. | HIGH | The core product bet. Each node is a plugin with Skills + Commands + MCP connectors. Must be clear in the UI. |
-| AI look-ahead between nodes | LLM filters and summarizes what the next node actually needs from the previous node's output — reduces noise, reduces token waste, makes flows more reliable | HIGH | No competitor offers this. Closest analogs are "reasoning panels" (Make.com) or field extraction (n8n) — neither is LLM-driven look-ahead. Latency cost must be acceptable. |
-| Plugin-as-markdown+JSON (no compiled code) | Plugin authors write markdown skills + JSON connectors, not TypeScript classes. Vastly lower barrier than n8n's custom node SDK or Flowise's LangChain wrappers. | MEDIUM | This makes the plugin spec auditable, human-readable, and AI-generatable. Strong moat once the spec is stable. |
-| BYOK multi-provider LLM selection per node | Users can assign a different model to each node (GPT-4o for analysis, Claude for writing, Gemini for cost). AgenticFlow, JetBrains already offer BYOK; per-node selection is rare. | MEDIUM | Provider-agnostic from day one. OpenAI, Anthropic, Google, OpenRouter, HuggingFace, NVIDIA API. |
-| Chat interface trigger | Users type a conversational prompt that routes to the first node — not just a button click or webhook. Feels like talking to a specialist team, not running a script. | MEDIUM | Dify has this; n8n has a Chat Trigger node. Modular9's version routes through plugin-aware first node. |
-| Domain-specialist plugins with pre-wired tool connections | Marketing plugin ships already knowing about Canva, HubSpot, Buffer — users don't wire up 50 integrations first. The specialist comes ready to work. | HIGH | 4 MVP plugins (Marketing, Sales, Data Analyst, Productivity) each pre-wired. This is the "ready for work out of the box" claim. |
-| Hybrid execution engine (AI reasoning + deterministic code) | Pure AI pipelines are slow and expensive for simple steps. Pure code loses intelligence. Modular9 routes: reasoning/decisions through LLM, deterministic steps (API calls, transforms) through code. | HIGH | No visual builder explicitly markets this split. It's architectural but surfaces as speed and cost reliability to users. |
-| Execution monitor with live data flow visualization | Real-time view of running nodes, what data is flowing, which node is active. Goes beyond logs — shows the workflow "thinking" in real time. | HIGH | Dify's 1.5.0 added node-level variable inspection. Modular9's version should show look-ahead activity and node state. |
-| Sidebar plugin library with drag-to-canvas | Browse domain specialists, search, drag directly onto canvas. Faster than n8n's node search (which requires knowing what you want). | LOW | Discovery-first vs search-first. Target audience includes users who don't know the exact tool they need yet. |
-| Plugin format supports AI generation | Because plugins are markdown+JSON, a user can ask an LLM to write them a plugin. This is a community growth flywheel. | MEDIUM | Post-MVP potential but architecture must support it from day one |
-| Workflow template gallery | Start from proven patterns (e.g., "Marketing Campaign Pipeline", "Sales Lead Qualifier"). Reduces cold-start friction massively. | LOW | Template gallery is a community feature; MVP can ship 4 templates (one per plugin domain) |
+| `logic-md init` — interactive scaffolding with archetype templates | Competing tools (eslint --init, helm create, terraform init) provide init workflows. For LOGIC.md, an opinionated init with 10+ agent archetypes dramatically reduces cold-start friction. No other LOGIC.md tooling offers this. | MEDIUM | Use `@clack/prompts` (4KB, beautiful defaults, group wizard API). Prompt: archetype → name → strategy → features. Writes `agent.logic.md` to cwd. |
+| 10+ built-in agent archetypes as init templates | Templates are what make init commands valuable. ESLint has rule presets; helm has chart types; terraform has module patterns. LOGIC.md needs "Analyst", "Researcher", "Reviewer", "Planner", "Classifier", etc. | MEDIUM | Templates are embedded YAML strings (no filesystem dependency). Each template uses the correct `ReasoningStrategy` type and correct section structure. See Template Archetypes section below. |
+| `logic-md test` — dry-run DAG simulation | No other config CLI for this domain has a "simulate execution" command. Terraform plan is the closest analog. `logic-md test` runs `parse() → validate() → resolveImports() → resolve()` and prints the execution plan (DAG levels, step order, branch paths) without calling any LLM. | MEDIUM | Output: DAG levels table, step execution order, quality gate count, expression evaluation dry-run. Uses `compileWorkflow()` with synthetic context. |
+| `logic-md watch` — validate-on-save with auto-format | ESLint and Prettier don't have watch modes built into their CLI (they rely on editor plugins). A dedicated watch mode that runs validate + optional auto-fmt on every save is a DX improvement for iterative LOGIC.md authoring. | MEDIUM | Use chokidar v5 (ESM-only, Node 20+). Debounce 300ms. Clear terminal on each run. Show pass/fail with timestamp. --fix flag runs fmt automatically. |
+| `logic-md fmt` — format/normalize LOGIC.md files | Terraform fmt, jsonnetfmt, and prettier are all "opinionated, no-options formatters". A canonical format for LOGIC.md means diffs show logical changes only, not whitespace churn. | MEDIUM | Opinionated key ordering (spec_version, name, description, imports, reasoning, steps, contracts, quality_gates, decision_trees, fallback, global, visual, metadata). Canonical YAML serialization. `--check` flag for CI (exits 1 if not canonical). |
+| `logic-md diff` — semantic structural comparison | git diff shows line changes. `logic-md diff` shows structural changes: "step 'analyze' added confidence threshold", "contract field 'output' type changed string→object". dyff and graphtage show this is a real category of developer tool. | HIGH | Parse both files with `parse()`. Structural diff on the `LogicSpec` object tree. Group by section (reasoning, steps, contracts, etc.). Show added/removed/changed keys with human labels, not JSON paths. |
+| Shell completion — bash/zsh/fish | Tab completion for commands, flags, and file paths reduces friction for daily-use CLIs. Redocly CLI, oclif-based CLIs all ship completion commands. | MEDIUM | `logic-md completion bash|zsh|fish` command that outputs shell script. User adds to `.bashrc`/`.zshrc`/`config.fish`. Complete: commands, flags, `.logic.md` files in cwd. Use `tabtab` or Commander.js completion hooks. |
+| `--fix` flag on validate/lint — auto-fix safe issues | ESLint's `--fix` flag is one of its most-used features. For LOGIC.md, auto-fixable issues are: missing `description` fields (add empty string), wrong spec_version (update to current). Only safe, lossless fixes. | MEDIUM | Track which validation errors are auto-fixable. Write repaired content back only when `--fix` is passed. Show diff of what was fixed. Never auto-fix structural issues (branches, schema changes). |
+| Human-readable DAG visualization in test output | Terraform plan shows a resource graph. `logic-md test --graph` shows the step dependency tree as ASCII art. Makes it immediately obvious if a step has no path to completion. | MEDIUM | Use a simple ASCII tree renderer. Show DAG levels as columns. Mark parallel steps. Show expressions on branches. Uses `DagSuccess.levels` from `resolve()`. |
+| `logic-md validate --strict` — fail on warnings | Lint warnings become errors. This is the pattern for CI gates in ESLint (`--max-warnings 0`) and Prettier (`--check`). Allows gradual strictness ratchet. | LOW | Pass `--strict` flag to promote all lint warnings to exit code 1. Simple flag on top of existing validate output. |
 
 ### Anti-Features (Commonly Requested, Often Problematic)
 
-Features that seem valuable but would slow the project, dilute focus, or harm the target user experience.
-
 | Feature | Why Requested | Why Problematic | Alternative |
 |---------|---------------|-----------------|-------------|
-| Real-time multi-user collaboration (Google Docs style) | Teams want to co-build workflows | Massive architectural complexity (CRDT/OT sync, conflict resolution, presence indicators). Doubles frontend complexity for a v1 feature that most users use solo anyway. | Support duplicate workflow + share by link. Teams work on their own copies. Explicitly deferred to v2. |
-| Community plugin marketplace | Plugin ecosystem seems like a growth flywheel | Requires plugin review, versioning, security audit, abuse prevention infrastructure before plugin spec is stable. Building the marketplace before the spec solidifies creates technical debt. | Ship 4 curated plugins. Document the plugin spec openly. Let early adopters submit via GitHub. Marketplace is post-traction. |
-| Plugin builder (GUI for creating plugins) | Power users want to build their own plugins without leaving the app | Plugin spec must stabilize before the builder can be built. Building the builder first creates a coupled system that's hard to refactor. | Document the markdown+JSON spec clearly. Let technical users author plugins in their editor. Plugin Management Plugin is post-MVP. |
-| Billing and subscription system | Platform needs revenue | Pre-traction billing infrastructure is wasted complexity. Invite-only or free MVP lets product risk get resolved before business model risk. | Ship invite-only. Add billing in v1.x when you have validated users who want to pay. |
-| Mobile app | Users want access anywhere | Canvas-based visual scripting requires precise mouse interaction — it's fundamentally a desktop task. Touch targets for node wiring are not solved by any competitor. | Responsive viewing of execution status (read-only) on mobile is enough. Full canvas is desktop-only. |
-| Unlimited workflow complexity (any graph topology) | Power users want directed acyclic graphs, loops, parallel branches | Target audience is "vibe coders" who find n8n too complex. Unlimited topology = unlimited complexity. n8n's pain point is exactly this — too many branching paths that are hard to debug. | Linear default with optional branching (2-3 parallel tracks). Keep the mental model simple. Add loop support post-MVP when use cases justify it. |
-| Self-hosted managed team accounts | Enterprises want on-prem with SSO | Enterprise auth (SAML, SCIM provisioning) is a 3-month feature on its own. MVP target is individual "vibe coders" not enterprise IT. | Ship single-user Docker self-host. Team features after product-market fit. |
-| AI-generated complete workflows from natural language | "Just describe what you want and AI builds the workflow" | Sounds like the future but requires deeply understanding the plugin space, valid sequences, and user intent. Produces low-quality results that need heavy editing. Creates trust issues when generated flows fail silently. | AI assistance within nodes (e.g., help with prompt in a skill config) is valuable. Full auto-generation is premature optimization. |
-| Built-in vector database / RAG pipeline | Data Analyst plugin users want to query their own documents | Adds database infrastructure (Qdrant, Weaviate, Pinecone) with embedding management, chunking, and retrieval tuning. Each is a product unto itself. | Data Analyst plugin can connect to external vector stores via MCP. Don't own the database layer — let users bring their own. |
+| LLM-based validation or lint suggestions | "Can the CLI suggest improvements using AI?" sounds useful | Requires API keys, internet access, adds latency. Violates the sub-50ms validation constraint established in PROJECT.md. Makes CI non-deterministic. A CLI tool should be fast, offline, and deterministic. | Static lint rules catch most real issues. Add LLM-powered suggestions to the visual editor (already exists) not the CLI. |
+| `logic-md run` — actually execute the workflow | Developers will ask "can I just run it from CLI?" | Execution requires LLM API keys, the full Modular9 execution engine (BullMQ, agent-runner), and a running backend. The CLI is a developer tool for authoring — not an execution engine. Adding execution makes the CLI a separate product. | `logic-md test` shows the plan. Actual execution belongs to the Modular9 canvas or the @logic-md execution runtime (future package). |
+| Custom formatting rules / `.logic-md-fmt.json` config | Prettier fought this battle and lost time to it initially. "I want 2-space indent but you use 4" | An opinionated formatter with no options is the lesson from terraform fmt and prettier. Per-project format configs create inconsistency across teams and packages. | Single canonical format, no configuration. Teams adopt it or fork. Consistency is the value, not flexibility. |
+| Watch mode that auto-reloads a running execution | "Watch the workflow and re-run it when I save" | Re-running executions requires LLM calls, API keys, and the execution engine. Watch mode should be fast (50ms validate cycle) not slow (10s+ LLM roundtrip). | `watch` validates only. The Modular9 visual editor handles live execution with the actual engine. |
+| Plugin/package system for CLI extensions | "Let me add my own lint rules via npm" | For a developer tool at this stage, a plugin system adds maintenance burden and version compatibility surface area before the core rules are even validated. ESLint regretted the plugin ecosystem complexity. | Ship opinionated built-in rules. Expose `@logic-md/core` for custom tooling. Revisit plugin architecture once core rules are stable. |
+| Interactive REPL / `logic-md shell` | Sounds like a power feature | Most LOGIC.md operations are file-based — parse, validate, format. A REPL adds a full interactive runtime for marginal utility. The visual editor in Modular9 already serves iterative authoring. | The combination of watch + validate + test covers the interactive development loop better than a REPL. |
+| `logic-md upgrade` — auto-migrate to new spec versions | Schema migrations are complex — what happens when spec v2 adds required fields? | Auto-migration that makes semantic choices (default values for new required fields) can corrupt agent configs silently. | Provide a migration guide. The fmt command handles cosmetic normalization safely. Structural migrations are manual with a documented changelog. |
+
+---
+
+## Template Archetypes (10+ Built-In Templates for `logic-md init`)
+
+Each template maps to a `ReasoningStrategy` and pre-populates the most relevant sections of `LogicSpec`. Templates are embedded YAML strings — no filesystem fetching required.
+
+| Archetype | Strategy | Pre-Populated Sections | Use Case |
+|-----------|----------|------------------------|----------|
+| `analyst` | `cot` | reasoning, steps (gather→analyze→synthesize), contracts, quality_gates | Data analysis, report generation |
+| `researcher` | `react` | reasoning, steps (search→evaluate→summarize), contracts, quality_gates | Information gathering with tool use |
+| `reviewer` | `reflection` / `cot` | reasoning, steps (read→critique→score), quality_gates (rubric), self_verification | Code review, document review |
+| `planner` | `plan-execute` | reasoning, steps (decompose→plan→sequence), decision_trees | Task decomposition, project planning |
+| `classifier` | `cot` | reasoning, steps (read→classify→justify), contracts (output: category field) | Content classification, routing |
+| `generator` | `tot` | reasoning, steps (brainstorm→select→generate), quality_gates, fallback | Creative generation with selection |
+| `validator` | `cot` | reasoning, steps (parse→check→report), contracts (strict), quality_gates | Input validation, compliance checking |
+| `summarizer` | `cot` | reasoning, steps (read→extract→condense), contracts (output: summary field) | Summarization, TL;DR generation |
+| `orchestrator` | `plan-execute` | reasoning, steps (assess→route→delegate), decision_trees, nodes, edges | Multi-agent workflow orchestration |
+| `debugger` | `react` | reasoning, steps (observe→hypothesize→verify→fix), quality_gates (self_verification) | Debugging, root cause analysis |
+| `extractor` | `cot` | reasoning, steps (parse→identify→extract→structure), contracts (output schema) | Structured data extraction |
+| `minimal` | `cot` | reasoning only (spec_version, name, reasoning) | Blank slate with correct structure |
 
 ---
 
 ## Feature Dependencies
 
 ```
-[User Authentication]
-    └──requires──> [All SaaS Features]
+[validate command]
+    └──requires──> [@logic-md/core: parse(), validate(), resolveImports()]
+    └──enhances──> [lint command] (lint extends validate with advisory checks)
 
-[Visual Canvas]
-    └──requires──> [Node Component Architecture]
-                       └──requires──> [Plugin System (markdown+JSON)]
-                                          └──requires──> [MCP Connector Layer]
+[lint command]
+    └──requires──> [validate command] (must be schema-valid to run structural lint)
+    └──requires──> [@logic-md/core: resolve(), evaluate()]
 
-[AI Look-Ahead]
-    └──requires──> [Node Component Architecture]
-    └──requires──> [Multi-Provider LLM (BYOK)]
-    └──enhances──> [Execution Monitor] (shows look-ahead activity in real-time)
+[compile command]
+    └──requires──> [validate command] (validate must pass first)
+    └──requires──> [@logic-md/core: compileWorkflow()]
 
-[Execution Engine]
-    └──requires──> [Node Component Architecture]
-    └──requires──> [Trigger System]
-    └──requires──> [Plugin System]
+[test command]
+    └──requires──> [validate command]
+    └──requires──> [@logic-md/core: resolve(), compileWorkflow()]
+    └──enhances──> [--graph flag] (ASCII DAG visualization)
 
-[Trigger System]
-    └──requires──> [Execution Engine]
-    ├── Manual Trigger (no deps)
-    ├── Chat Trigger (requires Execution Engine + LLM)
-    ├── Scheduled Trigger (requires cron infrastructure)
-    └── Webhook Trigger (requires HTTP listener infrastructure)
+[fmt command]
+    └──requires──> [@logic-md/core: parse()] (parse frontmatter to re-serialize)
+    └──enhances──> [watch command] (--fix flag calls fmt automatically)
 
-[Execution Monitor]
-    └──requires──> [Execution Engine]
-    └──enhances──> [AI Look-Ahead] (visualizes look-ahead decisions)
+[diff command]
+    └──requires──> [@logic-md/core: parse()] (parse both files)
+    └──requires──> [validate command] (warn if either file is invalid)
 
-[Workflow Manager (save/load/duplicate)]
-    └──requires──> [User Authentication]
-    └──requires──> [Visual Canvas]
+[watch command]
+    └──requires──> [validate command] (runs validate on each change)
+    └──requires──> [chokidar v5] (file system watcher)
+    └──enhances──> [fmt command] (--fix flag auto-formats on change)
 
-[Plugin Library Sidebar]
-    └──requires──> [Plugin System]
-    └──enhances──> [Visual Canvas] (drag-to-canvas)
+[init command]
+    └──requires──> [@clack/prompts] (interactive wizard)
+    └──requires──> [template library] (10+ embedded YAML archetypes)
+    └──independent──> [all other commands] (scaffolding only, no @logic-md/core)
 
-[BYOK Multi-Provider LLM]
-    └──requires──> [User Authentication] (keys stored per user)
-    └──required-by──> [AI Look-Ahead]
-    └──required-by──> [Chat Trigger]
-    └──required-by──> [Node Model Selector]
+[shell completion]
+    └──requires──> [all commands finalized] (completion reflects command surface)
+    └──requires──> [tabtab or Commander completion] (shell script generation)
 
-[Domain Plugins (Marketing, Sales, Data Analyst, Productivity)]
-    └──requires──> [Plugin System]
-    └──requires──> [MCP Connector Layer]
+[--fix flag on validate/lint]
+    └──requires──> [fmt command] (reuses fmt formatting logic)
+    └──enhances──> [watch command] (auto-fix in watch mode)
 
-[4 MVP Plugins conflict-free — can be built in parallel]
-
-[Docker Self-Host]
-    └──requires──> [All core features working]
-    └──enhances──> [Trust with ICP] (technically savvy users want self-host)
+[--json flag]
+    └──requires──> [any output-producing command] (orthogonal to all commands)
+    └──independent──> [human-readable output] (two parallel output paths)
 ```
 
 ### Dependency Notes
 
-- **Plugin System requires Node Component Architecture:** The three-selector model (Plugin/Skill/Model) only works if the node component can load and render plugin metadata. Build the node component first, then plug in plugins.
-- **AI Look-Ahead requires BYOK LLM:** The look-ahead intelligence calls an LLM to filter/summarize inter-node data. Without a configured provider, look-ahead cannot function. BYOK settings must exist before look-ahead can be tested.
-- **Execution Monitor requires Execution Engine:** The monitor visualizes state emitted by the engine. Build the engine execution events first; build the monitor as a consumer of those events. This decoupling enables the monitor to be added without touching engine logic.
-- **Chat Trigger requires Execution Engine + LLM:** Chat trigger routes conversational input to the first node via the execution engine. Both must exist. Don't build the chat trigger before the engine runs at all.
-- **Workflow Manager requires Auth:** Workflows saved per user. Without auth, saving is anonymous/fragile. Auth must come first.
-- **All 4 MVP plugins are independent of each other** — they share the plugin spec but have no cross-plugin dependencies. They can be built in parallel across team members.
+- **validate is the foundation:** Every other command (lint, compile, test, fmt, diff, watch) depends on parse + validate passing. Build and test validate first. All other commands gate on it.
+- **test requires compile:** `logic-md test` uses `compileWorkflow()` which requires a valid, import-resolved spec. The test command must call validate → resolveImports → compileWorkflow in sequence before simulating.
+- **init is independent:** The init command does not call any @logic-md/core functions. It only writes files. This means it can be built and tested in isolation, before validate works.
+- **fmt is pure:** The fmt command does parse() → canonical serialization → write. It never calls validate. This is intentional — you should be able to format an invalid file to fix formatting issues before fixing schema errors.
+- **watch orchestrates others:** Watch is not a feature itself — it runs a loop of validate (+ optionally fmt --fix). Build validate and fmt first; watch just calls them.
+- **shell completion must be last:** Completion scripts reflect the final command surface. If commands change, completion scripts must be regenerated. Build completion after all commands are finalized.
 
 ---
 
 ## MVP Definition
 
-### Launch With (v1) — 2-Week MVP
+### Launch With (v1.2 CLI)
 
-Minimum viable product: validates the "nodes as specialists" concept and completes at least one end-to-end workflow.
+Minimum viable for the CLI milestone. These commands are the stated goal in PROJECT.md.
 
-- [x] Visual canvas with drag-and-drop node placement (linear default) — without this there is no product
-- [x] Node component with Plugin / Skill / Model selectors + IN/OUT ports — core interaction model
-- [x] Plugin system (markdown+JSON structure) — the plugin spec must exist for nodes to be meaningful
-- [x] 4 built-in plugins: Marketing, Sales, Data Analyst, Productivity — each node must have a specialist to embody
-- [x] Plugin library sidebar (browse + drag to canvas) — discovery without knowing the exact tool name
-- [x] AI look-ahead between nodes (basic data filtering via LLM) — the primary differentiator; must ship even as v0.1
-- [x] Manual run trigger — needed to test any workflow; debugging prerequisite
-- [x] Execution engine: sequential node execution with data passing — the thing that makes it "run"
-- [x] Execution monitor: which node is active, what data is flowing, run logs — can't debug without this
-- [x] BYOK API key settings (OpenAI, Anthropic at minimum) — required for any LLM-powered node to function
-- [x] Workflow save and load — users cannot lose their work
-- [x] User authentication and account management — SaaS requires auth
-- [x] Hosted SaaS deployment + Docker self-host option — both from day one per project constraints
-- [x] Webhook trigger — required for "real" production workflows triggered by external events
-- [x] Scheduled trigger — needed for autonomous, unattended operation
-- [x] Chat interface trigger — conversational entry point; key differentiator
+- [ ] `logic-md validate <file|glob>` — core usefulness, wraps parse + validate + resolveImports
+- [ ] `logic-md lint <file|glob>` — advisory checks beyond schema (missing descriptions, unreachable steps)
+- [ ] `logic-md compile <file>` — outputs compileWorkflow() result as JSON
+- [ ] `logic-md test <file>` — dry-run DAG simulation with execution plan output
+- [ ] `logic-md fmt <file|glob>` — canonical format with `--check` for CI
+- [ ] `logic-md watch <file|glob>` — validate-on-save with chokidar
+- [ ] `logic-md init` — interactive wizard with 10+ archetype templates
+- [ ] `logic-md diff <file-a> <file-b>` — semantic structural comparison
+- [ ] `logic-md completion bash|zsh|fish` — shell tab completion script output
+- [ ] Correct exit codes (0/1/2) on all commands
+- [ ] `--json` flag on validate, lint, test
+- [ ] `--fix` flag on validate, lint (auto-fix safe issues)
+- [ ] `NO_COLOR`/`--no-color` support
+- [ ] `--help` and `--version` on all commands
 
-### Add After Validation (v1.x)
+### Add After Validation (v1.2.x)
 
-Features to add once core is working and users are providing feedback.
+Add once core commands ship and developer feedback arrives.
 
-- [ ] Workflow version history with rollback — add when users report "I broke my workflow" complaints
-- [ ] Workflow duplicate + template gallery — add when users start asking for starting points
-- [ ] Additional LLM providers (Google, OpenRouter, HuggingFace, NVIDIA API) — add per user requests
-- [ ] JSON editor per node (advanced plugin config) — add when power users request it; the three-selector covers most cases
-- [ ] Branching/parallel execution paths — add when users need conditional logic or parallel agents
-- [ ] Error retry logic on node failure — add when users report flaky webhook-triggered workflows
-- [ ] Human-in-the-loop approval step — add when users need workflows that pause for human review
+- [ ] `--strict` flag — promotes lint warnings to errors (high request from CI users)
+- [ ] `--graph` flag on test — ASCII DAG visualization (enhances test output)
+- [ ] Watch mode auto-open in terminal (OS notification on fix)
+- [ ] `logic-md validate --schema` — print the JSON Schema used for validation (useful for editor integrations)
+- [ ] JSON Schema output for editor language server integration (enables VSCode extension)
 
 ### Future Consideration (v2+)
 
-Features to defer until product-market fit is established.
-
-- [ ] Community plugin marketplace — defer until plugin spec is stable and adoption justifies review infrastructure
-- [ ] Plugin builder / Plugin Management Plugin — defer until plugin spec solidifies
-- [ ] Real-time multi-user collaboration — defer until team use cases are validated
-- [ ] Billing and subscription system — defer until invite-only phase proves paying intent
-- [ ] Mobile app (read-only execution status) — defer; canvas is inherently desktop
-- [ ] AI-generated complete workflows from natural language — defer; quality bar too low for v1
-- [ ] Enterprise SSO / SAML — defer; target is individual vibe coders not enterprise IT
-- [ ] A2A protocol support (agent-to-agent inter-workflow communication) — defer; MCP is enough for v1
+- [ ] VSCode extension using the CLI as its language server backend
+- [ ] `logic-md migrate` — semi-automated spec version migration guide
+- [ ] Custom lint rule plugins via `@logic-md/lint-rules` package
+- [ ] `logic-md bundle` — inline all imports into a single self-contained file
 
 ---
 
@@ -185,85 +202,68 @@ Features to defer until product-market fit is established.
 
 | Feature | User Value | Implementation Cost | Priority |
 |---------|------------|---------------------|----------|
-| Visual canvas + drag-and-drop | HIGH | MEDIUM | P1 |
-| Node component (Plugin/Skill/Model selectors) | HIGH | MEDIUM | P1 |
-| Plugin system (markdown+JSON) | HIGH | MEDIUM | P1 |
-| 4 MVP plugins | HIGH | HIGH | P1 |
-| AI look-ahead between nodes | HIGH | HIGH | P1 |
-| Manual run trigger | HIGH | LOW | P1 |
-| Sequential execution engine | HIGH | HIGH | P1 |
-| Execution monitor (live view) | HIGH | MEDIUM | P1 |
-| BYOK API key settings | HIGH | LOW | P1 |
-| Workflow save/load | HIGH | LOW | P1 |
-| User authentication | HIGH | LOW | P1 |
-| SaaS hosted deployment | HIGH | MEDIUM | P1 |
-| Docker self-host | HIGH | LOW | P1 |
-| Webhook trigger | MEDIUM | MEDIUM | P1 |
-| Scheduled trigger | MEDIUM | LOW | P1 |
-| Chat interface trigger | MEDIUM | MEDIUM | P1 |
-| Plugin library sidebar | HIGH | LOW | P1 |
-| Workflow version history | MEDIUM | MEDIUM | P2 |
-| Workflow duplicate / templates | MEDIUM | LOW | P2 |
-| Additional LLM providers (Google, OpenRouter, etc.) | MEDIUM | LOW | P2 |
-| JSON editor per node | MEDIUM | LOW | P2 |
-| Branching/parallel paths | MEDIUM | HIGH | P2 |
-| Error retry logic | MEDIUM | MEDIUM | P2 |
-| Human-in-the-loop approval | LOW | HIGH | P3 |
-| Community plugin marketplace | HIGH | HIGH | P3 |
-| Plugin builder GUI | MEDIUM | HIGH | P3 |
-| Real-time collaboration | LOW | HIGH | P3 |
-| Billing/subscription | HIGH | HIGH | P3 |
-| AI workflow auto-generation | MEDIUM | HIGH | P3 |
+| validate | HIGH | LOW | P1 |
+| lint | HIGH | MEDIUM | P1 |
+| compile | MEDIUM | LOW | P1 |
+| test (DAG simulation) | HIGH | MEDIUM | P1 |
+| fmt | HIGH | MEDIUM | P1 |
+| watch | HIGH | MEDIUM | P1 |
+| init (with templates) | HIGH | MEDIUM | P1 |
+| 10+ archetype templates | HIGH | MEDIUM | P1 |
+| diff (semantic) | MEDIUM | HIGH | P1 |
+| shell completion | MEDIUM | MEDIUM | P1 |
+| --json flag | HIGH | LOW | P1 |
+| --fix flag | MEDIUM | MEDIUM | P1 |
+| correct exit codes | HIGH | LOW | P1 |
+| --strict mode | MEDIUM | LOW | P2 |
+| --graph flag (test) | MEDIUM | MEDIUM | P2 |
+| JSON Schema print command | LOW | LOW | P2 |
+| VSCode extension | HIGH | HIGH | P3 |
+| logic-md migrate | MEDIUM | HIGH | P3 |
+| plugin lint rules | LOW | HIGH | P3 |
 
 **Priority key:**
-- P1: Must have for 2-week MVP launch
-- P2: Should have, add when core is working
-- P3: Nice to have, future consideration
+- P1: Must have for v1.2 CLI milestone launch
+- P2: Add after v1.2 ships if feedback requests it
+- P3: Future consideration, post v1.2
 
 ---
 
 ## Competitor Feature Analysis
 
-| Feature | n8n | Dify | Flowise | Gumloop | Modular9 (planned) |
-|---------|-----|------|---------|---------|-----------------|
-| Visual drag-and-drop canvas | Yes (node-based) | Yes (infinite canvas) | Yes | Yes | Yes (linear default + branching) |
-| Node = full AI specialist | No (operations/functions) | Partial (agent nodes exist) | Partial (LangChain agents) | No (task blocks) | YES — core differentiator |
-| AI look-ahead between nodes | No | No | No | No | YES — core differentiator |
-| Plugin format (no-code authoring) | TypeScript SDK required | Python SDK required | LangChain wrappers | Proprietary | Markdown + JSON — no code |
-| Multi-provider LLM per node | Partial | Yes (node-level) | Yes | Yes (built-in keys) | Yes (BYOK per node) |
-| Domain-specialist plugins | No (generic operations) | No (generic agents) | No (generic chains) | No | YES — Marketing, Sales, Data Analyst, Productivity |
-| Manual trigger | Yes | Yes | Yes | Yes | Yes |
-| Scheduled trigger | Yes | Yes | No | Yes | Yes |
-| Webhook trigger | Yes | Yes | Yes | Yes | Yes |
-| Chat trigger | Yes (Chat Trigger node) | Yes | Partial | Yes | Yes |
-| Execution monitor / live logs | Yes (run logs) | Yes (per-node, v1.5.0) | Partial | Yes | Yes (+ look-ahead visualization) |
-| Self-host (Docker) | Yes | Yes (complex: 12 containers) | Yes | No | Yes (single container target) |
-| Version history | No (community requested) | Partial | No | No | Planned v1.x |
-| Template gallery | Yes (community library) | Partial | No | Yes | Planned v1.x |
-| Plugin marketplace | Yes (limited) | Yes (marketplace) | No | No | Post-traction (v2) |
-| BYOK API keys | Yes | Yes | Yes | No (managed keys) | Yes |
-| Human-in-the-loop | No (limited) | No | Partial (Flowise Agentflows) | No | Planned v2 |
-| JSON configuration per node | Yes (required, pain point) | No | No | No | Optional (power user escape hatch) |
-| Complexity level for target user | HIGH (too complex) | MEDIUM | MEDIUM-HIGH | LOW-MEDIUM | LOW (target) |
+| Feature | ESLint CLI | Prettier CLI | Terraform CLI | Helm CLI | Our Approach |
+|---------|------------|--------------|---------------|----------|--------------|
+| Validate/check | `eslint .` | `prettier --check` | `terraform validate` | `helm lint` | `logic-md validate` (wraps @logic-md/core directly) |
+| Format | `eslint --fix` (partial) | `prettier --write` | `terraform fmt` | N/A | `logic-md fmt` (opinionated, no config options, like terraform fmt) |
+| Watch mode | Editor plugins only | Editor plugins only | N/A | N/A | `logic-md watch` (built-in, not editor-dependent) |
+| Init scaffolding | `eslint --init` | N/A | `terraform init` | `helm create` | `logic-md init` (@clack/prompts wizard + 10+ archetypes) |
+| Dry run / plan | N/A | N/A | `terraform plan` | `helm template` | `logic-md test` (DAG simulation, no LLM calls) |
+| Semantic diff | N/A | N/A | N/A | N/A | `logic-md diff` (structural, not text-based) |
+| Shell completion | Via --init | N/A | Built-in | Built-in | `logic-md completion` |
+| Exit codes | 0/1 | 0/1/2 | 0/1 | 0/1 | 0/1/2 (POSIX standard) |
+| --json output | Yes | N/A | `-json` | `-o json` | `--json` flag on all output commands |
+| Machine-readable errors | Yes (via --format) | Partial | Yes | Partial | `--json` outputs `ValidationError[]` with path + line + col |
+
+**Key insight from competitive analysis:** No existing tool in this space (YAML config/schema CLIs) has both an interactive init wizard with domain archetypes AND a dry-run execution simulation command. `logic-md test` is the closest thing to `terraform plan` for AI agent config — and nothing else offers this for LOGIC.md-style files.
 
 ---
 
 ## Sources
 
-- [n8n vs. Flowise: AI Agent Frameworks Comparison](https://oxylabs.io/blog/n8n-vs-flowise) — MEDIUM confidence, third-party analysis
-- [Dify vs. n8n vs. Flowise: LLM Application Low-Code Platform Workflow Comparison](https://www.api2o.com/en/blog/lowcode-platform-compare-dify-n8n-flowise) — MEDIUM confidence, multi-platform comparison
-- [Comparing Agentic AI Automation Tools: n8n | LangFlow | Flowise AI](https://www.intellisoft.com.sg/comparing-agentic-ai-automation-tools-n8n-langflow-flowise-ai.html) — MEDIUM confidence
-- [The Best AI Agent Builders in 2026: A Complete Guide](https://www.relay.app/blog/best-ai-agent-builders) — MEDIUM confidence
-- [Top 12 AI Workflow Platforms](https://www.vellum.ai/blog/top-ai-workflow-platform) — MEDIUM confidence (Vellum's own blog, slight bias)
-- [Dify: Leading Agentic Workflow Builder](https://dify.ai/) — HIGH confidence (official)
-- [n8n Chat Trigger node documentation](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-langchain.chattrigger/) — HIGH confidence (official docs)
-- [AgenticFlow BYOK feature announcement](https://community.agenticflow.ai/t/8-bring-your-own-key-byok/29) — MEDIUM confidence
-- [Human-in-the-loop in AI workflows: Meaning and patterns](https://zapier.com/blog/human-in-the-loop/) — MEDIUM confidence
-- [n8n user experience pain points](https://www.activepieces.com/blog/n8n-alternatives-workflow-automation-tools) — MEDIUM confidence (competitor analysis, slight bias)
-- [Top 9 AI Agent Frameworks as of February 2026](https://www.shakudo.io/blog/top-9-ai-agent-frameworks) — MEDIUM confidence
-- [7 Agentic AI Trends to Watch in 2026](https://machinelearningmastery.com/7-agentic-ai-trends-to-watch-in-2026/) — MEDIUM confidence
+- [Command Line Interface Guidelines (clig.dev)](https://clig.dev/) — authoritative source for CLI table stakes: exit codes, stderr/stdout, --json, NO_COLOR, TTY detection (HIGH confidence)
+- [The Complete Guide to Building Developer CLI Tools in 2026](https://dev.to/chengyixu/the-complete-guide-to-building-developer-cli-tools-in-2026-a96) — 12 rules of CLI UX, machine-readable output patterns (MEDIUM confidence)
+- [terraform fmt command reference](https://developer.hashicorp.com/terraform/cli/commands/fmt) — opinionated, no-config formatting pattern (HIGH confidence, official docs)
+- [docker compose config](https://docs.docker.com/reference/cli/docker/compose/config/) — canonicalization/normalization approach (HIGH confidence, official docs)
+- [GitHub - homeport/dyff](https://github.com/homeport/dyff) — semantic YAML diff tool reference implementation (MEDIUM confidence)
+- [GitHub - trailofbits/graphtage](https://github.com/trailofbits/graphtage) — semantic diff for tree-like structures (MEDIUM confidence)
+- [GitHub - rich-harris/degit](https://github.com/rich-harris/degit) — git-based scaffolding; use embedded templates instead (tiged is the maintained fork) (MEDIUM confidence)
+- [@clack/prompts on DEV](https://dev.to/chengyixu/clackprompts-the-modern-alternative-to-inquirerjs-1ohb) — modern alternative to inquirer, 4KB, group wizard API (MEDIUM confidence)
+- [chokidar npm](https://www.npmjs.com/package/chokidar) — v5 ESM-only, Node 20+, 30M repos; debounce pattern for watch CLIs (HIGH confidence)
+- [Commander vs Yargs vs Oclif comparison](https://www.pkgpulse.com/blog/how-to-build-cli-nodejs-commander-yargs-oclif) — Commander recommended for focused CLIs; 25ms startup vs 135ms for oclif (MEDIUM confidence)
+- [oclif-plugin-completion npm](https://www.npmjs.com/package/oclif-plugin-completion) — shell completion generation reference (MEDIUM confidence)
+- @logic-md/core type signatures — directly inspected from `/packages/logic-md-core/dist/*.d.ts` (HIGH confidence)
 
 ---
 
-*Feature research for: agentic visual scripting / AI workflow SaaS platform (Modular9)*
-*Researched: 2026-02-24*
+*Feature research for: CLI developer tool for LOGIC.md files (v1.2 milestone)*
+*Researched: 2026-04-03*

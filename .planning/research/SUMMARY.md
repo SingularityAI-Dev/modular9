@@ -1,274 +1,257 @@
 # Project Research Summary
 
-**Project:** Modular9
-**Domain:** Agentic Visual Scripting SaaS Platform
-**Researched:** 2026-02-24
-**Confidence:** MEDIUM-HIGH
+**Project:** @logic-md/cli (Modular9 v1.2 milestone)
+**Domain:** CLI developer tool for LOGIC.md agent configuration files
+**Researched:** 2026-04-03
+**Confidence:** HIGH
 
 ## Executive Summary
 
-Modular9 is an agentic visual scripting platform where each canvas node is a full AI specialist (not a simple operation), wired together with a proprietary AI-powered look-ahead that filters inter-node data before it reaches the next agent. The product competes with n8n, Dify, Flowise, and Gumloop, but differentiates fundamentally on three vectors: (1) nodes as declarative agent context packages (markdown + JSON, no compiled code), (2) AI look-ahead between every node edge to reduce noise and token waste, and (3) domain-specialist plugins pre-wired with real tool connectors. The recommended build path is a Next.js 16 monorepo (app + worker), PostgreSQL + BullMQ + Redis for durable execution, and the Vercel AI SDK v6 for multi-provider LLM abstraction. Self-host via Docker Compose and SaaS hosted mode must be maintained in parallel from day one — divergence post-launch is expensive to reconcile.
+The v1.2 milestone adds a `packages/cli/` package to the Modular9 monorepo, shipping an npm binary (`logic-md`) that wraps the existing `@logic-md/core` library with a developer-facing command-line interface. The architecture is purely additive — the CLI is a consumer of core's exported pure functions (`parse`, `validate`, `resolve`, `compileWorkflow`, `resolveImports`, `evaluate`) and adds no new reasoning logic. This is the well-understood "CLI as DX layer over a pure function library" pattern used by Prettier, ESLint, Terraform, and Helm. Research found strong prior art and clear patterns for every command in scope. The 8-command surface (`validate`, `lint`, `compile`, `test`, `fmt`, `diff`, `watch`, `init`) maps directly to established CLI tool categories with low implementation risk, provided the ESM compatibility constraint is respected from the first commit.
 
-The core architectural insight from research is that workflow execution must be entirely queue-backed and deterministic: LLMs reason within bounded decision points, but all routing, retry, and state management is deterministic code. This prevents the "orchestration as prompting" anti-pattern that makes production systems non-reproducible. The plugin-as-context model (markdown + JSON skills, not executable TypeScript classes) is the primary moat — it lowers plugin authoring to a non-developer task and makes every plugin AI-generatable. MCP connectors declared in `.mcp.json` are spawned per-execution per-node with user credentials, never shared across tenants.
+The most important technical constraint is that `@logic-md/core` is ESM-only (`"type": "module"`), which forces the CLI package to be ESM-only as well. This is a hard constraint that cannot be retrofitted — it must be established in the very first commit of `packages/cli/` via correct `tsconfig.json` settings (`"module": "NodeNext"`, `"moduleResolution": "NodeNext"`) and `package.json` (`"type": "module"`, `"engines": { "node": ">=20.19.0" }`). Every library choice flows from this constraint: commander v14 (ESM-compatible), @clack/prompts v1.2 (ESM-native), chokidar v5 (ESM-only, Node 20+), picocolors v1 (dual CJS/ESM), tsdown v0.20.3 (replaces the now-abandoned tsup). All selected libraries are at their recommended stable versions with ESM compatibility verified via official sources.
 
-The most critical risks are: (1) sandbox escape via expression evaluation in plugin content (direct analogue to n8n CVE-2025-68613, CVSS 9.9), (2) runaway LLM execution causing "denial of wallet" for BYOK users, (3) context token explosion in the look-ahead layer when large payloads pass through without a hard ceiling, and (4) BYOK API keys stored or logged insecurely. All four are pre-launch blockers — they cannot be retrofitted without breaking changes, data migrations, or security disclosures. The execution state model, key encryption, per-user context isolation, and plugin schema validation must be designed correctly in the first sprint, not after traction.
+The competitive analysis reveals that no existing tool for this domain offers both an interactive init wizard with domain-specific archetypes AND a dry-run DAG simulation command. `logic-md test` is the closest analog to `terraform plan` for AI agent config — a standout differentiator with no current competition. All table-stakes features (validate, lint, compile, fmt, correct exit codes, --json, NO_COLOR) are well-documented patterns with low implementation risk. The highest-complexity commands are `diff` (semantic structural comparison — a custom ~80-line recursive differ over `LogicSpec` is the correct approach; no npm library fits cleanly) and `watch` (long-lived process with SIGINT handling and a silent chokidar v5 glob-removal pitfall that must be actively avoided). Both have clear mitigation strategies.
 
 ## Key Findings
 
 ### Recommended Stack
 
-The stack is fully self-hostable and built around a Next.js 16 monorepo with tRPC for type-safe API calls, Drizzle ORM over PostgreSQL, BullMQ + Redis for durable job execution, and better-auth for user management — all chosen because the Docker self-host requirement eliminates managed-SaaS alternatives (Clerk, Inngest, Neon in serverless mode). The Vercel AI SDK v6 is the LLM unification layer, covering OpenAI, Anthropic, Google, OpenRouter, HuggingFace, and NVIDIA through a single interface with BYOK key injection per request. React Flow v12 (`@xyflow/react`) renders the canvas with full React 19 and SSR support. Zustand manages canvas state. All versions are verified current as of 2026-02-24.
+The CLI package has a focused 8-dependency footprint added to the existing monorepo. Commander.js v14 is unambiguously correct for the command structure (zero deps, 18ms startup, 500M+ weekly downloads). tsdown v0.20.3 replaces tsup, which is now in maintenance mode with its maintainers recommending migration. The entire stack is ESM-only throughout — no CJS targets, no dual builds needed.
 
 **Core technologies:**
-- `Next.js 16.1.6`: Full-stack framework — App Router + Turbopack; RSC for server-rendered pages, client islands for canvas
-- `@xyflow/react 12.10.1`: Visual canvas — industry standard for node-based UIs; custom node components per specialist
-- `ai (Vercel AI SDK) 6.0.97`: LLM unification — single API for all providers, BYOK-native, streaming SSE, MCP tool support
-- `@modelcontextprotocol/sdk 1.27.0`: MCP client + server — per-execution, per-node tool connections declared in plugin `.mcp.json`
-- `Zod 4.3.6`: Schema validation — 14x faster than v3; validates plugin manifests, node configs, and LLM structured outputs
-- `tRPC 11.10.0` + `@tanstack/react-query 5.x`: Type-safe API layer — no codegen, full-stack TypeScript, RSC-compatible
-- `Drizzle ORM 0.45.1`: Database access — lightweight (~7.4KB), SQL-first, serverless-safe, works with JSONB for workflow graphs
-- `BullMQ 5.70.1` + `ioredis 5.9.3` + Redis 7: Durable job queue — all workflow execution is async; in-memory state is a non-starter
-- `better-auth 1.4.19`: Auth — fully self-hostable, stores all data in PostgreSQL, OAuth + MFA + RBAC out of the box
-- `Zustand 5.0.11`: Canvas state — slice pattern; isolates canvas, execution, and settings state cleanly
-- `shadcn/ui` + `Tailwind CSS 4.2.1`: UI components — Radix-based primitives; no style injection conflicts with React Flow custom nodes
+- `commander@14.0.3`: CLI argument parsing and subcommand structure — zero dependencies, de facto standard, 18ms startup vs 85ms for oclif
+- `@clack/prompts@1.2.0`: Interactive init wizard — ESM-native, 4KB, functional group API purpose-built for multi-step wizards; replaces inquirer
+- `chokidar@5.0.x`: File watching for watch command — ESM-only, Node 20+, industry standard used by Vite/webpack/Vitest
+- `fast-glob@3.3.3`: Glob resolution before passing to chokidar v5, which dropped built-in glob support in v4
+- `picocolors@1.1.1`: Terminal colors — 7KB, dual CJS/ESM, identical API to chalk at 14x smaller footprint
+- `ora@9.3.0`: Spinners for long operations (compilation, DAG resolution) — ESM-only since v6
+- `omelette@0.4.17`: Shell tab completion for bash/zsh/fish — CJS, requires `createRequire` interop in ESM package
+- `tsdown@0.20.3`: Build tool — Rolldown-based tsup successor, handles hashbang detection and chmod automatically
 
-**Avoid:** `langchain.js` (unstable API, clashes with node-based execution model), `reactflow` old package name, `tailwindcss-animate` (deprecated March 2025), `NextAuth.js`, `Inngest` (managed SaaS only), `Redux Toolkit` (overkill for canvas state).
+**Critical version note:** chokidar v5 requires Node 20+. The CLI must declare `"engines": { "node": ">=20.19.0" }`. Node 20.19.0 is the minimum where `require(esm)` is stable (stabilized December 2025). CI must test against both Node 20 and Node 22.
 
 ### Expected Features
 
-The MVP must ship 16 P1 features. The two features that define the product — nodes as full AI specialists, and AI look-ahead between nodes — have no competitor analogues and must ship even at v0.1. The plugin system (markdown + JSON) is load-bearing infrastructure for everything else.
+All 8 commands are P1 for the v1.2 milestone. The feature dependency order is: `validate` (foundation — all others depend on it) → `lint`/`compile`/`fmt` (extend validate) → `test`/`diff` (sophisticated pipeline use) → `watch` (orchestrates the validate loop) → `init` (independent — no core function calls) → shell completion (must be last; reflects the finalized command surface).
 
 **Must have (table stakes):**
-- Visual drag-and-drop canvas with linear default layout
-- Node component with Plugin / Skill / Model selectors and IN/OUT ports
-- Plugin system: markdown skills + JSON config + MCP connectors, no compiled code
-- 4 domain-specialist plugins: Marketing, Sales, Data Analyst, Productivity
-- Plugin library sidebar: browse, search, drag to canvas
-- Manual trigger: prerequisite for any workflow testing
-- Sequential execution engine with data passing between nodes
-- Execution monitor: live node status, data flow visibility, run logs
-- BYOK API key settings (OpenAI + Anthropic minimum at launch)
-- Workflow save and load
-- User authentication and account management
-- Docker self-host (single `docker compose up`) + hosted SaaS deployment
-- Webhook trigger, scheduled (cron) trigger, chat interface trigger
+- `logic-md validate <file|glob>` — entry point usefulness; wraps parse + validate + resolveImports
+- `logic-md lint <file|glob>` — advisory warnings beyond schema (missing descriptions, unreachable steps)
+- `logic-md compile <file>` — outputs compileWorkflow() result as JSON to stdout
+- Correct exit codes (0 = success, 1 = validation failure, 2 = usage error) — CI pipelines depend on these
+- Errors to stderr, clean output to stdout — POSIX standard; CI log parsers break otherwise
+- `--json` flag on validate, lint, test — machine-readable output for editors and CI scripts
+- `--help` and `--version` on every command — Commander.js generates these automatically
+- Colored file:line:col error output — developers have muscle memory for TypeScript compiler format
+- `NO_COLOR`/`--no-color` support — mandatory per clig.dev; CI logs accumulate ANSI codes otherwise
+- Non-interactive mode when stdin is not a TTY — CI environments hang forever on interactive prompts
+- Graceful Ctrl-C / SIGINT handling — watch mode must call `watcher.close()` before exit
+- Glob pattern support (`"**/*.logic.md"`) — how developers think about multi-file operations
 
-**Should have (competitive differentiators):**
-- AI look-ahead between nodes — primary differentiator; must ship as v0.1 even if basic
-- Per-node model selector (different LLM per node)
-- Workflow version history with rollback (v1.x, after users report "I broke my workflow")
-- Branching / parallel execution paths (v1.x, when use cases emerge)
-- Template gallery with 4 domain starter workflows (v1.x)
-- Additional LLM providers: Google, OpenRouter, HuggingFace, NVIDIA (v1.x per user demand)
-- Human-in-the-loop approval step (v2)
+**Should have (differentiators):**
+- `logic-md test` — dry-run DAG simulation ("terraform plan for AI agent config"); no competitor offers this
+- `logic-md init` with 10+ archetype templates — interactive wizard; dramatically reduces cold-start friction
+- `logic-md fmt` — opinionated canonical formatter with no config options (terraform fmt model), `--check` for CI
+- `logic-md watch` — validate-on-save with chokidar; no competitor has built-in watch mode (only editor plugins)
+- `logic-md diff` — semantic structural comparison of LogicSpec objects (not line-level text diff)
+- Shell completion (bash/zsh/fish) — `logic-md completion` outputs an install script
+- `--fix` flag on validate/lint — auto-fix safe issues (missing descriptions, wrong spec_version)
 
 **Defer (v2+):**
-- Community plugin marketplace — plugin spec must stabilize before review infrastructure
-- Plugin builder GUI — dependent on stable spec
-- Real-time multi-user collaboration — CRDT/OT complexity; doubles frontend effort for a solo-use v1
-- Billing and subscription system — invite-only phase first
-- AI-generated complete workflows from natural language — quality too low for trust
-- Enterprise SSO / SAML — target is individual "vibe coders", not IT departments
-- Mobile app — canvas is fundamentally a desktop task
+- VSCode extension using the CLI as a language server backend
+- `logic-md migrate` — semi-automated spec version migration
+- Custom lint rule plugins via `@logic-md/lint-rules` package
+- `logic-md bundle` — inline all imports into a single self-contained file
+- `--strict` flag (promotes lint warnings to errors) and `--graph` flag on test (ASCII DAG) — P2, add after v1.2 ships
+
+**Anti-features confirmed (do not build):**
+- `logic-md run` — execution requires LLM keys and the full Modular9 engine; the CLI is an authoring tool, not an execution engine
+- LLM-based validation or lint suggestions — violates the sub-50ms validation constraint; makes CI non-deterministic
+- Custom formatting config options — opinionated formatter with no options is the lesson from terraform fmt and prettier
+- Plugin/package system for CLI lint rule extensions — premature; expose `@logic-md/core` for custom tooling instead
 
 ### Architecture Approach
 
-The system is a layered architecture: a React Flow + Zustand canvas in the browser communicates via REST + SSE to a Next.js API server, which enqueues workflow jobs into BullMQ. Workers execute workflows as a DAG traversal — for each node, a look-ahead LLM call filters upstream output before the Agent Runner loads the plugin context (skills as system prompt fragments, MCP servers as tool providers) and calls the user's selected model via the LLM gateway. Progress events publish through Redis pub/sub and stream to the browser via SSE. PostgreSQL persists all durable state; Redis handles the queue and SSE fan-out. The plugin registry loads from the filesystem at startup and hot-reloads on change.
+The CLI package is strictly layered: `src/commands/` (one Commander subcommand per file) → `src/lib/` (shared utilities: reporter, file-utils, template-loader) → `@logic-md/core` (read-only consumer). The CLI owns all file I/O and terminal output; core owns all parsing, validation, and compilation logic. No programmatic exports from the CLI package — `"exports": {}` is intentional. Templates live in `src/templates/` (shipped in npm via the `files` field) and are resolved at runtime via `import.meta.url` (the only pattern that works reliably across global install, local monorepo dev, and npx invocation).
 
 **Major components:**
-1. **Canvas (ReactFlow + Zustand)** — renders nodes/edges, manages drag-drop, wires to execution state via SSE subscription; all node components wrapped in `React.memo` from day one
-2. **API Server (Next.js + tRPC)** — CRUD for workflows, auth, plugin registry API, trigger routing, SSE endpoint; never runs LLM calls in-process
-3. **Execution Engine (DAG Runner)** — deterministic graph traversal; topological sort; invokes look-ahead filter per edge, then Agent Runner per node; all routing logic is code, not LLM output
-4. **Look-Ahead Filter** — lightweight LLM call (GPT-4o-mini / Claude Haiku) per edge; hard 8K token ceiling on payload; caches results by content hash + user namespace
-5. **Agent Runner** — per-node: loads plugin context (skills, commands, MCP config), spawns MCP clients with user credentials, calls user-selected model via LLM gateway, returns structured output
-6. **LLM Gateway** — adapter layer over Vercel AI SDK providers; resolves BYOK keys from encrypted credential store per user + provider; applies per-provider token counting
-7. **Job Queue (BullMQ + Redis)** — all workflow execution is async; workers publish progress to Redis pub/sub channel; never in-memory execution state
-8. **Plugin Registry** — filesystem scan of `packages/plugins/`; Zod-validates each `plugin.json` at load time; rejects unknown keys; serves metadata via API
-9. **Trigger Manager** — cron (BullMQ scheduler), webhook (HMAC-verified Express endpoints), chat (LLM-routed to first node), manual
-10. **Data Layer** — PostgreSQL (users, workflows, encrypted credentials, execution history) + Redis (queue, session cache, SSE pub/sub) + filesystem (plugin files)
+1. `bin/logic-md.js` — hashbang entry point compiled by tsdown with chmod+x applied automatically
+2. `src/cli.ts` — Commander program root; assembles all subcommands via `.addCommand()`
+3. `src/commands/` (8 files) — each command is an isolated Commander `Command` instance, independently testable without invoking the full CLI program
+4. `src/lib/reporter.ts` — unified terminal output (colors, symbols, exit codes) via picocolors
+5. `src/lib/file-utils.ts` — all file I/O and path resolution centralized here
+6. `src/lib/template-loader.ts` — loads templates via `import.meta.url`-relative paths; lazy-loaded (only on `init` invocation)
+7. `src/templates/` (12 .md files) — embedded LOGIC.md archetypes shipped in npm tarball
+8. `src/completion.ts` — shell tab completion via omelette
 
-**Build order (from architecture research):** Data Layer → Auth → Plugin SDK + Registry → LLM Gateway → Agent Runner → Look-Ahead → DAG Engine → Job Queue → SSE Streamer → API Routes → Trigger Manager. Canvas can be built in parallel with backend steps 3-11 once the shared types package is defined.
+**Recommended build order (implementation dependency sequence):**
+- Phase A (foundation): `reporter.ts` → `file-utils.ts` → `validate` → `lint` → `compile`
+- Phase B (developer UX): `fmt` → `diff` → `test`
+- Phase C (interactive): `template-loader.ts` → `init` + 12 templates
+- Phase D (watch + completion): `watch` → `completion.ts` → `cli.ts` final assembly
 
 ### Critical Pitfalls
 
-1. **Sandbox escape via plugin evaluation** — Plugin markdown and JSON fields must be treated as pure data, never interpolated with template literals or passed to `eval()` / `new Function()`. Skills are LLM system prompt material only. JSON config is Zod-validated with unknown key rejection. This is a pre-launch gate — n8n CVE-2025-68613 (CVSS 9.9) came from exactly this pattern. *Address in: Plugin System (Phase 2).*
+1. **ERR_REQUIRE_ESM — CLI in CJS context consuming ESM-only core** — Set `"type": "module"` in `packages/cli/package.json` and `"module": "NodeNext"` + `"moduleResolution": "NodeNext"` in `packages/cli/tsconfig.json` from the first commit. Use Vitest (not Jest) for testing. This is foundational — TypeScript compilation succeeds even when Node.js would fail at runtime, so the error only surfaces during actual execution.
 
-2. **Runaway execution / "denial of wallet"** — Hard execution limits must be deterministic code in the execution engine: max iterations per run, max tokens per run, max wall-clock time. Cycle detection at workflow validation time. Sliding-window repetition detector. These are system-level controls, not prompt instructions. *Address in: Execution Engine (Phase 3).*
+2. **Chokidar v5 glob removal silently breaks watch mode** — Never pass glob strings to `chokidar.watch()`. Use `fast-glob` to resolve globs to explicit file paths first, then pass the array. The failure is completely silent (no error thrown, watcher just never fires). Requires an integration test that saves a file and asserts the change event fired.
 
-3. **Context token explosion in look-ahead** — Hard byte/token ceiling (default 8K) on the payload entering any look-ahead call. Tiered summarization for large payloads. Surface per-edge token cost in the execution monitor. Cache look-ahead results by content hash + user namespace. *Address in: Look-Ahead System (Phase 4).*
+3. **Template dotfiles stripped by npm publish** — npm strips files starting with `.` even when they appear in the `files` field. Name template dotfiles as `_gitignore`, `_npmrc`, `_env.example` and rename them in the `init` command during scaffolding. Verify with `npm pack --dry-run` before every release.
 
-4. **BYOK key exposure** — AES-256-GCM encryption at rest for all API keys. Log scrubber middleware on all paths — keys must never appear in any log line. Keys resolved server-side only, never transmitted to the browser after initial save. Self-host: generate random secrets at first-run bootstrap; refuse to start with defaults. *Address in: Auth + Settings (Phase 1).*
+4. **Monorepo build order — CLI importing unbuilt core** — CI must build `packages/logic-md-core/` before testing `packages/cli/`. TypeScript project references mask this at compile time; it only fails at runtime. Add a `pretest` hook verifying `packages/logic-md-core/dist/index.js` exists before the CLI test suite runs.
 
-5. **Orchestration as a prompting problem** — All routing between nodes, retry logic, and execution state transitions must be deterministic code (state machine / graph traversal). LLMs make bounded classification decisions only. All execution state lives in BullMQ + PostgreSQL — not in LLM conversation history. Every run produces a replayable audit log. *Address in: Execution Engine (Phase 3).*
+5. **Bin executable permissions not set after install** — Add `"prepare": "chmod +x dist/cli.js || true"` to the CLI package.json. Test with `npm pack && npm install -g *.tgz` in CI on a fresh environment. The symptom is `permission denied` after global install, indistinguishable from a PATH issue.
 
-6. **LLM context bleed between runs** — Each workflow run gets a fresh, isolated LLM context with a unique run ID namespace. No shared conversation threads across users or runs. Look-ahead cache keys must include user namespace. Prompt caching optimization must not cross user boundaries. *Address in: Execution Engine (Phase 3).*
+6. **Semantic diff false positives from YAML key ordering** — `logic-md diff` must diff the parsed `LogicSpec` objects, not the raw YAML text. Two logically identical specs with different YAML key ordering must produce zero diff output. Normalize before comparing.
 
-7. **Canvas performance collapse with large workflows** — All node components wrapped in `React.memo` from the first component written. `onlyRenderVisibleElements` enabled. Node components subscribe only to their own state, never to the full nodes array. Execution status updates patch individual node state — never replace the full array. *Address in: Canvas (Phase 2, day one).*
+7. **`compileWorkflow()` requires a WorkflowContext** — `logic-md test` calls `compileWorkflow()` for dry-run simulation but has no real execution context. A synthetic `WorkflowContext` must be constructed that satisfies the type. The exact fields required are not fully documented — this is a design decision that needs explicit attention before Phase B implementation begins.
 
 ## Implications for Roadmap
 
-Based on combined research findings and the build order dependencies identified in ARCHITECTURE.md, the recommended phase structure is as follows. The architecture's explicit dependency chain (data layer → auth → plugin system → LLM layer → execution engine → canvas) is the primary ordering constraint.
+Based on research, suggested 5-phase structure matching the architecture's explicit build order:
 
-### Phase 1: Foundation — Auth, Data Layer, and Secure Credential Storage
+### Phase 1: Package Scaffold and Core Validation Commands
 
-**Rationale:** Everything else depends on authentication (workflows are per-user), the database schema (workflows and encrypted credentials), and the BullMQ + Redis queue (execution state must be durable from day one). This phase also establishes the BYOK key encryption pattern — the one that cannot be retrofitted without a migration and security disclosure. Pitfall 10 (MVP timeline creating unrecoverable debt) explicitly names this phase as non-negotiable.
+**Rationale:** ESM compatibility is the foundational constraint affecting every subsequent phase. Getting the package structure correct (tsconfig, package.json, build pipeline, CI build order) must come first and cannot be retrofitted. `validate` is the command that every other command depends on — lint, compile, test, fmt, diff, and watch all gate on validate passing first. Building validate end-to-end also proves the entire `@logic-md/core` integration contract before more complex commands are built on top of it.
 
-**Delivers:** Working user registration / login (better-auth + PostgreSQL), encrypted API key settings (BYOK entry, AES-256-GCM storage), Docker Compose dev environment (Postgres + Redis), Drizzle schema + migrations, Next.js + tRPC project scaffold.
+**Delivers:** Working `packages/cli/` npm package. `logic-md validate` and `logic-md lint` commands. `--json`, `--help`, `--version`, exit codes (0/1/2), stderr/stdout separation, NO_COLOR support all verified. CI pipeline with Node 20 and Node 22 matrix.
 
-**Addresses:** User authentication (table stakes), BYOK API key settings (P1 feature), Docker self-host foundation.
+**Addresses:** validate, lint, correct exit codes, errors to stderr, --json, --help/--version, --no-color, non-interactive TTY detection
 
-**Avoids:** Pitfall 5 (BYOK key exposure), Pitfall 10 (unrecoverable security debt from day-one shortcuts).
+**Avoids:** ERR_REQUIRE_ESM (NodeNext tsconfig from day one), shebang/Node version compatibility (engines field, CI matrix), monorepo build order (pretest hook + CI dependency), bin executable permissions (prepare script + global install CI test)
 
-**Research flag:** Standard patterns — well-documented stack choices; no phase-level research needed.
+**Stack used:** commander@14, picocolors@1, tsdown@0.20.3, fast-glob@3.3.3
 
----
+**Research flag:** Standard patterns — well-documented. No phase-level research needed.
 
-### Phase 2: Plugin System, Canvas, and Node Component
+### Phase 2: Compile, Fmt, Init, and Templates
 
-**Rationale:** The plugin SDK and plugin registry must exist before any node on the canvas means anything. The `IPlugin` / `ISkill` / `ICommand` TypeScript interfaces are the shared contract between the canvas, the agent runner, and the plugin files — defining them here prevents type drift. The canvas can be built in parallel with the plugin SDK once shared types are locked. Canvas performance patterns (React.memo, selective state subscriptions) must be established on the first node component written, not retrofitted.
+**Rationale:** `compile` and `fmt` are low-complexity commands that wrap core functions directly and extend the validate foundation. `init` is independent of all other commands (calls no core functions) and can be built in this phase because proving the `import.meta.url` asset resolution pattern and the npm `files` field configuration early de-risks the template distribution mechanism before more complex commands depend on stable tooling. The dotfile template naming convention (`_gitignore` not `.gitignore`) must be established before any template files are written.
 
-**Delivers:** Plugin SDK (`packages/plugin-sdk/`), Plugin Registry (Zod-validated filesystem loader), 4 domain plugins (Marketing, Sales, Data Analyst, Productivity), React Flow canvas with AgentNode component (Plugin/Skill/Model selectors, IN/OUT ports), Zustand canvas store, Plugin Library Sidebar (browse + drag to canvas), workflow save/load (serialize nodes + edges to PostgreSQL JSONB).
+**Delivers:** `logic-md compile`, `logic-md fmt` (with `--check` for CI), `logic-md init` with 12 archetype templates (analyst, researcher, reviewer, planner, classifier, generator, validator, summarizer, orchestrator, debugger, extractor, minimal). `--fix` flag on validate/lint.
 
-**Addresses:** Visual canvas (table stakes), node component architecture (P1), plugin system (P1), 4 MVP plugins (P1), plugin library sidebar (P1), workflow save/load (P1).
+**Addresses:** compile, fmt with --check, init wizard, 10+ archetype templates, --fix flag
 
-**Avoids:** Pitfall 1 (sandbox escape — Zod validation with unknown key rejection at plugin load time), Pitfall 4 (bag of agents — input/output schema declared in plugin spec from day one), Pitfall 7 (canvas performance — React.memo and selective subscriptions from first component).
+**Avoids:** Template dotfile stripping (`_gitignore` convention established before any templates written), `__dirname` vs `import.meta.url` for asset paths, `logic-md fmt` silently rewriting files (require `--write` flag, show diff preview by default)
 
-**Research flag:** Canvas performance optimization patterns are well-documented (React Flow official docs); standard patterns apply. Plugin spec design is novel to Modular9 — this phase may benefit from a brief `/gsd:research-phase` focused on the `plugin.json` + skills schema format before implementation.
+**Stack used:** @clack/prompts@1.2.0, template-loader.ts with import.meta.url
 
----
+**Research flag:** @clack/prompts group wizard API is well-documented. import.meta.url resolution is well-documented. No phase-level research needed.
 
-### Phase 3: Execution Engine, LLM Gateway, and Trigger System
+### Phase 3: Test Command (DAG Simulation)
 
-**Rationale:** The execution engine is the most architecturally sensitive component. Its design determines whether the system is reproducible, auditable, and recoverable. It must be built after the plugin system (it loads plugins) and after auth (it resolves BYOK keys), but before the look-ahead filter (which is a sub-component of edge execution). The LLM gateway adapter pattern must be established here so all subsequent LLM calls route through it. Per-provider token counting must be implemented in this phase, not later — adding it retroactively requires touching every LLM call site.
+**Rationale:** `logic-md test` is the primary differentiator — the "terraform plan for AI agent config" with no competitor analog. It requires validate + resolveImports + resolve (DAG) + compileWorkflow in sequence, and requires constructing a synthetic WorkflowContext for the dry-run. The mock context requirement is non-trivial and deserves isolation in its own phase to scope the design decision properly. The `--graph` ASCII DAG visualization is included here as it directly enhances the test output.
 
-**Delivers:** DAG execution engine (topological sort, deterministic graph traversal, state machine — no LLM routing), BullMQ job queue integration, SSE streamer (Redis pub/sub fan-out to browser), LLM Gateway (Vercel AI SDK, per-provider adapter, BYOK key resolution, per-provider token counting), Agent Runner (plugin context assembly, MCP client spawning, LLM call), Trigger Manager (manual, webhook with HMAC verification, scheduled cron via BullMQ), Execution Monitor (live node status via SSE, run logs, per-node token cost).
+**Delivers:** `logic-md test <file>` with execution plan output (DAG levels, step order, quality gate count, expression dry-run). `--graph` flag for ASCII DAG visualization.
 
-**Addresses:** Sequential execution engine (P1), execution monitor (P1), BYOK multi-provider (P1), webhook trigger (P1), scheduled trigger (P1), manual trigger (P1), chat trigger (P1 — add in this phase after execution engine exists).
+**Addresses:** test (DAG simulation), human-readable DAG visualization, dry-run without LLM calls
 
-**Avoids:** Pitfall 2 (runaway execution — max iterations, max tokens, wall-clock limits as deterministic guards), Pitfall 6 (LLM context bleed — per-run isolation with unique run ID namespace), Pitfall 8 (orchestration as prompting — state machine is the router, LLM is not), Pitfall 9 (multi-provider token counting mismatch — per-provider counting implemented here before multi-provider is wired).
+**Avoids:** compileWorkflow() WorkflowContext requirement (mock context designed explicitly before implementation), calling compileWorkflow() in watch mode (watch runs validate only, not compile — performance constraint)
 
-**Research flag:** This phase needs `/gsd:research-phase`. The Agent Runner + MCP client lifecycle (spawn per-execution, credential injection, graceful close) is a novel pattern not covered in standard tutorials. MCP SDK 1.x stdio vs HTTP transport trade-offs need resolution. BullMQ worker concurrency tuning for I/O-bound LLM calls is not well-documented in official sources (single-source LOW confidence in research).
+**Stack used:** @logic-md/core (resolve, compileWorkflow), ora@9.3.0 for DAG resolution spinner
 
----
+**Research flag:** Needs targeted inspection before implementation begins. Read `packages/logic-md-core/dist/*.d.ts` to map the exact `WorkflowContext`/`ExecutionContext` type shape and determine what fields a synthetic context must supply for a no-LLM dry-run.
 
-### Phase 4: AI Look-Ahead System
+### Phase 4: Watch Command and Semantic Diff
 
-**Rationale:** The look-ahead is built as a distinct phase because it requires the execution engine (Phase 3) and the plugin system (Phase 2) to be in place — it needs to read both the upstream node output and the downstream plugin's input schema. It is the primary differentiator and must ship before any public release, but its design (token ceiling, caching, schema normalization) is complex enough to warrant isolated implementation and testing.
+**Rationale:** `watch` is the most complex command — a long-lived process requiring SIGINT handling, debounce configuration, and the chokidar v5 glob-removal pitfall actively avoided via fast-glob pre-resolution. `diff` requires the most novel logic (custom structural differ over LogicSpec). Grouping them allows the watch integration test (file save triggers change event) and diff identity test (identical specs with different YAML key ordering produce zero diff) to be written as the phase acceptance criteria.
 
-**Delivers:** Look-ahead filter integrated into DAG edge execution, hard token ceiling (default 8K, configurable), tiered summarization for large payloads, look-ahead result cache (Redis, keyed by content hash + user namespace), per-edge token cost surfaced in execution monitor, schema normalization (look-ahead maps upstream output to downstream node's declared input schema), opt-in/opt-out toggle per edge.
+**Delivers:** `logic-md watch` with validate-on-save, optional `--fix` auto-format. `logic-md diff` with semantic structural comparison, human-readable output (not raw JSON paths).
 
-**Addresses:** AI look-ahead between nodes (primary differentiator, P1), execution monitor enhancement (shows look-ahead activity).
+**Addresses:** watch mode (validate-on-save, built-in not editor-dependent), semantic diff (structural not line-level), --fix flag in watch
 
-**Avoids:** Pitfall 3 (context token explosion — token ceiling designed before first real look-ahead call), Pitfall 4 (bag of agents — look-ahead performs schema normalization, not just summarization).
+**Avoids:** Chokidar v5 glob removal (fast-glob pre-resolution, never pass glob string directly), usePolling CPU trap (native fs.watch default, `--poll` as explicit opt-in), child_process spawn for validate in watch (in-process function call only — avoids 150ms spawn overhead per save), semantic diff false positives from YAML key ordering
 
-**Research flag:** Look-ahead prompt engineering and fast-model selection (GPT-4o-mini vs Claude Haiku for summarization + schema mapping) would benefit from a brief `/gsd:research-phase`. Caching strategy for look-ahead results needs validation — specifically, whether content-hash caching is safe across different user BYOK keys pointing to the same provider.
+**Stack used:** chokidar@5.0.x, fast-glob@3.3.3, picocolors@1 for diff output
 
----
+**Research flag:** Chokidar v5 + fast-glob pre-resolution pattern is explicitly documented in the chokidar v4 migration guide. Standard patterns apply.
 
-### Phase 5: Docker Self-Host Packaging and Deployment
+### Phase 5: Shell Completion, Packaging, and Release
 
-**Rationale:** Self-host Docker Compose must be built alongside SaaS deployment, not after, because the two deployment targets diverge in environment variable surface, secrets management, and service topology. The research explicitly flags that SaaS + Docker divergence post-launch is painful to reconcile. This phase formalizes the Docker Compose stack (Next.js app + worker + PostgreSQL + Redis + Traefik), first-run secret bootstrap, and verifies parity between hosted and self-host deployments.
+**Rationale:** Shell completion must be the last feature built because it reflects the finalized command surface. Any command name or flag change after completion scripts are written requires regeneration. This phase also hardens the release pipeline (npm pack dry-run verification, bin permission checks, global install CI test on a fresh environment).
 
-**Delivers:** `docker-compose.yml` (SaaS dev), `docker-compose.self-host.yml` (production self-host), Dockerfile for Next.js `standalone` output, Traefik reverse proxy + HTTPS (Let's Encrypt), first-run bootstrap script (generates random secrets, refuses to start with defaults), `.env` template with documentation, deployment smoke test.
+**Delivers:** `logic-md completion bash|zsh|fish` command outputs installable shell script. Verified npm publish pipeline. Global install verified on fresh Node 20 and Node 22 environments. `npm pack --dry-run` in release pipeline confirming template files are present.
 
-**Addresses:** Docker self-host (table stakes for ICP trust), hosted SaaS deployment parity.
+**Addresses:** Shell completion (bash/zsh/fish), packaging for npm distribution, release pipeline hardening
 
-**Avoids:** Pitfall 10 (MVP debt — self-host written in parallel, not retrofitted), security mistake (Docker self-host with default secrets).
+**Avoids:** Shell completion edge cases (paths with spaces and `$` characters — delegate to shell native file completion rather than echoing raw paths from Node.js), bin permission denied at global install, completion auto-modifying `~/.zshrc` without user confirmation
 
-**Research flag:** Standard patterns — Traefik + Docker Compose is well-documented across n8n, Infisical, Supabase. No phase research needed.
+**Stack used:** omelette@0.4.17 (with createRequire interop for ESM package)
 
----
-
-### Phase 6: End-to-End Validation and Launch Hardening
-
-**Rationale:** Before any external users touch the product, the "looks done but isn't" checklist from PITFALLS.md must be systematically verified. This phase is the pre-launch security and correctness gate, not a feature phase. It covers the pitfall verification tests identified in research: sandbox injection tests, runaway execution tests, look-ahead token ceiling tests, API key encryption verification, canvas performance profiling with 30+ nodes, and webhook signature rejection.
-
-**Delivers:** Security audit (plugin sandbox injection test, key encryption database check, BYOK key network tab verification), performance test (30-node canvas drag profiling, React DevTools Profiler), execution engine validation (cycle detection test, max-iterations termination test), look-ahead validation (500KB payload truncation test), multi-provider validation (same workflow on OpenAI + Anthropic, context limit warnings correct for each), Docker self-host bootstrap test (fresh machine, no defaults accepted), human-readable error mapping for all LLM provider errors.
-
-**Addresses:** All P1 pre-launch blocking pitfalls verified; production-readiness for both SaaS and self-host targets.
-
-**Avoids:** All 10 critical pitfalls from PITFALLS.md — this phase is the verification gate.
-
-**Research flag:** Standard testing patterns; no research needed. The "Looks Done But Isn't" checklist in PITFALLS.md is the test plan for this phase.
-
----
+**Research flag:** omelette's maintenance cadence is unclear (last release 0.4.17, update timeline unknown). Before implementation, write a 10-line proof-of-concept importing omelette via `createRequire` in the ESM CLI package. If the CJS interop proves problematic, fall back to static shell script generation per shell (no npm dependency, trivially testable — the pattern used by the Go cobra library).
 
 ### Phase Ordering Rationale
 
-- **Auth + Data Layer first:** Every other feature is gated on user identity and durable storage. BYOK key encryption is the one security decision that cannot be changed post-launch without a migration.
-- **Plugin System before Execution Engine:** The agent runner loads plugin context at execution time. The `IPlugin` interface is the shared contract between canvas, registry, and agent runner — it must be stable before either side builds against it.
-- **LLM Gateway within Execution Engine phase:** All LLM calls from all features (agent runner, look-ahead, chat trigger) route through the gateway. Per-provider token counting must be there from the first real LLM call.
-- **Look-Ahead after Execution Engine:** Look-ahead is a sub-component of edge execution. It requires plugin context loading (plugin system) and LLM calls (gateway) — both from earlier phases.
-- **Docker Self-Host alongside development, formalized in Phase 5:** Parity must be maintained. Phase 5 formalizes what was being kept in sync throughout earlier phases.
-- **Hardening last:** The security and performance verification gate runs on a complete system.
+- **Validate-first ordering** is forced by feature dependencies: lint, compile, test, fmt, diff, and watch all require validate to pass before they can run. Building validate first also proves the `@logic-md/core` integration contract before anything else is built on top of it.
+- **Init is decoupled from the validation stack** — it calls no core functions and can be built in Phase 2 alongside compile and fmt. Establishing the asset path resolution pattern (`import.meta.url`) and npm `files` field configuration early de-risks template distribution before watch and diff depend on a working build.
+- **Test is isolated in Phase 3** because the WorkflowContext mock requirement is a design decision that needs explicit attention. Conflating it with Phase 2's straightforward compile command would hide this complexity.
+- **Watch and diff are paired in Phase 4** because both have integration tests with non-trivial acceptance criteria (file system events, semantic identity comparison). Writing them together as a milestone is more rigorous than splitting them.
+- **Completion is last by necessity** — it reflects the finalized command surface and any command name change requires regeneration.
+- **ESM pitfalls are front-loaded**: ERR_REQUIRE_ESM, monorepo build order, and bin permissions are all Phase 1 concerns. Every subsequent phase builds on a verified ESM foundation.
 
 ### Research Flags
 
-Phases likely needing `/gsd:research-phase` during planning:
-- **Phase 2 (Plugin System):** Plugin spec format (`plugin.json` + skills schema) is novel to Modular9. No reference implementation exists. Needs research on: what fields the plugin manifest needs, how skills are structured, how MCP config maps to the SDK's tool call format.
-- **Phase 3 (Execution Engine):** Agent Runner + MCP client lifecycle is not well-documented in official sources. BullMQ worker concurrency tuning for I/O-bound LLM workloads has only LOW-confidence single-source coverage in research.
-- **Phase 4 (Look-Ahead):** Prompt engineering for the look-ahead summarizer + schema normalizer. Fast-model benchmarks for summarization quality vs. cost (GPT-4o-mini vs Claude Haiku vs Gemini Flash). Look-ahead cache safety analysis.
+Phases needing targeted inspection before implementation begins:
+- **Phase 3 (test command):** The `WorkflowContext`/`ExecutionContext` type shape required by `compileWorkflow()` needs direct inspection of `packages/logic-md-core/dist/*.d.ts` before implementation. The mock context design is a key decision point.
+- **Phase 5 (shell completion):** omelette CJS interop in an ESM package needs a proof-of-concept before committing to it. Write a 10-line test import via `createRequire` before building the completion command.
 
-Phases with standard, well-documented patterns (skip research-phase):
-- **Phase 1 (Foundation):** better-auth + Next.js + Drizzle + Docker Compose are all extensively documented with official guides and real-world examples.
-- **Phase 5 (Docker Self-Host):** Traefik + Docker Compose self-host is the established pattern for open-source SaaS tools. n8n, Infisical, and Supabase are public references.
-- **Phase 6 (Hardening):** Testing patterns are standard; the specific tests are driven by the PITFALLS.md checklist, not novel research.
+Phases with standard patterns (skip additional research):
+- **Phase 1:** Commander.js subcommand pattern, ESM package setup, tsdown configuration — all documented via official sources.
+- **Phase 2:** @clack/prompts group wizard API and `import.meta.url` asset resolution — both have clear official documentation and real-world examples.
+- **Phase 4 (watch):** Chokidar v5 + fast-glob pre-resolution is explicitly documented in the chokidar v4 migration guide. SIGINT handling pattern is standard Node.js.
 
 ## Confidence Assessment
 
 | Area | Confidence | Notes |
 |------|------------|-------|
-| Stack | HIGH | All versions verified via npm registry on 2026-02-24. Technology choices validated against official docs and multi-source web research. Version compatibility matrix cross-checked. |
-| Features | MEDIUM | Competitive analysis based on 10+ sources, all third-party or community (except Dify and n8n official docs). Modular9-specific differentiators (look-ahead, plugin-as-context) have no direct comparators to validate against. |
-| Architecture | MEDIUM-HIGH | Ecosystem patterns (n8n, Flowise, Dify) verified across multiple sources. Modular9-specific patterns (look-ahead intercept, plugin-as-agent-context) are architectural designs, not documented implementations — LOW confidence on those specific innovations. BullMQ for AI workflows is LOW confidence (single source). |
-| Pitfalls | MEDIUM-HIGH | Critical security pitfalls backed by real CVEs (HIGH confidence). Multi-agent error compounding backed by peer-reviewed research (HIGH confidence). Performance and UX pitfalls from practitioner guides (MEDIUM confidence). |
+| Stack | HIGH | All versions verified via npm registry; ESM compatibility confirmed via official changelogs; tsdown recommendation backed by tsup maintainer's own statement |
+| Features | HIGH | Patterns verified against ESLint, Prettier, Terraform, Helm CLIs; @logic-md/core type signatures inspected directly; clig.dev used as authoritative CLI UX reference |
+| Architecture | HIGH | Commander.js subcommand pattern, import.meta.url asset resolution, chokidar awaitWriteFinish — all verified via official sources; structural diff approach is custom but well-scoped (~80 lines) |
+| Pitfalls | HIGH | Multi-source verification; ERR_REQUIRE_ESM from Node.js core team blog post; chokidar glob removal from v4 migration guide author; template dotfile stripping from official npm issue tracker; bin permissions from openai/codex production incident |
 
-**Overall confidence:** MEDIUM-HIGH
+**Overall confidence:** HIGH
 
 ### Gaps to Address
 
-- **Plugin spec format (`plugin.json` + skills schema):** Research confirms the concept is sound and the pattern exists in competitor tools, but no reference implementation for the Modular9 format was found. The exact fields, versioning strategy, and input/output schema syntax need to be designed and validated during Phase 2 planning.
-- **MCP client lifecycle per execution:** The MCP SDK v1.27.0 is documented for server construction, but the pattern of spawning short-lived MCP clients scoped to a single workflow execution (per-node, per-user credentials) is not covered in official tutorials. Needs validation during Phase 3 planning.
-- **Look-ahead cache safety with BYOK:** If two users have different API keys but send identical payloads through the same workflow structure, does content-hash caching produce correct results? The cache key strategy needs explicit design to avoid cross-user result reuse.
-- **BullMQ worker concurrency for LLM workloads:** Research found only a single low-confidence source on optimal worker concurrency settings for I/O-bound LLM tasks. This needs empirical testing or a more authoritative source during Phase 3.
-- **Self-host secrets bootstrap pattern:** The first-run secret generation pattern is recommended by research (analogous to Flowise's `FLOWISE_SECRETKEY_OVERWRITE`) but the exact Docker entrypoint implementation pattern needs to be verified against current Docker best practices during Phase 5.
+- **WorkflowContext mock structure for `logic-md test`:** Research confirmed `compileWorkflow()` requires an `ExecutionContext` / `WorkflowContext` parameter, but the exact type shape was not fully mapped. Before Phase 3 implementation begins, inspect `packages/logic-md-core/dist/*.d.ts` and map the minimum fields a synthetic context must supply for a no-LLM dry-run to succeed without type errors.
+
+- **omelette ESM interop viability:** omelette is a CJS library. The `createRequire` import pattern is documented for this scenario and should work, but it has not been prototyped in this specific monorepo configuration. Before Phase 5 begins, write a 10-line proof-of-concept. If it fails or requires too much ceremony, switch to static shell script generation (per-shell output files, no runtime npm dependency — the cobra/Go pattern).
+
+- **`yaml` as an explicit CLI dependency:** The fmt command re-serializes LOGIC.md using `yaml.stringify()`. Since `yaml` is a transitive dependency of `@logic-md/core`, it may be accessible in a shared `node_modules` environment during development, but this is fragile for production npm installs where hoisting behavior differs. Add `yaml` as an explicit direct dependency of `packages/cli/` with a version constraint that aligns with what core depends on.
 
 ## Sources
 
 ### Primary (HIGH confidence)
-- [React Flow / xyflow official docs](https://reactflow.dev/whats-new) — v12.10.1 features, SSR support, React 19 compatibility, performance optimization
-- [Vercel AI SDK docs](https://ai-sdk.dev/docs/introduction) — v6 feature set, provider list, streaming, MCP tool support
-- [AI SDK 6 release blog](https://vercel.com/blog/ai-sdk-6) — December 2025 release, agent abstractions
-- [MCP Architecture Specification](https://modelcontextprotocol.io/specification/2025-06-18/architecture) — official MCP architecture
-- [Next.js 16 release blog](https://nextjs.org/blog/next-16) — Turbopack default, current version 16.1.6
-- [tRPC v11 announcement](https://trpc.io/blog/announcing-trpc-v11) — RSC support, React Query v5 requirement
-- [BullMQ docs](https://bullmq.io/) — self-host pattern, Redis requirement, MIT license
-- [shadcn/ui Tailwind v4 docs](https://ui.shadcn.com/docs/tailwind-v4) — v4 + React 19 compatibility
-- [CVE-2025-68613 Orca Security](https://orca.security/resources/blog/cve-2025-68613-n8n-rce-vulnerability/) — n8n RCE via expression injection, CVSS 9.9
-- [CVE-2025-68668 DEV Community](https://dev.to/cverports/cve-2025-68668-n8n-sandbox-escape-when-python-breaks-the-wasm-wall-5ad3) — n8n Wasm sandbox escape
-- [OWASP LLM01:2025 Prompt Injection](https://genai.owasp.org/llmrisk/llm01-prompt-injection/) — prompt injection risk guidance
-- [AgentLeak arXiv](https://arxiv.org/html/2602.11510v1) — peer-reviewed multi-agent privacy leakage research
-- [AWS SaaS Tenant Isolation Whitepaper](https://docs.aws.amazon.com/whitepapers/latest/saas-architecture-fundamentals/tenant-isolation.html) — tenant isolation patterns
-- [npm registry](https://www.npmjs.com/) — all package version verification, 2026-02-24
+- [Node.js ESM documentation](https://nodejs.org/api/esm.html) — module system behavior, require(esm) stability timeline
+- [require(esm) stability — Joyee Cheung, Node.js core team](https://joyeecheung.github.io/blog/2025/12/30/require-esm-in-node-js-from-experiment-to-stability/) — Node 20.19.0 minimum for stable require(esm)
+- [Commander.js GitHub releases](https://github.com/tj/commander.js/releases) — v14 current, v15 ESM-only announced May 2026
+- [@clack/prompts npm](https://www.npmjs.com/package/@clack/prompts) — v1.2.0 ESM-only, published 2026-04-01
+- [chokidar npm](https://www.npmjs.com/package/chokidar) — v5 ESM-only, Node 20+
+- [Migrating from chokidar 3.x to 4.x](https://dev.to/43081j/migrating-from-chokidar-3x-to-4x-5ab5) — glob removal from v4 migration guide author
+- [tsdown introduction](https://tsdown.dev/guide/) — tsup successor, v0.20.3 current
+- [tsup GitHub maintenance note](https://github.com/egoist/tsup) — maintainer recommendation to migrate to tsdown
+- [picocolors GitHub](https://github.com/alexeyraspopov/picocolors) — 7KB, dual CJS/ESM, benchmark vs chalk
+- [ora npm](https://www.npmjs.com/package/ora) — v9.3.0, ESM-only since v6
+- [Command Line Interface Guidelines (clig.dev)](https://clig.dev/) — authoritative source for exit codes, stderr/stdout, --json, NO_COLOR, TTY detection
+- [terraform fmt reference](https://developer.hashicorp.com/terraform/cli/commands/fmt) — opinionated no-config formatting pattern
+- [npm/cli Issue #4149](https://github.com/npm/cli/issues/4149) — bin executable permissions bug
+- [npm/npm Issue #13106](https://github.com/npm/npm/issues/13106) — files field + dotfile stripping behavior
+- [Smuggling dotfiles in npm packages — johnnyreilly](https://johnnyreilly.com/smuggling-gitignore-npmrc-in-npm-packages) — `_gitignore` convention origin
+- [bin/codex.js missing execute permission — openai/codex #9520](https://github.com/openai/codex/issues/9520) — real production case 2024
+- @logic-md/core type signatures — inspected directly from `packages/logic-md-core/dist/*.d.ts`
 
 ### Secondary (MEDIUM confidence)
-- [n8n vs Flowise comparison — Oxylabs](https://oxylabs.io/blog/n8n-vs-flowise) — competitive feature analysis
-- [Dify vs n8n vs Flowise — api2o.com](https://www.api2o.com/en/blog/lowcode-platform-compare-dify-n8n-flowise) — multi-platform comparison
-- [17x Error Trap — Towards Data Science](https://towardsdatascience.com/why-your-multi-agent-system-is-failing-escaping-the-17x-error-trap-of-the-bag-of-agents/) — multi-agent error compounding analysis
-- [Orchestrating AI Agents — Hatchworks](https://hatchworks.com/blog/ai-agents/orchestrating-ai-agents/) — production-verified orchestration patterns
-- [AI Agent Orchestration Patterns — Azure Architecture Center](https://learn.microsoft.com/en-us/azure/architecture/ai-ml/guide/ai-agent-design-patterns) — Microsoft reference patterns
-- [n8n Architecture — DeepWiki](https://deepwiki.com/n8n-io/n8n/1.2-architecture-overview) — competitor architecture analysis
-- [Flowise Server Architecture — DeepWiki](https://deepwiki.com/FlowiseAI/Flowise/2.1-server-architecture) — competitor architecture analysis
-- [React Flow Performance — Medium](https://medium.com/@lukasz.jazwa_32493/the-ultimate-guide-to-optimize-react-flow-project-performance-42f4297b2b7b) — performance optimization guide
-- [Drizzle vs Prisma 2026 — Bytebase](https://www.bytebase.com/blog/drizzle-vs-prisma/) — ORM comparison
-- [better-auth vs Clerk — freeCodeCamp](https://www.freecodecamp.org/news/how-to-choose-the-right-nextjs-authentication-library/) — auth library comparison
-- [LLM API Token Overhead — Armin Ronacher](https://lucumr.pocoo.org/2025/11/22/llm-apis/) — hidden token overhead analysis
+- [TypeScript in 2025 with ESM — Liran Tal](https://lirantal.com/blog/typescript-in-2025-with-esm-and-cjs-npm-publishing) — NodeNext tsconfig recommendation, practitioner analysis
+- [npm trends: commander vs oclif vs yargs](https://npmtrends.com/commander-vs-oclif-vs-yargs) — download volumes and startup benchmarks
+- [@clack/prompts vs Inquirer comparison](https://dev.to/chengyixu/clackprompts-the-modern-alternative-to-inquirerjs-1ohb) — size comparison, API ergonomics
+- [omelette GitHub](https://github.com/f/omelette) — bash/zsh/fish completion API (last major release 0.4.17; maintenance cadence unclear)
+- [dyff semantic YAML diff](https://github.com/homeport/dyff) — structural diff reference implementation and approach
+- [The Complete Guide to Building Developer CLI Tools in 2026](https://dev.to/chengyixu/the-complete-guide-to-building-developer-cli-tools-in-2026-a96) — 12 rules of CLI UX
 
-### Tertiary (LOW confidence — needs validation)
-- [BullMQ for AI Workflows — DEV.to](https://dev.to/lbd/using-bullmq-to-power-ai-workflows-with-observability-in-mind-1ieh) — BullMQ worker concurrency for LLM workloads; single source
-- [Agentic Workflows 2026 — Vellum AI blog](https://www.vellum.ai/blog/agentic-workflows-emerging-architectures-and-design-patterns) — emerging patterns; vendor blog
-- [Valkey vs Redis — BetterStack](https://betterstack.com/community/comparisons/redis-vs-valkey/) — Valkey as drop-in alternative; needs validation for BullMQ compatibility
+### Tertiary (LOW confidence)
+- [Structural diff patterns — symtrace](https://github.com/JashT14/symtrace) — AST-based diff patterns; applicable to LogicSpec differ design but single low-confidence source
 
 ---
-*Research completed: 2026-02-24*
+*Research completed: 2026-04-03*
 *Ready for roadmap: yes*
