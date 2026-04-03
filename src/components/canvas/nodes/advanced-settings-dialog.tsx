@@ -1,8 +1,9 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { GitBranch, Lock, Plug, Plus, Trash2, Loader2, CheckCircle, AlertCircle, Database, Upload } from 'lucide-react'
+import { GitBranch, Lock, Plug, Plus, Trash2, Loader2, CheckCircle, AlertCircle, Database, Upload, Brain } from 'lucide-react'
 import { CustomSkillSelector } from './custom-skill-selector'
+import { LogicTab } from './logic-editor/logic-tab'
 import {
   Dialog,
   DialogContent,
@@ -28,6 +29,7 @@ import { useCanvasStore } from '@/lib/canvas/store'
 import { CONNECTOR_IDS } from '@/lib/plugins/packs'
 import type { ConnectorConfig } from '@/lib/execution/connector-executor'
 import type { KBRetrievalConfig } from '@/lib/knowledge-base/retriever'
+import type { LogicSpec } from '@logic-md/core'
 
 // ---- Types ----
 
@@ -452,6 +454,8 @@ interface AdvancedSettingsDialogProps {
   initialConnectorConfig?: ConnectorConfig
   /** Knowledge Base retrieval config */
   initialKBConfig?: KBRetrievalConfig
+  /** Logic configuration (LOGIC.md spec) */
+  initialLogicConfig?: LogicSpec
 }
 
 // ---- Component ----
@@ -467,6 +471,7 @@ export function AdvancedSettingsDialog({
   jurisdiction,
   initialConnectorConfig,
   initialKBConfig,
+  initialLogicConfig,
 }: AdvancedSettingsDialogProps) {
   const isKnowledgeBase = pluginId === 'knowledge-base'
   const connectorMeta = pluginId ? CONNECTOR_META[pluginId] : null
@@ -478,6 +483,7 @@ export function AdvancedSettingsDialog({
   const [customSkills, setCustomSkills] = useState<string[]>(initialCustomSkills ?? [])
   const [connectorConfig, setConnectorConfig] = useState<ConnectorConfig>(initialConnectorConfig ?? DEFAULT_CONNECTOR_CONFIG)
   const [kbConfig, setKbConfig] = useState<KBRetrievalConfig>(initialKBConfig ?? DEFAULT_KB_CONFIG)
+  const [logicConfig, setLogicConfig] = useState<LogicSpec | undefined>(initialLogicConfig)
   const [testStatus, setTestStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
   const [testMessage, setTestMessage] = useState('')
 
@@ -499,6 +505,7 @@ export function AdvancedSettingsDialog({
       setCustomSkills(initialCustomSkills ?? [])
       setConnectorConfig(initialConnectorConfig ?? DEFAULT_CONNECTOR_CONFIG)
       setKbConfig(initialKBConfig ?? DEFAULT_KB_CONFIG)
+      setLogicConfig(initialLogicConfig)
       setTestStatus('idle')
       setTestMessage('')
       setIngestStatus('idle')
@@ -511,7 +518,7 @@ export function AdvancedSettingsDialog({
         fetchKnowledgeBases()
       }
     }
-  }, [open, initialSettings, initialCustomSkills, initialConnectorConfig, initialKBConfig, pluginId])
+  }, [open, initialSettings, initialCustomSkills, initialConnectorConfig, initialKBConfig, initialLogicConfig, pluginId])
 
   async function fetchKnowledgeBases() {
     setKbLoading(true)
@@ -605,6 +612,7 @@ export function AdvancedSettingsDialog({
       activeCustomSkills: customSkills,
       ...(isConnector ? { connectorConfig } : {}),
       ...(isKnowledgeBase ? { kbConfig } : {}),
+      ...(!isConnectorNode && logicConfig ? { logicConfig } : {}),
     })
 
     // Sync look-ahead to all outgoing edges from this node
@@ -994,6 +1002,21 @@ export function AdvancedSettingsDialog({
                     rows={3}
                   />
                 </div>
+              </section>
+
+              <hr className="border-border" />
+
+              {/* ---- Logic Configuration Section ---- */}
+              <section className="space-y-3">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <Brain className="size-3 text-violet-400" />
+                  Logic Configuration
+                </h4>
+                <LogicTab
+                  nodeId={nodeId}
+                  logicConfig={logicConfig}
+                  onConfigChange={(cfg) => setLogicConfig(cfg)}
+                />
               </section>
 
               <hr className="border-border" />
