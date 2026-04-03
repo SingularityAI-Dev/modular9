@@ -8,15 +8,17 @@ An agentic visual scripting SaaS platform where each node is a full AI specialis
 
 Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
 
-## Current Milestone: v1.1 Logic-MD Reasoning Middleware
+## Current State
 
-**Goal:** Integrate @logic-md/core into the agent-runner as a structured reasoning middleware layer, with visual editor support in the node configuration panel.
+**Shipped:** v1.1 Logic-MD Reasoning Middleware (2026-04-03)
+**Next milestone:** Not yet planned — run `/gsd:new-milestone` to define
 
-**Target features:**
-- LogicMiddleware class wrapping LLM calls with reasoning scaffold injection
-- Plugin SDK update: optional LOGIC.md per plugin with merge/override cascade
-- Visual LOGIC.md editor in node configuration panel (strategy, contracts, quality gates)
-- Execution trace with reasoning steps viewable in run inspector
+**What's live:**
+- Full visual canvas with 120+ specialist plugins across 11 packs
+- Hybrid execution engine (AI reasoning + deterministic code) with BullMQ worker + Vercel inline executor
+- @logic-md/core reasoning middleware: scaffold injection, contract validation, quality gates, circuit breaker
+- Visual LOGIC.md editor in node config: strategy selector, contracts, gates, raw YAML, import/export
+- Real-time execution trace with TraceInspector in run inspector
 
 ## Requirements
 
@@ -36,17 +38,16 @@ Users can build sophisticated multi-agent AI workflows by wiring together specia
 - ✓ User authentication (email/password, Google, GitHub OAuth) — v1.0 Phase 1
 - ✓ Hosted SaaS on Vercel + Docker self-host — v1.0 Phase 5
 - ✓ Multi-provider LLM: OpenAI, Anthropic, NVIDIA NIM — v1.0 Phase 3
+- ✓ LogicMiddleware with reasoning scaffold injection and three-layer merge cascade — v1.1 Phase 8
+- ✓ Plugin SDK: optional LOGIC.md per plugin with backward compatibility — v1.1 Phase 8
+- ✓ Post-call contract validation and quality gate runners with retry/escalate/fallback — v1.1 Phase 9
+- ✓ Circuit breaker for LLM call protection — v1.1 Phase 9
+- ✓ Visual LOGIC.md editor (strategy, contracts, gates, raw YAML, import/export) — v1.1 Phase 10
+- ✓ Real-time execution trace with TraceInspector in run inspector — v1.1 Phase 11
 
 ### Active
 
-(Defined in REQUIREMENTS.md for v1.1 milestone)
-
-### Out of Scope
-
-- Community plugin marketplace — defer until platform has traction
-- Mobile app — web-first
-- Real-time collaboration (multiple users editing same workflow) — v2
-- Billing/subscription system — MVP is pre-revenue or invite-only
+(No active requirements — define next milestone with `/gsd:new-milestone`)
 
 ### Out of Scope
 
@@ -55,6 +56,9 @@ Users can build sophisticated multi-agent AI workflows by wiring together specia
 - Mobile app — web-first
 - Real-time collaboration (multiple users editing same workflow) — v2
 - Billing/subscription system — MVP is pre-revenue or invite-only
+- New reasoning strategies beyond @logic-md/core — extend in core, not Modular9
+- LLM-based contract validation — must be < 50ms, pure schema comparison only
+- Cross-node reasoning context sharing — v2 (AR-02)
 
 ## Context
 
@@ -105,13 +109,16 @@ A plugin = Skills (auto-activated domain knowledge) + Commands (explicit actions
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| Nodes are full AI specialists, not simple operations | Core differentiator from n8n — chain agents, not functions | — Pending |
-| AI-powered look-ahead (not schema-based) | Smarter filtering justifies latency/cost trade-off for the target audience | — Pending |
-| Hybrid execution (AI + deterministic code) | Pure AI is slow/expensive for simple steps; pure code loses the AI advantage | — Pending |
-| Both SaaS and self-host from day one | Maximizes addressable market; Docker makes self-host feasible | — Pending |
-| BYOK model selection | Avoids provider lock-in; users bring their own API keys | — Pending |
-| 4 MVP plugins (Marketing, Sales, Data Analyst, Productivity) | Covers broadest use cases while keeping scope manageable | — Pending |
-| Hybrid canvas (linear default + branching) | Clean UX for simple flows, flexibility for power users | — Pending |
+| Nodes are full AI specialists, not simple operations | Core differentiator from n8n — chain agents, not functions | ✓ Good — 120+ specialist plugins shipped |
+| AI-powered look-ahead (not schema-based) | Smarter filtering justifies latency/cost trade-off for the target audience | ✓ Good — shipped in Phase 4 |
+| Hybrid execution (AI + deterministic code) | Pure AI is slow/expensive for simple steps; pure code loses the AI advantage | ✓ Good — agent-runner + inline executor |
+| Both SaaS and self-host from day one | Maximizes addressable market; Docker makes self-host feasible | ✓ Good — Vercel + Docker Compose |
+| BYOK model selection | Avoids provider lock-in; users bring their own API keys | ✓ Good — OpenAI, Anthropic, NVIDIA NIM |
+| 4 MVP plugins → 120+ plugins | Expanded far beyond initial 4 in M2 | ✓ Good — 11 packs, broad coverage |
+| Hybrid canvas (linear default + branching) | Clean UX for simple flows, flexibility for power users | ✓ Good — React Flow canvas |
+| @logic-md/core as external dependency | Compiler is separate package — reuse, don't modify | ✓ Good — clean separation |
+| LogicMiddleware wraps agent-runner, doesn't replace it | Minimal integration surface, backward compatible | ✓ Good — SDK-03 verified |
+| Visual editor in existing advanced settings dialog | Reuses existing UI pattern, not a new route | ✓ Good — consistent UX |
 
 ---
-*Last updated: 2026-04-02 after milestone v1.1 start*
+*Last updated: 2026-04-03 after v1.1 milestone completion*

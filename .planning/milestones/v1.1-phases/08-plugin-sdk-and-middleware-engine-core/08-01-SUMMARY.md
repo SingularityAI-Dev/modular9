@@ -110,3 +110,14 @@ None - no external service configuration required.
 ---
 *Phase: 08-plugin-sdk-and-middleware-engine-core*
 *Completed: 2026-04-02*
+
+## Self-Check: PASSED
+
+- FOUND: package.json
+- FOUND: src/types/plugin.ts
+- FOUND: src/lib/plugins/registry.ts
+- FOUND: src/components/canvas/nodes/specialist-node.tsx
+- FOUND: 08-01-SUMMARY.md
+- FOUND: commit 892530c (Task 1)
+- FOUND: commit 18a4404 (Task 2)
+- Build: Compiled successfully

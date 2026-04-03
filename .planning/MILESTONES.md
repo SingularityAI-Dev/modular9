@@ -31,3 +31,27 @@
 
 ---
 *Last updated: 2026-04-02*
+
+## v1.1 — Logic-MD Reasoning Middleware (2026-04-02 to 2026-04-03)
+
+**Goal:** Integrate @logic-md/core into the agent-runner as a structured reasoning middleware layer, with visual editor support and execution tracing.
+
+**Phases:** 4 (9 plans executed)
+- Phase 8: Plugin SDK & Middleware Engine Core (manifest schema, registry loader, LogicMiddleware class, agent-runner integration)
+- Phase 9: Contract Validation, Quality Gates & Circuit Breaker (output schema validation, gate runners, retry/escalate/fallback, circuit breaker)
+- Phase 10: Visual LOGIC.md Editor (strategy selector, contract editor, quality gate builder, raw YAML tab, import/export)
+- Phase 11: Execution Trace (TraceCollector, node:trace SSE events, TraceInspector UI in run inspector)
+
+**Requirements:** 23/23 complete (MW-01..09, SDK-01..04, VE-01..06, TR-01..04)
+
+**Key accomplishments:**
+- LogicMiddleware wraps LLM calls with reasoning scaffold injection via three-layer merge cascade (workflow → plugin → node)
+- Post-call contract validation with ajv schema checking and node:contract-violation SSE events
+- Quality gate runners with expression engine, retry/escalate/fallback actions, and circuit breaker state machine
+- Visual LOGIC.md editor in node advanced settings: strategy selector, contract editor, quality gate builder, raw YAML, import/export
+- Real-time execution trace via node:trace SSE events with TraceInspector showing step breakdown, branch decisions, gate results, and confidence scores
+
+**Last phase number:** 11
+
+---
+
