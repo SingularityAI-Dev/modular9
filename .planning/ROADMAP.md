@@ -95,7 +95,11 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. Developer runs `logic-md init` in a terminal and completes a wizard that prompts for agent type, reasoning strategy, contracts, and quality gates — the generated file passes `logic-md validate`
   4. Developer runs `logic-md init --template analyst` non-interactively and gets a valid analyst archetype LOGIC.md without any prompts
   5. Running `logic-md init` when stdin is not a TTY (e.g., piped in CI) exits with a clear usage error instead of hanging
-**Plans**: TBD
+**Plans**: 4 plans
+- [ ] 13-01-PLAN.md — Compile command (validate-then-compile pipeline, JSON to stdout)
+- [ ] 13-02-PLAN.md — Fmt command (canonical YAML key order, --check for CI)
+- [ ] 13-03-PLAN.md — Templates (12 static .logic.md archetype files, package.json update)
+- [ ] 13-04-PLAN.md — Init command (interactive wizard, --template non-interactive, TTY guard)
 
 ### Phase 14: Test Command (DAG Simulation)
 **Goal**: Developers can dry-run a LOGIC.md file and see the execution plan — step count, parallel groups, token budget estimates, and contract compatibility — without making any LLM calls
