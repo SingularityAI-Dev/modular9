@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-04-03)
 ## Current Position
 
 Phase: 12 of 16 (Package Scaffold and Core Validation Commands)
-Plan: 2 of TBD in current phase
+Plan: 3 of TBD in current phase
 Status: In progress
-Last activity: 2026-04-03 — Phase 12 Plan 01 completed (CLI package scaffold, Commander entry point, NO_COLOR output utilities)
+Last activity: 2026-04-03 — Phase 12 Plan 03 completed (logic-md lint command with three advisory rules, --json, --fix modes)
 
-Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 01/TBD complete)
+Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD complete)
 
 ## Performance Metrics
 
@@ -35,6 +35,7 @@ Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 01/TBD comple
 - Last 5 plans: v1.1 Phase 11 (Execution Trace, 2 plans) — stable
 - Trend: Stable
 | Phase 12 P01 | 5 | 2 tasks | 8 files |
+| Phase 12-package-scaffold-core-validation P03 | 3 | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -47,6 +48,8 @@ Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 01/TBD comple
 - [Phase 12]: exitOverride() with code mapping: commander.help/version -> exit 0, usage error codes -> exit 2, else -> exit 1
 - [Phase 12]: Pre-parse no-args check (process.argv.length <= 2) calls program.help() directly to guarantee exit 0 when Commander exitOverride is active
 - [Phase 12]: commander.help (not commander.helpDisplayed) is the error code fired by program.help() when exitOverride is set
+- [Phase 12]: Lint uses process.exit(2) directly for no-files-matched — program.error() routes through exitOverride and maps to exit 1
+- [Phase 12]: checkUnreachableSteps returns [] when DAG resolve() fails — cycle errors are validate's responsibility, not lint's
 
 ### Pending Todos
 
@@ -60,5 +63,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-04-03
-Stopped at: Completed Phase 12 Plan 01 — @logic-md/cli scaffold complete, ready for Plan 02 (validate command)
+Stopped at: Completed Phase 12 Plan 03 — logic-md lint command fully implemented, ready for Plan 04+
 Resume file: None

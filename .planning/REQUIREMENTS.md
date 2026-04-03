@@ -21,9 +21,9 @@ Requirements for CLI developer experience milestone. Each maps to roadmap phases
 - [ ] **VAL-01**: `logic-md validate <file|glob>` parses, validates schema, and resolves imports
 - [ ] **VAL-02**: Validation errors display as file:line:col with colorized severity
 - [ ] **VAL-03**: `logic-md validate --json` outputs machine-readable ValidationError array
-- [ ] **VAL-04**: `logic-md lint <file|glob>` reports advisory issues (missing descriptions, unreachable steps, unused imports)
-- [ ] **VAL-05**: `logic-md lint --json` outputs machine-readable LintIssue array
-- [ ] **VAL-06**: `logic-md validate --fix` and `logic-md lint --fix` auto-fix safe issues (missing descriptions, wrong spec_version)
+- [x] **VAL-04**: `logic-md lint <file|glob>` reports advisory issues (missing descriptions, unreachable steps, unused imports)
+- [x] **VAL-05**: `logic-md lint --json` outputs machine-readable LintIssue array
+- [x] **VAL-06**: `logic-md validate --fix` and `logic-md lint --fix` auto-fix safe issues (missing descriptions, wrong spec_version)
 
 ### Compile
 
@@ -115,9 +115,9 @@ Deferred to future release. Tracked but not in current roadmap.
 | VAL-01 | Phase 12 | Pending |
 | VAL-02 | Phase 12 | Pending |
 | VAL-03 | Phase 12 | Pending |
-| VAL-04 | Phase 12 | Pending |
-| VAL-05 | Phase 12 | Pending |
-| VAL-06 | Phase 12 | Pending |
+| VAL-04 | Phase 12 | Complete |
+| VAL-05 | Phase 12 | Complete |
+| VAL-06 | Phase 12 | Complete |
 | CMP-01 | Phase 13 | Pending |
 | CMP-02 | Phase 13 | Pending |
 | FMT-01 | Phase 13 | Pending |
