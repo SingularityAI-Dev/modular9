@@ -1,6 +1,12 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { registerParseTool } from './parse.js'
+import { registerValidateTool } from './validate.js'
+import { registerLintTool } from './lint.js'
+import { registerListTemplatesTool } from './list-templates.js'
 
-// Phase 18 implements tool registrations here
-export function registerAllTools(_server: McpServer): void {
-  // no-op stub — tools will be registered in Phase 18
+export function registerAllTools(server: McpServer): void {
+  registerParseTool(server)
+  registerValidateTool(server)
+  registerLintTool(server)
+  registerListTemplatesTool(server)
 }
