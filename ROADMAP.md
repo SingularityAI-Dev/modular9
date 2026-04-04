@@ -77,7 +77,10 @@ Enable anyone to build sophisticated multi-agent AI workflows by wiring together
   3. `npm pack --dry-run` in `packages/mcp/` produces a tarball under 2MB with SDK not bundled
   4. Sending SIGTERM or closing stdin causes the server process to exit cleanly (no orphaned processes)
   5. `LOGIC_MD_TEMPLATES_DIR=/tmp LOGIC_MD_MAX_FILE_SIZE=500000 node packages/mcp/dist/index.js` starts without errors and picks up the env var overrides
-**Plans**: TBD
+**Plans:** 2 plans
+Plans:
+- [ ] 17-01-PLAN.md — Package scaffold, build config, server factory, and env config
+- [ ] 17-02-PLAN.md — Transports, entry point, lifecycle, and integration test
 
 ### Phase 18: Security, Read-Only Tools, and Resources
 **Goal**: All five read-only tools (parse, validate, lint, compile_step for content, list_templates) and both resources are implemented, annotated correctly, and covered by full MCP protocol integration tests — security guard written before any file-reading path is possible
@@ -136,7 +139,7 @@ Enable anyone to build sophisticated multi-agent AI workflows by wiring together
 | 14. Test Command — DAG Simulation | v1.2 | 2/2 | Complete | 2026-04-04 |
 | 15. Watch Mode & Semantic Diff | v1.2 | 2/2 | Complete | 2026-04-04 |
 | 16. Shell Completion & Release | v1.2 | 2/2 | Complete | 2026-04-04 |
-| 17. Package Scaffold & Server Skeleton | v1.3 | 0/TBD | Not started | - |
+| 17. Package Scaffold & Server Skeleton | v1.3 | 0/2 | Not started | - |
 | 18. Security, Read-Only Tools & Resources | v1.3 | 0/TBD | Not started | - |
 | 19. Compile Pipeline & Init Tool | v1.3 | 0/TBD | Not started | - |
 | 20. Packaging & Publishing | v1.3 | 0/TBD | Not started | - |
