@@ -6,4 +6,5 @@ export default defineConfig({
   clean: true,
   shims: false,
   banner: { js: '#!/usr/bin/env node' },
+  noExternal: ['@logic-md/core'],
 })
