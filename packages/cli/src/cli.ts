@@ -7,6 +7,7 @@ import { registerFmtCommand } from './commands/fmt.js'
 import { registerCompileCommand } from './commands/compile.js'
 import { registerInitCommand } from './commands/init.js'
 import { registerTestCommand } from './commands/test.js'
+import { registerWatchCommand } from './commands/watch.js'
 
 const require = createRequire(import.meta.url)
 const pkg = require('../package.json') as { version: string }
@@ -62,6 +63,7 @@ registerFmtCommand(program, colors)
 registerCompileCommand(program, colors)
 registerInitCommand(program, colors)
 registerTestCommand(program, colors)
+registerWatchCommand(program, colors)
 
 // Show help and exit 0 when called with no arguments
 if (process.argv.length <= 2) {

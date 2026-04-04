@@ -1109,6 +1109,153 @@ async function runSingleStepMode(file, spec, stepName, parsedInput, jsonMode, co
 `);
 }
 
+// src/commands/watch.ts
+import { readFileSync as readFileSync7, writeFileSync as writeFileSync5 } from "fs";
+import { resolve as resolve2 } from "path";
+import { watch } from "chokidar";
+var LOGIC_FILE_RE = /(\.(logic\.md)$|^LOGIC\.md$)/i;
+function clearScreen() {
+  if (process.stdout.isTTY) {
+    process.stdout.write("\x1B[3J\x1B[2J\x1B[H");
+  }
+}
+function timestamp() {
+  return (/* @__PURE__ */ new Date()).toLocaleTimeString("en-US", { hour12: false });
+}
+function isLogicFile(filePath) {
+  const base = filePath.replace(/\\/g, "/").split("/").pop() ?? "";
+  return LOGIC_FILE_RE.test(base);
+}
+async function runValidation(filePath, options, watchedCount, justFormatted, colors2) {
+  clearScreen();
+  const ts = timestamp();
+  process.stderr.write(
+    `[${ts}] Watching ${watchedCount} file(s)... (${colors2.bold ? colors2.bold(filePath) : filePath})
+
+`
+  );
+  let content;
+  try {
+    content = readFileSync7(filePath, "utf8");
+  } catch {
+    process.stderr.write(
+      formatError(filePath, { message: `Cannot read file: ${filePath}`, path: "" }, colors2) + "\n"
+    );
+    return;
+  }
+  if (options.fix) {
+    const canonical = toCanonical(content);
+    if (canonical !== null && canonical !== content) {
+      writeFileSync5(filePath, canonical, "utf8");
+      justFormatted.add(filePath);
+      setTimeout(() => {
+        justFormatted.delete(filePath);
+      }, 500);
+      content = canonical;
+      process.stderr.write(`${filePath}: formatted
+`);
+    }
+  }
+  const errors = validateFile(filePath, content);
+  if (errors.length > 0) {
+    for (const err of errors) {
+      process.stderr.write(formatError(filePath, err, colors2) + "\n");
+    }
+    process.stderr.write(
+      `
+[${ts}] ${errors.length} error(s), 0 warning(s)
+`
+    );
+    return;
+  }
+  const { issues } = lintFile(filePath, false);
+  if (issues.length > 0) {
+    for (const issue of issues) {
+      process.stderr.write(formatWarning(filePath, issue, colors2) + "\n");
+    }
+    process.stderr.write(
+      `
+[${ts}] 0 error(s), ${issues.length} warning(s)
+`
+    );
+    return;
+  }
+  process.stdout.write(formatSuccess(filePath, colors2) + "\n");
+  process.stderr.write(`
+[${ts}] 0 error(s), 0 warning(s)
+`);
+}
+function registerWatchCommand(program2, colors2) {
+  program2.command("watch").description("Watch LOGIC.md files and validate on change").argument("<paths...>", "files or directories to watch").option("--fix", "auto-format files on save before validating").option("--no-color", "disable colored output").action((paths, options) => {
+    const resolvedPaths = paths.map((p) => resolve2(p));
+    const timers = /* @__PURE__ */ new Map();
+    const justFormatted = /* @__PURE__ */ new Set();
+    const watchedFiles = /* @__PURE__ */ new Set();
+    const watcher = watch(resolvedPaths, {
+      persistent: true,
+      ignoreInitial: false,
+      awaitWriteFinish: { stabilityThreshold: 100, pollInterval: 50 }
+    });
+    function handleFile(filePath) {
+      if (!isLogicFile(filePath)) {
+        return;
+      }
+      if (justFormatted.has(filePath)) {
+        justFormatted.delete(filePath);
+        return;
+      }
+      const existing = timers.get(filePath);
+      if (existing !== void 0) {
+        clearTimeout(existing);
+      }
+      const timer = setTimeout(() => {
+        timers.delete(filePath);
+        runValidation(filePath, options, watchedFiles.size, justFormatted, colors2).catch(
+          (err) => {
+            process.stderr.write(`Watch error: ${String(err)}
+`);
+          }
+        );
+      }, 150);
+      timers.set(filePath, timer);
+    }
+    watcher.on("add", (filePath) => {
+      if (isLogicFile(filePath)) {
+        watchedFiles.add(filePath);
+      }
+      handleFile(filePath);
+    });
+    watcher.on("change", (filePath) => {
+      handleFile(filePath);
+    });
+    watcher.on("unlink", (filePath) => {
+      watchedFiles.delete(filePath);
+      const existing = timers.get(filePath);
+      if (existing !== void 0) {
+        clearTimeout(existing);
+        timers.delete(filePath);
+      }
+    });
+    watcher.on("ready", () => {
+      process.stderr.write(
+        `Watching ${watchedFiles.size} file(s) for changes... (Ctrl+C to stop)
+`
+      );
+    });
+    watcher.on("error", (err) => {
+      process.stderr.write(`Watcher error: ${err.message}
+`);
+    });
+    process.on("SIGINT", () => {
+      watcher.close().then(() => {
+        process.exit(0);
+      }).catch(() => {
+        process.exit(0);
+      });
+    });
+  });
+}
+
 // src/cli.ts
 var require2 = createRequire(import.meta.url);
 var pkg = require2("../package.json");
@@ -1146,6 +1293,7 @@ registerFmtCommand(program, colors);
 registerCompileCommand(program, colors);
 registerInitCommand(program, colors);
 registerTestCommand(program, colors);
+registerWatchCommand(program, colors);
 if (process.argv.length <= 2) {
   program.help();
 }
