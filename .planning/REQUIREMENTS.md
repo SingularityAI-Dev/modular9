@@ -12,10 +12,10 @@ Requirements for MCP Server milestone. Each maps to roadmap phases.
 - [x] **PKG-01**: packages/mcp/ exists as ESM-only TypeScript package with tsconfig, tsup bundling, and workspace dependency on @logic-md/core
 - [x] **PKG-02**: Package bundles @logic-md/core via tsup noExternal (private workspace package not on npm)
 - [x] **PKG-03**: McpServer factory creates server with name "logic-md", version from package.json, and tool/resource registrations
-- [ ] **PKG-04**: Server starts via stdio transport as default (`npx @logic-md/mcp`)
-- [ ] **PKG-05**: Server starts via StreamableHTTP transport with `--http` flag (replaces deprecated SSE)
-- [ ] **PKG-06**: Process lifecycle handles SIGINT/SIGTERM gracefully with transport cleanup
-- [ ] **PKG-07**: Server startup completes in <500ms
+- [x] **PKG-04**: Server starts via stdio transport as default (`npx @logic-md/mcp`)
+- [x] **PKG-05**: Server starts via StreamableHTTP transport with `--http` flag (replaces deprecated SSE)
+- [x] **PKG-06**: Process lifecycle handles SIGINT/SIGTERM gracefully with transport cleanup
+- [x] **PKG-07**: Server startup completes in <500ms
 - [x] **PKG-08**: All logging uses stderr (never stdout — stdout is the JSON-RPC stream)
 
 ### MCP Tools
@@ -52,7 +52,7 @@ Requirements for MCP Server milestone. Each maps to roadmap phases.
 - [ ] **TEST-01**: Each tool has integration test using InMemoryTransport (full MCP protocol round-trip)
 - [ ] **TEST-02**: Resource endpoints tested via MCP protocol
 - [ ] **TEST-03**: Path traversal prevention tested with symlink and ../ attack vectors
-- [ ] **TEST-04**: Server initialization test verifies tool and resource registration via tools/list and resources/list
+- [x] **TEST-04**: Server initialization test verifies tool and resource registration via tools/list and resources/list
 
 ### Publishing
 
@@ -94,10 +94,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PKG-01 | Phase 17 | Complete |
 | PKG-02 | Phase 17 | Complete |
 | PKG-03 | Phase 17 | Complete |
-| PKG-04 | Phase 17 | Pending |
-| PKG-05 | Phase 17 | Pending |
-| PKG-06 | Phase 17 | Pending |
-| PKG-07 | Phase 17 | Pending |
+| PKG-04 | Phase 17 | Complete |
+| PKG-05 | Phase 17 | Complete |
+| PKG-06 | Phase 17 | Complete |
+| PKG-07 | Phase 17 | Complete |
 | PKG-08 | Phase 17 | Complete |
 | TOOL-01 | Phase 18 | Pending |
 | TOOL-02 | Phase 18 | Pending |
@@ -119,7 +119,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | TEST-01 | Phase 18 | Pending |
 | TEST-02 | Phase 18 | Pending |
 | TEST-03 | Phase 19 | Pending |
-| TEST-04 | Phase 17 | Pending |
+| TEST-04 | Phase 17 | Complete |
 | PUB-01 | Phase 20 | Pending |
 | PUB-02 | Phase 20 | Pending |
 | PUB-03 | Phase 20 | Pending |

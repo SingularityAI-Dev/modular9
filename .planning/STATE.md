@@ -5,17 +5,17 @@
 See: .planning/PROJECT.md (updated 2026-04-04)
 
 **Core value:** Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
-**Current focus:** v1.3 MCP Server — Phase 17 (Package Scaffold and Server Skeleton)
+**Current focus:** v1.3 MCP Server — Phase 18 (Tools and Resources)
 
 ## Current Position
 
 Milestone: v1.3 MCP Server
-Phase: 17 of 20 (Package Scaffold and Server Skeleton)
-Plan: 1 of 2 complete
-Status: In Progress
-Last activity: 2026-04-04 — 17-01 complete (package scaffold, McpServer factory, config module)
+Phase: 17 of 20 (Package Scaffold and Server Skeleton) — COMPLETE
+Plan: 2 of 2 complete
+Status: In Progress — ready for Phase 18
+Last activity: 2026-04-04 — 17-02 complete (transports, integration test, all Phase 17 criteria passing)
 
-Progress: [█░░░░░░░░░] 10% (v1.3)
+Progress: [██░░░░░░░░] 20% (v1.3)
 
 ## Performance Metrics
 
@@ -37,6 +37,7 @@ Progress: [█░░░░░░░░░] 10% (v1.3)
 - Last 5 plans: v1.2 Phase 16 (shell completion, packaging) — stable
 - Trend: Stable
 | Phase 17-package-scaffold-and-server-skeleton P01 | 3 | 2 tasks | 10 files |
+| Phase 17 P02 | 8min | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -52,6 +53,7 @@ Progress: [█░░░░░░░░░] 10% (v1.3)
 - [v1.3 Roadmap]: Lint rules strategy unresolved — copy runAllRules() from CLI or move to core; decide before Phase 18
 - [Phase 17]: Use '*' instead of 'workspace:*' for @logic-md/core dep — npm workspace:* protocol unsupported; '*' is the monorepo's existing pattern
 - [Phase 17]: Transport stubs (stdio.ts, http.ts) created in plan 17-01 alongside index.ts entry point — build cannot succeed without them
+- [Phase Phase 17]: Eager handler initialization via McpServer private method cast — setToolRequestHandlers/setResourceRequestHandlers called in createServer() so empty server responds to tools/list and resources/list
 
 ### Pending Todos
 
@@ -65,5 +67,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-04-04
-Stopped at: Completed 17-01-PLAN.md
+Stopped at: Completed 17-02-PLAN.md
 Resume file: None
