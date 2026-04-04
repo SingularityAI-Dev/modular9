@@ -84,3 +84,19 @@
 
 ---
 
+## v1.3 — MCP Server (2026-04-04 to —)
+
+**Goal:** Build an MCP server (@logic-md/mcp) exposing logic-md's core capabilities as tools — enabling any MCP-compatible host (Claude Desktop, Cursor, Windsurf) to parse, validate, compile, and lint LOGIC.md files.
+
+**Phases:** 4 (planned)
+- Phase 17: Package Scaffold and Server Skeleton (ESM package, tsup, stdio/HTTP transports, env config)
+- Phase 18: Security, Read-Only Tools, and Resources (path guard, parse/validate/lint/list_templates, schema/spec resources)
+- Phase 19: Compile Pipeline and Init Tool (compile_step, compile_workflow, init with realpath security)
+- Phase 20: Packaging and Publishing (npm publish, template copy, README configs)
+
+**Requirements:** 33 defined (PKG-01..08, TOOL-01..11, RES-01..02, CFG-01..02, SEC-01..02, TEST-01..04, PUB-01..04)
+
+**Last phase number:** 20
+
+---
+
