@@ -1,6 +1,8 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { registerSchemaResource } from './schema.js'
+import { registerSpecResource } from './spec.js'
 
-// Phase 18 implements resource registrations here
-export function registerAllResources(_server: McpServer): void {
-  // no-op stub — resources will be registered in Phase 18
+export function registerAllResources(server: McpServer): void {
+  registerSchemaResource(server)
+  registerSpecResource(server)
 }
