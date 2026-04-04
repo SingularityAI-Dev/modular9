@@ -69,10 +69,33 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 </details>
 
+### v1.3 MCP Server (Phases 17-20)
+
+### Phase 17: Package Scaffold and Server Skeleton
+ESM-only packages/mcp/, tsup bundling, McpServer factory, stdio + StreamableHTTP transports, env config
+**Goal:** Runnable MCP server scaffold that responds to initialize, tools/list, and resources/list
+**Requirements:** PKG-01..08, CFG-01..02, TEST-04
+**Status:** Complete (2026-04-04)
+
+### Phase 18: Security, Read-Only Tools, and Resources
+Path traversal guard, parse/validate/lint/list_templates tools, schema/spec resources
+**Goal:** Ship 4 read-only tools and 2 resources with path security hardened
+**Requirements:** SEC-01, SEC-02, TOOL-01, TOOL-02, TOOL-03, TOOL-07, TOOL-09, TOOL-10, RES-01, RES-02, TEST-01, TEST-02
+
+### Phase 19: Compile Pipeline and Init Tool
+compile_step, compile_workflow, init tool with realpath security
+**Goal:** Complete the tool suite with compile pipeline and scaffolding
+**Requirements:** TOOL-04, TOOL-05, TOOL-06, TOOL-08, TOOL-11, TEST-03
+
+### Phase 20: Packaging and Publishing
+npm publish, template copy, README with Claude Desktop/Cursor/Windsurf configs
+**Goal:** Published @logic-md/mcp package installable via npx
+**Requirements:** PUB-01, PUB-02, PUB-03, PUB-04
+
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10 → 11 → 12 → 13 → 14 → 15 → 16
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10 → 11 → 12 → 13 → 14 → 15 → 16 → 17 → 18 → 19 → 20
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
@@ -92,7 +115,11 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 14. Test Command (DAG Simulation) | v1.2 | 2/2 | Complete | 2026-04-04 |
 | 15. Watch Mode and Semantic Diff | v1.2 | 2/2 | Complete | 2026-04-04 |
 | 16. Shell Completion, Packaging, and Release | v1.2 | 2/2 | Complete | 2026-04-04 |
+| 17. Package Scaffold and Server Skeleton | v1.3 | 2/2 | Complete | 2026-04-04 |
+| 18. Security, Read-Only Tools, and Resources | v1.3 | 0/? | Planned | — |
+| 19. Compile Pipeline and Init Tool | v1.3 | 0/? | Planned | — |
+| 20. Packaging and Publishing | v1.3 | 0/? | Planned | — |
 
 ---
 *Roadmap created: 2026-02-24*
-*Last updated: 2026-04-04 — v1.2 milestone complete*
+*Last updated: 2026-04-05 — v1.3 phases 17-20 added*
