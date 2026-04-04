@@ -11,9 +11,9 @@ See: .planning/PROJECT.md (updated 2026-04-04)
 
 Milestone: v1.3 MCP Server
 Phase: 18 of 20 (Security, Read-Only Tools and Resources) — In Progress
-Plan: 1 of 3 complete
-Status: In Progress — 18-01 complete, ready for 18-02
-Last activity: 2026-04-05 — 18-01 complete (path-guard, lint rules, types, templates)
+Plan: 2 of 3 complete
+Status: In Progress — 18-02 complete, ready for 18-03
+Last activity: 2026-04-05 — 18-02 complete (4 tools, 2 resources, registerAllTools, registerAllResources)
 
 Progress: [███░░░░░░░] 25% (v1.3)
 
@@ -39,6 +39,7 @@ Progress: [███░░░░░░░] 25% (v1.3)
 | Phase 17-package-scaffold-and-server-skeleton P01 | 3 | 2 tasks | 10 files |
 | Phase 17 P02 | 8min | 3 tasks | 4 files |
 | Phase 18-security-read-only-tools-and-resources P01 | 8 | 2 tasks | 15 files |
+| Phase 18-security-read-only-tools-and-resources P02 | 3 | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -57,6 +58,9 @@ Progress: [███░░░░░░░] 25% (v1.3)
 - [Phase 17]: Use '*' instead of 'workspace:*' for @logic-md/core dep — npm workspace:* protocol unsupported; '*' is the monorepo's existing pattern
 - [Phase 17]: Transport stubs (stdio.ts, http.ts) created in plan 17-01 alongside index.ts entry point — build cannot succeed without them
 - [Phase Phase 17]: Eager handler initialization via McpServer private method cast — setToolRequestHandlers/setResourceRequestHandlers called in createServer() so empty server responds to tools/list and resources/list
+- [Phase 18-02]: Lint tool parses first then returns isError on parse failure — prevents running rules on invalid AST
+- [Phase 18-02]: list_templates returns empty list (not isError) on missing templates dir — graceful fallback
+- [Phase 18-02]: schema.ts calls getSchema() at module load time — schema is static, no per-request recomputation needed
 
 ### Pending Todos
 
@@ -69,5 +73,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-04-05
-Stopped at: Completed 18-01-PLAN.md
+Stopped at: Completed 18-02-PLAN.md
 Resume file: None
