@@ -613,8 +613,8 @@ function registerInitCommand(program2, _colors) {
         delete doc["quality_gates"];
       }
       content = reconstructFile(doc, body);
-      const { existsSync: existsSync2 } = await import("fs");
-      if (existsSync2(outputPath)) {
+      const { existsSync: existsSync3 } = await import("fs");
+      if (existsSync3(outputPath)) {
         const overwriteRl = createInterface({ input: process.stdin, output: process.stdout });
         const confirm = (await overwriteRl.question(`Overwrite ${outputPath}? [y/N]: `)).trim().toLowerCase();
         overwriteRl.close();
@@ -631,6 +631,482 @@ function registerInitCommand(program2, _colors) {
       throw err;
     }
   });
+}
+
+// src/commands/test.ts
+import { readFileSync as readFileSync6, existsSync as existsSync2 } from "fs";
+import { parse as parse4, validate as validate3, resolve, compileStep, estimateTokens, evaluate, ExpressionError } from "@logic-md/core";
+var TOKEN_WARNING_THRESHOLD = 4e3;
+function checkEdgeContract(fromName, fromSchema, toName, toSchema) {
+  if (!fromSchema || !toSchema) {
+    return {
+      from: fromName,
+      to: toName,
+      status: "skipped",
+      details: "no schema defined"
+    };
+  }
+  const fromProps = fromSchema.properties ?? {};
+  const toProps = toSchema.properties ?? {};
+  const toKeys = Object.keys(toProps);
+  if (toKeys.length === 0) {
+    return {
+      from: fromName,
+      to: toName,
+      status: "skipped",
+      details: "no schema defined"
+    };
+  }
+  const failures = [];
+  for (const key of toKeys) {
+    const toType = toProps[key]?.type;
+    const fromProp = fromProps[key];
+    if (!fromProp) {
+      failures.push(`missing: ${fromName} does not output '${key}'`);
+    } else {
+      const fromType = fromProp.type;
+      if (fromType !== toType) {
+        failures.push(`type mismatch: ${fromName} outputs ${String(fromType)}, ${toName} expects ${String(toType)}`);
+      }
+    }
+  }
+  if (failures.length > 0) {
+    return {
+      from: fromName,
+      to: toName,
+      status: "fail",
+      details: failures.join("; ")
+    };
+  }
+  return {
+    from: fromName,
+    to: toName,
+    status: "pass",
+    details: "all schema properties compatible"
+  };
+}
+function checkContracts(spec) {
+  const checks = [];
+  const steps = spec.steps ?? {};
+  for (const [toName, toStep] of Object.entries(steps)) {
+    const needs = toStep.needs ?? [];
+    for (const fromName of needs) {
+      const fromStep = steps[fromName];
+      if (!fromStep) continue;
+      const check = checkEdgeContract(
+        fromName,
+        fromStep.output_schema,
+        toName,
+        toStep.input_schema
+      );
+      checks.push(check);
+    }
+  }
+  return checks;
+}
+function registerTestCommand(program2, colors2) {
+  program2.command("test").description("Dry-run a LOGIC.md file and simulate DAG execution").argument("<file>", "path to .logic.md file").option("--step <name>", "simulate a single step by name").option("--input <json>", "provide JSON input for step simulation").option("--json", "output machine-readable JSON TestResult").option("--no-color", "disable colored output").action(async (file, opts) => {
+    if (!existsSync2(file)) {
+      process.stderr.write(`error: file not found: ${file}
+`);
+      process.exit(2);
+    }
+    const content = readFileSync6(file, "utf8");
+    const parsed = parse4(content);
+    if (!parsed.ok) {
+      for (const err of parsed.errors) {
+        process.stderr.write(formatError(file, err, colors2) + "\n");
+      }
+      process.exitCode = 1;
+      return;
+    }
+    const validated = validate3(content);
+    if (!validated.ok) {
+      for (const err of validated.errors) {
+        process.stderr.write(formatError(file, err, colors2) + "\n");
+      }
+      process.exitCode = 1;
+      return;
+    }
+    const spec = validated.data;
+    let parsedInput = null;
+    if (opts.input !== void 0) {
+      try {
+        parsedInput = JSON.parse(opts.input);
+      } catch {
+        process.stderr.write(`error: --input is not valid JSON: ${opts.input}
+`);
+        process.exit(2);
+      }
+    }
+    const stepKeys = Object.keys(spec.steps ?? {});
+    if (stepKeys.length === 0) {
+      if (opts.json) {
+        const emptyResult = {
+          file,
+          valid: true,
+          stepCount: 0,
+          dagLevels: [],
+          steps: [],
+          contractIssues: 0
+        };
+        process.stdout.write(JSON.stringify(emptyResult, null, 2) + "\n");
+      } else {
+        process.stdout.write(`DAG Execution Plan: ${file}
+`);
+        process.stdout.write(`  0 steps defined
+`);
+      }
+      return;
+    }
+    if (opts.step !== void 0) {
+      await runSingleStepMode(file, spec, opts.step, parsedInput, opts.json ?? false, colors2);
+      return;
+    }
+    const dag = resolve(spec.steps);
+    if (!dag.ok) {
+      for (const err of dag.errors) {
+        process.stderr.write(`error: ${err.message}
+`);
+      }
+      process.exitCode = 1;
+      return;
+    }
+    const steps = [];
+    for (let levelIdx = 0; levelIdx < dag.levels.length; levelIdx++) {
+      const level = dag.levels[levelIdx];
+      for (const stepName of level) {
+        const ctx = {
+          currentStep: stepName,
+          previousOutputs: {},
+          input: parsedInput,
+          attemptNumber: 1,
+          branchReason: null,
+          previousFailureReason: null
+        };
+        let estimatedTokens = 0;
+        let tokenWarning;
+        try {
+          const compiled = compileStep(spec, stepName, ctx);
+          estimatedTokens = estimateTokens(compiled.systemPromptSegment);
+          if (estimatedTokens > TOKEN_WARNING_THRESHOLD) {
+            tokenWarning = `high token count: ${estimatedTokens} tokens exceeds threshold of ${TOKEN_WARNING_THRESHOLD}`;
+          }
+        } catch {
+          tokenWarning = "compilation failed \u2014 token estimate unavailable";
+        }
+        steps.push({
+          stepName,
+          dagLevel: levelIdx,
+          parallelGroup: level,
+          estimatedTokens,
+          tokenWarning,
+          contractCompatibility: [],
+          branches: void 0
+        });
+      }
+    }
+    const allContracts = checkContracts(spec);
+    let contractIssues = 0;
+    for (const check of allContracts) {
+      if (check.status === "fail") contractIssues++;
+      const destStep = steps.find((s) => s.stepName === check.to);
+      if (destStep) {
+        destStep.contractCompatibility.push(check);
+      }
+    }
+    if (parsedInput !== null) {
+      for (const stepResult of steps) {
+        const step = spec.steps?.[stepResult.stepName];
+        if (!step?.branches) continue;
+        const branchEvals = [];
+        for (const branch of step.branches) {
+          if (branch.if !== void 0) {
+            const expr = branch.if.replace(/^\{\{\s*/, "").replace(/\s*\}\}$/, "");
+            try {
+              const result2 = evaluate(expr, parsedInput);
+              branchEvals.push({
+                stepName: stepResult.stepName,
+                branchLabel: branch.then,
+                expression: branch.if,
+                result: result2
+              });
+            } catch (e) {
+              branchEvals.push({
+                stepName: stepResult.stepName,
+                branchLabel: branch.then,
+                expression: branch.if,
+                result: void 0,
+                error: e instanceof ExpressionError ? e.message : String(e)
+              });
+            }
+          } else if (branch.default) {
+            branchEvals.push({
+              stepName: stepResult.stepName,
+              branchLabel: branch.then,
+              expression: "(default)",
+              result: "taken"
+            });
+          }
+        }
+        if (branchEvals.length > 0) {
+          stepResult.branches = branchEvals;
+        }
+      }
+    }
+    const result = {
+      file,
+      valid: true,
+      stepCount: dag.order.length,
+      dagLevels: dag.levels,
+      steps,
+      contractIssues
+    };
+    if (opts.json) {
+      process.stdout.write(JSON.stringify(result, null, 2) + "\n");
+      return;
+    }
+    const filename = file.split("/").pop() ?? file;
+    process.stdout.write(`
+`);
+    process.stdout.write(`DAG Execution Plan: ${colors2.bold ? colors2.bold(filename) : filename}
+`);
+    process.stdout.write(`  Steps: ${result.stepCount}  Levels: ${dag.levels.length}
+`);
+    process.stdout.write(`
+`);
+    for (let levelIdx = 0; levelIdx < dag.levels.length; levelIdx++) {
+      const level = dag.levels[levelIdx];
+      const levelLabel = level.length > 1 ? "parallel" : "sequential";
+      process.stdout.write(`  Level ${levelIdx} (${levelLabel}):
+`);
+      for (const stepName of level) {
+        const stepResult = steps.find((s) => s.stepName === stepName);
+        if (!stepResult) continue;
+        if (stepResult.tokenWarning) {
+          const icon = colors2.yellow("\u26A0");
+          process.stdout.write(
+            `    ${icon} ${stepName.padEnd(30)} ~${stepResult.estimatedTokens} tokens  ${colors2.yellow(stepResult.tokenWarning)}
+`
+          );
+        } else {
+          const icon = colors2.green("\u2713");
+          process.stdout.write(
+            `    ${icon} ${stepName.padEnd(30)} ~${stepResult.estimatedTokens} tokens
+`
+          );
+        }
+      }
+    }
+    if (allContracts.length > 0) {
+      process.stdout.write(`
+`);
+      process.stdout.write(`  Contract Compatibility:
+`);
+      for (const check of allContracts) {
+        const edgeLabel = `${check.from} -> ${check.to}`;
+        if (check.status === "pass") {
+          process.stdout.write(
+            `    ${edgeLabel.padEnd(40)} output_schema <-> input_schema   ${colors2.green("PASS")}
+`
+          );
+        } else if (check.status === "skipped") {
+          process.stdout.write(
+            `    ${edgeLabel.padEnd(40)} ${check.details.padEnd(32)} ${colors2.dim("SKIP")}
+`
+          );
+        } else {
+          process.stdout.write(
+            `    ${edgeLabel.padEnd(40)} ${check.details.padEnd(32)} ${colors2.red("FAIL")}
+`
+          );
+        }
+      }
+    }
+    if (spec.contracts) {
+      const inputCount = spec.contracts.inputs?.length ?? 0;
+      const outputCount = spec.contracts.outputs?.length ?? 0;
+      process.stdout.write(`
+`);
+      process.stdout.write(`  Agent Boundary Contract:
+`);
+      process.stdout.write(`    Input fields:  ${inputCount}
+`);
+      process.stdout.write(`    Output fields: ${outputCount}
+`);
+    }
+    const stepsWithBranches = steps.filter((s) => s.branches && s.branches.length > 0);
+    if (stepsWithBranches.length > 0) {
+      process.stdout.write(`
+`);
+      process.stdout.write(`  Branch Conditions (input: ${opts.input ?? "{}"}):
+`);
+      for (const stepResult of stepsWithBranches) {
+        for (const branch of stepResult.branches) {
+          const stepLabel = `Step ${branch.stepName}, branch "${branch.branchLabel}":`;
+          if (branch.error) {
+            process.stdout.write(
+              `    ${stepLabel.padEnd(50)} ${branch.expression.padEnd(20)} -> ${colors2.yellow(`error: ${branch.error}`)}
+`
+            );
+          } else if (typeof branch.result === "boolean") {
+            const resultStr = branch.result ? colors2.green("true") : colors2.red("false");
+            process.stdout.write(
+              `    ${stepLabel.padEnd(50)} {{ ${branch.expression} }}${"".padEnd(Math.max(0, 20 - branch.expression.length))} -> ${resultStr}
+`
+            );
+          } else {
+            process.stdout.write(
+              `    ${stepLabel.padEnd(50)} ${branch.expression.padEnd(20)} -> ${String(branch.result)}
+`
+            );
+          }
+        }
+      }
+    }
+    process.stdout.write(`
+`);
+  });
+}
+async function runSingleStepMode(file, spec, stepName, parsedInput, jsonMode, colors2) {
+  if (!spec.steps?.[stepName]) {
+    process.stderr.write(`error: step "${stepName}" not found in ${file}
+`);
+    process.exit(2);
+  }
+  const step = spec.steps[stepName];
+  const ctx = {
+    currentStep: stepName,
+    previousOutputs: {},
+    input: parsedInput,
+    attemptNumber: 1,
+    branchReason: null,
+    previousFailureReason: null
+  };
+  let estimatedTokens = 0;
+  let tokenWarning;
+  try {
+    const compiled = compileStep(spec, stepName, ctx);
+    estimatedTokens = estimateTokens(compiled.systemPromptSegment);
+    if (estimatedTokens > TOKEN_WARNING_THRESHOLD) {
+      tokenWarning = `high token count: ${estimatedTokens} tokens exceeds threshold of ${TOKEN_WARNING_THRESHOLD}`;
+    }
+  } catch {
+    tokenWarning = "compilation failed \u2014 token estimate unavailable";
+  }
+  const allContracts = checkContracts(spec);
+  const stepContracts = allContracts.filter((c) => c.from === stepName || c.to === stepName);
+  let branchEvals;
+  if (parsedInput !== null && step.branches) {
+    branchEvals = [];
+    for (const branch of step.branches) {
+      if (branch.if !== void 0) {
+        const expr = branch.if.replace(/^\{\{\s*/, "").replace(/\s*\}\}$/, "");
+        try {
+          const result2 = evaluate(expr, parsedInput);
+          branchEvals.push({
+            stepName,
+            branchLabel: branch.then,
+            expression: branch.if,
+            result: result2
+          });
+        } catch (e) {
+          branchEvals.push({
+            stepName,
+            branchLabel: branch.then,
+            expression: branch.if,
+            result: void 0,
+            error: e instanceof ExpressionError ? e.message : String(e)
+          });
+        }
+      } else if (branch.default) {
+        branchEvals.push({
+          stepName,
+          branchLabel: branch.then,
+          expression: "(default)",
+          result: "taken"
+        });
+      }
+    }
+  }
+  const stepResult = {
+    stepName,
+    dagLevel: 0,
+    parallelGroup: [stepName],
+    estimatedTokens,
+    tokenWarning,
+    contractCompatibility: stepContracts,
+    branches: branchEvals
+  };
+  const result = {
+    file,
+    valid: true,
+    stepCount: 1,
+    dagLevels: [[stepName]],
+    steps: [stepResult],
+    contractIssues: stepContracts.filter((c) => c.status === "fail").length
+  };
+  if (jsonMode) {
+    process.stdout.write(JSON.stringify(result, null, 2) + "\n");
+    return;
+  }
+  const filename = file.split("/").pop() ?? file;
+  process.stdout.write(`
+`);
+  process.stdout.write(`Step Test: ${colors2.bold ? colors2.bold(stepName) : stepName}  (${filename})
+`);
+  if (tokenWarning) {
+    process.stdout.write(`  Estimated tokens: ~${estimatedTokens}  ${colors2.yellow(tokenWarning)}
+`);
+  } else {
+    process.stdout.write(`  Estimated tokens: ~${estimatedTokens}
+`);
+  }
+  const needs = step.needs ?? [];
+  process.stdout.write(`  Dependencies: ${needs.length > 0 ? needs.join(", ") : "none"}
+`);
+  if (stepContracts.length > 0) {
+    process.stdout.write(`
+  Contract:
+`);
+    for (const check of stepContracts) {
+      const edgeLabel = `${check.from} -> ${check.to}`;
+      if (check.status === "pass") {
+        process.stdout.write(`    ${edgeLabel.padEnd(40)} ${colors2.green("PASS")}
+`);
+      } else if (check.status === "skipped") {
+        process.stdout.write(`    ${edgeLabel.padEnd(40)} ${colors2.dim("SKIP")} (${check.details})
+`);
+      } else {
+        process.stdout.write(`    ${edgeLabel.padEnd(40)} ${colors2.red("FAIL")} ${check.details}
+`);
+      }
+    }
+  } else {
+    process.stdout.write(`  Contract: no edges to check
+`);
+  }
+  if (branchEvals && branchEvals.length > 0) {
+    process.stdout.write(`
+  Branch Conditions:
+`);
+    for (const branch of branchEvals) {
+      const label = `branch "${branch.branchLabel}":`;
+      if (branch.error) {
+        process.stdout.write(`    ${label.padEnd(30)} ${colors2.yellow(`error: ${branch.error}`)}
+`);
+      } else if (typeof branch.result === "boolean") {
+        const resultStr = branch.result ? colors2.green("true") : colors2.red("false");
+        process.stdout.write(`    ${label.padEnd(30)} {{ ${branch.expression} }} -> ${resultStr}
+`);
+      } else {
+        process.stdout.write(`    ${label.padEnd(30)} ${branch.expression} -> ${String(branch.result)}
+`);
+      }
+    }
+  }
+  process.stdout.write(`
+`);
 }
 
 // src/cli.ts
@@ -669,6 +1145,7 @@ registerLintCommand(program, colors);
 registerFmtCommand(program, colors);
 registerCompileCommand(program, colors);
 registerInitCommand(program, colors);
+registerTestCommand(program, colors);
 if (process.argv.length <= 2) {
   program.help();
 }
