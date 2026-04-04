@@ -28,7 +28,7 @@ const CANONICAL_ORDER = [
  * Returns the canonical string, or null if no YAML frontmatter is found.
  * The markdown body after the closing --- is preserved byte-for-byte.
  */
-function toCanonical(content: string): string | null {
+export function toCanonical(content: string): string | null {
   const fmMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---/)
   if (!fmMatch) {
     return null

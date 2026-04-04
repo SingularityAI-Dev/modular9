@@ -12,7 +12,7 @@ interface ValidateOptions {
   fix?: boolean
 }
 
-interface FileValidationError extends ValidationError {
+export interface FileValidationError extends ValidationError {
   file: string
 }
 
@@ -42,7 +42,7 @@ function applySpecVersionFix(filePath: string, content: string): string | null {
   return [before + separator + middle + '\n' + after].join('')
 }
 
-function validateFile(
+export function validateFile(
   filePath: string,
   content: string,
 ): FileValidationError[] {

@@ -75,7 +75,7 @@ function applyFix(filePath: string, issues: LintIssue[]): boolean {
 /**
  * Lint a single file: parse → run rules → optionally fix → return issues.
  */
-function lintFile(filePath: string, fix: boolean): { issues: LintIssue[]; didFix: boolean } {
+export function lintFile(filePath: string, fix: boolean): { issues: LintIssue[]; didFix: boolean } {
   const content = readFileSync(filePath, 'utf8')
   const parsed = parse(content)
 
