@@ -121,6 +121,14 @@ None - no external service configuration required.
 - Ready for Plan 04 (init command) or Plan 05 (format command) as next CLI commands
 - No blockers
 
+## Self-Check: PASSED
+
+- FOUND: packages/cli/src/rules/lint-rules.ts
+- FOUND: packages/cli/src/commands/lint.ts
+- FOUND: .planning/phases/12-package-scaffold-core-validation/12-03-SUMMARY.md
+- FOUND commit 8665776 (lint rules)
+- FOUND commit 79e8788 (lint command + CLI wiring)
+
 ---
 *Phase: 12-package-scaffold-core-validation*
 *Completed: 2026-04-03*

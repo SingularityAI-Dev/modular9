@@ -55,3 +55,32 @@
 
 ---
 
+
+## v1.2 — CLI Extension — Developer Experience (2026-04-03 to 2026-04-04)
+
+**Goal:** Build `packages/cli/` as the primary developer interface for LOGIC.md files — init scaffolding, dry-run testing, watch mode, formatting, semantic diff, 10+ templates, and shell completion.
+
+**Phases:** 5 (13 plans executed)
+- Phase 12: Package Scaffold and Core Validation Commands (validate, lint, --json, --fix, exit codes)
+- Phase 13: Compile, Format, Init, and Templates (compile, fmt, init wizard, 12 archetype templates)
+- Phase 14: Test Command — DAG Simulation (dry-run execution plan, token budgets, contract compatibility)
+- Phase 15: Watch Mode and Semantic Diff (watch with auto-fix, structural diff with section grouping)
+- Phase 16: Shell Completion, Packaging, and Release (bash/zsh/fish completion, npm global install)
+
+**Requirements:** 38/38 complete (PKG-01..06, VAL-01..06, CMP-01..02, FMT-01..03, INIT-01..06, TEST-01..06, DIFF-01..03, WATCH-01..04, COMP-01..02)
+
+**Key accomplishments:**
+- ESM-only CLI package (`logic-md`) with 9 commands: validate, lint, compile, fmt, init, test, watch, diff, completion
+- 12 built-in agent archetype templates (analyst, researcher, reviewer, planner, classifier, generator, validator, summarizer, orchestrator, debugger, extractor, minimal)
+- Dry-run DAG simulation with step ordering, token budget estimates, and contract compatibility checks — no LLM calls ("terraform plan for AI")
+- Watch mode with debounced validate+lint, clear-repaint terminal, and --fix auto-formatting
+- Semantic structural diff comparing 11 LOGIC.md sections with human-readable labels
+- Static bash/zsh/fish shell completion scripts with macOS bash 3.x fallback
+- Standalone global install via `npm install -g logic-md` with bundled @logic-md/core
+
+**Stats:** 2,477 LOC TypeScript, 67 files changed, +18,593 lines, 2-day sprint
+
+**Last phase number:** 16
+
+---
+

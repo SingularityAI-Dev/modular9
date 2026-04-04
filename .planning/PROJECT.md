@@ -8,19 +8,10 @@ An agentic visual scripting SaaS platform where each node is a full AI specialis
 
 Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
 
-## Current Milestone: v1.2 CLI Extension — Developer Experience
+## Current State
 
-**Goal:** Build `packages/cli/` as the primary developer interface for LOGIC.md files — init scaffolding, dry-run testing, watch mode, formatting, semantic diff, 10+ templates, and shell completion.
-
-**Target features:**
-- `logic-md init` — interactive scaffolding with templates
-- `logic-md test` — dry-run DAG execution simulation
-- `logic-md watch` — validate-on-save with auto-fix
-- `logic-md fmt` — format/normalize LOGIC.md files
-- `logic-md diff` — semantic structural comparison
-- `logic-md validate/lint/compile` — base commands wrapping @logic-md/core
-- 10+ built-in templates for common agent archetypes
-- Tab completion for bash/zsh/fish
+**Latest shipped:** v1.2 CLI Extension (2026-04-04)
+**Next milestone:** Planning (v1.3 MCP Server or other)
 
 ## Current State
 
@@ -57,17 +48,18 @@ Users can build sophisticated multi-agent AI workflows by wiring together specia
 - ✓ Circuit breaker for LLM call protection — v1.1 Phase 9
 - ✓ Visual LOGIC.md editor (strategy, contracts, gates, raw YAML, import/export) — v1.1 Phase 10
 - ✓ Real-time execution trace with TraceInspector in run inspector — v1.1 Phase 11
+- ✓ CLI package with 9 commands (validate, lint, compile, fmt, init, test, watch, diff, completion) — v1.2
+- ✓ Interactive init scaffolding with 12 archetype templates — v1.2
+- ✓ Dry-run DAG simulation with token budgets and contract checks — v1.2
+- ✓ Watch mode with auto-fix and debounced validate+lint — v1.2
+- ✓ Format/normalize command with canonical YAML key ordering — v1.2
+- ✓ Semantic structural diff across 11 LOGIC.md sections — v1.2
+- ✓ Shell tab completion for bash/zsh/fish — v1.2
+- ✓ Standalone global install via `npm install -g logic-md` — v1.2
 
 ### Active
 
-- [ ] CLI package with base commands (validate, lint, compile) wrapping @logic-md/core
-- [ ] Interactive init scaffolding with template support
-- [ ] Dry-run test command with DAG simulation
-- [ ] Watch mode with auto-fix
-- [ ] Format/normalize command
-- [ ] Semantic diff command
-- [ ] 10+ built-in templates for agent archetypes
-- [ ] Shell tab completion (bash/zsh/fish)
+(None — define in next milestone)
 
 ### Out of Scope
 
@@ -81,6 +73,15 @@ Users can build sophisticated multi-agent AI workflows by wiring together specia
 - Cross-node reasoning context sharing — v2 (AR-02)
 
 ## Context
+
+### What's Live
+- Full visual canvas with 120+ specialist plugins across 11 packs
+- Hybrid execution engine (AI reasoning + deterministic code) with BullMQ worker + Vercel inline executor
+- @logic-md/core reasoning middleware: scaffold injection, contract validation, quality gates, circuit breaker
+- Visual LOGIC.md editor in node config: strategy selector, contracts, gates, raw YAML, import/export
+- Real-time execution trace with TraceInspector in run inspector
+- `logic-md` CLI (v1.2): 9 commands, 12 templates, DAG simulation, watch mode, semantic diff, shell completion
+- Standalone npm package: `npm install -g logic-md`
 
 ### Competitive Landscape
 - **n8n**: Closest competitor — TypeScript/Vue.js, 400+ integrations, LangChain AI. But nodes are simple operations, not specialists. Requires JSON expressions, complex for target audience. Has security vulnerabilities (sandbox escape CVEs).
@@ -139,6 +140,10 @@ A plugin = Skills (auto-activated domain knowledge) + Commands (explicit actions
 | @logic-md/core as external dependency | Compiler is separate package — reuse, don't modify | ✓ Good — clean separation |
 | LogicMiddleware wraps agent-runner, doesn't replace it | Minimal integration surface, backward compatible | ✓ Good — SDK-03 verified |
 | Visual editor in existing advanced settings dialog | Reuses existing UI pattern, not a new route | ✓ Good — consistent UX |
+| ESM-only CLI from first commit | NodeNext tsconfig, no CJS baggage | ✓ Good — clean module resolution |
+| Static .logic.md template files | No code generation, purely declarative | ✓ Good — simple, auditable |
+| Static shell completion scripts (not omelette) | Zero deps, avoids abandoned CoffeeScript CJS package | ✓ Good — reliable across shells |
+| Bundle @logic-md/core via tsup noExternal | Private workspace package not on npm registry | ✓ Good — standalone global install works |
 
 ---
-*Last updated: 2026-04-03 after v1.2 milestone started*
+*Last updated: 2026-04-04 after v1.2 milestone complete*

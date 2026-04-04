@@ -2,19 +2,18 @@
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-04-03)
+See: .planning/PROJECT.md (updated 2026-04-04)
 
 **Core value:** Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
-**Current focus:** v1.2 CLI Extension — Phase 16: Shell Completion, Packaging and Release
+**Current focus:** Planning next milestone (v1.2 shipped 2026-04-04)
 
 ## Current Position
 
-Phase: 16 of 16 (Shell Completion, Packaging and Release)
-Plan: 2 of 3 in current phase
-Status: Phase 16 Plan 02 complete
-Last activity: 2026-04-04 — Phase 16 Plan 02 completed (package renamed to logic-md, @logic-md/core bundled, global install verified; gray-matter and ajv-formats added as runtime deps)
+Milestone: v1.2 CLI Extension — COMPLETE
+Status: All phases shipped, milestone archived
+Last activity: 2026-04-04 — v1.2 milestone completed and archived
 
-Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD complete)
+Progress: [██████████] 100% (v1.2: 5 phases, 13 plans, 38/38 requirements)
 
 ## Performance Metrics
 
@@ -101,5 +100,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-04-04
-Stopped at: Completed Phase 16 Plan 02 — package renamed to logic-md (unscoped), @logic-md/core bundled via tsup noExternal, gray-matter and ajv-formats added as runtime deps, global install end-to-end verified. Phase 16 Plan 02 complete.
+Stopped at: v1.2 milestone completed and archived. Ready for /gsd:new-milestone.
 Resume file: None

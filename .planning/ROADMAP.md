@@ -9,7 +9,7 @@ Modular9 ships in six phases, ordered by architectural dependency. The foundatio
 - ✅ **v1.0 Core Platform** — Phases 1-6 (shipped 2026-03-01)
 - ✅ **M2 AI Orchestration & UI** — Phase 7 + ad-hoc (shipped 2026-03-31)
 - ✅ **v1.1 Logic-MD Reasoning Middleware** — Phases 8-11 (shipped 2026-04-03)
-- 🚧 **v1.2 CLI Extension — Developer Experience** — Phases 12-16 (in progress)
+- ✅ **v1.2 CLI Extension — Developer Experience** — Phases 12-16 (shipped 2026-04-04)
 
 ## Phases
 
@@ -58,86 +58,16 @@ Decimal phases appear between their surrounding integers in numeric order.
 - Plugin skill system prompts are templates — not yet wired to actual MCP server tools
 - OAuth flow implementation for social connectors
 
-### 🚧 v1.2 CLI Extension — Developer Experience (In Progress)
+<details>
+<summary>✅ v1.2 CLI Extension — Developer Experience (Phases 12-16) — SHIPPED 2026-04-04</summary>
 
-**Milestone Goal:** Build `packages/cli/` as the primary developer interface for LOGIC.md files — init scaffolding, dry-run testing, watch mode, formatting, semantic diff, 10+ templates, and shell completion.
+- [x] **Phase 12: Package Scaffold and Core Validation Commands** — ESM-only CLI package with `logic-md validate` and `logic-md lint` (completed 2026-04-03)
+- [x] **Phase 13: Compile, Format, Init, and Templates** — `logic-md compile`, `logic-md fmt`, `logic-md init` wizard with 12 archetype templates (completed 2026-04-03)
+- [x] **Phase 14: Test Command (DAG Simulation)** — `logic-md test` dry-run DAG execution simulation (completed 2026-04-04)
+- [x] **Phase 15: Watch Mode and Semantic Diff** — `logic-md watch` validate-on-save and `logic-md diff` structural comparison (completed 2026-04-04)
+- [x] **Phase 16: Shell Completion, Packaging, and Release** — `logic-md completion` for bash/zsh/fish, npm global install verified (completed 2026-04-04)
 
-- [x] **Phase 12: Package Scaffold and Core Validation Commands** — ESM-only CLI package with `logic-md validate` and `logic-md lint` — the foundation all other commands build on (completed 2026-04-03)
-- [x] **Phase 13: Compile, Format, Init, and Templates** — `logic-md compile`, `logic-md fmt`, `logic-md init` interactive wizard with 10+ archetype templates, and `--fix` flag (completed 2026-04-03)
-- [x] **Phase 14: Test Command (DAG Simulation)** — `logic-md test` dry-run DAG execution simulation — the primary differentiator with no competitor analog (completed 2026-04-04)
-- [x] **Phase 15: Watch Mode and Semantic Diff** — `logic-md watch` validate-on-save daemon and `logic-md diff` structural comparison between LOGIC.md files (completed 2026-04-04)
-- [x] **Phase 16: Shell Completion, Packaging, and Release** — `logic-md completion` for bash/zsh/fish, verified npm packaging, and global install validation (completed 2026-04-04)
-
-## Phase Details
-
-### Phase 12: Package Scaffold and Core Validation Commands
-**Goal**: Developers can install the `logic-md` CLI and run `validate` and `lint` against LOGIC.md files with correct exit codes, colored output, and machine-readable JSON mode
-**Depends on**: Phase 11 (v1.1 ships @logic-md/core)
-**Requirements**: PKG-01, PKG-02, PKG-03, PKG-04, PKG-05, PKG-06, VAL-01, VAL-02, VAL-03, VAL-04, VAL-05, VAL-06
-**Success Criteria** (what must be TRUE):
-  1. Developer runs `logic-md validate my-agent.logic.md` and sees errors formatted as `file:line:col [ERROR] message` with color, or a clean success message
-  2. Developer runs `logic-md lint my-agent.logic.md` and sees advisory warnings (missing descriptions, unreachable steps) that do not cause a build failure
-  3. Developer pipes `logic-md validate --json` into a script and receives a machine-readable `ValidationError[]` array on stdout with errors on stderr
-  4. Running `logic-md validate` against a valid file exits 0, an invalid file exits 1, and a bad invocation exits 2 — CI pipelines can rely on these codes
-  5. `logic-md --help` and `logic-md --version` work on every subcommand, and `NO_COLOR=1` suppresses all ANSI output
-**Plans**: 3 plans
-- [ ] 12-01-PLAN.md — Package scaffold, build pipeline, CLI entry point, types, and output utilities
-- [ ] 12-02-PLAN.md — Validate command (parse-validate-resolveImports pipeline, --json, --fix)
-- [ ] 12-03-PLAN.md — Lint command (advisory rules, --json, --fix)
-
-### Phase 13: Compile, Format, Init, and Templates
-**Goal**: Developers can compile LOGIC.md to JSON, format files to canonical style for CI checks, and scaffold new agent configs from 10+ archetype templates via an interactive wizard
-**Depends on**: Phase 12
-**Requirements**: CMP-01, CMP-02, FMT-01, FMT-02, FMT-03, INIT-01, INIT-02, INIT-03, INIT-04, INIT-05, INIT-06
-**Success Criteria** (what must be TRUE):
-  1. Developer runs `logic-md compile my-agent.logic.md` and receives a compiled JSON workflow on stdout, or exits 1 if the file is invalid
-  2. Developer runs `logic-md fmt --check "**/*.logic.md"` in CI and it exits 1 for files not in canonical format — a pre-commit hook can enforce consistent style
-  3. Developer runs `logic-md init` in a terminal and completes a wizard that prompts for agent type, reasoning strategy, contracts, and quality gates — the generated file passes `logic-md validate`
-  4. Developer runs `logic-md init --template analyst` non-interactively and gets a valid analyst archetype LOGIC.md without any prompts
-  5. Running `logic-md init` when stdin is not a TTY (e.g., piped in CI) exits with a clear usage error instead of hanging
-**Plans**: 4 plans
-- [ ] 13-01-PLAN.md — Compile command (validate-then-compile pipeline, JSON to stdout)
-- [ ] 13-02-PLAN.md — Fmt command (canonical YAML key order, --check for CI)
-- [ ] 13-03-PLAN.md — Templates (12 static .logic.md archetype files, package.json update)
-- [ ] 13-04-PLAN.md — Init command (interactive wizard, --template non-interactive, TTY guard)
-
-### Phase 14: Test Command (DAG Simulation)
-**Goal**: Developers can dry-run a LOGIC.md file and see the execution plan — step count, parallel groups, token budget estimates, and contract compatibility — without making any LLM calls
-**Depends on**: Phase 13
-**Requirements**: TEST-01, TEST-02, TEST-03, TEST-04, TEST-05, TEST-06
-**Success Criteria** (what must be TRUE):
-  1. Developer runs `logic-md test my-agent.logic.md` and sees the resolved execution order with DAG levels (parallel groups), step count, and estimated token budget per step
-  2. Developer runs `logic-md test my-agent.logic.md` and sees contract compatibility check results — which step outputs satisfy the next step's inputs
-  3. Developer runs `logic-md test --step summarize my-agent.logic.md` and sees isolated validation of that single step without simulating the full DAG
-  4. Developer runs `logic-md test --input '{"topic":"AI"}' my-agent.logic.md` and sees branch condition evaluation results for that sample input
-  5. Developer pipes `logic-md test --json` into tooling and receives machine-readable test results with all plan data
-**Plans**: 2 plans
-Plans:
-- [ ] 14-01-PLAN.md — Core test command with DAG simulation, token estimation, and JSON output
-- [ ] 14-02-PLAN.md — Contract compatibility, --step isolation, and --input branch evaluation
-
-### Phase 15: Watch Mode and Semantic Diff
-**Goal**: Developers can keep a terminal pane open that validates LOGIC.md files on every save, and compare two versions of a file to understand structural changes between them
-**Depends on**: Phase 12
-**Requirements**: WATCH-01, WATCH-02, WATCH-03, WATCH-04, DIFF-01, DIFF-02, DIFF-03
-**Success Criteria** (what must be TRUE):
-  1. Developer runs `logic-md watch .` and the terminal clears and re-runs validate + lint automatically within one second of saving any `.logic.md` or `LOGIC.md` file in the directory
-  2. Developer runs `logic-md watch --fix .` and files are auto-formatted on save — formatting errors do not accumulate across saves
-  3. Developer runs `logic-md diff v1.logic.md v2.logic.md` and sees structural changes grouped by section (steps added/removed/changed, contract changes, gate changes, reasoning config changes) using human-readable labels
-  4. Two logically identical LOGIC.md files with different YAML key ordering produce zero diff output — diff operates on parsed structure, not raw text
-**Plans**: 2 plans
-Plans:
-- [ ] 15-01-PLAN.md — Watch command (chokidar watcher, debounced validate+lint, clear-repaint, --fix)
-- [ ] 15-02-PLAN.md — Diff command (structural LogicSpec comparison, section grouping, human-readable labels)
-
-### Phase 16: Shell Completion, Packaging, and Release
-**Goal**: Developers can install `logic-md` globally via npm and get tab completion in their shell, and the package is verified to install cleanly with all template files included
-**Depends on**: Phase 15
-**Requirements**: COMP-01, COMP-02
-**Success Criteria** (what must be TRUE):
-  1. Developer runs `logic-md completion zsh` (or bash or fish) and gets an installable shell completion script — after sourcing it, tab-completing `logic-md <TAB>` shows all commands and flags
-  2. Developer installs `logic-md` globally via `npm install -g logic-md` on a fresh Node 20 or Node 22 environment and can immediately run `logic-md --help` without any permission errors
-**Plans**: TBD
+</details>
 
 ## Progress
 
@@ -157,12 +87,12 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 9. Contract Validation, Quality Gates, and Circuit Breaker | v1.1 | 2/2 | Complete | 2026-04-02 |
 | 10. Visual LOGIC.md Editor | v1.1 | 3/3 | Complete | 2026-04-03 |
 | 11. Execution Trace | v1.1 | 2/2 | Complete | 2026-04-03 |
-| 12. Package Scaffold and Core Validation Commands | 3/3 | Complete    | 2026-04-03 | - |
-| 13. Compile, Format, Init, and Templates | 4/4 | Complete    | 2026-04-03 | - |
-| 14. Test Command (DAG Simulation) | 2/2 | Complete    | 2026-04-04 | - |
-| 15. Watch Mode and Semantic Diff | 2/2 | Complete    | 2026-04-04 | - |
-| 16. Shell Completion, Packaging, and Release | 2/2 | Complete    | 2026-04-04 | - |
+| 12. Package Scaffold and Core Validation Commands | v1.2 | 3/3 | Complete | 2026-04-03 |
+| 13. Compile, Format, Init, and Templates | v1.2 | 4/4 | Complete | 2026-04-03 |
+| 14. Test Command (DAG Simulation) | v1.2 | 2/2 | Complete | 2026-04-04 |
+| 15. Watch Mode and Semantic Diff | v1.2 | 2/2 | Complete | 2026-04-04 |
+| 16. Shell Completion, Packaging, and Release | v1.2 | 2/2 | Complete | 2026-04-04 |
 
 ---
 *Roadmap created: 2026-02-24*
-*Last updated: 2026-04-04 — Phase 15 planned (2 plans)*
+*Last updated: 2026-04-04 — v1.2 milestone complete*
