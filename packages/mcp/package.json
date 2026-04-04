@@ -15,7 +15,8 @@
   "scripts": {
     "build": "tsup",
     "postbuild": "chmod +x dist/index.js",
-    "dev": "tsup --watch"
+    "dev": "tsup --watch",
+    "test": "node --test tests/server.test.mjs"
   },
   "dependencies": {
     "@logic-md/core": "*",
