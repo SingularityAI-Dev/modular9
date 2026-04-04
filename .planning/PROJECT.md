@@ -8,14 +8,21 @@ An agentic visual scripting SaaS platform where each node is a full AI specialis
 
 Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
 
+## Current Milestone: v1.3 MCP Server
+
+**Goal:** Build an MCP server (`@logic-md/mcp`) that exposes logic-md's core capabilities as tools — enabling any MCP-compatible host to parse, validate, compile, and lint LOGIC.md files.
+
+**Target features:**
+- MCP server with stdio (default) and SSE transports
+- 7 tools: parse, validate, lint, compile_step, compile_workflow, init, list_templates
+- 2 resources: JSON Schema, spec summary
+- Environment variable configuration (templates dir, max file size)
+- Integration tests via MCP protocol
+- Published as @logic-md/mcp on npm
+
 ## Current State
 
 **Latest shipped:** v1.2 CLI Extension (2026-04-04)
-**Next milestone:** Planning (v1.3 MCP Server or other)
-
-## Current State
-
-**Shipped:** v1.1 Logic-MD Reasoning Middleware (2026-04-03)
 
 **What's live:**
 - Full visual canvas with 120+ specialist plugins across 11 packs
@@ -59,7 +66,13 @@ Users can build sophisticated multi-agent AI workflows by wiring together specia
 
 ### Active
 
-(None — define in next milestone)
+- MCP server with stdio and SSE transports via @modelcontextprotocol/sdk
+- 7 MCP tools wrapping @logic-md/core (parse, validate, lint, compile_step, compile_workflow, init, list_templates)
+- 2 MCP resources (JSON Schema, spec summary)
+- Environment configuration (LOGIC_MD_TEMPLATES_DIR, LOGIC_MD_MAX_FILE_SIZE)
+- File access scoped to working directory (security)
+- Integration tests: each tool via MCP protocol
+- Published as @logic-md/mcp on npm
 
 ### Out of Scope
 
@@ -146,4 +159,4 @@ A plugin = Skills (auto-activated domain knowledge) + Commands (explicit actions
 | Bundle @logic-md/core via tsup noExternal | Private workspace package not on npm registry | ✓ Good — standalone global install works |
 
 ---
-*Last updated: 2026-04-04 after v1.2 milestone complete*
+*Last updated: 2026-04-04 after v1.3 MCP Server milestone started*

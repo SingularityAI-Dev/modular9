@@ -9,11 +9,13 @@ See: .planning/PROJECT.md (updated 2026-04-04)
 
 ## Current Position
 
-Milestone: v1.2 CLI Extension — COMPLETE
-Status: All phases shipped, milestone archived
-Last activity: 2026-04-04 — v1.2 milestone completed and archived
+Milestone: v1.3 MCP Server
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-04-04 — Milestone v1.3 started
 
-Progress: [██████████] 100% (v1.2: 5 phases, 13 plans, 38/38 requirements)
+Progress: [░░░░░░░░░░] 0%
 
 ## Performance Metrics
 
@@ -100,5 +102,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-04-04
-Stopped at: v1.2 milestone completed and archived. Ready for /gsd:new-milestone.
+Stopped at: Defining requirements for v1.3 MCP Server
 Resume file: None
