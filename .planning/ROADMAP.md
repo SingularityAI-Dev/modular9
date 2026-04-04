@@ -125,7 +125,10 @@ Plans:
   2. Developer runs `logic-md watch --fix .` and files are auto-formatted on save — formatting errors do not accumulate across saves
   3. Developer runs `logic-md diff v1.logic.md v2.logic.md` and sees structural changes grouped by section (steps added/removed/changed, contract changes, gate changes, reasoning config changes) using human-readable labels
   4. Two logically identical LOGIC.md files with different YAML key ordering produce zero diff output — diff operates on parsed structure, not raw text
-**Plans**: TBD
+**Plans**: 2 plans
+Plans:
+- [ ] 15-01-PLAN.md — Watch command (chokidar watcher, debounced validate+lint, clear-repaint, --fix)
+- [ ] 15-02-PLAN.md — Diff command (structural LogicSpec comparison, section grouping, human-readable labels)
 
 ### Phase 16: Shell Completion, Packaging, and Release
 **Goal**: Developers can install `logic-md` globally via npm and get tab completion in their shell, and the package is verified to install cleanly with all template files included
@@ -157,9 +160,9 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 12. Package Scaffold and Core Validation Commands | 3/3 | Complete    | 2026-04-03 | - |
 | 13. Compile, Format, Init, and Templates | 4/4 | Complete    | 2026-04-03 | - |
 | 14. Test Command (DAG Simulation) | 2/2 | Complete    | 2026-04-04 | - |
-| 15. Watch Mode and Semantic Diff | v1.2 | 0/TBD | Not started | - |
+| 15. Watch Mode and Semantic Diff | v1.2 | 0/2 | Not started | - |
 | 16. Shell Completion, Packaging, and Release | v1.2 | 0/TBD | Not started | - |
 
 ---
 *Roadmap created: 2026-02-24*
-*Last updated: 2026-04-04 — Phase 14 planned (2 plans)*
+*Last updated: 2026-04-04 — Phase 15 planned (2 plans)*
