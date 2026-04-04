@@ -5,14 +5,14 @@
 See: .planning/PROJECT.md (updated 2026-04-03)
 
 **Core value:** Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
-**Current focus:** v1.2 CLI Extension — Phase 13: Compile, Format, Init, Templates
+**Current focus:** v1.2 CLI Extension — Phase 14: Test Command DAG Simulation
 
 ## Current Position
 
-Phase: 13 of 16 (Compile, Format, Init, Templates)
-Plan: 4 of 4 in current phase
-Status: Phase 13 complete
-Last activity: 2026-04-03 — Phase 13 Plan 04 completed (init command with wizard + --template mode, all INIT requirements met)
+Phase: 14 of 16 (Test Command DAG Simulation)
+Plan: 1 of 2 in current phase
+Status: Phase 14 Plan 01 complete
+Last activity: 2026-04-04 — Phase 14 Plan 01 completed (test command with DAG simulation, token estimation, human-readable and JSON output; TEST-01, TEST-02, TEST-06 requirements met)
 
 Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD complete)
 
@@ -41,6 +41,7 @@ Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD comple
 | Phase 13-compile-format-init-templates P01 | 4 | 2 tasks | 2 files |
 | Phase 13 P03 | 8 | 2 tasks | 13 files |
 | Phase 13-compile-format-init-templates P04 | 12 | 2 tasks | 3 files |
+| Phase 14-test-command-dag-simulation P01 | 3 | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -67,6 +68,8 @@ Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD comple
 - [Phase 13-compile-format-init-templates]: init command: process.exit(2) used directly for invalid template and non-TTY guard — consistent with lint/compile pattern
 - [Phase 13-compile-format-init-templates]: init command: TEMPLATES_DIR resolved via import.meta.url dirname for correct dist/cli.js bundle resolution
 - [Phase 13-compile-format-init-templates]: init command: loadTemplate is lazy (called in action handler) to avoid disk reads at module load time
+- [Phase 14]: test.ts: ParseError cast to ValidationError via as unknown as ValidationError — safe since formatError only uses message/line/column fields shared by both types
+- [Phase 14]: Token warning threshold 4000 tokens — steps above this show yellow warning in human-readable test output
 
 ### Pending Todos
 
@@ -75,10 +78,10 @@ None.
 ### Blockers/Concerns
 
 - @logic-md/core is compiled (dist/ only) — CLI will import from it; monorepo build order must be enforced in CI
-- WorkflowContext mock structure for `logic-md test` is unresolved — needs inspection before Phase 14
+- WorkflowContext mock structure for `logic-md test` — resolved: compileStep uses ExecutionContext (not WorkflowContext); minimal mock with zeroed values works correctly
 
 ## Session Continuity
 
-Last session: 2026-04-03
-Stopped at: Completed Phase 13 Plan 04 — init command with interactive wizard and --template mode, all INIT-01/02/03 requirements met
+Last session: 2026-04-04
+Stopped at: Completed Phase 14 Plan 01 — test command with DAG simulation, token estimation, --json mode; TEST-01/02/06 requirements met
 Resume file: None

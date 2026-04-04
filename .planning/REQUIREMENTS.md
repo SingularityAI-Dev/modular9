@@ -41,12 +41,12 @@ Requirements for CLI developer experience milestone. Each maps to roadmap phases
 
 ### Dry-Run Testing
 
-- [ ] **TEST-01**: `logic-md test <file>` parses, validates, resolves DAG, and simulates execution order
-- [ ] **TEST-02**: Test output shows step count, parallel groups (DAG levels), and estimated token budget per step
+- [x] **TEST-01**: `logic-md test <file>` parses, validates, resolves DAG, and simulates execution order
+- [x] **TEST-02**: Test output shows step count, parallel groups (DAG levels), and estimated token budget per step
 - [ ] **TEST-03**: Test output shows contract compatibility check results
 - [ ] **TEST-04**: `logic-md test --step <name>` tests a single step in isolation
 - [ ] **TEST-05**: `logic-md test --input '{"key":"val"}'` injects sample context and evaluates branch conditions
-- [ ] **TEST-06**: `logic-md test --json` outputs machine-readable test results
+- [x] **TEST-06**: `logic-md test --json` outputs machine-readable test results
 
 ### Format
 
@@ -129,12 +129,12 @@ Deferred to future release. Tracked but not in current roadmap.
 | INIT-04 | Phase 13 | Complete |
 | INIT-05 | Phase 13 | Complete |
 | INIT-06 | Phase 13 | Complete |
-| TEST-01 | Phase 14 | Pending |
-| TEST-02 | Phase 14 | Pending |
+| TEST-01 | Phase 14 | Complete |
+| TEST-02 | Phase 14 | Complete |
 | TEST-03 | Phase 14 | Pending |
 | TEST-04 | Phase 14 | Pending |
 | TEST-05 | Phase 14 | Pending |
-| TEST-06 | Phase 14 | Pending |
+| TEST-06 | Phase 14 | Complete |
 | DIFF-01 | Phase 15 | Pending |
 | DIFF-02 | Phase 15 | Pending |
 | DIFF-03 | Phase 15 | Pending |
