@@ -1,34 +1,7 @@
 #!/usr/bin/env node
-
-// src/server.ts
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { readFileSync } from "fs";
-import { fileURLToPath } from "url";
-import { join, dirname } from "path";
-
-// src/tools/index.ts
-function registerAllTools(_server) {
-}
-
-// src/resources/index.ts
-function registerAllResources(_server) {
-}
-
-// src/server.ts
-var __filename = fileURLToPath(import.meta.url);
-var __dirname = dirname(__filename);
-var pkg = JSON.parse(
-  readFileSync(join(__dirname, "../package.json"), "utf8")
-);
-function createServer() {
-  const server2 = new McpServer({
-    name: "logic-md",
-    version: pkg.version
-  });
-  registerAllTools(server2);
-  registerAllResources(server2);
-  return server2;
-}
+import {
+  createServer
+} from "./chunk-HAVDRSMN.js";
 
 // src/transport/stdio.ts
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";

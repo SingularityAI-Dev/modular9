@@ -17,6 +17,14 @@ export function createServer(): McpServer {
     name: 'logic-md',
     version: pkg.version,
   })
+  // Initialize tools and resources handlers eagerly so tools/list and
+  // resources/list respond even when no tools or resources are registered yet.
+  // McpServer sets these up lazily on first .tool()/.resource() call — calling
+  // them here ensures the server declares the capabilities and responds to
+  // list requests with empty arrays in Phase 17. Phase 18 tool registration
+  // uses the same handler (it reads from _registeredTools dynamically).
+  ;(server as unknown as { setToolRequestHandlers(): void }).setToolRequestHandlers()
+  ;(server as unknown as { setResourceRequestHandlers(): void }).setResourceRequestHandlers()
   registerAllTools(server)
   registerAllResources(server)
   return server
