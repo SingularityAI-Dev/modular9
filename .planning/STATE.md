@@ -11,11 +11,11 @@ See: .planning/PROJECT.md (updated 2026-04-04)
 
 Milestone: v1.3 MCP Server
 Phase: 17 of 20 (Package Scaffold and Server Skeleton)
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-04-04 — v1.3 roadmap created (4 phases, 33 requirements mapped)
+Plan: 1 of 2 complete
+Status: In Progress
+Last activity: 2026-04-04 — 17-01 complete (package scaffold, McpServer factory, config module)
 
-Progress: [░░░░░░░░░░] 0% (v1.3)
+Progress: [█░░░░░░░░░] 10% (v1.3)
 
 ## Performance Metrics
 
@@ -36,6 +36,7 @@ Progress: [░░░░░░░░░░] 0% (v1.3)
 **Recent Trend:**
 - Last 5 plans: v1.2 Phase 16 (shell completion, packaging) — stable
 - Trend: Stable
+| Phase 17-package-scaffold-and-server-skeleton P01 | 3 | 2 tasks | 10 files |
 
 ## Accumulated Context
 
@@ -49,6 +50,8 @@ Progress: [░░░░░░░░░░] 0% (v1.3)
 - [v1.3 Roadmap]: Content-processing tools accept content string (not file_path) — eliminates path traversal from 5 of 7 tools
 - [v1.3 Roadmap]: Two-step path security (path.resolve + fs.realpath) required for init tool — string-only normalization is bypassable via symlink (CVE-2025-53109/53110)
 - [v1.3 Roadmap]: Lint rules strategy unresolved — copy runAllRules() from CLI or move to core; decide before Phase 18
+- [Phase 17]: Use '*' instead of 'workspace:*' for @logic-md/core dep — npm workspace:* protocol unsupported; '*' is the monorepo's existing pattern
+- [Phase 17]: Transport stubs (stdio.ts, http.ts) created in plan 17-01 alongside index.ts entry point — build cannot succeed without them
 
 ### Pending Todos
 
@@ -62,5 +65,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-04-04
-Stopped at: v1.3 roadmap written — Phase 17 ready to plan
+Stopped at: Completed 17-01-PLAN.md
 Resume file: None

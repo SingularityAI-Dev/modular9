@@ -9,14 +9,14 @@ Requirements for MCP Server milestone. Each maps to roadmap phases.
 
 ### Package Scaffold
 
-- [ ] **PKG-01**: packages/mcp/ exists as ESM-only TypeScript package with tsconfig, tsup bundling, and workspace dependency on @logic-md/core
-- [ ] **PKG-02**: Package bundles @logic-md/core via tsup noExternal (private workspace package not on npm)
-- [ ] **PKG-03**: McpServer factory creates server with name "logic-md", version from package.json, and tool/resource registrations
+- [x] **PKG-01**: packages/mcp/ exists as ESM-only TypeScript package with tsconfig, tsup bundling, and workspace dependency on @logic-md/core
+- [x] **PKG-02**: Package bundles @logic-md/core via tsup noExternal (private workspace package not on npm)
+- [x] **PKG-03**: McpServer factory creates server with name "logic-md", version from package.json, and tool/resource registrations
 - [ ] **PKG-04**: Server starts via stdio transport as default (`npx @logic-md/mcp`)
 - [ ] **PKG-05**: Server starts via StreamableHTTP transport with `--http` flag (replaces deprecated SSE)
 - [ ] **PKG-06**: Process lifecycle handles SIGINT/SIGTERM gracefully with transport cleanup
 - [ ] **PKG-07**: Server startup completes in <500ms
-- [ ] **PKG-08**: All logging uses stderr (never stdout — stdout is the JSON-RPC stream)
+- [x] **PKG-08**: All logging uses stderr (never stdout — stdout is the JSON-RPC stream)
 
 ### MCP Tools
 
@@ -39,8 +39,8 @@ Requirements for MCP Server milestone. Each maps to roadmap phases.
 
 ### Configuration
 
-- [ ] **CFG-01**: LOGIC_MD_TEMPLATES_DIR environment variable overrides default templates directory
-- [ ] **CFG-02**: LOGIC_MD_MAX_FILE_SIZE environment variable sets max file size to parse (default 1MB)
+- [x] **CFG-01**: LOGIC_MD_TEMPLATES_DIR environment variable overrides default templates directory
+- [x] **CFG-02**: LOGIC_MD_MAX_FILE_SIZE environment variable sets max file size to parse (default 1MB)
 
 ### Security
 
@@ -91,14 +91,14 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| PKG-01 | Phase 17 | Pending |
-| PKG-02 | Phase 17 | Pending |
-| PKG-03 | Phase 17 | Pending |
+| PKG-01 | Phase 17 | Complete |
+| PKG-02 | Phase 17 | Complete |
+| PKG-03 | Phase 17 | Complete |
 | PKG-04 | Phase 17 | Pending |
 | PKG-05 | Phase 17 | Pending |
 | PKG-06 | Phase 17 | Pending |
 | PKG-07 | Phase 17 | Pending |
-| PKG-08 | Phase 17 | Pending |
+| PKG-08 | Phase 17 | Complete |
 | TOOL-01 | Phase 18 | Pending |
 | TOOL-02 | Phase 18 | Pending |
 | TOOL-03 | Phase 18 | Pending |
@@ -112,8 +112,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | TOOL-11 | Phase 19 | Pending |
 | RES-01 | Phase 18 | Pending |
 | RES-02 | Phase 18 | Pending |
-| CFG-01 | Phase 17 | Pending |
-| CFG-02 | Phase 17 | Pending |
+| CFG-01 | Phase 17 | Complete |
+| CFG-02 | Phase 17 | Complete |
 | SEC-01 | Phase 18 | Pending |
 | SEC-02 | Phase 18 | Pending |
 | TEST-01 | Phase 18 | Pending |
