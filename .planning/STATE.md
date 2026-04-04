@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-04-03)
 ## Current Position
 
 Phase: 14 of 16 (Test Command DAG Simulation)
-Plan: 1 of 2 in current phase
-Status: Phase 14 Plan 01 complete
-Last activity: 2026-04-04 — Phase 14 Plan 01 completed (test command with DAG simulation, token estimation, human-readable and JSON output; TEST-01, TEST-02, TEST-06 requirements met)
+Plan: 2 of 2 in current phase
+Status: Phase 14 Plan 02 complete
+Last activity: 2026-04-04 — Phase 14 Plan 02 completed (contract checking, --step isolation, --input branch evaluation; TEST-03, TEST-04, TEST-05 requirements met)
 
 Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD complete)
 
@@ -42,6 +42,7 @@ Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD comple
 | Phase 13 P03 | 8 | 2 tasks | 13 files |
 | Phase 13-compile-format-init-templates P04 | 12 | 2 tasks | 3 files |
 | Phase 14-test-command-dag-simulation P01 | 3 | 2 tasks | 3 files |
+| Phase 14-test-command-dag-simulation P02 | 3 | 2 tasks | 1 file |
 
 ## Accumulated Context
 
@@ -70,6 +71,10 @@ Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD comple
 - [Phase 13-compile-format-init-templates]: init command: loadTemplate is lazy (called in action handler) to avoid disk reads at module load time
 - [Phase 14]: test.ts: ParseError cast to ValidationError via as unknown as ValidationError — safe since formatError only uses message/line/column fields shared by both types
 - [Phase 14]: Token warning threshold 4000 tokens — steps above this show yellow warning in human-readable test output
+- [Phase 14]: Contract failures are advisory — exit code 0 even if FAIL; only parse/validate/DAG errors exit 1
+- [Phase 14]: runSingleStepMode() extracted as named async function — keeps action handler clean and avoids deep nesting
+- [Phase 14]: {{ }} delimiters stripped before calling evaluate() — expressions authored as {{ expr }} in LOGIC.md YAML
+- [Phase 14]: Agent boundary contracts (spec.contracts) reported informationally only — field counts, not pass/fail
 
 ### Pending Todos
 
@@ -83,5 +88,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-04-04
-Stopped at: Completed Phase 14 Plan 01 — test command with DAG simulation, token estimation, --json mode; TEST-01/02/06 requirements met
+Stopped at: Completed Phase 14 Plan 02 — contract checking, --step isolation, --input branch evaluation; TEST-03/04/05 requirements met
 Resume file: None
