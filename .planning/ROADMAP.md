@@ -161,7 +161,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 13. Compile, Format, Init, and Templates | 4/4 | Complete    | 2026-04-03 | - |
 | 14. Test Command (DAG Simulation) | 2/2 | Complete    | 2026-04-04 | - |
 | 15. Watch Mode and Semantic Diff | 2/2 | Complete    | 2026-04-04 | - |
-| 16. Shell Completion, Packaging, and Release | v1.2 | 0/TBD | Not started | - |
+| 16. Shell Completion, Packaging, and Release | 1/2 | In Progress|  | - |
 
 ---
 *Roadmap created: 2026-02-24*

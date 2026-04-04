@@ -5,14 +5,14 @@
 See: .planning/PROJECT.md (updated 2026-04-03)
 
 **Core value:** Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
-**Current focus:** v1.2 CLI Extension — Phase 15: Watch Mode and Semantic Diff
+**Current focus:** v1.2 CLI Extension — Phase 16: Shell Completion, Packaging and Release
 
 ## Current Position
 
-Phase: 15 of 16 (Watch Mode and Semantic Diff)
-Plan: 2 of 2 in current phase
-Status: Phase 15 complete (both plans done)
-Last activity: 2026-04-04 — Phase 15 Plan 02 completed (semantic diff command with microdiff, section-by-section comparison; DIFF-01/02/03 requirements met)
+Phase: 16 of 16 (Shell Completion, Packaging and Release)
+Plan: 1 of 3 in current phase
+Status: Phase 16 Plan 01 complete
+Last activity: 2026-04-04 — Phase 16 Plan 01 completed (shell completion command with static bash/zsh/fish scripts; COMP-01/02 requirements met)
 
 Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD complete)
 
@@ -45,6 +45,7 @@ Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD comple
 | Phase 14-test-command-dag-simulation P02 | 3 | 2 tasks | 1 file |
 | Phase 15-watch-mode-and-semantic-diff P01 | 3 | 2 tasks | 3 files |
 | Phase 15 P02 | 5 | 2 tasks | 3 files |
+| Phase 16 P01 | 8 | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -81,6 +82,9 @@ Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD comple
 - [Phase 15]: Watch runValidation runs validate first, then lint only if validate passes — sequential gate pattern
 - [Phase 15]: microdiff hybrid: hand-iterate sections for added/removed, microdiff for field-level changes within matched items
 - [Phase 15]: diff exit codes: 0=identical, 1=differences, 2=error/validation — Unix diff convention; process.exitCode=1 for flush
+- [Phase 16]: Static completion scripts chosen over omelette/dynamic generation — simpler, no new deps, avoids ESM interop risk (pre-identified in research)
+- [Phase 16]: Bash macOS __logic_md_init_completion() fallback included for bash 3.x where bash-completion 2.x _init_completion is unavailable
+- [Phase 16]: _colors accepted but unused in registerCompletionCommand — completion output is plain text (piped to files), colorization would corrupt scripts
 
 ### Pending Todos
 
@@ -94,5 +98,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-04-04
-Stopped at: Completed Phase 15 Plan 02 — semantic diff command with microdiff, section-by-section structural comparison; DIFF-01/02/03 requirements met. Phase 15 complete.
+Stopped at: Completed Phase 16 Plan 01 — shell completion command with static bash/zsh/fish scripts; COMP-01/02 requirements met. Phase 16 Plan 01 complete.
 Resume file: None

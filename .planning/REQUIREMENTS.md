@@ -69,8 +69,8 @@ Requirements for CLI developer experience milestone. Each maps to roadmap phases
 
 ### Shell Completion
 
-- [ ] **COMP-01**: `logic-md completion bash|zsh|fish` outputs shell completion script
-- [ ] **COMP-02**: Completion covers all commands, flags, and .logic.md file paths
+- [x] **COMP-01**: `logic-md completion bash|zsh|fish` outputs shell completion script
+- [x] **COMP-02**: Completion covers all commands, flags, and .logic.md file paths
 
 ## v2 Requirements
 
@@ -142,8 +142,8 @@ Deferred to future release. Tracked but not in current roadmap.
 | WATCH-02 | Phase 15 | Complete |
 | WATCH-03 | Phase 15 | Complete |
 | WATCH-04 | Phase 15 | Complete |
-| COMP-01 | Phase 16 | Pending |
-| COMP-02 | Phase 16 | Pending |
+| COMP-01 | Phase 16 | Complete |
+| COMP-02 | Phase 16 | Complete |
 
 **Coverage:**
 - v1.2 requirements: 38 total
