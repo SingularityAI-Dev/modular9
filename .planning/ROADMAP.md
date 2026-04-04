@@ -116,7 +116,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 15. Watch Mode and Semantic Diff | v1.2 | 2/2 | Complete | 2026-04-04 |
 | 16. Shell Completion, Packaging, and Release | v1.2 | 2/2 | Complete | 2026-04-04 |
 | 17. Package Scaffold and Server Skeleton | v1.3 | 2/2 | Complete | 2026-04-04 |
-| 18. Security, Read-Only Tools, and Resources | v1.3 | 0/? | Planned | — |
+| 18. Security, Read-Only Tools, and Resources | 1/3 | In Progress|  | — |
 | 19. Compile Pipeline and Init Tool | v1.3 | 0/? | Planned | — |
 | 20. Packaging and Publishing | v1.3 | 0/? | Planned | — |
 

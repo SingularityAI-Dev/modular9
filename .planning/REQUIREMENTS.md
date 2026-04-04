@@ -44,8 +44,8 @@ Requirements for MCP Server milestone. Each maps to roadmap phases.
 
 ### Security
 
-- [ ] **SEC-01**: File path resolution uses realpath + trailing path separator check to prevent traversal attacks
-- [ ] **SEC-02**: File operations reject paths outside the working directory with clear error message
+- [x] **SEC-01**: File path resolution uses realpath + trailing path separator check to prevent traversal attacks
+- [x] **SEC-02**: File operations reject paths outside the working directory with clear error message
 
 ### Testing
 
@@ -114,8 +114,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | RES-02 | Phase 18 | Pending |
 | CFG-01 | Phase 17 | Complete |
 | CFG-02 | Phase 17 | Complete |
-| SEC-01 | Phase 18 | Pending |
-| SEC-02 | Phase 18 | Pending |
+| SEC-01 | Phase 18 | Complete |
+| SEC-02 | Phase 18 | Complete |
 | TEST-01 | Phase 18 | Pending |
 | TEST-02 | Phase 18 | Pending |
 | TEST-03 | Phase 19 | Pending |
