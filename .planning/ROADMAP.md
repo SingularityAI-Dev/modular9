@@ -66,7 +66,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 13: Compile, Format, Init, and Templates** — `logic-md compile`, `logic-md fmt`, `logic-md init` interactive wizard with 10+ archetype templates, and `--fix` flag (completed 2026-04-03)
 - [x] **Phase 14: Test Command (DAG Simulation)** — `logic-md test` dry-run DAG execution simulation — the primary differentiator with no competitor analog (completed 2026-04-04)
 - [x] **Phase 15: Watch Mode and Semantic Diff** — `logic-md watch` validate-on-save daemon and `logic-md diff` structural comparison between LOGIC.md files (completed 2026-04-04)
-- [ ] **Phase 16: Shell Completion, Packaging, and Release** — `logic-md completion` for bash/zsh/fish, verified npm packaging, and global install validation
+- [x] **Phase 16: Shell Completion, Packaging, and Release** — `logic-md completion` for bash/zsh/fish, verified npm packaging, and global install validation (completed 2026-04-04)
 
 ## Phase Details
 
@@ -161,7 +161,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 13. Compile, Format, Init, and Templates | 4/4 | Complete    | 2026-04-03 | - |
 | 14. Test Command (DAG Simulation) | 2/2 | Complete    | 2026-04-04 | - |
 | 15. Watch Mode and Semantic Diff | 2/2 | Complete    | 2026-04-04 | - |
-| 16. Shell Completion, Packaging, and Release | 1/2 | In Progress|  | - |
+| 16. Shell Completion, Packaging, and Release | 2/2 | Complete   | 2026-04-04 | - |
 
 ---
 *Roadmap created: 2026-02-24*

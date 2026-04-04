@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-04-03)
 ## Current Position
 
 Phase: 16 of 16 (Shell Completion, Packaging and Release)
-Plan: 1 of 3 in current phase
-Status: Phase 16 Plan 01 complete
-Last activity: 2026-04-04 — Phase 16 Plan 01 completed (shell completion command with static bash/zsh/fish scripts; COMP-01/02 requirements met)
+Plan: 2 of 3 in current phase
+Status: Phase 16 Plan 02 complete
+Last activity: 2026-04-04 — Phase 16 Plan 02 completed (package renamed to logic-md, @logic-md/core bundled, global install verified; gray-matter and ajv-formats added as runtime deps)
 
 Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD complete)
 
@@ -46,6 +46,7 @@ Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD comple
 | Phase 15-watch-mode-and-semantic-diff P01 | 3 | 2 tasks | 3 files |
 | Phase 15 P02 | 5 | 2 tasks | 3 files |
 | Phase 16 P01 | 8 | 2 tasks | 2 files |
+| Phase 16-shell-completion-packaging-and-release P02 | 15 | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -85,6 +86,8 @@ Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD comple
 - [Phase 16]: Static completion scripts chosen over omelette/dynamic generation — simpler, no new deps, avoids ESM interop risk (pre-identified in research)
 - [Phase 16]: Bash macOS __logic_md_init_completion() fallback included for bash 3.x where bash-completion 2.x _init_completion is unavailable
 - [Phase 16]: _colors accepted but unused in registerCompletionCommand — completion output is plain text (piped to files), colorization would corrupt scripts
+- [Phase 16]: Bundle @logic-md/core via tsup noExternal for global install — private workspace package not on npm registry
+- [Phase 16]: Add gray-matter and ajv-formats as explicit runtime dependencies — CJS createRequire interop in bundled core cannot be statically inlined by tsup
 
 ### Pending Todos
 
@@ -98,5 +101,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-04-04
-Stopped at: Completed Phase 16 Plan 01 — shell completion command with static bash/zsh/fish scripts; COMP-01/02 requirements met. Phase 16 Plan 01 complete.
+Stopped at: Completed Phase 16 Plan 02 — package renamed to logic-md (unscoped), @logic-md/core bundled via tsup noExternal, gray-matter and ajv-formats added as runtime deps, global install end-to-end verified. Phase 16 Plan 02 complete.
 Resume file: None
