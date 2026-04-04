@@ -49,8 +49,8 @@ Requirements for MCP Server milestone. Each maps to roadmap phases.
 
 ### Testing
 
-- [ ] **TEST-01**: Each tool has integration test using InMemoryTransport (full MCP protocol round-trip)
-- [ ] **TEST-02**: Resource endpoints tested via MCP protocol
+- [x] **TEST-01**: Each tool has integration test using InMemoryTransport (full MCP protocol round-trip)
+- [x] **TEST-02**: Resource endpoints tested via MCP protocol
 - [ ] **TEST-03**: Path traversal prevention tested with symlink and ../ attack vectors
 - [x] **TEST-04**: Server initialization test verifies tool and resource registration via tools/list and resources/list
 
@@ -116,8 +116,8 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CFG-02 | Phase 17 | Complete |
 | SEC-01 | Phase 18 | Complete |
 | SEC-02 | Phase 18 | Complete |
-| TEST-01 | Phase 18 | Pending |
-| TEST-02 | Phase 18 | Pending |
+| TEST-01 | Phase 18 | Complete |
+| TEST-02 | Phase 18 | Complete |
 | TEST-03 | Phase 19 | Pending |
 | TEST-04 | Phase 17 | Complete |
 | PUB-01 | Phase 20 | Pending |

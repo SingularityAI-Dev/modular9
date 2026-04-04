@@ -11,9 +11,9 @@ See: .planning/PROJECT.md (updated 2026-04-04)
 
 Milestone: v1.3 MCP Server
 Phase: 18 of 20 (Security, Read-Only Tools and Resources) — In Progress
-Plan: 2 of 3 complete
-Status: In Progress — 18-02 complete, ready for 18-03
-Last activity: 2026-04-05 — 18-02 complete (4 tools, 2 resources, registerAllTools, registerAllResources)
+Plan: 3 of 3 complete
+Status: Phase 18 Complete — all 3 plans done, 12 integration tests passing
+Last activity: 2026-04-05 — 18-03 complete (integration tests for all 4 tools and 2 resources)
 
 Progress: [███░░░░░░░] 25% (v1.3)
 
@@ -40,6 +40,7 @@ Progress: [███░░░░░░░] 25% (v1.3)
 | Phase 17 P02 | 8min | 3 tasks | 4 files |
 | Phase 18-security-read-only-tools-and-resources P01 | 8 | 2 tasks | 15 files |
 | Phase 18-security-read-only-tools-and-resources P02 | 3 | 2 tasks | 8 files |
+| Phase 18-security-read-only-tools-and-resources P03 | 4 | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -61,6 +62,9 @@ Progress: [███░░░░░░░] 25% (v1.3)
 - [Phase 18-02]: Lint tool parses first then returns isError on parse failure — prevents running rules on invalid AST
 - [Phase 18-02]: list_templates returns empty list (not isError) on missing templates dir — graceful fallback
 - [Phase 18-02]: schema.ts calls getSchema() at module load time — schema is static, no per-request recomputation needed
+- [Phase 18-03]: Externalize gray-matter and yaml in tsup — CJS packages using require('process') fail in __require shim; externalizing preserves native Node.js module resolution
+- [Phase 18-03]: Copy schema.json in postbuild — getSchema() uses import.meta.url relative path that resolves to mcp/dist after bundling, not core/dist
+- [Phase 18-03]: Set LOGIC_MD_TEMPLATES_DIR in test file — hermetic template path resolution regardless of invocation cwd
 
 ### Pending Todos
 
@@ -73,5 +77,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-04-05
-Stopped at: Completed 18-02-PLAN.md
+Stopped at: Completed 18-03-PLAN.md
 Resume file: None
