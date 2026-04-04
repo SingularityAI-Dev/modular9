@@ -1,8 +1,374 @@
 # Stack Research
 
 **Domain:** Agentic Visual Scripting SaaS Platform
-**Researched:** 2026-02-24 (platform) / 2026-04-03 (CLI additions)
+**Researched:** 2026-02-24 (platform) / 2026-04-03 (CLI additions) / 2026-04-04 (MCP server)
 **Confidence:** HIGH (all versions verified via npm registry; rationale verified via official docs and multi-source web research)
+
+---
+
+## MCP Server Package Stack (v1.3 Additions — `packages/mcp/`)
+
+This section documents the stack additions required for the new `packages/mcp/` package (`@logic-md/mcp`).
+It does NOT restate existing platform or CLI dependencies. See those sections below for reference.
+
+### Integration Contract with @logic-md/core
+
+`@logic-md/core` is ESM-only. The MCP package must be `"type": "module"` and all imports must use
+`.js` extensions. Node.js v25 is in use — no ESM flags needed. The MCP package wraps core's
+`parse()`, `validate()`, `compileStep()`, `compileWorkflow()`, and DAG resolver as MCP tools.
+No new logic in the MCP layer — it is a thin protocol adapter over core.
+
+### Core MCP SDK
+
+**Recommended: @modelcontextprotocol/sdk v1.29.0**
+
+| Technology | Version | Purpose | Why Recommended |
+|------------|---------|---------|-----------------|
+| @modelcontextprotocol/sdk | ^1.29.0 | MCP server framework — tools, resources, transport | The official Anthropic/Anthropic-ecosystem TypeScript SDK for MCP. Provides `McpServer` (high-level API), `StdioServerTransport`, `NodeStreamableHTTPServerTransport`, `Client`, and `InMemoryTransport`. v1.29.0 is the latest stable release (published ~April 2026). v2.0.0 alpha exists but is pre-release and not appropriate for a package targeting production MCP hosts. The monorepo's platform already uses v1.27.0 — bumping to v1.29.0 is a minor version upgrade with no breaking changes. |
+
+**Why not v2.0.0-alpha:** As of April 2026, v2 is in alpha with package names changing to
+`@modelcontextprotocol/server` and `@modelcontextprotocol/node`. Not production-ready. The
+alpha API is unstable and no MCP host tools have adopted it yet. Use v1.x for a package that
+must work with Claude Desktop, Cursor, and Zed today.
+
+**Why not a custom JSON-RPC implementation:** MCP is a defined protocol with specific message
+framing, capability negotiation, and lifecycle management. Reimplementing this is error-prone and
+provides no benefit when the official SDK is actively maintained.
+
+### Transport Implementation
+
+The SDK provides two transport mechanisms needed for this milestone:
+
+| Transport | Class | Import Path | Use Case |
+|-----------|-------|-------------|----------|
+| stdio | `StdioServerTransport` | `@modelcontextprotocol/sdk/server/stdio.js` | Default — process-spawned by Claude Desktop, Cursor, Zed, or `npx @logic-md/mcp` |
+| Streamable HTTP | `NodeStreamableHTTPServerTransport` | `@modelcontextprotocol/sdk/server/streamableHttp.js` | Remote access via `--sse` flag; requires an HTTP server |
+
+**Transport decision: stdio is primary.** All major MCP hosts (Claude Desktop, Cursor, Zed) spawn
+MCP servers as child processes over stdio. Streamable HTTP is for remote/networked deployments
+and should be exposed as a secondary mode via a `--sse` flag.
+
+**SSE is deprecated.** The legacy `SSEServerTransport` from protocol spec 2024-11-05 is deprecated
+as of spec 2025-03-26 in favor of Streamable HTTP. Do not implement SSE — use
+`NodeStreamableHTTPServerTransport` if HTTP is needed. The new transport uses a single endpoint
+(not separate GET+POST), handles both streaming and stateless JSON responses, and works with
+standard HTTP auth middleware.
+
+**HTTP server for Streamable HTTP mode:** `NodeStreamableHTTPServerTransport` expects a Node.js
+`http.IncomingMessage` / `http.ServerResponse` pair — it integrates with Node's built-in `http`
+module. No Express or Hono needed for the basic case. The MCP package's SSE mode can create a
+minimal `http.createServer()` directly, keeping zero additional runtime dependencies.
+
+### Tool Registration API
+
+The `McpServer` class (high-level API) is the correct choice over the lower-level `Server` class:
+
+```typescript
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
+import { z } from 'zod'
+
+const server = new McpServer({ name: '@logic-md/mcp', version: '0.1.0' })
+
+server.registerTool(
+  'parse',
+  {
+    description: 'Parse a LOGIC.md file and return the AST',
+    inputSchema: z.object({ filePath: z.string() }),
+  },
+  async ({ filePath }) => {
+    const result = parse(await fs.readFile(filePath, 'utf8'))
+    return { content: [{ type: 'text', text: JSON.stringify(result) }] }
+  }
+)
+
+const transport = new StdioServerTransport()
+await server.connect(transport)
+```
+
+`McpServer.registerTool()` accepts Zod schemas directly — the monorepo already uses Zod v4.3.6,
+which is compatible with SDK v1.23.0+. No additional schema library is needed.
+
+`McpServer.registerResource()` accepts a static URI string or a `ResourceTemplate` pattern for
+dynamic resources. The two resources required (JSON Schema, spec summary) are static — use the
+string URI form.
+
+### Zod Version Compatibility
+
+**Critical:** The monorepo uses Zod v4.3.6. `@modelcontextprotocol/sdk` v1.x previously required
+Zod v3.x (peer dependency `"zod": "^3.23.8"`). This incompatibility was fixed in **SDK v1.23.0**,
+which added backwards-compatible Zod v4 support. SDK v1.29.0 supports both Zod v3.25+ and v4.x.
+
+**Action required:** The MCP package must declare `"zod": "*"` in its dependencies (or peerDependencies)
+and use the same Zod instance as the workspace root (`"zod": "^4.3.6"`). Do NOT add a separate
+`zod@^3.x` install — that would create two Zod instances in node_modules and break type checking
+for tool input schemas.
+
+Do not pin Zod v3 for the MCP package. SDK v1.29.0 + Zod v4 works.
+
+### TypeScript Configuration
+
+The MCP package uses the same `tsconfig.json` pattern as `packages/cli/`:
+
+```json
+{
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "target": "ES2022",
+    "outDir": "dist",
+    "rootDir": "src",
+    "strict": true,
+    "declaration": true,
+    "resolveJsonModule": true,
+    "esModuleInterop": true
+  },
+  "include": ["src/**/*"]
+}
+```
+
+**Import path rule:** With `moduleResolution: "NodeNext"`, all SDK imports must include the `.js`
+extension even though the source is `.ts`. This is the pattern the SDK uses in its own package
+exports and is required for correct resolution:
+
+```typescript
+// Correct
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+
+// Wrong — will fail with NodeNext moduleResolution
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp'
+```
+
+SDK versions before v1.20.0 had broken ESM exports that required workarounds. SDK v1.29.0 resolves
+this — the `.js` extension is sufficient; no `moduleResolution: "bundler"` workaround is needed.
+
+### Build Tooling
+
+**Recommended: tsup v8.x (match the existing CLI package)**
+
+The CLI package (`packages/cli/`) uses tsup v8.x (`tsup.config.ts` verified in the repo). Although
+prior CLI research recommended tsdown, the repo shipped with tsup. Use tsup for the MCP package
+to maintain consistency — a mixed tsup/tsdown build system would add unnecessary cognitive overhead.
+
+| Tool | Version | Purpose | Notes |
+|------|---------|---------|-------|
+| tsup | ^8.0.0 (workspace — matches CLI) | Bundle `packages/mcp/` TypeScript into ESM output with bin entry point | Match the CLI package's build tooling. Key options: `format: ['esm']`, `noExternal: ['@logic-md/core']` (same pattern as CLI — core is a private workspace package, bundle it). The MCP package entry is `src/index.ts` (library) + `src/cli.ts` (bin entry for `npx @logic-md/mcp`). |
+
+**tsup config for MCP package:**
+
+```typescript
+// packages/mcp/tsup.config.ts
+import { defineConfig } from 'tsup'
+
+export default defineConfig({
+  entry: {
+    index: 'src/index.ts',   // library export (for programmatic use)
+    cli: 'src/cli.ts',       // bin entry (for npx @logic-md/mcp)
+  },
+  format: ['esm'],
+  clean: true,
+  shims: false,
+  banner: { js: '#!/usr/bin/env node' },  // only needed for cli entry
+  noExternal: ['@logic-md/core'],
+})
+```
+
+Note: The `banner` shebang should only appear in the bin entry, not the library entry. If tsup
+does not support per-entry banners, move the shebang into the `src/cli.ts` file as a comment or
+use a postbuild step: `sed -i '1s/^/#!/usr/bin/env node\n/' dist/cli.js`.
+
+### Testing MCP Tools Programmatically
+
+**Recommended: Vitest + SDK's built-in `InMemoryTransport` + `Client`**
+
+No additional test libraries are needed. The SDK ships `InMemoryTransport` specifically for
+in-process testing without spawning a child process:
+
+```typescript
+// packages/mcp/src/__tests__/tools.test.ts
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { createServer } from '../server.js'  // your McpServer factory
+
+describe('parse tool', () => {
+  let client: Client
+  let cleanup: () => Promise<void>
+
+  beforeEach(async () => {
+    const server = createServer()
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
+
+    client = new Client({ name: 'test-client', version: '1.0.0' })
+    await Promise.all([
+      server.connect(serverTransport),
+      client.connect(clientTransport),
+    ])
+
+    cleanup = async () => {
+      await client.close()
+    }
+  })
+
+  afterEach(() => cleanup())
+
+  it('parses a valid LOGIC.md string', async () => {
+    const result = await client.callTool({
+      name: 'parse',
+      arguments: { content: '---\nstrategy: chain-of-thought\n---' },
+    })
+    expect(result.isError).toBeFalsy()
+    expect(result.content[0].type).toBe('text')
+  })
+})
+```
+
+`InMemoryTransport.createLinkedPair()` returns two transports wired together in memory — one for
+the client, one for the server. No network, no subprocess, no port conflicts in CI. This is the
+standard pattern used in the official SDK's own test suite.
+
+**Vitest configuration:** The MCP package tests inherit the root `vitest.config.ts`. No separate
+vitest config needed unless the package requires different globals or coverage settings.
+
+### Package Structure
+
+```
+packages/mcp/
+  src/
+    cli.ts          # bin entry — parses --stdio / --sse flags, starts server
+    server.ts       # McpServer factory — registers all tools and resources
+    tools/
+      parse.ts
+      validate.ts
+      lint.ts
+      compile-step.ts
+      compile-workflow.ts
+      init.ts
+      list-templates.ts
+    resources/
+      json-schema.ts
+      spec-summary.ts
+    config.ts       # env var parsing (LOGIC_MD_TEMPLATES_DIR, LOGIC_MD_MAX_FILE_SIZE)
+  package.json
+  tsconfig.json
+  tsup.config.ts
+  __tests__/
+    tools.test.ts
+    resources.test.ts
+```
+
+The `server.ts` factory is exported from the library entry so integration tests can import it
+directly without spawning a process.
+
+### package.json for @logic-md/mcp
+
+```json
+{
+  "name": "@logic-md/mcp",
+  "version": "0.1.0",
+  "type": "module",
+  "bin": {
+    "logic-md-mcp": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch"
+  },
+  "dependencies": {
+    "@logic-md/core": "*",
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsup": "^8.0.0",
+    "typescript": "^5.7.0"
+  }
+}
+```
+
+**Note on `zod` in dependencies vs peerDependencies:** Declare `zod` as a regular dependency pinned
+to the v4 range the monorepo uses. This avoids the peer dependency warning during install while
+ensuring the same Zod instance is used across the workspace. If the package is consumed outside the
+monorepo (standalone npm install), npm will install zod v4 alongside the SDK.
+
+---
+
+## New Dependencies for MCP Package — Installation
+
+```bash
+# From packages/mcp/ workspace root (or run from repo root with -w flag)
+npm install @modelcontextprotocol/sdk@^1.29.0 --workspace=packages/mcp
+npm install zod@^4.3.6 --workspace=packages/mcp
+
+# Dev dependencies for MCP package
+npm install -D tsup@^8.0.0 @types/node@^22.0.0 typescript@^5.7.0 --workspace=packages/mcp
+```
+
+Note: `@logic-md/core` is a workspace package declared as `"*"` — the npm workspace resolution
+handles this without a separate install step.
+
+---
+
+## What NOT to Add (MCP Package)
+
+| Avoid | Why | Use Instead |
+|-------|-----|-------------|
+| express / hono for HTTP transport | Not needed for the basic SSE mode. Node's built-in `http.createServer()` is sufficient for `NodeStreamableHTTPServerTransport` integration. Express adds ~200KB to the bundle and a dependency surface that requires security updates. | Node.js built-in `http` module |
+| SSEServerTransport (legacy) | Deprecated as of MCP spec 2025-03-26. Existing hosts may still use SSE but new implementations should not start with a deprecated transport. | `NodeStreamableHTTPServerTransport` with `enableJsonResponse: false` |
+| zod@^3.x | Would create a second Zod instance in node_modules alongside the workspace's v4 install. McpServer.registerTool() type inference would break because tool schema types would not match the workspace Zod version. | `zod@^4.3.6` (already in workspace root) |
+| fastmcp | Third-party framework over the official SDK. Adds an abstraction layer not needed for 7 tools. The official SDK's McpServer is already the high-level API. | `@modelcontextprotocol/sdk` McpServer directly |
+| @modelcontextprotocol/sdk v2.0.0-alpha | Unstable, API changes weekly, not adopted by any MCP host yet as of April 2026. | `@modelcontextprotocol/sdk@^1.29.0` |
+| Separate test library for MCP protocol | `InMemoryTransport` + `Client` from the SDK covers full protocol-level testing without subprocess overhead. No mocking framework needed for tool calls. | SDK's own InMemoryTransport |
+| stdin/stdout mocking for stdio tests | Tests using InMemoryTransport bypass stdin/stdout entirely — no need to mock process.stdin or capture process.stdout in unit tests. Reserve subprocess-spawning tests for integration smoke tests only. | InMemoryTransport + Client pattern |
+
+---
+
+## Version Compatibility (MCP Package)
+
+| Package | Compatible With | Notes |
+|---------|-----------------|-------|
+| @modelcontextprotocol/sdk@1.29.0 | Node.js 18+ | Requires Node 18+ for `fetch` globals. Monorepo runs Node 25 — fully compatible. |
+| @modelcontextprotocol/sdk@1.29.0 | zod@^4.3.6 | Zod v4 compatibility added in SDK v1.23.0. SDK v1.29.0 supports both v3.25+ and v4.x. |
+| @modelcontextprotocol/sdk@1.29.0 | TypeScript 5.x | SDK ships its own type declarations. TypeScript 5.x is required for `NodeNext` moduleResolution to work correctly with the SDK's package exports. |
+| tsup@8.x | @logic-md/core (ESM workspace package) | Same `noExternal: ['@logic-md/core']` pattern as the CLI package — verified working. |
+| InMemoryTransport | vitest@3.x | No known incompatibilities. Async/await pattern maps cleanly to vitest's test runner. |
+
+---
+
+## Alternatives Considered (MCP Package)
+
+| Recommended | Alternative | When to Use Alternative |
+|-------------|-------------|-------------------------|
+| @modelcontextprotocol/sdk McpServer | fastmcp | fastmcp if you need automatic type coercion from LLM string inputs or a decorator-based registration API. For this package, McpServer is sufficient and avoids an unnecessary abstraction layer. |
+| StdioServerTransport (primary) + NodeStreamableHTTPServerTransport (secondary) | SSEServerTransport | Never for new implementations — SSE is deprecated. |
+| Node.js built-in http | express / hono for HTTP mode | Use express/hono only if the HTTP MCP server needs authentication middleware, rate limiting, or CORS handling. For the basic SSE mode, these are out of scope. |
+| tsup (match CLI) | tsdown | Switch when the CLI package migrates to tsdown. Do both together to avoid a mixed build system. |
+| InMemoryTransport tests | Subprocess stdio tests | Subprocess tests are appropriate as final smoke tests in CI (e.g., `echo '{"method":"tools/list"}' \| npx @logic-md/mcp`) but should not be the primary test strategy — they are slow and harder to debug. |
+
+---
+
+## MCP Server Sources
+
+- [@modelcontextprotocol/sdk npm — v1.29.0 latest stable](https://www.npmjs.com/package/@modelcontextprotocol/sdk) (HIGH confidence — version confirmed from search result snippet "last published 5 days ago" relative to April 2026)
+- [MCP TypeScript SDK GitHub — McpServer API, transport imports](https://github.com/modelcontextprotocol/typescript-sdk/blob/main/docs/server.md) (HIGH confidence — official source, fetched directly)
+- [MCP TypeScript SDK GitHub — InMemoryTransport source](https://github.com/modelcontextprotocol/typescript-sdk/blob/main/src/inMemory.ts) (HIGH confidence — official source)
+- [MCP server E2E testing example — InMemoryTransport + Client pattern](https://github.com/mkusaka/mcp-server-e2e-testing-example) (MEDIUM confidence — community example, pattern matches official SDK design)
+- [Why MCP Deprecated SSE — SSE deprecation rationale and timeline](https://blog.fka.dev/blog/2025-06-06-why-mcp-deprecated-sse-and-go-with-streamable-http/) (HIGH confidence — matches official spec changelog)
+- [MCP Transport Protocols comparison](https://mcpcat.io/guides/comparing-stdio-sse-streamablehttp/) (MEDIUM confidence — multiple sources confirm same content)
+- [MCP SDK Zod v4 incompatibility issue](https://github.com/modelcontextprotocol/modelcontextprotocol/issues/1429) (HIGH confidence — official repo issue, fix confirmed in v1.23.0)
+- [MCP SDK Zod peer dependency discussion](https://github.com/modelcontextprotocol/typescript-sdk/issues/802) (HIGH confidence — confirms Zod v4 backwards compat added)
+- [MCP SDK ESM module resolution issue — .js extension fix](https://github.com/modelcontextprotocol/typescript-sdk/issues/218) (HIGH confidence — official repo, fix confirmed in v1.20.0+)
 
 ---
 
@@ -321,6 +687,7 @@ not replace or modify any of these.*
 
 ---
 
-*Stack research for: Agentic Visual Scripting SaaS Platform (Modular9) — CLI extension*
+*Stack research for: Agentic Visual Scripting SaaS Platform (Modular9) — MCP server addition*
 *Original research: 2026-02-24*
 *CLI additions researched: 2026-04-03*
+*MCP server additions researched: 2026-04-04*

@@ -1,365 +1,325 @@
 # Architecture Research
 
-**Domain:** CLI Developer Tool — packages/cli/ for @logic-md/core
-**Researched:** 2026-04-03
-**Confidence:** HIGH for package structure and build patterns (verified via official sources); MEDIUM for semantic diff and watch pipeline specifics (verified via multiple credible sources)
+**Domain:** MCP Server Package — `packages/mcp/` in existing monorepo
+**Researched:** 2026-04-04
+**Confidence:** HIGH (SDK verified via npm and official typescript-sdk docs; transport patterns from official MCP spec 2025-03-26; path security from Snyk + Node.js docs; existing monorepo structure inspected directly)
 
 ---
 
 ## Context: Subsequent Milestone
 
-This document covers only the NEW `packages/cli/` package. The existing SaaS platform architecture (canvas, execution engine, BullMQ, etc.) is documented separately and is not modified by this milestone. The CLI is an additive package that consumes `@logic-md/core` as a dependency and ships as a standalone npm binary.
+This document covers only the NEW `packages/mcp/` package. The existing SaaS platform, `packages/logic-md-core/`, and `packages/cli/` are not modified. The MCP package is an additive package that consumes `@logic-md/core` as a dependency and ships as a standalone npm binary and importable server.
 
-**Existing monorepo state:**
-- `packages/logic-md-core/` — compiled ESM, exports parser/validator/compiler/dag/expression/imports. Pure functions, no I/O.
-- Root workspace: npm workspaces (`"workspaces": ["packages/*"]`), Next.js 15, TypeScript 5.x.
-- No existing `packages/cli/` — this is net new.
+**Existing monorepo state at milestone start:**
+- `packages/logic-md-core/` — compiled ESM, dist-only, exports `parse()`, `validate()`, `compileStep()`, `compileWorkflow()`, `lint rules` via parser output, `getSchema()`, `resolve()` (DAG). Pure functions, zero I/O.
+- `packages/cli/` — ESM-only, tsup-bundled, `noExternal: ['@logic-md/core']`, 12 template `.logic.md` files in `packages/cli/templates/`. Ships as `logic-md` global binary.
+- Root workspace: npm workspaces `["packages/*"]`, Next.js 15 SaaS platform, TypeScript 5.7.
 
 ---
 
 ## System Overview
 
 ```
-┌───────────────────────────────────────────────────────┐
-│                  Developer's Shell                     │
-│                                                        │
-│  $ logic-md validate agent.logic.md                   │
-│  $ logic-md watch ./agents/                            │
-│  $ logic-md init --template cot-agent                 │
-└──────────────────────┬────────────────────────────────┘
-                       │ stdin/stdout/stderr
+┌──────────────────────────────────────────────────────────────────┐
+│              MCP Host (Claude Desktop / Cursor / Zed / CI)        │
+│        spawns process via stdio  OR  connects via HTTP            │
+└──────────────────────┬───────────────────────────────────────────┘
+                       │  JSON-RPC 2.0 (MCP protocol)
                        ▼
-┌───────────────────────────────────────────────────────┐
-│              packages/cli/                             │
-│                                                        │
-│  ┌─────────────────────────────────────────────────┐  │
-│  │  bin/logic-md.js  (hashbang entry point)        │  │
-│  └──────────────────────┬──────────────────────────┘  │
-│                         │                              │
-│  ┌──────────────────────▼──────────────────────────┐  │
-│  │  src/cli.ts  (Commander program root)            │  │
-│  │  registers: validate, lint, compile,             │  │
-│  │             init, test, watch, fmt, diff         │  │
-│  └──────────────────────┬──────────────────────────┘  │
-│                         │                              │
-│  ┌──────┬───────┬───────┴──┬───────┬─────┬──────────┐ │
-│  │ cmd/ │ cmd/  │  cmd/    │ cmd/  │cmd/ │  cmd/    │ │
-│  │valid │ init  │  watch   │  fmt  │diff │ compile  │ │
-│  └──┬───┴───┬───┴───┬──────┴───┬───┴──┬──┴──┬───────┘ │
-│     │       │       │          │      │     │          │
-│  ┌──▼───────▼───────▼──────────▼──────▼─────▼───────┐ │
-│  │  src/lib/  (shared CLI utilities)                 │ │
-│  │  ┌──────────┐ ┌────────────┐ ┌─────────────────┐ │ │
-│  │  │ reporter │ │ file-utils │ │ template-loader  │ │ │
-│  │  └──────────┘ └────────────┘ └─────────────────┘ │ │
-│  └───────────────────────────────────────────────────┘ │
-└──────────────────────┬────────────────────────────────┘
-                       │ import
-                       ▼
-┌───────────────────────────────────────────────────────┐
-│              @logic-md/core  (read-only)               │
-│                                                        │
-│  parse()  validate()  compile()  compileWorkflow()    │
-│  resolve() (DAG)      resolveImports()                 │
-│  evaluate() (expr)    createValidator() getSchema()   │
-└───────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────┐
+│                   packages/mcp/  (@logic-md/mcp)                  │
+│                                                                    │
+│  ┌─────────────────────────────────────────────────────────────┐  │
+│  │  src/index.ts                                               │  │
+│  │  parse args (--sse, --port) → startStdio | startHttp        │  │
+│  └───────────────────────────┬─────────────────────────────────┘  │
+│                              │                                     │
+│  ┌───────────────────────────▼─────────────────────────────────┐  │
+│  │  src/server.ts  (McpServer)                                 │  │
+│  │  registerAll(tools + resources) → server instance           │  │
+│  └───────────────────────────┬─────────────────────────────────┘  │
+│                              │                                     │
+│   ┌──────────────────────────┼──────────────────────────────────┐ │
+│   │                          │                                   │ │
+│   ▼                          ▼                                   │ │
+│ src/transport/           src/tools/                              │ │
+│ ┌──────────┐ ┌────────┐  ┌────────┐ ┌──────────┐ ┌──────────┐  │ │
+│ │ stdio.ts │ │ http.ts│  │parse.ts│ │validate.ts│ │  lint.ts │  │ │
+│ └──────────┘ └────────┘  └────────┘ └──────────┘ └──────────┘  │ │
+│                           ┌─────────────┐ ┌──────────────────┐  │ │
+│                           │compile-step │ │compile-workflow  │  │ │
+│                           └─────────────┘ └──────────────────┘  │ │
+│                           ┌──────┐ ┌───────────────┐            │ │
+│                           │init.ts│ │list-templates │            │ │
+│                           └──────┘ └───────────────┘            │ │
+│                                                                   │ │
+│                          src/resources/                           │ │
+│                          ┌──────────┐ ┌─────────┐               │ │
+│                          │schema.ts │ │ spec.ts │               │ │
+│                          └──────────┘ └─────────┘               │ │
+│                                                                   │ │
+│   src/security.ts  (path containment guard)                      │ │
+│   src/config.ts    (env var reading)                             │ │
+│   └──────────────────────────────────────────────────────────────┘ │
+└──────────────────────────────────┬───────────────────────────────┘
+                                   │  direct ESM import
+                                   ▼
+┌──────────────────────────────────────────────────────────────────┐
+│              packages/logic-md-core/  (@logic-md/core)            │
+│                                                                    │
+│  parse()  validate()  compileStep()  compileWorkflow()            │
+│  getSchema()  createValidator()  resolve() (DAG)                  │
+│  (lint rules consumed via parser output in lint tool)             │
+└──────────────────────────────────────────────────────────────────┘
 ```
 
 ### Component Responsibilities
 
 | Component | Responsibility | Implementation |
 |-----------|----------------|----------------|
-| `bin/logic-md.js` | Hashbang entry point; forwards to `src/cli.ts` compiled output | Single-line re-export, marked `+x` by tsup |
-| `src/cli.ts` | Commander program root; registers all subcommands; handles version/help | Commander `program.addCommand()` for each cmd |
-| `src/commands/validate.ts` | Runs `parse()` + `validate()` from core; formats errors with line/column | Commander subcommand, calls core pure fns |
-| `src/commands/lint.ts` | Runs validate + additional opinionated rules (naming, complexity) | Wraps validate output with extra lint rules |
-| `src/commands/compile.ts` | Runs `compileWorkflow()` from core; outputs compiled JSON | Prints or writes compiled artifact |
-| `src/commands/init.ts` | Interactive scaffolding; prompts user; copies template files | `@clack/prompts` for UI, `fs.copyFile` for templates |
-| `src/commands/test.ts` | Dry-run DAG simulation; calls `resolve()` + `compileWorkflow()`; no LLM | Core DAG + compiler, deterministic only |
-| `src/commands/watch.ts` | Chokidar watcher on glob pattern; triggers validate + optional auto-fix on change | chokidar v5 + debounce + validate pipeline |
-| `src/commands/fmt.ts` | Normalize LOGIC.md YAML formatting; parse + re-serialize with canonical style | `parse()` → pretty-print YAML via `yaml` package |
-| `src/commands/diff.ts` | Compare two LogicSpec objects structurally; report added/removed/changed fields | Custom structural diff on parsed `LogicSpec` trees |
-| `src/lib/reporter.ts` | Consistent terminal output: colors, success/error/warn symbols, exit codes | `picocolors` (zero-dep color lib) |
-| `src/lib/file-utils.ts` | Resolve file paths, read `.logic.md` files, detect workspace root | Node.js `fs/promises`, `path` module |
-| `src/lib/template-loader.ts` | Load built-in templates from `src/templates/`; list available archetypes | `fs.readdir` + embedded asset path resolution |
-| `src/templates/` | 10+ LOGIC.md template files for common agent archetypes | Static `.md` files shipped with the package |
-| `src/completion.ts` | Shell tab completion registration via omelette | omelette tree API; installs to `.bashrc`/`.zshrc`/fish config |
+| `src/index.ts` | Parse `--sse` / `--port` args, call `startStdio()` or `startHttp()` | Minimal `process.argv` parsing; no commander needed |
+| `src/server.ts` | Create `McpServer`, call all `register*` functions, export `createServer()` | `McpServer` from `@modelcontextprotocol/sdk/server/mcp.js` |
+| `src/tools/parse.ts` | MCP tool: accept content string, call `parse()`, return result | Zod schema + handler; no file I/O |
+| `src/tools/validate.ts` | MCP tool: accept content string, call `validate()`, return result | Zod schema + handler; no file I/O |
+| `src/tools/lint.ts` | MCP tool: accept content string, run lint rules, return issues | Calls `parse()` then lint rule runner from core |
+| `src/tools/compile-step.ts` | MCP tool: accept content + step name, call `compileStep()`, return result | Zod schema + handler |
+| `src/tools/compile-workflow.ts` | MCP tool: accept content + context, call `compileWorkflow()`, return result | Zod schema + handler |
+| `src/tools/init.ts` | MCP tool: accept template name + output path, write file | Path guard required; reads from `templatesDir` |
+| `src/tools/list-templates.ts` | MCP tool: list available templates in `templatesDir` | `readdirSync` on config `templatesDir` |
+| `src/resources/schema.ts` | MCP resource `logic-md://schema`: return JSON Schema | Calls `getSchema()` from core once at startup |
+| `src/resources/spec.ts` | MCP resource `logic-md://spec`: return spec summary markdown | Static inline string or bundled file |
+| `src/transport/stdio.ts` | Connect `McpServer` to `StdioServerTransport` | 3-line wrapper around SDK transport |
+| `src/transport/http.ts` | Create `http.createServer()`, connect `NodeStreamableHTTPServerTransport` | Node built-in `http` module; no Express needed |
+| `src/security.ts` | `assertWithinRoot(userPath, root)` — blocks traversal | `path.resolve()` + `startsWith()` containment |
+| `src/config.ts` | Read `LOGIC_MD_TEMPLATES_DIR`, `LOGIC_MD_MAX_FILE_SIZE` with defaults | Single module; all `process.env` access centralized |
 
 ---
 
-## Recommended Package Structure
+## Recommended Project Structure
 
 ```
-packages/cli/
-├── package.json              # name: @logic-md/cli, bin: logic-md
-├── tsconfig.json             # extends ../../tsconfig.json, target: ES2022
-├── tsup.config.ts            # entry: src/cli.ts, format: esm, shims: true
-├── src/
-│   ├── cli.ts                # Commander program root — registers all commands
-│   ├── commands/
-│   │   ├── validate.ts       # logic-md validate <file>
-│   │   ├── lint.ts           # logic-md lint <file>
-│   │   ├── compile.ts        # logic-md compile <file> [--output <out>]
-│   │   ├── init.ts           # logic-md init [--template <name>]
-│   │   ├── test.ts           # logic-md test <file> [--input <json>]
-│   │   ├── watch.ts          # logic-md watch [glob] [--fix]
-│   │   ├── fmt.ts            # logic-md fmt <file> [--write]
-│   │   └── diff.ts           # logic-md diff <file-a> <file-b>
-│   ├── lib/
-│   │   ├── reporter.ts       # Terminal output helpers (colors, symbols, exit)
-│   │   ├── file-utils.ts     # File I/O helpers (read, resolve, detect root)
-│   │   └── template-loader.ts # Load built-in templates from src/templates/
-│   ├── templates/
-│   │   ├── cot-agent.md      # Chain-of-thought single agent
-│   │   ├── react-agent.md    # ReAct reasoning loop
-│   │   ├── tot-agent.md      # Tree-of-Thought
-│   │   ├── plan-execute.md   # Plan-then-execute
-│   │   ├── marketing.md      # Marketing specialist
-│   │   ├── sales.md          # Sales qualifier
-│   │   ├── data-analyst.md   # Data analysis pipeline
-│   │   ├── code-reviewer.md  # Code review specialist
-│   │   ├── summarizer.md     # Document summarizer
-│   │   ├── classifier.md     # Classification/routing agent
-│   │   ├── extractor.md      # Structured data extraction
-│   │   └── workflow.md       # Multi-node workflow scaffold
-│   └── completion.ts         # Shell tab completion (omelette)
-└── dist/                     # tsup output (gitignored)
-    └── cli.js                # Compiled, hashbang-marked executable
+packages/mcp/
+├── package.json              # @logic-md/mcp, "type": "module", bin: logic-md-mcp
+├── tsconfig.json             # NodeNext module + moduleResolution
+├── tsup.config.ts            # ESM, noExternal: ['@logic-md/core']
+├── templates/                # Copied from packages/cli/templates/ at build time
+│   └── *.logic.md            # 12 archetype template files
+└── src/
+    ├── index.ts              # Entry: parse --sse/--port, call startServer()
+    ├── server.ts             # McpServer construction + all registrations
+    ├── config.ts             # Env var reading with defaults
+    ├── security.ts           # assertWithinRoot() path containment guard
+    ├── tools/
+    │   ├── parse.ts          # tool: parse
+    │   ├── validate.ts       # tool: validate
+    │   ├── lint.ts           # tool: lint
+    │   ├── compile-step.ts   # tool: compile_step
+    │   ├── compile-workflow.ts # tool: compile_workflow
+    │   ├── init.ts           # tool: init (writes file, uses security guard)
+    │   └── list-templates.ts # tool: list_templates
+    ├── resources/
+    │   ├── schema.ts         # resource: logic-md://schema
+    │   └── spec.ts           # resource: logic-md://spec
+    └── transport/
+        ├── stdio.ts          # StdioServerTransport wiring
+        └── http.ts           # NodeStreamableHTTPServerTransport + http.createServer()
 ```
 
 ### Structure Rationale
 
-- **`src/commands/` (one file per subcommand):** Each command is a standalone Commander subcommand exported as a named `Command` instance. `src/cli.ts` imports them all and calls `.addCommand()`. This allows commands to be tested in isolation without invoking the full CLI program.
-
-- **`src/lib/` (shared utilities only):** Shared helpers that two or more commands use. Do NOT put command-specific logic here. Reporter, file-utils, and template-loader are the only justified shared modules for this CLI's scope.
-
-- **`src/templates/` (static `.md` files):** Templates are plain LOGIC.md files committed to the repo and shipped in the npm package via the `files` field in `package.json`. They are read at runtime by `template-loader.ts` using `new URL('../templates', import.meta.url)` — the only pattern that reliably resolves asset paths in both `node_modules` installs and local development.
-
-- **Single `tsup` entry point (`src/cli.ts`):** The CLI is one executable, not a library. One entry, one output file. No CJS dual build needed — Node 20+ with `"type": "module"` is the target.
-
-- **No `src/index.ts` library export:** The CLI package is not meant to be imported programmatically. If programmatic access is needed in the future, that belongs in `@logic-md/core`, not the CLI. This boundary prevents the CLI from accidentally becoming a library.
+- **`src/tools/` one-file-per-tool:** Mirrors `packages/cli/src/commands/` convention. Each file contains the Zod input schema, the handler function, and the `server.tool()` registration call. Independently testable by calling the handler directly.
+- **`src/transport/` separation:** Stdio is 3 lines of code. HTTP requires `http.createServer()`, session handling, and routing. Separating them keeps `server.ts` transport-agnostic and prevents conditional transport logic from polluting tool registration.
+- **`src/security.ts` standalone:** Every tool that touches the filesystem imports the same guard. One place to audit and strengthen.
+- **`src/config.ts` singleton:** All `process.env` access is centralized here with validated defaults. No tool or transport reaches into `process.env` directly.
+- **`templates/` at package root (not src/):** Templates are static files, not source. They are copied from `packages/cli/templates/` as a build step (or maintained in sync). They must be in `files` in `package.json` to ship with the npm package. They are resolved at runtime via `fileURLToPath(import.meta.url)` relative to the built `dist/` entry point.
 
 ---
 
 ## Architectural Patterns
 
-### Pattern 1: Commander Subcommand Module Pattern
+### Pattern 1: Thin Adapter — Tool Handler Wraps Core
 
-**What:** Each subcommand is defined in its own file as a `Command` instance and exported. The root `cli.ts` assembles them. This is the idiomatic Commander.js pattern for larger CLIs.
+**What:** Each tool handler does exactly three things: validate input with Zod, call one `@logic-md/core` function, shape the result into a `CallToolResult` with `content[0].text` as serialized JSON.
 
-**When to use:** Any CLI with more than 3 commands. Keeps individual command files small (< 100 lines each).
+**When to use:** Every tool in this package. The MCP layer has zero business logic — all logic lives in `@logic-md/core`.
 
-**Trade-offs:** Requires explicit import and `.addCommand()` registration. There is no auto-discovery — which is intentional (explicit is better for a tool this size; oclif's auto-discovery adds startup cost and complexity for no benefit at this scope).
+**Trade-offs:** Simple to test (call handler function directly), easy to trace bugs to adapter vs core. No abstraction leakage.
 
 **Example:**
 ```typescript
-// src/commands/validate.ts
-import { Command } from 'commander';
-import { parse, validate } from '@logic-md/core';
-import { readLogicFile } from '../lib/file-utils.js';
-import { reporter } from '../lib/reporter.js';
+// src/tools/parse.ts
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { z } from 'zod'
+import { parse } from '@logic-md/core'
 
-export const validateCommand = new Command('validate')
-  .description('Validate a LOGIC.md file against the v1.0 schema')
-  .argument('<file>', 'path to LOGIC.md file')
-  .option('--strict', 'treat warnings as errors')
-  .action(async (file: string, opts: { strict?: boolean }) => {
-    const raw = await readLogicFile(file);
-    const parsed = parse(raw);
-    if (!parsed.ok) {
-      reporter.errors(parsed.errors);
-      process.exit(1);
-    }
-    const result = validate(parsed.data);
-    if (!result.ok) {
-      reporter.validationErrors(result.errors);
-      process.exit(1);
-    }
-    reporter.success(`${file} is valid`);
-  });
-
-// src/cli.ts
-import { Command } from 'commander';
-import { validateCommand } from './commands/validate.js';
-import { initCommand } from './commands/init.js';
-// ... other imports
-
-const program = new Command();
-program
-  .name('logic-md')
-  .description('Developer tools for LOGIC.md files')
-  .version('0.1.0');
-
-program.addCommand(validateCommand);
-program.addCommand(initCommand);
-// ...
-
-program.parse();
+export function registerParseTool(server: McpServer): void {
+  server.tool(
+    'parse',
+    'Parse a LOGIC.md string and return the parsed document or errors',
+    {
+      content: z.string().describe('LOGIC.md file content as a string'),
+    },
+    async ({ content }) => {
+      const result = parse(content)
+      return {
+        content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+      }
+    },
+  )
+}
 ```
 
-### Pattern 2: Hashbang Entry + tsup Shims for ESM CLI
-
-**What:** The `src/cli.ts` file starts with `#!/usr/bin/env node`. When tsup bundles it, it detects the hashbang and automatically sets the output file as executable (`chmod +x`). The `package.json` `bin` field points to the compiled output.
-
-**When to use:** Any npm-published CLI tool. This is the standard ESM CLI pattern for 2025+.
-
-**Trade-offs:** tsup's `--shims` flag is required for ESM CLIs using `__dirname`, `__filename`, or `import.meta.url` for asset path resolution. Without shims, template loading breaks in older Node environments. Target Node 20+ to avoid ESM/CJS interop issues entirely.
-
-**Example:**
 ```typescript
-// src/cli.ts (top of file)
-#!/usr/bin/env node
-import { Command } from 'commander';
-// ...
+// src/server.ts
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { registerParseTool } from './tools/parse.js'
+import { registerValidateTool } from './tools/validate.js'
+// ... all imports
 
-// tsup.config.ts
-import { defineConfig } from 'tsup';
-export default defineConfig({
-  entry: ['src/cli.ts'],
-  format: ['esm'],
-  target: 'node20',
-  shims: true,          // injects __dirname, __filename shims for ESM
-  clean: true,
-  outDir: 'dist',
-});
+export function createServer(): McpServer {
+  const server = new McpServer({ name: '@logic-md/mcp', version: '0.0.0' })
+  registerParseTool(server)
+  registerValidateTool(server)
+  // ... all tools and resources
+  return server
+}
+```
 
-// package.json (in packages/cli/)
+### Pattern 2: Content String vs File Path — Input Strategy
+
+**What:** Tools that process LOGIC.md content accept `content: string` (the file text itself), not `file_path: string`. The MCP host reads the file and passes the content — this is the idiomatic MCP pattern and avoids file I/O in content-processing tools entirely.
+
+**When to use:** `parse`, `validate`, `lint`, `compile_step`, `compile_workflow` — accept `content: string`. `init` — accepts `output_path: string` (writes a file, requires security guard). `list_templates` — no user file I/O.
+
+**Trade-offs:** Content-based tools are safe by design (no path traversal possible). Host bears the cost of file I/O, which is appropriate — the host has the file context and access controls.
+
+**Example (content-based):**
+```typescript
+// All five content-processing tools follow this shape
+{ content: z.string().describe('Raw LOGIC.md file contents') }
+```
+
+**Example (path-based, init only):**
+```typescript
 {
-  "name": "@logic-md/cli",
-  "type": "module",
-  "bin": { "logic-md": "./dist/cli.js" },
-  "files": ["dist", "src/templates"],
-  "exports": {}        // no library exports — CLI only
+  template: z.string().describe('Template name (e.g. "analyst")'),
+  output_path: z.string().describe('Output file path relative to working directory'),
+  agent_name: z.string().optional().describe('Override agent name in frontmatter'),
 }
 ```
 
-**Important:** The `files` field must include BOTH `dist` (compiled JS) AND `src/templates` (static `.md` files). Templates are not compiled — they are read at runtime from the file system. If `src/templates` is omitted from `files`, `logic-md init` will fail after install.
+### Pattern 3: Transport Selection at Entry Point
 
-### Pattern 3: Asset Path Resolution with import.meta.url
+**What:** `src/index.ts` inspects `process.argv` for `--sse` and optionally `--port`. It calls `createServer()` to get a transport-agnostic `McpServer`, then connects it to the appropriate transport.
 
-**What:** Template files live at `src/templates/` and must be locatable at runtime whether the package is installed globally via npm, used locally in the monorepo, or run via `npx`. The only reliable cross-environment pattern for ESM is `new URL()` relative to `import.meta.url`.
+**When to use:** This is the only place transport selection lives. Tool handlers and resource handlers never know or care which transport is active.
 
-**When to use:** Any CLI that ships non-JS files (templates, JSON schemas, config stubs).
-
-**Trade-offs:** `import.meta.url` is ESM-only and requires Node 12.17+. Since the target is Node 20+, this is not a constraint. Do NOT use `__dirname` (CJS-only) or `path.resolve(process.cwd(), ...)` (resolves relative to the user's working directory, not the package install location).
+**Trade-offs:** Clean separation. Testing tools does not require spawning a transport process.
 
 **Example:**
 ```typescript
-// src/lib/template-loader.ts
-import { readdir, readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
-import { join } from 'node:path';
+// src/index.ts
+#!/usr/bin/env node
+import { createServer } from './server.js'
+import { startStdio } from './transport/stdio.js'
+import { startHttp } from './transport/http.js'
 
-const TEMPLATES_DIR = fileURLToPath(
-  new URL('../templates', import.meta.url)
-);
+const useHttp = process.argv.includes('--sse')
+const portIdx = process.argv.indexOf('--port')
+const port = portIdx !== -1 ? parseInt(process.argv[portIdx + 1], 10) : 3000
 
-export async function listTemplates(): Promise<string[]> {
-  const files = await readdir(TEMPLATES_DIR);
-  return files
-    .filter(f => f.endsWith('.md'))
-    .map(f => f.replace('.md', ''));
-}
+const server = createServer()
 
-export async function loadTemplate(name: string): Promise<string> {
-  const filePath = join(TEMPLATES_DIR, `${name}.md`);
-  return readFile(filePath, 'utf-8');
+if (useHttp) {
+  await startHttp(server, port)
+} else {
+  await startStdio(server)
 }
 ```
 
-### Pattern 4: Watch Mode as a Validate Pipeline Loop
-
-**What:** `logic-md watch` uses chokidar v5 to watch `.logic.md` / `.md` files. On each `change` event (debounced via `awaitWriteFinish`), it re-runs the validate pipeline. If `--fix` is passed, it also calls `logic-md fmt` auto-normalization. The watcher is a long-lived process that handles SIGINT/SIGTERM for clean shutdown.
-
-**When to use:** The watch command only. Do not use chokidar in other commands.
-
-**Trade-offs:** Chokidar v5 is ESM-only and requires Node 20+. This aligns with the CLI's target environment. The `awaitWriteFinish` option is critical — without it, watching fires on partial writes (especially with editors that write atomically by creating a temp file then renaming).
-
-**Example:**
 ```typescript
-// src/commands/watch.ts
-import { watch } from 'chokidar';
-import { validateCommand } from './validate.js';
-import { reporter } from '../lib/reporter.js';
+// src/transport/stdio.ts
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 
-export const watchCommand = new Command('watch')
-  .description('Watch LOGIC.md files and validate on save')
-  .argument('[glob]', 'glob pattern to watch', '**/*.logic.md')
-  .option('--fix', 'auto-format on save')
-  .action(async (glob: string, opts: { fix?: boolean }) => {
-    reporter.info(`Watching ${glob} ...`);
-
-    const watcher = watch(glob, {
-      ignoreInitial: false,
-      awaitWriteFinish: {
-        stabilityThreshold: 300,  // ms file size must be stable
-        pollInterval: 100,
-      },
-    });
-
-    watcher.on('add', (path) => runValidate(path, opts));
-    watcher.on('change', (path) => runValidate(path, opts));
-
-    process.on('SIGINT', () => {
-      watcher.close();
-      process.exit(0);
-    });
-  });
-
-async function runValidate(file: string, opts: { fix?: boolean }) {
-  // invoke validate pipeline directly (not via child_process)
-  // to avoid spawn overhead on every save
+export async function startStdio(server: McpServer): Promise<void> {
+  const transport = new StdioServerTransport()
+  await server.connect(transport)
 }
 ```
 
-### Pattern 5: Structural Diff on LogicSpec
+```typescript
+// src/transport/http.ts
+import { createServer } from 'node:http'
+import { randomUUID } from 'node:crypto'
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { NodeStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 
-**What:** `logic-md diff` parses both files into `LogicSpec` objects via `parse()` + `validate()` from core, then performs a recursive structural diff on the two plain TypeScript objects. It reports: added top-level sections, removed sections, changed scalar values, added/removed named steps, added/removed gates, added/removed contract fields. It does NOT do line-level text diff — it diffs the parsed data model.
+export async function startHttp(server: McpServer, port: number): Promise<void> {
+  const transport = new NodeStreamableHTTPServerTransport({
+    sessionIdGenerator: () => randomUUID(),
+  })
+  await server.connect(transport)
 
-**When to use:** The diff command only. No library needed — implement as a focused recursive comparator over `LogicSpec`'s known interface shape.
+  const httpServer = createServer((req, res) => {
+    transport.handleRequest(req, res)
+  })
+  httpServer.listen(port, () => {
+    process.stderr.write(`@logic-md/mcp listening on http://localhost:${port}\n`)
+  })
+}
+```
 
-**Trade-offs:** A custom structural differ is ~80 lines of code and is exactly as deep as the `LogicSpec` interface requires. Using a general-purpose deep-diff library (e.g., `deep-diff`, `microdiff`) would work but adds a dependency for functionality that can be written concisely with knowledge of the schema. Use `microdiff` (600 bytes, zero deps) if the custom implementation becomes complex.
+### Pattern 4: Resource Registration — Lazy Static Content
 
-**Key diff sections to report:**
-- `reasoning.strategy` changed
-- `steps` added/removed/changed (by step name)
-- `contracts.inputs/outputs` fields added/removed
-- `quality_gates.pre_output/post_output` gates added/removed
-- `fallback.strategy` changed
-- `imports` refs added/removed
+**What:** The two MCP resources return content that is computed once at startup (JSON Schema) or is a static string (spec summary). Register them with `server.resource()`.
+
+**When to use:** For `logic-md://schema` and `logic-md://spec`. Do not fetch or recompute on each resource request — these do not change during server lifetime.
 
 **Example:**
 ```typescript
-// src/commands/diff.ts — structural diff outline
-import { parse, validate } from '@logic-md/core';
-import type { LogicSpec } from '@logic-md/core';
+// src/resources/schema.ts
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { getSchema } from '@logic-md/core'
 
-interface DiffResult {
-  added: string[];    // e.g. "steps.analyze"
-  removed: string[];
-  changed: Array<{ path: string; from: unknown; to: unknown }>;
+export function registerSchemaResource(server: McpServer): void {
+  const schemaText = JSON.stringify(getSchema(), null, 2) // computed once
+
+  server.resource(
+    'logic-md-schema',
+    'logic-md://schema',
+    { mimeType: 'application/json', description: 'LOGIC.md JSON Schema' },
+    async () => ({
+      contents: [{
+        uri: 'logic-md://schema',
+        mimeType: 'application/json',
+        text: schemaText,
+      }],
+    }),
+  )
 }
+```
 
-function diffSpecs(a: LogicSpec, b: LogicSpec): DiffResult {
-  const result: DiffResult = { added: [], removed: [], changed: [] };
+### Pattern 5: Error Handling — Structured isError Responses
 
-  // Compare reasoning strategy
-  if (a.reasoning?.strategy !== b.reasoning?.strategy) {
-    result.changed.push({
-      path: 'reasoning.strategy',
-      from: a.reasoning?.strategy,
-      to: b.reasoning?.strategy,
-    });
+**What:** Tool handlers catch exceptions from `@logic-md/core` and from filesystem operations, and return `{ isError: true, content: [...] }` rather than throwing. This surfaces the error to the MCP host in a structured way that LLMs can read and act on, instead of triggering a protocol-level error.
+
+**When to use:** All tool handlers — wrap the core call in try/catch.
+
+**Example:**
+```typescript
+async ({ content }) => {
+  try {
+    const result = validate(content)
+    return {
+      content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+    }
+  } catch (err) {
+    return {
+      isError: true,
+      content: [{ type: 'text', text: `Internal error: ${String(err)}` }],
+    }
   }
-
-  // Compare steps by name
-  const aSteps = new Set(Object.keys(a.steps ?? {}));
-  const bSteps = new Set(Object.keys(b.steps ?? {}));
-  bSteps.forEach(s => !aSteps.has(s) && result.added.push(`steps.${s}`));
-  aSteps.forEach(s => !bSteps.has(s) && result.removed.push(`steps.${s}`));
-
-  // ... repeat pattern for contracts, quality_gates, imports, fallback
-  return result;
 }
 ```
 
@@ -367,68 +327,83 @@ function diffSpecs(a: LogicSpec, b: LogicSpec): DiffResult {
 
 ## Data Flow
 
-### validate Command Flow
+### Request Flow — Content-Based Tool (e.g., `validate`)
 
 ```
-User: $ logic-md validate agent.logic.md
-    ↓
-file-utils.ts: readFile(resolved path)
-    ↓ raw string
-@logic-md/core: parse(raw)
-    ↓ ParseResult (ok | errors with line/col)
-@logic-md/core: validate(parsed.data)
-    ↓ ValidationResult (ok | errors with JSON pointer paths)
-reporter.ts: format errors to stderr with colors + exit codes
-    ↓
-process.exit(0) on success, process.exit(1) on failure
+MCP Host
+  │ CallToolRequest { name: "validate", arguments: { content: "---\n..." } }
+  ▼
+McpServer (SDK) — dispatches to registered handler, Zod input validation
+  │ content: string (already validated)
+  ▼
+tools/validate.ts handler
+  │ validate(content) from @logic-md/core
+  ▼
+@logic-md/core validate()
+  │ returns { ok: true, data: LogicDocument } | { ok: false, errors: [...] }
+  ▼
+tools/validate.ts handler
+  │ JSON.stringify(result, null, 2) → content[0].text
+  ▼
+McpServer (SDK) returns CallToolResult
+  │
+  ▼
+MCP Host receives { content: [{ type: "text", text: "{ \"ok\": true, ... }" }] }
 ```
 
-### init Command Flow
+### Request Flow — File-Writing Tool (`init`)
 
 ```
-User: $ logic-md init
-    ↓
-@clack/prompts: interactive wizard
-    ├─ "What template?" → list from template-loader.ts
-    ├─ "File name?" → default: agent.logic.md
-    └─ "Target directory?" → default: .
-    ↓
-template-loader.ts: loadTemplate(selected)
-    ↓ raw LOGIC.md string
-Replace placeholder tokens ({{name}}, {{description}})
-    ↓
-fs.writeFile(resolved output path)
-    ↓
-reporter.success("Created agent.logic.md")
+MCP Host
+  │ CallToolRequest { name: "init", arguments: { template: "analyst", output_path: "./out.logic.md" } }
+  ▼
+McpServer (SDK)
+  ▼
+tools/init.ts handler
+  │ config.templatesDir (from LOGIC_MD_TEMPLATES_DIR or bundled default)
+  │ assertWithinRoot(output_path, process.cwd())  ← security.ts throws if escape
+  │ readFileSync(join(templatesDir, template + '.logic.md'))
+  │ optionally patch frontmatter agent_name
+  │ writeFileSync(resolve(process.cwd(), output_path), content)
+  ▼
+returns { content: [{ type: "text", text: "Created ./out.logic.md" }] }
 ```
 
-### watch Command Flow
+### Transport Data Flow — Stdio Mode
 
 ```
-User: $ logic-md watch ./agents/ --fix
-    ↓
-chokidar.watch('**/*.logic.md', { awaitWriteFinish: true })
-    ↓ on 'change' event (debounced, write-stable)
-[validate pipeline] — same as validate command, in-process
-    ↓ if errors: reporter.errors() to stdout (no exit)
-    ↓ if --fix and no parse errors: fmt pipeline (normalize YAML)
-    ↓ loop — continue watching
+MCP Host spawns:  npx @logic-md/mcp   (or node dist/index.js)
+  │ writes JSON-RPC 2.0 to child process stdin
+  ▼
+StdioServerTransport
+  │ reads from process.stdin line-by-line, parses JSON-RPC
+  ▼
+McpServer — capability negotiation, tool dispatch
+  │ response written to process.stdout as JSON-RPC
+  ▼
+MCP Host reads from child process stdout
 ```
 
-### diff Command Flow
+### Transport Data Flow — Streamable HTTP Mode
 
 ```
-User: $ logic-md diff v1.logic.md v2.logic.md
-    ↓
-Parse both files: parse() + validate() each
-    ↓ two LogicSpec objects
-diffSpecs(specA, specB)
-    ↓ DiffResult { added[], removed[], changed[] }
-reporter.ts: format diff output (git-diff-style, color-coded)
-    ↓
-process.exit(0) if no diff, process.exit(1) if diff found
-(allows use in CI: if logic-md diff old.md new.md; then ...)
+MCP Host (or test client)
+  │ POST /mcp  with JSON-RPC body + Accept: application/json or text/event-stream
+  ▼
+node:http server (transport/http.ts)
+  │ passes req/res to NodeStreamableHTTPServerTransport.handleRequest()
+  ▼
+McpServer — same tool dispatch as stdio
+  │ response as HTTP 200 JSON or SSE stream depending on Accept header
+  ▼
+MCP Host receives response
 ```
+
+### Key Data Flows
+
+1. **Tool input → core function:** All Zod-validated arguments are passed directly to `@logic-md/core` pure functions. No intermediate transformation. Core functions return discriminated unions; the handler serializes the full union to JSON.
+2. **Core result → MCP response:** `{ ok: true, data }` and `{ ok: false, errors }` both serialize cleanly to JSON. Errors are NOT returned as protocol-level failures — they are returned as `content[0].text` (success response) or `{ isError: true, content }` for unexpected exceptions.
+3. **Templates → `init` tool:** Config module resolves `LOGIC_MD_TEMPLATES_DIR`. If unset, defaults to `fileURLToPath(new URL('../templates', import.meta.url))` — the bundled templates directory shipped with the npm package.
 
 ---
 
@@ -438,139 +413,265 @@ process.exit(0) if no diff, process.exit(1) if diff found
 
 | Component | Status | Notes |
 |-----------|--------|-------|
-| `packages/cli/` | NEW — entire package | Does not exist today |
-| `packages/logic-md-core/` | UNCHANGED | CLI imports as read-only consumer; no modifications to core |
-| Root `package.json` | MINOR CHANGE | `packages/*` workspace already includes `packages/cli/` via glob; no change needed unless bin install is explicit |
-| `tsconfig.json` (root) | NO CHANGE | CLI has its own `tsconfig.json` |
+| `packages/mcp/` | NEW — entire package | Does not exist today |
+| `packages/logic-md-core/` | UNCHANGED | MCP package imports as read-only consumer |
+| `packages/cli/` | UNCHANGED | Templates may be copied to `packages/mcp/templates/` as a one-time sync; CLI package itself is not modified |
+| Root `package.json` | NO CHANGE | `workspaces: ["packages/*"]` already picks up `packages/mcp/` automatically |
+| Root `tsconfig.json` | NO CHANGE | `packages/mcp/` has its own `tsconfig.json` |
 
 ### Internal Boundaries
 
 | Boundary | Communication | Notes |
 |----------|---------------|-------|
-| `packages/cli/` → `@logic-md/core` | Static ESM import | One-way dependency; core is pure functions with no I/O. CLI owns all file I/O and terminal output. |
-| CLI commands → `src/lib/` | Direct in-process import | No events, no shared state between commands |
-| CLI templates → file system | `import.meta.url`-relative path | Must work from `node_modules` install and monorepo local dev |
-| `logic-md watch` → validate pipeline | In-process function call | Do NOT spawn `child_process` for watch — adds 50-200ms latency per save |
-| Shell completion → omelette | Init on first `--setup-completion` flag | One-time user action; not part of normal command flow |
+| `packages/mcp/` → `@logic-md/core` | Direct ESM import | Bundled via `noExternal` in tsup — same approach as CLI |
+| `packages/mcp/` → `packages/cli/` | None at runtime | Templates copied as a build-time sync step, not an import dependency |
+| `packages/mcp/` → MCP host | MCP protocol (JSON-RPC 2.0 over stdio or HTTP) | No shared TypeScript code across this boundary |
+| Tool handlers → `src/security.ts` | In-process function call | Only `init` tool uses this; others have no file path input |
+| Tool handlers → `src/config.ts` | In-process import | `config.ts` is a module, not a singleton class — imported wherever needed |
 
-### External Dependencies for packages/cli/
+### External Service Dependencies
 
-| Package | Version | Purpose | Why |
-|---------|---------|---------|-----|
-| `commander` | ^14.x | CLI argument parsing + subcommands | 500M weekly downloads, zero deps, 18ms startup. oclif is 85-135ms and adds scaffolding overhead not needed here. |
-| `@clack/prompts` | ^0.9.x | Interactive init wizard | Modern alternative to inquirer.js — simpler API, beautiful output, native TypeScript, ESM-first. Inquirer v9+ has ESM migration issues and plugin fragmentation. |
-| `chokidar` | ^5.x | File watching for `watch` command | 30M+ repo usage, ESM-only v5 aligns with Node 20 target, `awaitWriteFinish` handles editor atomic writes correctly. |
-| `picocolors` | ^1.x | Terminal colors | Zero dependencies, 3x faster than chalk, supports NO_COLOR env variable. |
-| `omelette` | ^0.4.x | Shell tab completion (bash/zsh/fish) | Template literal API, automatic `~/.bashrc` and `~/.zshrc` installation, fish support. |
-| `tsup` (devDep) | ^8.x | Build: TypeScript → single ESM executable | Handles hashbang detection + chmod automatically, no webpack config, esbuild-backed. |
-
-**Dependency NOT needed:** `yaml` (already a dependency of `@logic-md/core`; do not re-add it in the CLI). The `fmt` command re-serializes by calling `parse()` (which uses gray-matter + yaml internally) and then calling `yaml.stringify()` — but since yaml is a transitive dependency of core, it can be imported without adding it explicitly if the monorepo shares `node_modules`. To be safe in production installs, add it as an explicit dependency.
+| Dependency | Integration Pattern | Notes |
+|------------|---------------------|-------|
+| `@modelcontextprotocol/sdk` v1.x | npm dependency (NOT bundled) | ESM sub-path imports: `…/server/mcp.js`, `…/server/stdio.js`, `…/server/streamableHttp.js`. Keep as real dependency so consumers get security patches via `npm update`. |
+| `@logic-md/core` | Bundled workspace dep (`noExternal`) | Private workspace package, not on npm registry. Must bundle into dist for standalone publish. |
+| `zod` v3.x | npm dependency (NOT bundled) | Required at runtime for tool schema construction. Must match the major version the SDK expects (v3.x). |
+| `node:path`, `node:fs`, `node:http`, `node:crypto` | Node.js built-ins | Zero additional deps for HTTP server, path security, and file operations. |
 
 ---
 
-## Build Order for packages/cli/
+## Build and Publish Story
 
-Commands have the following implementation dependencies:
+### tsup Configuration
 
-```
-1. src/lib/reporter.ts          — no deps beyond picocolors
-        ↓ (used by all commands)
-2. src/lib/file-utils.ts        — no deps beyond Node built-ins
-        ↓ (used by validate, lint, compile, fmt, diff)
-3. src/commands/validate.ts     — uses reporter + file-utils + @logic-md/core
-        ↓ (watch, lint depend on validate logic)
-4. src/commands/lint.ts         — extends validate with additional rules
-5. src/commands/compile.ts      — uses file-utils + @logic-md/core compiler
-6. src/commands/fmt.ts          — uses file-utils + @logic-md/core parse + yaml
-7. src/commands/diff.ts         — uses file-utils + validate pipeline
-        ↓ (diff uses validate internally)
-8. src/lib/template-loader.ts   — uses import.meta.url resolution
-        ↓
-9. src/commands/init.ts         — uses template-loader + @clack/prompts
-10. src/commands/test.ts        — uses file-utils + @logic-md/core dag/compiler
-11. src/commands/watch.ts       — uses chokidar + validate pipeline inline
-12. src/completion.ts           — uses omelette + command name list
-13. src/cli.ts                  — assembles all commands
+```typescript
+// packages/mcp/tsup.config.ts
+import { defineConfig } from 'tsup'
+
+export default defineConfig({
+  entry: ['src/index.ts'],
+  format: ['esm'],
+  clean: true,
+  shims: false,
+  banner: { js: '#!/usr/bin/env node' },
+  noExternal: ['@logic-md/core'],
+  // @modelcontextprotocol/sdk and zod are NOT in noExternal —
+  // they are public npm packages and ship as real runtime dependencies.
+})
 ```
 
-**Recommended phase sequencing:**
-- **Phase A (foundation):** reporter + file-utils + validate + lint + compile — these are the "base" commands that wrap `@logic-md/core` directly. Lowest risk, highest utility.
-- **Phase B (developer UX):** fmt + diff + test — these use the parse result in more sophisticated ways. diff has the most novel logic (structural comparison).
-- **Phase C (interactive):** init + templates — requires @clack/prompts and template file distribution; validate the asset path resolution pattern works correctly in a fresh npm install.
-- **Phase D (watch + completion):** watch + shell completion — watch is the most complex command (long-lived process, signal handling). Completion is standalone.
+**Why `noExternal: ['@logic-md/core']`:** `@logic-md/core` is a private workspace package that is not published to npm independently (it is only available in this monorepo). Bundling it into the MCP dist is the only way `npm install -g @logic-md/mcp` works without referencing the monorepo's workspace paths.
+
+**Why NOT bundle `@modelcontextprotocol/sdk` or `zod`:** These are public npm packages. Bundling them prevents `npm update` from applying security patches, inflates the published tarball unnecessarily, and can cause version conflicts when users have the SDK installed elsewhere.
+
+### package.json Structure
+
+```json
+{
+  "name": "@logic-md/mcp",
+  "version": "0.0.0",
+  "type": "module",
+  "bin": {
+    "logic-md-mcp": "./dist/index.js"
+  },
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "files": ["dist", "templates"],
+  "scripts": {
+    "build": "tsup",
+    "postbuild": "chmod +x dist/index.js",
+    "dev": "tsup --watch"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsup": "^8.0.0",
+    "typescript": "^5.7.0"
+  }
+}
+```
+
+**Why `zod` as a runtime `dependencies` entry (not devDependencies):** Tool input schemas are constructed with `z.object()` at server startup, not at build time. Zod must be present in the installed `node_modules`. Users running `npx @logic-md/mcp` get Zod as a transitive dependency automatically.
+
+**Why `files: ["dist", "templates"]`:** The `templates/` directory must be shipped in the npm package so the `init` tool can find template files at runtime on any machine. The `dist/` directory contains the compiled JS. Nothing else needs to ship.
+
+### tsconfig.json
+
+```json
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "outDir": "dist",
+    "rootDir": "src"
+  }
+}
+```
+
+`NodeNext` module resolution is required because `@modelcontextprotocol/sdk` and `@logic-md/core` are both ESM-only packages using `.js` extension imports. Without `NodeNext`, TypeScript cannot resolve their sub-path exports correctly.
+
+### Build Order (Dependencies)
+
+```
+1. packages/logic-md-core/   — build first (produces dist/ that mcp bundles)
+2. packages/mcp/             — build second (noExternal bundles core dist/)
+3. packages/cli/             — independent of mcp, can build in parallel with step 2
+```
+
+No build orchestration tool (Turborepo, Nx) is currently in the monorepo. For local development: run `npm run build` in `packages/logic-md-core/` first, then in `packages/mcp/`. For CI, add a root-level `build:packages` script:
+
+```json
+"build:packages": "npm run build --workspace=packages/logic-md-core && npm run build --workspace=packages/mcp"
+```
+
+### Template Synchronization
+
+Templates in `packages/cli/templates/` are the source of truth. The `packages/mcp/templates/` directory should contain the same 12 `.logic.md` files. Options:
+
+1. **Copy at package build time** (recommended): Add a `prepack` or `prebuild` script in `packages/mcp/` that copies templates from `../cli/templates/`. Simple, no symlinks, works in published npm tarball.
+2. **Symlink** (local dev only): Works for local dev but symlinks do not survive `npm pack` → published tarball.
+3. **Duplicate and maintain in sync**: Acceptable if templates change rarely. Risk of drift.
+
+Recommended: Use option 1 with a `prepack` script:
+```json
+"prepack": "cp -r ../cli/templates ./templates"
+```
+
+---
+
+## File Path Security Implementation
+
+### Core Pattern
+
+```typescript
+// src/security.ts
+import { resolve, sep } from 'node:path'
+
+/**
+ * Assert that userPath, when resolved relative to root, stays within root.
+ *
+ * Uses path.resolve() to canonicalize (collapses .., absolute paths).
+ * Then checks startsWith() with a trailing sep to prevent prefix-attack:
+ *   /allowed-dir-suffix would otherwise match /allowed-dir as prefix.
+ *
+ * Throws Error if the path escapes the root. Callers should catch and
+ * return { isError: true } in their MCP tool response.
+ */
+export function assertWithinRoot(userPath: string, root: string): void {
+  const resolvedRoot = resolve(root)
+  const resolvedPath = resolve(resolvedRoot, userPath)
+  const rootWithSep = resolvedRoot.endsWith(sep) ? resolvedRoot : resolvedRoot + sep
+
+  if (resolvedPath !== resolvedRoot && !resolvedPath.startsWith(rootWithSep)) {
+    throw new Error(
+      `Access denied: "${userPath}" resolves to "${resolvedPath}" which is outside allowed root "${resolvedRoot}"`,
+    )
+  }
+}
+```
+
+### Where Security Guard Applies
+
+| Tool | File Operation | Guard Applied? |
+|------|---------------|----------------|
+| `parse` | None — accepts content string | No |
+| `validate` | None — accepts content string | No |
+| `lint` | None — accepts content string | No |
+| `compile_step` | None — accepts content string | No |
+| `compile_workflow` | None — accepts content string | No |
+| `init` | Writes output file at user-specified path | Yes — `assertWithinRoot(output_path, process.cwd())` |
+| `list_templates` | Reads `config.templatesDir` (operator-controlled env var) | No — not user input |
+
+### Defense-in-Depth Notes
+
+- `path.resolve()` normalizes `..` sequences before the `startsWith` check. It does not merely strip `../` from strings (which would be bypassable via URL encoding or null bytes).
+- The trailing `sep` check (`rootWithSep`) prevents the prefix-attack where `/allowed-dir-extended` would match `/allowed-dir` as a startsWith prefix.
+- `LOGIC_MD_TEMPLATES_DIR` is set by the server operator (environment variable), not by MCP tool callers. It is not user-controlled input and does not require traversal protection — only existence validation at startup.
+- If future tools add file-reading by path, check `stat().size` against `config.maxFileSize` before `readFileSync` to prevent DoS via very large files.
 
 ---
 
 ## Anti-Patterns
 
-### Anti-Pattern 1: Spawning child_process for watch Pipeline
+### Anti-Pattern 1: Accepting File Paths in Content-Processing Tools
 
-**What people do:** `child_process.exec('logic-md validate ' + file)` inside the chokidar event handler.
+**What people do:** Define tools with a `file_path` argument and do `readFileSync(filePath)` inside the handler.
 
-**Why it's wrong:** Each file save spawns a new Node.js process (~150ms startup) + tsup resolution overhead. At 10 saves/minute that adds 1.5 seconds of unnecessary latency per minute. Also duplicates error output handling.
+**Why it's wrong:** Requires traversal guards on every content-processing tool. The MCP host already has file access — it can read the file and pass the content string. Adds file I/O complexity and attack surface for no benefit.
 
-**Do this instead:** Call the validate pipeline as an in-process function. The `validateCommand.action` handler is an async function — extract it to a shared `runValidate(file, options)` helper that both the `validate` command and `watch` command call directly.
+**Do this instead:** Accept `content: string` for `parse`, `validate`, `lint`, `compile_step`, `compile_workflow`. The host reads the file; the tool processes the string. Reserve path arguments for `init` (write operation) only.
 
-### Anti-Pattern 2: Putting Template Files in dist/
+### Anti-Pattern 2: Business Logic Inside Tool Handlers
 
-**What people do:** Include templates in `src/templates/`, compile them into `dist/` via tsup asset copying, then reference them from `dist/templates/`.
+**What people do:** Add parsing, transformation, or validation logic directly in tool handlers that duplicates or conflicts with `@logic-md/core`.
 
-**Why it's wrong:** tsup is a JS bundler, not a general asset copier. While tsup can copy files, it adds fragile config and the template files change independently of the compiled JS. The `dist/` directory is gitignored and regenerated on each build.
+**Why it's wrong:** Creates two sources of truth. When core changes, the MCP layer silently diverges. Bugs become impossible to localize (is it core or the handler?).
 
-**Do this instead:** Keep templates in `src/templates/` and include `src/templates` (not `dist`) in the `files` field of `package.json`. Reference them via `import.meta.url` at runtime. This means templates ship exactly as authored and are human-readable in the npm tarball.
+**Do this instead:** Tool handlers are pure protocol adapters: validate input with Zod, call one core function, serialize the result. If the logic is wrong, fix `@logic-md/core` — not the handler.
 
-### Anti-Pattern 3: Using inquirer.js for the init Wizard
+### Anti-Pattern 3: Using the Deprecated SSE Transport
 
-**What people do:** Add `inquirer` or `@inquirer/prompts` (v9+) because it's familiar.
+**What people do:** Use `SSEServerTransport` from the SDK because older tutorials and blog posts reference it.
 
-**Why it's wrong:** Inquirer v9+ is ESM-only with a fragmented `@inquirer/prompts` package that broke plugin compatibility. The API requires manual ANSI codes for styling and doesn't have a native group/wizard flow. Its startup weight adds ~80ms to CLI startup.
+**Why it's wrong:** `SSEServerTransport` is deprecated as of MCP spec 2025-03-26. It requires two separate HTTP endpoints (GET for the stream, POST for messages), creating CORS complexity. New MCP hosts are not adopting it.
 
-**Do this instead:** Use `@clack/prompts`. It has a `group()` API purpose-built for multi-step wizards, ships beautiful opinionated styling without config, and is ESM-native with TypeScript types built in.
+**Do this instead:** Use `NodeStreamableHTTPServerTransport` for HTTP mode. Single endpoint, handles both streaming and non-streaming responses, forward-compatible with the current MCP spec. For local/process-spawned use, stdio is always the correct default.
 
-### Anti-Pattern 4: Library Exports from the CLI Package
+### Anti-Pattern 4: Bundling `@modelcontextprotocol/sdk` or `zod`
 
-**What people do:** Add an `exports` field to `packages/cli/package.json` exposing internal helpers for programmatic use.
+**What people do:** Add these to `noExternal` in tsup to create a fully self-contained bundle.
 
-**Why it's wrong:** The CLI's internal utilities (reporter, file-utils) are tightly coupled to terminal output and process.exit calls. Exposing them as a library creates an awkward API and muddies the boundary between "developer tool" and "library." If programmatic access to LOGIC.md processing is needed, it belongs in `@logic-md/core`.
+**Why it's wrong:** Locks users to the exact version at publish time. Prevents `npm update` from applying security patches to the SDK. Inflates published tarball size. Can cause version conflicts with other SDK users in the same project.
 
-**Do this instead:** Keep `"exports": {}` in the CLI package. All programmatic access goes through `@logic-md/core`.
+**Do this instead:** List them in `dependencies` in `package.json`. They resolve from `node_modules` at runtime. Only `@logic-md/core` (a private workspace package not on npm) needs to be bundled.
 
-### Anti-Pattern 5: Global State Between Commands
+### Anti-Pattern 5: Interactive Prompts in the `init` Tool
 
-**What people do:** Use a module-level variable (e.g., `let currentConfig = {}`) in `cli.ts` or a shared lib module that watch, validate, and fmt all read and write.
+**What people do:** Port the CLI's `readline`-based interactive wizard into the MCP tool handler.
 
-**Why it's wrong:** Commands run independently. When `watch` calls validate inline, any global state that `validate` mutates (error counters, file caches) will bleed across successive file-change events, producing incorrect second-run results.
+**Why it's wrong:** MCP tools execute in a non-interactive context. `process.stdin` is not a TTY — it is the MCP protocol transport. A `readline.question()` call will hang indefinitely waiting for input that will never come.
 
-**Do this instead:** All pipeline functions are pure or accept their state as parameters. The `reporter` can track counts per-invocation if needed (pass a new instance per run). No module-level mutable state.
+**Do this instead:** Make `template` and `output_path` required Zod fields. The MCP host provides all arguments in the `CallToolRequest`. If arguments are missing, the SDK's Zod validation returns a structured error before the handler even runs.
+
+### Anti-Pattern 6: Registering Tools Inside Transport Setup
+
+**What people do:** Mix tool registration and transport configuration in the same function or file.
+
+**Why it's wrong:** Makes the server untestable without setting up a transport. Integration tests should be able to call `createServer()` and inspect the server without connecting stdio or starting an HTTP server.
+
+**Do this instead:** `createServer()` in `server.ts` registers all tools and resources and returns a `McpServer` instance. Transport setup is a separate step in `transport/stdio.ts` and `transport/http.ts`. `index.ts` is the only place that calls both.
 
 ---
 
 ## Scaling Considerations
 
-This is a CLI tool, not a server. "Scaling" means performance under realistic developer usage patterns:
+The MCP server is a local-process tool (stdio) or low-traffic internal HTTP endpoint. Scaling is not a primary concern for v1.3.
 
-| Concern | At 1 file | At 100 files (--all flag) | At 1000 files (large monorepo) |
-|---------|-----------|--------------------------|-------------------------------|
-| Validate speed | < 10ms (pure fns, no I/O delay) | ~200ms sequential | Use `Promise.all()` for parallel parse; core is pure and thread-safe |
-| Watch mode memory | ~30MB baseline (Node + chokidar) | Same — chokidar watches are inode-based, not memory-proportional | Chokidar handles thousands of watches; OS inode limits are the ceiling |
-| Init with templates | Instant (single file copy) | N/A (init creates one file) | N/A |
-| Diff performance | < 20ms (object comparison) | N/A (two-file operation) | N/A |
+| Scale | Architecture Adjustment |
+|-------|--------------------------|
+| Single user, stdio mode | No changes — process-per-session by design. Each MCP host spawn is its own process with its own memory. |
+| Team / CI use, HTTP mode | Use `NodeStreamableHTTPServerTransport` with `sessionIdGenerator: undefined` (stateless mode). Handles concurrent requests with no shared mutable state between requests. |
+| High-concurrency remote | Not the intended use case for MCP servers. If needed: run multiple stateless HTTP instances behind a load balancer. `@logic-md/core` functions are pure and thread-safe. |
 
 ---
 
 ## Sources
 
-- Commander.js GitHub and npm: https://github.com/tj/commander.js — subcommand patterns, .addCommand() API (HIGH confidence — official source)
-- tsup documentation: https://tsup.egoist.dev/ — hashbang handling, shims, ESM output (HIGH confidence — official source)
-- @clack/prompts: https://dev.to/chengyixu/clackprompts-the-modern-alternative-to-inquirerjs-1ohb — comparison with inquirer, group API (MEDIUM confidence — community source, verified via npm)
-- chokidar v5 README: https://github.com/paulmillr/chokidar — v5 ESM-only, awaitWriteFinish pattern (HIGH confidence — official source)
-- omelette: https://github.com/f/omelette — bash/zsh/fish completion, template literal API (MEDIUM confidence — official source, last updated 2024)
-- npm package.json files field: https://docs.npmjs.com/cli/v11/configuring-npm/package-json/ — files array behavior for non-JS assets (HIGH confidence — official npm docs)
-- TypeScript ESM/CJS publishing: https://lirantal.com/blog/typescript-in-2025-with-esm-and-cjs-npm-publishing — ESM-only CLI pattern validation (MEDIUM confidence — single expert source)
-- picocolors: https://github.com/alexeyraspopov/picocolors — zero-dep color library performance vs chalk (HIGH confidence — official benchmark)
-- Structural diff approaches: https://github.com/JashT14/symtrace — AST-based structural diff patterns (LOW confidence — independent project, patterns applicable)
+- Official MCP TypeScript SDK docs: [typescript-sdk/docs/server.md](https://github.com/modelcontextprotocol/typescript-sdk/blob/main/docs/server.md) — HIGH confidence
+- MCP transport specification (2025-03-26 revision): [modelcontextprotocol.io/specification/2025-03-26/basic/transports](https://modelcontextprotocol.io/specification/2025-03-26/basic/transports) — HIGH confidence (official spec)
+- SDK npm page: [@modelcontextprotocol/sdk](https://www.npmjs.com/package/@modelcontextprotocol/sdk) — HIGH confidence
+- Path traversal prevention: [Snyk — Preventing Path Traversal in MCP Server Function Handlers](https://snyk.io/articles/preventing-path-traversal-vulnerabilities-in-mcp-server-function-handlers/) — MEDIUM confidence (verified pattern matches Node.js path docs)
+- Anthropic filesystem MCP CVE disclosure: [Cymulate — EscapeRoute CVE-2025-53109/53110](https://cymulate.com/blog/cve-2025-53109-53110-escaperoute-anthropic/) — HIGH confidence (informs why trailing-sep check is necessary)
+- Existing monorepo (directly inspected): `packages/cli/tsup.config.ts`, `packages/cli/src/commands/validate.ts`, `packages/cli/src/commands/init.ts`, `packages/cli/src/commands/compile.ts`, `packages/logic-md-core/dist/index.d.ts`, root `package.json` — HIGH confidence
+- STACK.md for this milestone: `.planning/research/STACK.md` (verified SDK versions, transport choice rationale) — HIGH confidence
 
 ---
 
-*Architecture research for: packages/cli/ — @logic-md/core CLI developer tools*
-*Researched: 2026-04-03*
+*Architecture research for: packages/mcp/ — @logic-md/mcp MCP Server*
+*Researched: 2026-04-04*

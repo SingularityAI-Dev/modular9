@@ -1,24 +1,56 @@
 # Feature Research
 
-**Domain:** CLI developer tool for LOGIC.md config/schema files
-**Researched:** 2026-04-03
-**Confidence:** HIGH — patterns verified against ESLint, Prettier, Terraform, Helm, jsonnet, docker compose CLIs; Node.js CLI guidelines from clig.dev; @logic-md/core type signatures inspected directly
+**Domain:** MCP Server (`@logic-md/mcp`) — wrapping @logic-md/core as MCP tools
+**Researched:** 2026-04-04
+**Confidence:** HIGH (spec verified via modelcontextprotocol.io official docs + direct core inspection)
+
+---
+
+## MCP Protocol Primer (Context for Feature Decisions)
+
+MCP uses JSON-RPC 2.0 over stdio or HTTP transports. A server exposes three primitive
+types to any compatible host (Claude Desktop, Cursor, Copilot, custom agents):
+
+- **Tools** — executable functions the LLM calls (`tools/list`, `tools/call`)
+- **Resources** — read-only data exposed via URIs (`resources/list`, `resources/read`)
+- **Prompts** — reusable parameterized message templates (`prompts/list`, `prompts/get`)
+
+Tool results use a `content[]` array of typed content items:
+- `{ type: "text", text: string }` — most common
+- `{ type: "image", data: string, mimeType: string }` — base64 encoded
+- `{ type: "resource_link", uri: string, ... }` — link to a resource
+- `{ type: "resource", resource: { uri, mimeType, text } }` — embedded resource
+
+Tool execution errors use `{ isError: true, content: [{ type: "text", text: "..." }] }`
+in the result body — NOT a JSON-RPC protocol error — so the LLM can read the error
+message and self-correct.
+
+Tool annotations added in the Nov 2025 spec (`readOnlyHint`, `destructiveHint`,
+`idempotentHint`) affect whether clients auto-approve or prompt for confirmation.
+Read-only tools with `readOnlyHint: true` from trusted servers are typically auto-approved.
 
 ---
 
 ## Context: What Already Exists
 
-`@logic-md/core` exports these pure functions (no I/O, no CLI wrapper):
+`@logic-md/core` exports these pure functions (no I/O, all accept/return typed data):
 
-- `parse(fileContent: string): ParseResult` — extracts YAML frontmatter from LOGIC.md
-- `validate(fileContent: string): ValidationResult` — JSON Schema validation with line numbers
-- `resolve(steps: Record<string, Step>): DagResult` — DAG topological sort, cycle/missing-dep detection
-- `resolveImports(spec: LogicSpec, basedir: string): ImportResult` — follows `imports:` refs, circular-import detection
-- `evaluate(template: string, context: ExpressionContext): unknown` — evaluates `{{ }}` expressions
-- `compileStep(spec, stepName, context): CompiledStep` — compiles a single step
-- `compileWorkflow(spec, context): CompiledWorkflow` — compiles full workflow with DAG levels
+- `parse(fileContent: string): ParseResult` — extracts YAML frontmatter into `LogicSpec`
+- `validate(fileContent: string): ValidationResult` — JSON Schema validation with `ValidationError[]` (path + line + column)
+- `compileStep(spec: LogicSpec, stepName: string, context: ExecutionContext): CompiledStep` — compiles a single named step
+- `compileWorkflow(spec: LogicSpec, context: WorkflowContext): CompiledWorkflow` — compiles full workflow with DAG ordering
+- `estimateTokens(text: string): number` — pure token estimation
+- `getSchema(): object` — returns the full LOGIC.md JSON Schema object
+- `createValidator(): AjvValidator` — creates a reusable validator instance
 
-The CLI's job is to wire these functions to files, user prompts, watch loops, and formatted output. The CLI adds no new reasoning logic — it is purely a developer experience layer.
+The CLI lint rules (`packages/cli/src/rules/lint-rules.ts`) expose `runAllRules(spec: LogicSpec, filePath: string): LintIssue[]`.
+This function is currently in the CLI package — the MCP package will need either to
+extract it to a shared location or re-implement it.
+
+Template files live in the CLI package at `packages/cli/src/templates/*.logic.md` (12 templates).
+
+The MCP server's job is to wrap these functions with the MCP protocol: stdio/SSE
+transport, `tools/list` response, `tools/call` dispatch, `resources/list`, `resources/read`.
 
 ---
 
@@ -26,175 +58,149 @@ The CLI's job is to wire these functions to files, user prompts, watch loops, an
 
 ### Table Stakes (Users Expect These)
 
-Features developers expect from any config-file CLI tool. Missing these makes the tool feel unfinished or untrustworthy.
+Features MCP host integrators assume exist. Missing these means the server fails basic
+integration tests or Claude Desktop won't load it.
 
-| Feature | Why Expected | Complexity | Notes |
-|---------|--------------|------------|-------|
-| `logic-md validate <file>` — basic file validation | Every schema-based tool (ESLint, Prettier, Helm, Terraform, jsonnet) has a validate/check command as the entry point. Without it there is no core usefulness. | LOW | Wraps `parse()` + `validate()` + `resolveImports()`. Exit 0 on success, exit 1 on any error. Errors to stderr with line:col. |
-| Correct exit codes — 0 success / 1 error / 2 usage | Scripts and CI depend on exit codes. A CLI that exits 0 on validation failure is broken by definition. Terraform, ESLint, and Prettier all follow this pattern. | LOW | Map: 0 = valid, 1 = validation failure, 2 = bad args/usage. Document in `--help`. |
-| Errors to stderr, clean output to stdout | Standard POSIX behavior. Tools that mix errors into stdout break pipes and CI log parsers. clig.dev lists this as mandatory. | LOW | Validation errors, warnings, debug logs → stderr. Machine-readable output (--json), compiled output → stdout. |
-| `--help` on every command and subcommand | Developer instinct is to try `--help` before reading docs. Terraform, ESLint, and Helm all provide per-command help. | LOW | Commander.js auto-generates this; write good descriptions. Include one example per command. |
-| `--version` flag | Standard for any installed CLI tool. Required for bug reports and dependency pinning. | LOW | Pull from `package.json` version field. |
-| Colored, human-readable error output with file:line:col | ESLint, Prettier, TypeScript — all show `file:line:col message`. Developers have muscle memory for this format. | LOW | @logic-md/core `ValidationError` already has `path`, `line`, `column`. Format as `filename:line:col  ERROR  message`. Use chalk/kleur for color; respect NO_COLOR env. |
-| `--json` flag for machine-readable output | Allows CI, editors, and other tools to consume output without text parsing. clig.dev recommends `--json` as standard. Redocly CLI, ESLint all support it. | LOW | Output `{ ok: boolean, errors: ValidationError[], file: string }` to stdout. |
-| Glob pattern support for multi-file operations | `logic-md validate "**/*.logic.md"` is how developers think. ESLint and Prettier both accept globs. Single-file only feels incomplete. | LOW | Use `fast-glob` or `globby`. Works for validate, fmt, lint. |
-| `logic-md lint <file>` — lint warnings beyond schema | ESLint has warnings vs errors. Prettier has --check. Terraform has tflint. A lint command reports advisory issues (missing `description`, empty steps, unused imports) without being fatal. | MEDIUM | Separate from validate (schema errors = fatal). Lint rules: missing step descriptions, unreachable steps, expressions referencing undefined variables. Uses `resolve()` + `evaluate()`. |
-| `logic-md compile <file>` — output compiled form | Terraform plan, helm template, jsonnet — all have a "show me what this compiles to" command. Compile wraps `compileWorkflow()` and writes the result. | LOW | Output to stdout as JSON. Requires valid file first (validate before compile). |
-| Non-interactive mode when stdin is not a TTY | CI environments, pipes, scripts. A CLI that prompts in a non-TTY context hangs forever. ESLint, Prettier, Terraform all detect TTY. | LOW | Check `process.stdin.isTTY`. Skip prompts, disable spinners, output plain text in non-TTY. |
-| `--no-color` / `NO_COLOR` env variable respect | Standard across all developer tooling. clig.dev mandates it. Without this, CI logs have ANSI escape codes. | LOW | Check `process.env.NO_COLOR` and `--no-color` flag. Use chalk with `{level: 0}` when disabled. |
-| Graceful Ctrl-C handling | Watch mode, long operations. Leaving zombie processes or corrupted temp files is a DX failure. Terraform and Docker compose both clean up on SIGINT. | LOW | Catch `SIGINT`/`SIGTERM`. Call chokidar `.close()` before exit in watch mode. |
+| Feature | Why Expected | Complexity | Core Dependency |
+|---------|--------------|------------|-----------------|
+| `parse` tool — accepts file path or inline content, returns `LogicSpec` JSON | Entry gate for all LOGIC.md operations; every MCP tool server processing content has a parse step | LOW | `parse()` from `@logic-md/core` — already returns discriminated union |
+| `validate` tool — full schema validation with error paths + line numbers | Primary use case: Claude validating LOGIC.md it just generated before telling user it's ready | LOW | `validate()` from `@logic-md/core` — already returns `ValidationResult` |
+| `lint` tool — advisory rule checks beyond schema | Developers using Claude to author LOGIC.md need style/quality feedback as a second pass | LOW | `runAllRules()` from CLI rules — needs extraction from CLI package |
+| Structured `isError: true` responses for all tool failures | MCP spec requirement; LLMs use error text to self-correct without human intervention | LOW | Protocol pattern — no library dependency |
+| `tools/list` capability declaration | Required for MCP handshake; host client won't connect without this | LOW | `@modelcontextprotocol/sdk` Server class |
+| stdio transport (default) | Local tool use (Claude Desktop, Cursor, VS Code Copilot) — the dominant deployment pattern | LOW | `StdioServerTransport` from `@modelcontextprotocol/sdk` |
+| JSON Schema `inputSchema` on every tool | LLM uses this to know what arguments to construct; missing = malformed calls | LOW | Zod schema definitions using `z.object()` |
+| Tool annotations (`readOnlyHint: true`) on read-only tools | Prevents Claude Desktop from showing a confirmation dialog for every parse/validate call | LOW | `annotations` field on tool definition |
+| Graceful file-not-found errors | Every file-accepting tool must handle missing files cleanly with `isError: true` | LOW | `fs.existsSync()` guard before `readFileSync` |
+| Working directory path scoping | Security: tools MUST reject `../` traversal paths outside allowed scope | MEDIUM | `path.resolve()` comparison against allowed root |
+| `list_templates` tool — returns available archetype names | Claude needs to discover what templates exist before calling `init` | LOW | `readdirSync(TEMPLATES_DIR)` — same pattern as CLI `init.ts` |
+| `init` tool — scaffold LOGIC.md from a template | Core scaffolding use case: Claude creates a LOGIC.md file for the user's use case | MEDIUM | Template loading + frontmatter patching already in CLI `init.ts` |
+| Resources capability declaration | Required if exposing any resources; clients check for `resources` capability | LOW | Capability flag in `serverInfo` |
+| `resources/list` response | Clients discover available resources; empty list is valid but schema + spec resources have clear value | LOW | Static resource definitions |
 
 ### Differentiators (Competitive Advantage)
 
-Features that make `logic-md` CLI meaningfully better than what developers would build themselves or expect from a generic YAML tool.
+Features that make `@logic-md/mcp` more useful than a minimal MCP wrapper.
 
-| Feature | Value Proposition | Complexity | Notes |
-|---------|-------------------|------------|-------|
-| `logic-md init` — interactive scaffolding with archetype templates | Competing tools (eslint --init, helm create, terraform init) provide init workflows. For LOGIC.md, an opinionated init with 10+ agent archetypes dramatically reduces cold-start friction. No other LOGIC.md tooling offers this. | MEDIUM | Use `@clack/prompts` (4KB, beautiful defaults, group wizard API). Prompt: archetype → name → strategy → features. Writes `agent.logic.md` to cwd. |
-| 10+ built-in agent archetypes as init templates | Templates are what make init commands valuable. ESLint has rule presets; helm has chart types; terraform has module patterns. LOGIC.md needs "Analyst", "Researcher", "Reviewer", "Planner", "Classifier", etc. | MEDIUM | Templates are embedded YAML strings (no filesystem dependency). Each template uses the correct `ReasoningStrategy` type and correct section structure. See Template Archetypes section below. |
-| `logic-md test` — dry-run DAG simulation | No other config CLI for this domain has a "simulate execution" command. Terraform plan is the closest analog. `logic-md test` runs `parse() → validate() → resolveImports() → resolve()` and prints the execution plan (DAG levels, step order, branch paths) without calling any LLM. | MEDIUM | Output: DAG levels table, step execution order, quality gate count, expression evaluation dry-run. Uses `compileWorkflow()` with synthetic context. |
-| `logic-md watch` — validate-on-save with auto-format | ESLint and Prettier don't have watch modes built into their CLI (they rely on editor plugins). A dedicated watch mode that runs validate + optional auto-fmt on every save is a DX improvement for iterative LOGIC.md authoring. | MEDIUM | Use chokidar v5 (ESM-only, Node 20+). Debounce 300ms. Clear terminal on each run. Show pass/fail with timestamp. --fix flag runs fmt automatically. |
-| `logic-md fmt` — format/normalize LOGIC.md files | Terraform fmt, jsonnetfmt, and prettier are all "opinionated, no-options formatters". A canonical format for LOGIC.md means diffs show logical changes only, not whitespace churn. | MEDIUM | Opinionated key ordering (spec_version, name, description, imports, reasoning, steps, contracts, quality_gates, decision_trees, fallback, global, visual, metadata). Canonical YAML serialization. `--check` flag for CI (exits 1 if not canonical). |
-| `logic-md diff` — semantic structural comparison | git diff shows line changes. `logic-md diff` shows structural changes: "step 'analyze' added confidence threshold", "contract field 'output' type changed string→object". dyff and graphtage show this is a real category of developer tool. | HIGH | Parse both files with `parse()`. Structural diff on the `LogicSpec` object tree. Group by section (reasoning, steps, contracts, etc.). Show added/removed/changed keys with human labels, not JSON paths. |
-| Shell completion — bash/zsh/fish | Tab completion for commands, flags, and file paths reduces friction for daily-use CLIs. Redocly CLI, oclif-based CLIs all ship completion commands. | MEDIUM | `logic-md completion bash|zsh|fish` command that outputs shell script. User adds to `.bashrc`/`.zshrc`/`config.fish`. Complete: commands, flags, `.logic.md` files in cwd. Use `tabtab` or Commander.js completion hooks. |
-| `--fix` flag on validate/lint — auto-fix safe issues | ESLint's `--fix` flag is one of its most-used features. For LOGIC.md, auto-fixable issues are: missing `description` fields (add empty string), wrong spec_version (update to current). Only safe, lossless fixes. | MEDIUM | Track which validation errors are auto-fixable. Write repaired content back only when `--fix` is passed. Show diff of what was fixed. Never auto-fix structural issues (branches, schema changes). |
-| Human-readable DAG visualization in test output | Terraform plan shows a resource graph. `logic-md test --graph` shows the step dependency tree as ASCII art. Makes it immediately obvious if a step has no path to completion. | MEDIUM | Use a simple ASCII tree renderer. Show DAG levels as columns. Mark parallel steps. Show expressions on branches. Uses `DagSuccess.levels` from `resolve()`. |
-| `logic-md validate --strict` — fail on warnings | Lint warnings become errors. This is the pattern for CI gates in ESLint (`--max-warnings 0`) and Prettier (`--check`). Allows gradual strictness ratchet. | LOW | Pass `--strict` flag to promote all lint warnings to exit code 1. Simple flag on top of existing validate output. |
+| Feature | Value Proposition | Complexity | Core Dependency |
+|---------|-------------------|------------|-----------------|
+| `compile_step` tool — compile single named step into executable `CompiledStep` | Agents can preview what a LOGIC.md step resolves to at runtime — system prompt segment, quality gates, retry policy — without executing. Useful when Claude is building a Modular9 workflow. | MEDIUM | `compileStep(spec, stepName, context)` from `@logic-md/core` — pure function, accepts LogicSpec |
+| `compile_workflow` tool — compile entire workflow DAG | Agents building Modular9 workflows validate DAG ordering and token budgets before execution; catches dependency errors early | MEDIUM | `compileWorkflow(spec, context)` from `@logic-md/core` — pure function |
+| Inline content input on ALL tools (not just file path) | Claude can validate/parse LOGIC.md it just generated without writing a temp file; reduces roundtrips | LOW | All core functions accept `string` — no file I/O needed for inline path |
+| `outputSchema` on compile tools | Enables strict schema validation of tool results in capable clients; type guidance for LLM consuming compiled output | LOW | JSON Schema derived from `CompiledStep` / `CompiledWorkflow` TypeScript types |
+| `structuredContent` field alongside text content | Clients supporting structured content get typed JSON; text fallback for others. Forward-compatible with MCP spec evolution. | LOW | MCP spec `structuredContent` result field |
+| SSE / Streamable HTTP transport option | Enables remote deployment (CI pipelines, hosted agent runners, GitHub Actions) | MEDIUM | `StreamableHTTPServerTransport` from `@modelcontextprotocol/sdk` |
+| `LOGIC_MD_TEMPLATES_DIR` env var override | Operators running private Modular9 instances point at custom template packs; enterprise use case | LOW | `process.env` read at startup, passed to init tool |
+| `LOGIC_MD_MAX_FILE_SIZE` env var | Prevents abuse in shared/hosted scenarios; bounded memory usage | LOW | Guard before `readFileSync` |
+| Resource: `logic-md://schema` | LLM can inspect the full LOGIC.md JSON Schema to understand all valid fields when generating LOGIC.md; grounding for generation | LOW | `getSchema()` from `@logic-md/core` — already returns the schema object |
+| Resource: `logic-md://spec` | LLM reads a human-friendly spec overview to generate valid LOGIC.md files; better than hallucinating the format | LOW | Static markdown file bundled in package |
+| `listChanged` capability on tools | Future-proofs server for dynamic tool registration scenarios | LOW | Capability flag — `tools: { listChanged: true }` |
 
 ### Anti-Features (Commonly Requested, Often Problematic)
 
 | Feature | Why Requested | Why Problematic | Alternative |
 |---------|---------------|-----------------|-------------|
-| LLM-based validation or lint suggestions | "Can the CLI suggest improvements using AI?" sounds useful | Requires API keys, internet access, adds latency. Violates the sub-50ms validation constraint established in PROJECT.md. Makes CI non-deterministic. A CLI tool should be fast, offline, and deterministic. | Static lint rules catch most real issues. Add LLM-powered suggestions to the visual editor (already exists) not the CLI. |
-| `logic-md run` — actually execute the workflow | Developers will ask "can I just run it from CLI?" | Execution requires LLM API keys, the full Modular9 execution engine (BullMQ, agent-runner), and a running backend. The CLI is a developer tool for authoring — not an execution engine. Adding execution makes the CLI a separate product. | `logic-md test` shows the plan. Actual execution belongs to the Modular9 canvas or the @logic-md execution runtime (future package). |
-| Custom formatting rules / `.logic-md-fmt.json` config | Prettier fought this battle and lost time to it initially. "I want 2-space indent but you use 4" | An opinionated formatter with no options is the lesson from terraform fmt and prettier. Per-project format configs create inconsistency across teams and packages. | Single canonical format, no configuration. Teams adopt it or fork. Consistency is the value, not flexibility. |
-| Watch mode that auto-reloads a running execution | "Watch the workflow and re-run it when I save" | Re-running executions requires LLM calls, API keys, and the execution engine. Watch mode should be fast (50ms validate cycle) not slow (10s+ LLM roundtrip). | `watch` validates only. The Modular9 visual editor handles live execution with the actual engine. |
-| Plugin/package system for CLI extensions | "Let me add my own lint rules via npm" | For a developer tool at this stage, a plugin system adds maintenance burden and version compatibility surface area before the core rules are even validated. ESLint regretted the plugin ecosystem complexity. | Ship opinionated built-in rules. Expose `@logic-md/core` for custom tooling. Revisit plugin architecture once core rules are stable. |
-| Interactive REPL / `logic-md shell` | Sounds like a power feature | Most LOGIC.md operations are file-based — parse, validate, format. A REPL adds a full interactive runtime for marginal utility. The visual editor in Modular9 already serves iterative authoring. | The combination of watch + validate + test covers the interactive development loop better than a REPL. |
-| `logic-md upgrade` — auto-migrate to new spec versions | Schema migrations are complex — what happens when spec v2 adds required fields? | Auto-migration that makes semantic choices (default values for new required fields) can corrupt agent configs silently. | Provide a migration guide. The fmt command handles cosmetic normalization safely. Structural migrations are manual with a documented changelog. |
-
----
-
-## Template Archetypes (10+ Built-In Templates for `logic-md init`)
-
-Each template maps to a `ReasoningStrategy` and pre-populates the most relevant sections of `LogicSpec`. Templates are embedded YAML strings — no filesystem fetching required.
-
-| Archetype | Strategy | Pre-Populated Sections | Use Case |
-|-----------|----------|------------------------|----------|
-| `analyst` | `cot` | reasoning, steps (gather→analyze→synthesize), contracts, quality_gates | Data analysis, report generation |
-| `researcher` | `react` | reasoning, steps (search→evaluate→summarize), contracts, quality_gates | Information gathering with tool use |
-| `reviewer` | `reflection` / `cot` | reasoning, steps (read→critique→score), quality_gates (rubric), self_verification | Code review, document review |
-| `planner` | `plan-execute` | reasoning, steps (decompose→plan→sequence), decision_trees | Task decomposition, project planning |
-| `classifier` | `cot` | reasoning, steps (read→classify→justify), contracts (output: category field) | Content classification, routing |
-| `generator` | `tot` | reasoning, steps (brainstorm→select→generate), quality_gates, fallback | Creative generation with selection |
-| `validator` | `cot` | reasoning, steps (parse→check→report), contracts (strict), quality_gates | Input validation, compliance checking |
-| `summarizer` | `cot` | reasoning, steps (read→extract→condense), contracts (output: summary field) | Summarization, TL;DR generation |
-| `orchestrator` | `plan-execute` | reasoning, steps (assess→route→delegate), decision_trees, nodes, edges | Multi-agent workflow orchestration |
-| `debugger` | `react` | reasoning, steps (observe→hypothesize→verify→fix), quality_gates (self_verification) | Debugging, root cause analysis |
-| `extractor` | `cot` | reasoning, steps (parse→identify→extract→structure), contracts (output schema) | Structured data extraction |
-| `minimal` | `cot` | reasoning only (spec_version, name, reasoning) | Blank slate with correct structure |
+| `fmt` / auto-format tool that writes back to file | Developers want canonical YAML key ordering from Claude | MCP tools that write files are destructive; the MCP human-in-the-loop principle means file writes should be explicit user actions, not automatic LLM behavior. The CLI `fmt` command already handles this. | Return formatted content as `text` in tool result; let the host/user decide whether to write |
+| `watch` / file watching tool | Continuous validation feels useful in an agentic context | Long-running operations don't fit the request/response MCP tool model; MCP tools must return a result synchronously. SSE is for server-push notifications, not polling loops. | Use the CLI `watch` command for local dev; MCP tools are stateless request/response |
+| `diff` tool | Semantic diff feels relevant for agent workflows | Requires two inputs with file I/O; complex edge cases; adds scope without a clear MCP use case. CLI `diff` handles this well in the correct venue. | CLI `diff` command is the right tool; MCP is for per-file operations |
+| Interactive `init` wizard via MCP | Init has an interactive wizard in the CLI | MCP tools are called by LLMs with structured arguments; TTY interaction is meaningless in the MCP context. The `init` MCP tool takes direct structured args instead. | `init` tool accepts `{ template, name }` as structured input — non-interactive by design |
+| `test` / dry-run DAG simulation tool | DAG simulation seems useful in MCP context | Requires file system traversal, complex WorkflowContext construction, token budget estimation — adds scope without clear benefit over CLI `test`. The compile_workflow tool covers the structural validation. | CLI `test` command covers DAG simulation; defer to v1.x if demand arises |
+| Exposing arbitrary file system reads | Hosts might want Claude to browse LOGIC.md files freely | Path traversal security risk. The filesystem MCP server is the correct primitive for file browsing; @logic-md/mcp should only accept explicit file paths. | Scope all file inputs to explicit paths passed by the LLM; no directory listing or glob expansion |
+| Prompt templates for every tool | Prompts feel like a natural MCP extension | Adds surface area with low return; LLMs don't need prompt templates to call well-described tools. The tool descriptions plus the spec resource provide sufficient grounding. | One high-value prompt (`analyze-logic-md`) is sufficient for v1.x; don't pad the prompts list |
+| `logic-md://files/{path}` resource template for arbitrary files | Resources can expose parameterized URIs | This would make the MCP server a general-purpose file reader, which is the filesystem server's job and a security risk | Resources stay static (`logic-md://schema`, `logic-md://spec`); file reading via tool arguments |
 
 ---
 
 ## Feature Dependencies
 
 ```
-[validate command]
-    └──requires──> [@logic-md/core: parse(), validate(), resolveImports()]
-    └──enhances──> [lint command] (lint extends validate with advisory checks)
+[validate tool]
+    └──requires──> parse() from @logic-md/core
+    └──requires──> validate() from @logic-md/core
 
-[lint command]
-    └──requires──> [validate command] (must be schema-valid to run structural lint)
-    └──requires──> [@logic-md/core: resolve(), evaluate()]
+[lint tool]
+    └──requires──> parse() from @logic-md/core
+    └──requires──> runAllRules() — currently in CLI package, needs extraction
 
-[compile command]
-    └──requires──> [validate command] (validate must pass first)
-    └──requires──> [@logic-md/core: compileWorkflow()]
+[compile_step tool]
+    └──requires──> parse() from @logic-md/core (raw content → LogicSpec)
+    └──requires──> validate() from @logic-md/core (must be valid before compileStep)
+    └──requires──> compileStep() from @logic-md/core
 
-[test command]
-    └──requires──> [validate command]
-    └──requires──> [@logic-md/core: resolve(), compileWorkflow()]
-    └──enhances──> [--graph flag] (ASCII DAG visualization)
+[compile_workflow tool]
+    └──requires──> parse() from @logic-md/core
+    └──requires──> validate() from @logic-md/core
+    └──requires──> compileWorkflow() from @logic-md/core
 
-[fmt command]
-    └──requires──> [@logic-md/core: parse()] (parse frontmatter to re-serialize)
-    └──enhances──> [watch command] (--fix flag calls fmt automatically)
+[init tool]
+    └──requires──> list_templates (to enumerate valid template names for input validation)
+    └──requires──> template files (bundled in MCP package or pointed to by LOGIC_MD_TEMPLATES_DIR)
 
-[diff command]
-    └──requires──> [@logic-md/core: parse()] (parse both files)
-    └──requires──> [validate command] (warn if either file is invalid)
+[list_templates tool]
+    └──requires──> TEMPLATES_DIR accessible at runtime
 
-[watch command]
-    └──requires──> [validate command] (runs validate on each change)
-    └──requires──> [chokidar v5] (file system watcher)
-    └──enhances──> [fmt command] (--fix flag auto-formats on change)
+[resource: logic-md://schema]
+    └──requires──> getSchema() from @logic-md/core
 
-[init command]
-    └──requires──> [@clack/prompts] (interactive wizard)
-    └──requires──> [template library] (10+ embedded YAML archetypes)
-    └──independent──> [all other commands] (scaffolding only, no @logic-md/core)
+[resource: logic-md://spec]
+    └──requires──> static spec summary markdown file bundled in package
 
-[shell completion]
-    └──requires──> [all commands finalized] (completion reflects command surface)
-    └──requires──> [tabtab or Commander completion] (shell script generation)
+[SSE transport]
+    └──enhances──> stdio transport (parallel, not replacing)
+    └──requires──> HTTP server port configuration (env var or startup arg)
 
-[--fix flag on validate/lint]
-    └──requires──> [fmt command] (reuses fmt formatting logic)
-    └──enhances──> [watch command] (auto-fix in watch mode)
+[inline content input]
+    └──enhances──> [parse, validate, lint, compile_step, compile_workflow]
+    └──note──> inline content must also respect LOGIC_MD_MAX_FILE_SIZE byte limit
 
-[--json flag]
-    └──requires──> [any output-producing command] (orthogonal to all commands)
-    └──independent──> [human-readable output] (two parallel output paths)
+[path scoping / security]
+    └──requires──> working directory established at server startup
+    └──blocks──> all file-reading tools (must validate path before readFileSync)
 ```
 
 ### Dependency Notes
 
-- **validate is the foundation:** Every other command (lint, compile, test, fmt, diff, watch) depends on parse + validate passing. Build and test validate first. All other commands gate on it.
-- **test requires compile:** `logic-md test` uses `compileWorkflow()` which requires a valid, import-resolved spec. The test command must call validate → resolveImports → compileWorkflow in sequence before simulating.
-- **init is independent:** The init command does not call any @logic-md/core functions. It only writes files. This means it can be built and tested in isolation, before validate works.
-- **fmt is pure:** The fmt command does parse() → canonical serialization → write. It never calls validate. This is intentional — you should be able to format an invalid file to fix formatting issues before fixing schema errors.
-- **watch orchestrates others:** Watch is not a feature itself — it runs a loop of validate (+ optionally fmt --fix). Build validate and fmt first; watch just calls them.
-- **shell completion must be last:** Completion scripts reflect the final command surface. If commands change, completion scripts must be regenerated. Build completion after all commands are finalized.
+- **lint tool requires runAllRules() extraction:** This function lives in the CLI package (`packages/cli/src/rules/lint-rules.ts`). The MCP package must either (a) depend on the CLI package, (b) move `runAllRules` to `@logic-md/core`, or (c) duplicate the rules. Moving to core is cleanest but expands core scope. Option (c) is acceptable for v1 since the rules are small.
+- **compile_step/compile_workflow require a LogicSpec:** Both compiler functions accept `LogicSpec` (already parsed + validated), not raw string content. The MCP tool pipeline must be: `readFileContent → parse() → validate() → compileStep/compileWorkflow()`. This is three internal steps per tool call, not one.
+- **init tool requires templates at runtime:** Templates are currently in the CLI package. The MCP package needs its own bundled copy. The `LOGIC_MD_TEMPLATES_DIR` env var provides an operator override. Templates should be copied/bundled into `packages/mcp/src/templates/` during build.
+- **compile tools need a WorkflowContext:** `compileStep` and `compileWorkflow` require `ExecutionContext` / `WorkflowContext` objects. For MCP tool use, a synthetic/default context is appropriate — the tool's purpose is structural compilation, not runtime execution. Define sensible defaults in the tool implementation.
 
 ---
 
 ## MVP Definition
 
-### Launch With (v1.2 CLI)
+### Launch With (v1 — this milestone)
 
-Minimum viable for the CLI milestone. These commands are the stated goal in PROJECT.md.
+- [ ] `parse` tool — inline content or file path, returns `LogicSpec` as JSON text
+- [ ] `validate` tool — inline content or file path, returns `ValidationError[]` with line numbers
+- [ ] `lint` tool — inline content or file path, returns `LintIssue[]` advisory array
+- [ ] `compile_step` tool — file path + step name, returns `CompiledStep` as JSON text
+- [ ] `compile_workflow` tool — file path, returns `CompiledWorkflow` as JSON text
+- [ ] `init` tool — template name + agent name, returns generated LOGIC.md content as text (does not write file)
+- [ ] `list_templates` tool — returns string array of available template names
+- [ ] Resource: `logic-md://schema` — JSON Schema for LOGIC.md v1.0 as `application/json`
+- [ ] Resource: `logic-md://spec` — spec summary as `text/markdown`
+- [ ] stdio transport (default, Claude Desktop / Cursor compatible)
+- [ ] SSE transport (secondary, HTTP-based, for CI/remote use)
+- [ ] `isError: true` error handling on all tools
+- [ ] Tool annotations (`readOnlyHint: true` on parse/validate/lint/list_templates; `readOnlyHint: false` on init)
+- [ ] Working directory path scoping — reject `../` traversal
+- [ ] `LOGIC_MD_TEMPLATES_DIR` env var
+- [ ] `LOGIC_MD_MAX_FILE_SIZE` env var
+- [ ] Integration tests: each of the 7 tools via MCP protocol (use `@modelcontextprotocol/sdk` client in tests)
 
-- [ ] `logic-md validate <file|glob>` — core usefulness, wraps parse + validate + resolveImports
-- [ ] `logic-md lint <file|glob>` — advisory checks beyond schema (missing descriptions, unreachable steps)
-- [ ] `logic-md compile <file>` — outputs compileWorkflow() result as JSON
-- [ ] `logic-md test <file>` — dry-run DAG simulation with execution plan output
-- [ ] `logic-md fmt <file|glob>` — canonical format with `--check` for CI
-- [ ] `logic-md watch <file|glob>` — validate-on-save with chokidar
-- [ ] `logic-md init` — interactive wizard with 10+ archetype templates
-- [ ] `logic-md diff <file-a> <file-b>` — semantic structural comparison
-- [ ] `logic-md completion bash|zsh|fish` — shell tab completion script output
-- [ ] Correct exit codes (0/1/2) on all commands
-- [ ] `--json` flag on validate, lint, test
-- [ ] `--fix` flag on validate, lint (auto-fix safe issues)
-- [ ] `NO_COLOR`/`--no-color` support
-- [ ] `--help` and `--version` on all commands
+### Add After Validation (v1.x)
 
-### Add After Validation (v1.2.x)
-
-Add once core commands ship and developer feedback arrives.
-
-- [ ] `--strict` flag — promotes lint warnings to errors (high request from CI users)
-- [ ] `--graph` flag on test — ASCII DAG visualization (enhances test output)
-- [ ] Watch mode auto-open in terminal (OS notification on fix)
-- [ ] `logic-md validate --schema` — print the JSON Schema used for validation (useful for editor integrations)
-- [ ] JSON Schema output for editor language server integration (enables VSCode extension)
+- [ ] `outputSchema` on compile_step and compile_workflow tools — add once `CompiledStep`/`CompiledWorkflow` types stabilize
+- [ ] `structuredContent` field in compile tool results — add when major MCP clients support it broadly
+- [ ] One workflow prompt: `analyze-logic-md` — guides LLM through validate → lint → compile sequence on a file
 
 ### Future Consideration (v2+)
 
-- [ ] VSCode extension using the CLI as its language server backend
-- [ ] `logic-md migrate` — semi-automated spec version migration guide
-- [ ] Custom lint rule plugins via `@logic-md/lint-rules` package
-- [ ] `logic-md bundle` — inline all imports into a single self-contained file
+- [ ] `diff` tool — CLI handles this; evaluate MCP demand after v1
+- [ ] DAG simulation tool — complex context requirements; CLI `test` covers it
+- [ ] Dynamic resource subscriptions (`subscribe: true`) — useful if LOGIC.md files change during a session (editor plugin scenario)
+- [ ] `listChanged` notifications — if tool set becomes dynamic based on registered plugins
 
 ---
 
@@ -202,68 +208,69 @@ Add once core commands ship and developer feedback arrives.
 
 | Feature | User Value | Implementation Cost | Priority |
 |---------|------------|---------------------|----------|
-| validate | HIGH | LOW | P1 |
-| lint | HIGH | MEDIUM | P1 |
-| compile | MEDIUM | LOW | P1 |
-| test (DAG simulation) | HIGH | MEDIUM | P1 |
-| fmt | HIGH | MEDIUM | P1 |
-| watch | HIGH | MEDIUM | P1 |
-| init (with templates) | HIGH | MEDIUM | P1 |
-| 10+ archetype templates | HIGH | MEDIUM | P1 |
-| diff (semantic) | MEDIUM | HIGH | P1 |
-| shell completion | MEDIUM | MEDIUM | P1 |
-| --json flag | HIGH | LOW | P1 |
-| --fix flag | MEDIUM | MEDIUM | P1 |
-| correct exit codes | HIGH | LOW | P1 |
-| --strict mode | MEDIUM | LOW | P2 |
-| --graph flag (test) | MEDIUM | MEDIUM | P2 |
-| JSON Schema print command | LOW | LOW | P2 |
-| VSCode extension | HIGH | HIGH | P3 |
-| logic-md migrate | MEDIUM | HIGH | P3 |
-| plugin lint rules | LOW | HIGH | P3 |
+| `validate` tool | HIGH | LOW | P1 |
+| `parse` tool | HIGH | LOW | P1 |
+| `lint` tool | HIGH | LOW-MEDIUM (runAllRules extraction) | P1 |
+| `list_templates` tool | HIGH | LOW | P1 |
+| `init` tool | HIGH | MEDIUM | P1 |
+| `compile_step` tool | MEDIUM | MEDIUM (3-step internal pipeline) | P1 |
+| `compile_workflow` tool | MEDIUM | MEDIUM (3-step internal pipeline) | P1 |
+| Resource: schema | MEDIUM | LOW (`getSchema()` already exists) | P1 |
+| Resource: spec summary | MEDIUM | LOW (static markdown file) | P1 |
+| stdio transport | HIGH | LOW (SDK provides transport) | P1 |
+| SSE transport | MEDIUM | MEDIUM (HTTP binding, port config) | P1 |
+| Tool annotations | MEDIUM | LOW (metadata fields) | P1 |
+| Path scoping / security | HIGH | LOW (`path.resolve()` guard) | P1 |
+| Env var configuration | MEDIUM | LOW (`process.env` reads at startup) | P1 |
+| Integration tests | HIGH | MEDIUM (MCP client test harness) | P1 |
+| Inline content input | HIGH | LOW (core functions accept strings) | P1 |
+| `outputSchema` on compile tools | LOW | LOW | P3 |
+| `analyze-logic-md` prompt | MEDIUM | LOW | P2 |
+| `diff` tool | LOW | HIGH | P3 |
+| DAG simulation tool | LOW | HIGH | P3 |
 
 **Priority key:**
-- P1: Must have for v1.2 CLI milestone launch
-- P2: Add after v1.2 ships if feedback requests it
-- P3: Future consideration, post v1.2
+- P1: Must have for v1.3 MCP milestone launch
+- P2: Add after v1.3 ships if feedback requests it
+- P3: Future consideration, post v1.3
 
 ---
 
 ## Competitor Feature Analysis
 
-| Feature | ESLint CLI | Prettier CLI | Terraform CLI | Helm CLI | Our Approach |
-|---------|------------|--------------|---------------|----------|--------------|
-| Validate/check | `eslint .` | `prettier --check` | `terraform validate` | `helm lint` | `logic-md validate` (wraps @logic-md/core directly) |
-| Format | `eslint --fix` (partial) | `prettier --write` | `terraform fmt` | N/A | `logic-md fmt` (opinionated, no config options, like terraform fmt) |
-| Watch mode | Editor plugins only | Editor plugins only | N/A | N/A | `logic-md watch` (built-in, not editor-dependent) |
-| Init scaffolding | `eslint --init` | N/A | `terraform init` | `helm create` | `logic-md init` (@clack/prompts wizard + 10+ archetypes) |
-| Dry run / plan | N/A | N/A | `terraform plan` | `helm template` | `logic-md test` (DAG simulation, no LLM calls) |
-| Semantic diff | N/A | N/A | N/A | N/A | `logic-md diff` (structural, not text-based) |
-| Shell completion | Via --init | N/A | Built-in | Built-in | `logic-md completion` |
-| Exit codes | 0/1 | 0/1/2 | 0/1 | 0/1 | 0/1/2 (POSIX standard) |
-| --json output | Yes | N/A | `-json` | `-o json` | `--json` flag on all output commands |
-| Machine-readable errors | Yes (via --format) | Partial | Yes | Partial | `--json` outputs `ValidationError[]` with path + line + col |
+No direct MCP competitors for LOGIC.md-specific tooling exist. Reference comparison
+against official MCP reference servers to understand table-stakes patterns:
 
-**Key insight from competitive analysis:** No existing tool in this space (YAML config/schema CLIs) has both an interactive init wizard with domain archetypes AND a dry-run execution simulation command. `logic-md test` is the closest thing to `terraform plan` for AI agent config — and nothing else offers this for LOGIC.md-style files.
+| Feature | Filesystem MCP Server | Git MCP Server | @logic-md/mcp Approach |
+|---------|----------------------|----------------|------------------------|
+| Input type | File paths (strings) | Repo path + git commands | File path OR inline content string |
+| Transport | stdio | stdio | stdio + SSE |
+| Resources | None | None | 2 static resources (schema + spec) |
+| Prompts | None | None | 1 workflow prompt in v1.x |
+| Tool annotations | `readOnlyHint` on reads | `readOnlyHint` on reads | Same pattern; all read-only tools annotated |
+| Security | Path traversal guard (known CVE in v1.0) | Sandboxed to repo | Working directory scope with `path.resolve()` comparison |
+| Error format | `isError: true` | `isError: true` | `isError: true` + structured JSON in text for LLM recovery |
+| Config | CLI args (allowed paths) | None | Env vars (`LOGIC_MD_TEMPLATES_DIR`, `LOGIC_MD_MAX_FILE_SIZE`) |
+| Published as | `@modelcontextprotocol/server-filesystem` | `@modelcontextprotocol/server-git` | `@logic-md/mcp` |
 
 ---
 
 ## Sources
 
-- [Command Line Interface Guidelines (clig.dev)](https://clig.dev/) — authoritative source for CLI table stakes: exit codes, stderr/stdout, --json, NO_COLOR, TTY detection (HIGH confidence)
-- [The Complete Guide to Building Developer CLI Tools in 2026](https://dev.to/chengyixu/the-complete-guide-to-building-developer-cli-tools-in-2026-a96) — 12 rules of CLI UX, machine-readable output patterns (MEDIUM confidence)
-- [terraform fmt command reference](https://developer.hashicorp.com/terraform/cli/commands/fmt) — opinionated, no-config formatting pattern (HIGH confidence, official docs)
-- [docker compose config](https://docs.docker.com/reference/cli/docker/compose/config/) — canonicalization/normalization approach (HIGH confidence, official docs)
-- [GitHub - homeport/dyff](https://github.com/homeport/dyff) — semantic YAML diff tool reference implementation (MEDIUM confidence)
-- [GitHub - trailofbits/graphtage](https://github.com/trailofbits/graphtage) — semantic diff for tree-like structures (MEDIUM confidence)
-- [GitHub - rich-harris/degit](https://github.com/rich-harris/degit) — git-based scaffolding; use embedded templates instead (tiged is the maintained fork) (MEDIUM confidence)
-- [@clack/prompts on DEV](https://dev.to/chengyixu/clackprompts-the-modern-alternative-to-inquirerjs-1ohb) — modern alternative to inquirer, 4KB, group wizard API (MEDIUM confidence)
-- [chokidar npm](https://www.npmjs.com/package/chokidar) — v5 ESM-only, Node 20+, 30M repos; debounce pattern for watch CLIs (HIGH confidence)
-- [Commander vs Yargs vs Oclif comparison](https://www.pkgpulse.com/blog/how-to-build-cli-nodejs-commander-yargs-oclif) — Commander recommended for focused CLIs; 25ms startup vs 135ms for oclif (MEDIUM confidence)
-- [oclif-plugin-completion npm](https://www.npmjs.com/package/oclif-plugin-completion) — shell completion generation reference (MEDIUM confidence)
-- @logic-md/core type signatures — directly inspected from `/packages/logic-md-core/dist/*.d.ts` (HIGH confidence)
+- [MCP Tools Specification (2025-06-18)](https://modelcontextprotocol.io/specification/2025-06-18/server/tools) — HIGH confidence
+- [MCP Resources Specification (2025-06-18)](https://modelcontextprotocol.io/specification/2025-06-18/server/resources) — HIGH confidence
+- [MCP Transports Specification](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports) — HIGH confidence
+- [MCP Tool Annotations Blog (2026-03-16)](https://blog.modelcontextprotocol.io/posts/2026-03-16-tool-annotations/) — HIGH confidence
+- [MCP Example Servers](https://modelcontextprotocol.io/examples) — HIGH confidence
+- [MCP Prompts Automation (2025-07-29)](https://blog.modelcontextprotocol.io/posts/2025-07-29-prompts-for-automation/) — MEDIUM confidence
+- [Path Traversal in MCP Servers (Snyk)](https://snyk.io/articles/preventing-path-traversal-vulnerabilities-in-mcp-server-function-handlers/) — MEDIUM confidence
+- [MCP Error Handling Best Practices](https://mcpcat.io/guides/error-handling-custom-mcp-servers/) — MEDIUM confidence
+- [MCP Zod Validation Guide](https://www.byteplus.com/en/topic/541200) — MEDIUM confidence
+- @logic-md/core type definitions (`packages/logic-md-core/dist/*.d.ts`) — HIGH confidence (direct inspection)
+- CLI lint implementation (`packages/cli/src/commands/lint.ts`) — HIGH confidence (direct inspection)
+- CLI init implementation (`packages/cli/src/commands/init.ts`) — HIGH confidence (direct inspection)
 
 ---
 
-*Feature research for: CLI developer tool for LOGIC.md files (v1.2 milestone)*
-*Researched: 2026-04-03*
+*Feature research for: MCP Server (@logic-md/mcp) — LOGIC.md tooling over Model Context Protocol*
+*Researched: 2026-04-04*

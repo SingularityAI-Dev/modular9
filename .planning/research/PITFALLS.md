@@ -1,182 +1,275 @@
 # Pitfalls Research
 
-**Domain:** CLI developer tool added to existing ESM-only monorepo (@logic-md/core)
-**Researched:** 2026-04-03
-**Confidence:** HIGH (multi-source, verified against official docs, production issue trackers, and Node.js core team blog posts)
+**Domain:** MCP server added to existing ESM-only TypeScript monorepo (@logic-md/core + packages/cli)
+**Researched:** 2026-04-04
+**Confidence:** HIGH (multi-source: official SDK issue tracker, CVE advisories, community verified production failures)
 
 ---
 
 ## Critical Pitfalls
 
-### Pitfall 1: ERR_REQUIRE_ESM — CLI Consuming ESM-Only Core
+### Pitfall 1: console.log / process.stdout.write Corrupts the stdio Protocol Stream
 
 **What goes wrong:**
-The CLI package (`packages/cli/`) imports `@logic-md/core`, which is declared `"type": "module"` with no CJS export. If the CLI is scaffolded, bundled, or tested in a CJS context — which is still the default for many TypeScript configurations, Jest runners, and older toolchain defaults — every `import` of `@logic-md/core` throws `ERR_REQUIRE_ESM` at runtime. This is the most common failure mode when adding a CLI to an existing ESM-only library. The error only surfaces at runtime, not at TypeScript compile time, so CI can pass green while the shipped binary crashes on first run.
+Any write to stdout that is not a valid JSON-RPC message corrupts the MCP protocol stream for stdio transport. A single `console.log('Server started')` emitted during startup causes the client (Claude Desktop, cursor, any MCP host) to receive a non-JSON line before the first protocol message, which breaks the session immediately with a JSON parse error. The client typically reports a cryptic "connection closed" or "invalid response" error — not a logging error — making the root cause hard to diagnose.
 
 **Why it happens:**
-TypeScript emits valid JavaScript with `import`/`export`, but the *module system* Node.js uses depends on `"type"` in `package.json`, not on whether the source uses `import`. A `tsconfig.json` targeting `"module": "commonjs"` produces `.js` files that Node.js loads as CJS. Those CJS files then call `require('@logic-md/core')` which fails because `@logic-md/core` only publishes an `import` conditional export. The TypeScript compiler does not warn about this mismatch.
-
-Additionally, `gray-matter` (v4) and `yaml` (v2+) are consumed by `@logic-md/core` — `yaml` v2 is ESM-only. If a hypothetical future CJS wrapper tries to bundle or re-export core, these transitive ESM-only deps create a secondary ERR_REQUIRE_ESM chain.
+Node.js `console.log()` writes to stdout by default. Developers habitually use it for startup messages, debug output, and progress indicators. The MCP SDK does not intercept or redirect stdout — it is the developer's responsibility. The failure mode is well-documented but still one of the most common production MCP bugs, with confirmed incidents in the Azure DevOps MCP server (startup version log) and Claude-flow (initialization messages).
 
 **How to avoid:**
-- Set `"type": "module"` in `packages/cli/package.json` from day one.
-- Set `"module": "NodeNext"` and `"moduleResolution": "NodeNext"` in `packages/cli/tsconfig.json`. This is the only `tsconfig` combination that correctly enforces ESM import semantics end-to-end.
-- Write the `bin` entry as `"./dist/cli.js"` (not `.cjs`), with the compiled file being a true `.js` ES module.
-- Do not use Jest without `--experimental-vm-modules` or without an ESM-aware preset. Use Vitest instead — it handles ESM natively.
-- Verify with `node --input-type=module --eval "import('@logic-md/core')"` before shipping.
+- Redirect ALL logging to stderr: replace every `console.log` with `console.error` in the MCP server entry point and throughout any module it imports.
+- Set up a logger instance at the start of the entry file: `const log = (...args) => console.error(...args)` and use it everywhere.
+- Add an ESLint rule (`no-restricted-syntax` or a custom rule) banning `console.log` in `packages/mcp/src/`.
+- Test with: `node dist/server.js | head -1` — the first line must be valid JSON-RPC, not a log message.
 
 **Warning signs:**
-- `"module": "CommonJS"` or `"module": "ES2020"` in `packages/cli/tsconfig.json`
-- Jest configured as the test runner without `"extensionsToTreatAsEsm"` or `transform` stub for ESM
-- Build output is `.cjs` files rather than `.js` with `"type": "module"` in package.json
-- `require('@logic-md/core')` anywhere in the codebase
+- Any `console.log(...)` in `packages/mcp/src/`
+- Import of a logger that writes to stdout by default
+- Third-party dependency that logs to stdout on initialization (verify with `node -e "require('./dep')" | cat`)
 
-**Phase to address:** Package setup — first commit of `packages/cli/`. This is a foundational constraint that cannot be retrofitted.
+**Phase to address:** Phase 1 (package scaffold + server skeleton) — establish the `console.error`-only convention before any implementation work.
 
 ---
 
-### Pitfall 2: Shebang Line Breaks ESM Execution on Older Node Versions
+### Pitfall 2: @modelcontextprotocol/sdk Requires ESM — CJS Bundling Fails
 
 **What goes wrong:**
-The CLI binary needs `#!/usr/bin/env node` as line 1 of the entry file. With `"type": "module"`, the compiled `dist/cli.js` is loaded as ESM by Node.js because of `package.json`. This works correctly in Node.js v20.19.0+, v22.12.0+, and v23+. On Node.js v18 LTS (still in common use as of 2026), `require(esm)` is not available, and certain edge cases (extension-less bin files, `#!/usr/bin/env node` with no `.mjs` extension) cause silent fallback to CJS loading, which then fails with ERR_REQUIRE_ESM when it hits the first `import` statement.
+The `@modelcontextprotocol/sdk` is ESM-only. Its auth module (`auth.js`) uses `require()` to import `pkce-challenge`, which is itself ESM-only, causing `ERR_REQUIRE_ESM` at runtime when the MCP package is bundled or loaded in a CJS context (issues #217, #213 on the SDK repo). Additionally, `SSEClientTransport` and related auth code use top-level `await`, which esbuild and tsup cannot handle when targeting CJS output.
+
+For the `@logic-md/mcp` package, which will be bundled with tsup using `noExternal` (same pattern as the CLI), this means the output format **must** be ESM only. Attempting to output CJS — even for compatibility — will fail at the auth/pkce-challenge boundary.
 
 **Why it happens:**
-Node.js used file extension and `"type"` field to determine module mode. The `.js` extension is ambiguous — it inherits from the nearest `package.json`'s `"type"`. A bin file that is installed globally or symlinked via `npm link` may be resolved outside the package directory, losing the `package.json` context that declares `"type": "module"`.
-
-`require(esm)` was only stabilized in Node.js v20.19.0 and v22.12.0 (December 2025). Any older Node.js version in the target environment will not handle synchronous require of ESM modules.
+The SDK was designed from the ground up as ESM. The `pkce-challenge` dependency, used for OAuth PKCE flow in auth, is a pure ESM package with no CJS entrypoint. This is not a bug — it is intentional, and the SDK maintainers have confirmed they will not add CJS support. Developers who copy the CLI's tsup config and add `format: ['cjs', 'esm']` discover this only when the CJS output crashes.
 
 **How to avoid:**
-- Set a minimum Node.js engine constraint in `package.json`: `"engines": { "node": ">=20.19.0" }`.
-- Use the `.mjs` extension for the CLI entry point (`dist/cli.mjs`) to force ESM mode regardless of context, OR rely on `"type": "module"` in the package.json — do not rely on both.
-- Test with `node --version` gate: if the CLI is invoked on Node < 20.19.0, print a human-readable error and exit 1 rather than crashing with a module resolution stack trace.
-- Configure TypeScript `outExtension` to emit `.mjs` for the bin entry if targeting the extension-based approach.
+- Set `format: ['esm']` only in tsup config for `packages/mcp/`. Do not add `'cjs'`.
+- Set `"type": "module"` in `packages/mcp/package.json`.
+- Set `"module": "NodeNext"`, `"moduleResolution": "NodeNext"` in `packages/mcp/tsconfig.json` — same as the CLI.
+- Do NOT add `@modelcontextprotocol/sdk` to tsup's `noExternal` array (see Pitfall 3 — keep SDK as an external peerDependency).
+- Verify: `node dist/server.js` on a clean install must not produce `ERR_REQUIRE_ESM`.
 
 **Warning signs:**
-- `"engines"` field missing from `packages/cli/package.json`
-- No CI matrix testing against Node 20 and Node 22
-- The bin file is extension-less (e.g., `bin/logic-md` with no extension and no compile step renaming it)
+- `format: ['cjs', 'esm']` or `format: ['cjs']` in tsup config
+- `"type"` field missing or set to `"commonjs"` in `packages/mcp/package.json`
+- Any `require('@modelcontextprotocol/sdk')` in the output dist
 
-**Phase to address:** Package setup and CI configuration — before the first published release.
+**Phase to address:** Phase 1 (package scaffold) — module format must be locked before any SDK imports are written.
 
 ---
 
-### Pitfall 3: Chokidar v4 Glob Removal Breaks Watch Mode Patterns
+### Pitfall 3: Bundling @modelcontextprotocol/sdk via noExternal Causes Duplicate Module Instances
 
 **What goes wrong:**
-Chokidar v4 (September 2024) removed built-in glob support. Any watch pattern like `chokidar.watch('**/*.md')` silently watches the string literal `'**/*.md'` as a file path rather than expanding the glob, resulting in the watcher listening to a non-existent path and never firing change events. The `watch` command appears to start successfully — no errors — but does nothing. This is especially insidious in the `logic-md watch` command, where the developer saves a file and sees no validation output, assuming validation passed silently rather than suspecting the watcher is broken.
+If `@modelcontextprotocol/sdk` is added to tsup's `noExternal` list (bundling it into the output), and the host application that loads the MCP server also has `@modelcontextprotocol/sdk` installed, there will be two separate instances of the SDK module loaded. MCP's internal schema validation uses Zod schemas with `instanceof` checks — two separately bundled Zod schema instances will not pass each other's `instanceof` checks, causing silent validation failures or "schema is not a ZodObject" errors.
 
-Chokidar v5 (November 2025) goes further: it is ESM-only and requires Node.js v20+.
+More importantly, `@modelcontextprotocol/sdk` is 500KB+ in its full form. Bundling it unnecessarily inflates the package for a tool that is always installed alongside the SDK.
 
 **Why it happens:**
-The v3→v4 migration guide covers glob removal, but most CLI scaffolding tutorials and copy-paste examples from StackOverflow still show glob patterns. The failure mode is silent — no thrown error, no warning — because the string is a valid path that simply doesn't exist on disk.
+The CLI used `noExternal: ['@logic-md/core']` because `@logic-md/core` is a private workspace package not published to npm. `@modelcontextprotocol/sdk` IS published to npm and should be a declared dependency (not bundled). Developers who copy the CLI's tsup config and add the SDK to `noExternal` hit this issue.
 
 **How to avoid:**
-- Never pass glob patterns to `chokidar.watch()` directly. Use `tinyglobby` or `fast-glob` to resolve the glob to an array of absolute paths first, then pass the array to chokidar.
-- Alternatively, use the `ignored` option with a filter function: watch the root directory and filter unwanted files with `ignored: (p) => !p.endsWith('.md')`.
-- Pin to chokidar v4 (not v5) if needing CJS compatibility; use v5 if the CLI is fully ESM on Node 20+.
-- Write an integration test that creates a temporary `.md` file, starts the watcher, modifies the file, and asserts the change event fired within 2 seconds.
+- Keep `@modelcontextprotocol/sdk` in `dependencies` (not `devDependencies`), not in `noExternal`.
+- Add `@logic-md/core` to `noExternal` (same as CLI) because it is a private workspace package.
+- The tsup config for the MCP server should be: `noExternal: ['@logic-md/core']`, all other packages external.
+- Validate the published package size — if the tarball is >2MB, something is being bundled that shouldn't be.
 
 **Warning signs:**
-- `chokidar.watch('**/*.md')` or any glob string passed as the first argument
-- No test that verifies the watcher fires on an actual file change
-- Using `usePolling: true` everywhere (performance anti-pattern — see Performance Traps)
+- `noExternal: ['@modelcontextprotocol/sdk', ...]` in tsup config
+- Published package tarball >2MB
+- Zod "instanceof" errors in integration tests
 
-**Phase to address:** `logic-md watch` implementation phase.
+**Phase to address:** Phase 1 (package scaffold + build config) — set tsup config correctly before writing any tool implementations.
 
 ---
 
-### Pitfall 4: Template File Distribution — Dotfiles Stripped by npm Publish
+### Pitfall 4: Path Traversal in File-Reading Tools
 
 **What goes wrong:**
-The `logic-md init` command ships 10+ built-in templates. Templates for AI agent archetypes likely include files like `.gitignore`, `.env.example`, `.npmrc`, and LOGIC.md scaffolds with dotfile names. The npm publish pipeline strips all dotfiles from the published package by default — `npm publish` treats `.gitignore`, `.npmrc`, and any file starting with `.` as configuration artifacts, not package content. Users who run `logic-md init` get a template directory missing critical files with no error message, just silently absent dotfiles.
-
-The `pnpm pack` behavior differs from `npm pack` for dotfiles, adding a second source of inconsistency in a monorepo that may use either.
+MCP tools that accept a file path parameter (`parse`, `validate`, `lint`, `compile_step`, `compile_workflow`) and read from the filesystem are vulnerable to path traversal attacks. A caller can supply `../../../../etc/passwd` or `../../../.env` as the `filePath` parameter and the tool will read and return the contents of arbitrary files outside the working directory. This is not theoretical — multiple CVEs were issued in 2025 for production MCP file servers (CVE-2025-5273, CVE-2025-53109, CVE-2025-53110, CVE-2025-67364) using exactly this attack vector.
 
 **Why it happens:**
-npm's file stripping behavior is documented but widely misunderstood. The `"files"` field in `package.json` does NOT override dotfile stripping — you can list `"templates/**"` in `"files"` and npm will still strip `.gitignore` inside that directory.
+The naive validation approach — `path.resolve(userInput).startsWith(allowedDir)` — has two bypasses: (1) string-only resolution does not follow symlinks, so a symlink inside the allowed directory pointing to `/etc` passes the prefix check; (2) path normalization using `path.normalize()` alone still allows `%2e%2e/` and Unicode normalization bypasses on some platforms. Anthropic's own filesystem MCP server was vulnerable to the symlink bypass (CVE-2025-53110).
 
 **How to avoid:**
-- Rename dotfile templates during distribution: store them as `_gitignore`, `_env.example`, `_npmrc` in the package, and have the `init` command rename them to their dotfile form during scaffolding. This is the same pattern used by `create-react-app`, `create-next-app`, and most scaffolding CLIs.
-- Always verify the published contents with `npm pack --dry-run` before every release and audit the file list for expected templates.
-- Do not use `prepare`/`postinstall` zip/unzip workarounds — they require a `postinstall` script which npm installs globally may not execute.
+Two-step validation is required — both string normalization AND filesystem resolution:
+
+```typescript
+import { resolve, normalize } from 'path';
+import { realpath } from 'fs/promises';
+
+async function safePath(userInput: string, allowedDir: string): Promise<string> {
+  // Step 1: normalize string-level path traversal sequences
+  const normalized = resolve(allowedDir, normalize(userInput));
+  // Step 2: resolve symlinks to their real filesystem target
+  const real = await realpath(normalized);
+  // Step 3: verify the real path is within the allowed directory
+  if (!real.startsWith(resolve(allowedDir) + '/') && real !== resolve(allowedDir)) {
+    throw new Error(`Path outside allowed directory: ${userInput}`);
+  }
+  return real;
+}
+```
+
+Additionally: enforce a max file size before reading (use `LOGIC_MD_MAX_FILE_SIZE` env var); reject absolute paths that do not start within the working directory; never return raw OS error messages (they leak path information).
 
 **Warning signs:**
-- Template files named with a leading `.` inside the `templates/` directory
-- No `npm pack --dry-run` in the release pipeline
-- `create-*` test missing from integration test suite (scaffold → verify all expected files exist)
+- `path.resolve(userInput)` without a subsequent `fs.realpath()` call
+- `path.normalize(userInput).startsWith(cwd)` used as the sole validation
+- No max file size check before `fs.readFile()`
+- Error messages returned to the client that include full OS paths
 
-**Phase to address:** `logic-md init` templates phase — template file structure must be decided before writing any templates.
+**Phase to address:** Phase 2 (tool implementations) — the safe path helper must be the first utility written, before any tool that reads a file.
 
 ---
 
-### Pitfall 5: Monorepo Build Order — CLI Importing Unbuilt Core
+### Pitfall 5: SSE Transport Is Deprecated — Build StreamableHTTP from the Start
 
 **What goes wrong:**
-In a monorepo with `packages/logic-md-core/` and `packages/cli/`, the CLI imports `@logic-md/core`. During development, `npm workspaces` symlinks the package. If `@logic-md/core`'s `dist/` is not built or is stale, the CLI import resolves to either an empty directory (ENOENT on `dist/index.js`) or an outdated compiled output. TypeScript type-checks succeed because `tsconfig` may resolve types from `src/` via project references, masking the missing `dist/` at runtime. This causes the CI pipeline to show passing TypeScript compilation but failing runtime.
+The SSE transport (`SSEServerTransport`) was deprecated in MCP spec version `2025-03-26` in favour of `StreamableHTTPServerTransport`. If the MCP server is built targeting the old SSE transport class, it will require a rewrite to support modern MCP clients. The SSE transport also has a stateful connection management bug: `Server.connect(transport)` silently overwrites `this._transport`, breaking the first session's ability to receive responses when a second client connects (SDK issue #1405).
 
 **Why it happens:**
-TypeScript project references and `tsconfig` `paths` resolve at compile time from source files. Node.js at runtime resolves from `package.json` `exports`, which points to `dist/`. The two resolution systems are independent. If `@logic-md/core` is not pre-built, type-checking passes but `node packages/cli/dist/cli.js` crashes with `Cannot find module '...dist/index.js'`.
+Most MCP tutorials and blog posts written before Q2 2025 use SSE. Copy-pasted examples from these sources target the deprecated transport. The SSE class still exists in the SDK and works for the `2024-11-05` protocol version, so it does not fail at startup — it just becomes a compatibility dead-end and a maintenance burden.
+
+For the `@logic-md/mcp` milestone, the requirement specifies "stdio (default) and SSE transports" — but the correct modern pair is **stdio and StreamableHTTP** (not SSE). The milestone spec should be read as "HTTP-based transport" meaning StreamableHTTP, not the deprecated SSE transport.
 
 **How to avoid:**
-- Define a root-level build script that compiles packages in dependency order: `"build": "npm run build -w packages/logic-md-core && npm run build -w packages/cli"`.
-- Add a `pretest` hook in `packages/cli/package.json` that asserts `packages/logic-md-core/dist/index.js` exists, or runs the core build.
-- In CI, cache `packages/logic-md-core/dist/` between jobs to avoid rebuilding on every run.
-- Use TypeScript project references (`"references"` in `tsconfig.json`) so `tsc --build` handles dependency ordering automatically.
+- Use `StdioServerTransport` for the default (process-spawned) mode.
+- Use `StreamableHTTPServerTransport` for the HTTP-based mode — NOT `SSEServerTransport`.
+- Import from the correct subpath: `@modelcontextprotocol/sdk/server/streamableHttp.js` (not `sse.js`).
+- Verify against current SDK docs — the `SSEServerTransport` class may be removed in a future SDK version.
 
 **Warning signs:**
-- CI job for the CLI does not depend on a prior "build core" step
-- `packages/logic-md-core/dist/` is gitignored but no CI step rebuilds it before testing
-- `tsconfig.json` in `packages/cli/` uses `"paths"` aliasing `@logic-md/core` to `../logic-md-core/src/` — works in dev, breaks in production
+- `import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js'` in the codebase
+- Examples sourced from tutorials dated before June 2025
+- Transport class named `SSEServerTransport` anywhere in the implementation
 
-**Phase to address:** Monorepo/CI setup — before any test suite is written for the CLI.
+**Phase to address:** Phase 1 (package scaffold) — choose transport classes before writing any server setup code.
 
 ---
 
-### Pitfall 6: Bin Executable Permission Not Set — Silent Install Failure
+### Pitfall 6: Zod Version Conflict Between SDK and Project
 
 **What goes wrong:**
-After `npm install -g logic-md`, users get `permission denied` when running `logic-md`. The published binary is missing the executable bit (`chmod +x`). This is a known issue tracked in the npm CLI repository (issues #4149, #6906). The file publishes correctly, but on some platforms and with some package manager versions (Yarn Berry, pnpm), the executable permission is not preserved or applied. The symptom is indistinguishable from the CLI not being in PATH.
+The `@modelcontextprotocol/sdk` internally uses Zod for schema validation of tool/resource definitions. If the project also installs Zod (directly or via `@logic-md/core`), npm may resolve two different Zod versions. When the project uses Zod v4 and the SDK internally uses Zod v3 (or vice versa), tool execution fails with `w._parse is not a function` or `keyValidator._parse is not a function` because the Zod schema instances created by each version are not interoperable (SDK issues #906, #925, #1429).
+
+The SDK has evolved toward Standard Schema (supporting Zod v4, Valibot, ArkType) in more recent versions, but if the installed SDK version predates Standard Schema support, Zod v4 tool schemas will silently fail.
 
 **Why it happens:**
-npm is supposed to set executable bits on files declared in the `"bin"` field automatically, but this relies on the Unix permission bits being present in the tarballed file. If the CLI entry file was created on Windows (no Unix permission bits) or checked into git without execute permission, npm cannot infer it should be executable. The bug is intermittent — works locally, fails for users on different OSes or package managers.
+npm's package hoisting can place either Zod v3 or Zod v4 as the top-level resolved version depending on install order and version ranges. The SDK's `peerDependencies` for Zod are loosely specified. Because both versions export the same function names, TypeScript does not warn about the mismatch — it only surfaces at runtime when `_parse` is called.
 
 **How to avoid:**
-- Ensure the compiled bin file is committed (or generated) with `chmod +x dist/cli.js`.
-- Add a `prepare` script to the CLI package: `"prepare": "chmod +x dist/cli.js || true"` — the `|| true` prevents failure on Windows where chmod is unavailable.
-- Verify with `npm pack && tar -tvf *.tgz | grep cli.js` — look for `-rwxr-xr-x` in the permissions column.
-- Test global install in CI using a fresh npm environment.
+- Do NOT import Zod directly in `packages/mcp/`. Use the SDK's own exported Zod instance or use plain TypeScript types for tool input definitions.
+- If Zod is needed, import it from the SDK's re-export: `import { z } from '@modelcontextprotocol/sdk'` (if the SDK exposes this). Otherwise, specify an exact Zod version constraint that matches what the installed SDK version requires.
+- Run `npm ls zod` after installation and verify there is exactly one version resolved.
+- Check the installed SDK version's changelog to determine which Zod version it was tested against.
 
 **Warning signs:**
-- CLI source generated on Windows and committed to git
-- No `chmod +x` in any build or prepare script
-- No CI step testing `npm install -g` followed by running the binary
+- `npm ls zod` showing two separate resolved Zod versions
+- `import { z } from 'zod'` AND `@modelcontextprotocol/sdk` both present in the same package
+- Tool calls returning schema validation errors during integration tests despite correct inputs
 
-**Phase to address:** CLI packaging and release setup phase.
+**Phase to address:** Phase 1 (dependency installation) — run `npm ls zod` as part of the package setup verification step.
 
 ---
 
-### Pitfall 7: Shell Completion Breaks for Paths with Spaces and Special Characters
+### Pitfall 7: Testing MCP Tools Directly vs Through the Protocol
 
 **What goes wrong:**
-The `logic-md completion` feature registers tab completions in bash, zsh, or fish. Completions that suggest file paths (e.g., completing `logic-md validate <TAB>` with LOGIC.md files in the current directory) break when the path contains spaces, parentheses, or `$` characters. In bash, unquoted path completions with spaces cause the shell to split on the space and pass two separate incomplete arguments. In zsh, `compsys` handles quoting automatically but the completion function must be written to use `_files` or `compadd` with proper escaping rather than echoing raw strings to stdout.
-
-The most common failure: the completion script echo-prints raw file paths to stdout (the Node.js-side completion handler), and the shell receives `./workflows/my agent/LOGIC.md` as `./workflows/my` and `agent/LOGIC.md` as two tokens.
+Developers write unit tests that call the tool handler functions directly (e.g., `handleParse(args)`) without going through the MCP Client/Server protocol stack. These tests pass, but the server fails when a real MCP client connects because: (1) the tool was registered with an incorrect input schema that doesn't match the handler's expected types, (2) the response shape doesn't match the MCP content block format (`{ type: 'text', text: '...' }`), or (3) the tool name doesn't match what was advertised in `tools/list`. Direct function tests cannot catch any of these integration failures.
 
 **Why it happens:**
-Shell completion libraries (tabtab, omelette) handle the shell-side quoting differently per shell. Bash's `COMP_LINE` and `COMP_WORDS` differ from zsh's `$words` and fish's tokenization. Library authors frequently test only with simple paths. The fish shell does not split on spaces within quoted arguments, but its tokenization during completion is distinct from bash. Most Node.js completion tutorials show only the happy path with simple filenames.
+Testing through the protocol requires spawning a subprocess or using the SDK's in-memory transport, both of which feel like "too much setup" for early development. Developers defer protocol-level tests until late in the milestone, at which point fixing schema mismatches requires changing all tool definitions.
 
 **How to avoid:**
-- Use `omelette` or the completion system built into `commander` v12+ (which uses `@commander-js/extra-typings` and handles escaping). Avoid writing raw completion scripts by hand.
-- Always test completion with: a directory containing spaces (`~/My Projects/`), a file with a `$` in the name, and a deep path (4+ levels). This is the completion test matrix.
-- For file path completions, delegate to the shell's native file completion (`compopt -o filenames` in bash, `_files` in zsh, `__fish_complete_path` in fish) rather than returning a list of paths from Node.js. Let the shell handle quoting.
-- Do not register global completion that modifies `~/.zshrc`, `~/.bashrc`, or `~/.config/fish/config.fish` without asking for user confirmation and backing up the existing file.
+Use the SDK's `InMemoryTransport` for integration tests — it provides full protocol round-trips without subprocess overhead:
+
+```typescript
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+
+const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+const server = createLogicMdServer(); // your server factory
+await server.connect(serverTransport);
+const client = new Client({ name: 'test', version: '1.0.0' }, {});
+await client.connect(clientTransport);
+
+// Now test via protocol
+const result = await client.callTool({ name: 'parse', arguments: { filePath: './test.md' } });
+```
+
+Write at least one integration test per tool using this pattern. Unit tests for the handler functions are still useful but cannot replace protocol-level tests.
 
 **Warning signs:**
-- Completion handler returns `console.log(filePath)` for each path candidate without quoting
-- No test with a temp directory containing a space
-- Completion scripts modify shell init files during `npm install` without a prompt
+- Test files that import handler functions directly and call them without a Client/Server wrapper
+- No `InMemoryTransport` usage in the test suite
+- All tests pass but `mcp-inspector` fails to list tools or call them
 
-**Phase to address:** Shell completion implementation phase — write the test matrix before writing the completion handler.
+**Phase to address:** Phase 2 (tool implementations) — establish the `InMemoryTransport` test harness before writing the first tool, not after.
+
+---
+
+### Pitfall 8: Process Keeps Running After Client Disconnects (stdio Lifecycle)
+
+**What goes wrong:**
+A stdio MCP server process started by a client (Claude Desktop, cursor) must exit when the client closes the connection — i.e., when stdin closes (EOF). If `process.stdin.resume()` is called without a corresponding cleanup handler, or if the server does not listen for `process.stdin.on('close', ...)`, the server process becomes orphaned after the client exits. Orphaned processes accumulate over time, consuming memory and preventing the client from starting a new clean server instance. This is a confirmed production issue in Claude Code (anthropics/claude-code issue #1935).
+
+**Why it happens:**
+Node.js exits when the event loop empties. `process.stdin.resume()` — commonly called to keep stdio servers alive — prevents the event loop from draining, which is the intended behavior during normal operation. But it also means the process does not exit on stdin EOF unless the developer explicitly adds a `process.stdin.on('end', ...)` handler that calls `process.exit(0)`.
+
+**How to avoid:**
+```typescript
+// Keep process alive while server is running
+process.stdin.resume();
+
+// Exit cleanly when stdin closes (client disconnected)
+process.stdin.on('close', () => process.exit(0));
+
+// Handle graceful shutdown signals
+process.on('SIGTERM', () => { transport.close(); process.exit(0); });
+process.on('SIGINT', () => { transport.close(); process.exit(0); });
+
+// Prevent unhandled rejections from silently corrupting stdout
+process.on('unhandledRejection', (err) => {
+  console.error('Unhandled rejection:', err);
+  process.exit(1);
+});
+```
+
+**Warning signs:**
+- `process.stdin.resume()` without a paired `process.stdin.on('close', ...)` handler
+- No SIGTERM/SIGINT handlers
+- `unhandledRejection` not caught (can cause silent stdout writes on some Node versions)
+- No test that verifies the process exits when stdin is closed
+
+**Phase to address:** Phase 1 (server entry point) — lifecycle management must be in the first version of the entry point.
+
+---
+
+### Pitfall 9: MCP Server Package Bundled with @logic-md/core but SDK Left Unbundled (or Vice Versa)
+
+**What goes wrong:**
+The `packages/mcp` package needs `@logic-md/core` bundled (private workspace package, not on npm) but `@modelcontextprotocol/sdk` unbundled (public package, declared as a dependency). Getting this wrong in either direction causes problems:
+
+- If `@modelcontextprotocol/sdk` is bundled via `noExternal`, the package ships with a 500KB+ SDK copy and duplicate Zod instances when the host environment also has the SDK installed.
+- If `@logic-md/core` is left external (not bundled), the published package requires the user to have the private workspace package available, which is impossible outside the monorepo. Installation fails with `Cannot find module '@logic-md/core'`.
+
+**Why it happens:**
+The CLI's tsup config (`noExternal: ['@logic-md/core']`) is the correct pattern. Developers adding the MCP package may either copy this exactly (forgetting to keep the SDK external) or forget to include `@logic-md/core` in `noExternal` (assuming workspace resolution works at install time). Both mistakes are silent until the published package is tested in a clean environment.
+
+**How to avoid:**
+- tsup config for `packages/mcp/`: `noExternal: ['@logic-md/core']`, with `@modelcontextprotocol/sdk` as an explicit `external` or simply not in `noExternal`.
+- Add `@modelcontextprotocol/sdk` to `packages/mcp/package.json` `dependencies` (not `devDependencies`).
+- Test the published package with: `mkdir /tmp/mcp-test && cd /tmp/mcp-test && npm install @logic-md/mcp && node -e "import('@logic-md/mcp')"`.
+- Run this clean-environment test in CI before any release.
+
+**Warning signs:**
+- `@logic-md/core` listed as a `dependency` in `packages/mcp/package.json` (it must be bundled, not declared)
+- `@modelcontextprotocol/sdk` in `noExternal` array
+- Published tarball larger than 3MB
+- No clean-environment install test in CI
+
+**Phase to address:** Phase 1 (package scaffold) and Phase 3 (packaging/release) — establish the bundling config at scaffold, verify at release.
 
 ---
 
@@ -186,30 +279,29 @@ Shortcuts that seem reasonable but create long-term problems.
 
 | Shortcut | Immediate Benefit | Long-term Cost | When Acceptable |
 |----------|-------------------|----------------|-----------------|
-| CJS output for CLI to avoid ESM setup cost | Works immediately, familiar patterns | Cannot import ESM-only `@logic-md/core`; entire build must be migrated later | Never — ESM is the non-negotiable constraint given the core |
-| `chokidar.watch('**/*.md')` glob syntax | Copy from v3 examples, works in dev if v3 is still installed | Silently broken when chokidar v4 is resolved; fires no events | Never — glob removal is a hard break |
-| Template dotfiles named as `.gitignore` etc | Mirrors the intended final filename | Stripped by npm publish; ships broken | Never — rename to `_gitignore` convention from day one |
-| Skip `engines` field in package.json | Less friction to publish | Users on Node 18 get cryptic ESM errors; support burden increases | Only for internal-only tools; never for public npm packages |
-| Hardcode template paths relative to `__dirname` | Simple string concat | `__dirname` is not available in ESM; crashes on first run | Never in ESM — use `import.meta.url` and `fileURLToPath` |
-| Mock `process.exit` in unit tests instead of testing real exit behavior | Fast unit test | Masks cases where exit is called with wrong code; integration tests needed | Acceptable in unit tests if integration tests also exist |
-| `usePolling: true` globally in chokidar | Fixes WSL/Docker watching | 100%+ CPU on large codebases; kills battery on laptops | Only as explicit user opt-in via `--polling` flag, never as default |
-| Semantic diff as line diff of YAML output | Ships in one sprint | YAML serialization order differs between runs; false positives on every diff | Never — key-order normalization is required before diffing |
+| `console.log` for MCP server startup messages | Familiar debugging habit | Corrupts stdio protocol stream; client fails to connect | Never — use `console.error` from day one |
+| Testing tool handlers directly without the protocol | Simpler tests, faster to write | Misses schema registration bugs, response shape mismatches | Only for pure logic unit tests; always supplement with in-process protocol tests |
+| Using `SSEServerTransport` instead of `StreamableHTTPServerTransport` | Existing tutorial examples | Deprecated in spec 2025-03-26; compatibility dead-end with modern clients | Never for new implementations |
+| `path.resolve(input)` without `fs.realpath()` | Simpler validation code | Symlink bypass: CVE-2025-53109, CVE-2025-53110, CVE-2025-67364 | Never when the path is user-supplied |
+| Bundling `@modelcontextprotocol/sdk` into the output | Single-file distribution | Duplicate Zod instances, 500KB+ size bloat, `_parse` errors | Never — keep SDK as external dependency |
+| Skipping `engines` field in `packages/mcp/package.json` | Less friction to publish | Users on Node 18 get cryptic ESM/SDK errors | Only for monorepo-internal packages; never for published npm packages |
+| Returning raw `Error.message` from tool handlers | Easy error propagation | Leaks internal paths, module names, stack frames to MCP clients | Only if the message is pre-sanitized |
 
 ---
 
 ## Integration Gotchas
 
-Common mistakes when connecting CLI to `@logic-md/core`.
+Common mistakes when connecting the MCP server to `@logic-md/core` and the SDK.
 
 | Integration | Common Mistake | Correct Approach |
 |-------------|----------------|------------------|
-| `@logic-md/core` import | `import core from '@logic-md/core'` (default import on named exports) | `import { parse, validate, compileWorkflow } from '@logic-md/core'` — core exports named functions only, no default export |
-| `@logic-md/core` `parse()` | Assuming parse is synchronous and always returns a spec | `parse()` returns `ParseResult` — check `result.success` before accessing `result.data`; `result.error` is a `ParseError` with line info |
-| `@logic-md/core` `validate()` | Calling validate without prior parse; passing raw string | `validate()` takes a `LogicSpec` (the parsed object), not a raw YAML string — parse first, validate second |
-| `@logic-md/core` `compileWorkflow()` | Ignoring `WorkflowContext` parameter | `compileWorkflow()` requires an `ExecutionContext` / `WorkflowContext` — CLI dry-run must construct a mock context that satisfies the type |
-| `gray-matter` (via core) | Directly importing `gray-matter` in CLI as a shortcut | CLI should use `@logic-md/core`'s `parse()` to parse LOGIC.md files — do not duplicate the parsing logic or gray-matter dependency in the CLI package |
-| `getSchema()` from core | Assuming the schema JSON is resolvable at runtime via a relative path | `getSchema()` exports the schema object directly; use that, do not attempt to `fs.readFile('schema.json')` from the core dist directory |
-| chokidar watch + core validate | Calling `validate()` synchronously in the `change` event before `parse()` completes | Parse is synchronous but file I/O is not — always `await fs.readFile()` before calling parse+validate; do not pass a Buffer |
+| `@modelcontextprotocol/sdk` tool registration | Registering tool schemas using plain JSON Schema objects when the SDK version expects Zod | Use `z.object({...})` from Zod (matching the SDK's version) or use Standard Schema if the SDK version supports it |
+| Tool response format | Returning `{ result: '...' }` from a tool handler | Must return `{ content: [{ type: 'text', text: '...' }] }` — the MCP protocol content block format |
+| Tool error handling | Throwing an Error from a tool handler | Catch all errors and return `{ content: [...], isError: true }` — thrown errors crash the session, not individual tool calls |
+| `@logic-md/core` parse errors | Passing the raw `ParseError` object to the MCP response | Serialize to a human-readable string: `result.error.message` — Zod/AJV error objects are not JSON-serializable in all Node versions |
+| File path handling | Accepting `filePath` relative to the caller's CWD | The MCP server process has its own CWD — always resolve paths relative to the working directory passed by the caller, not `process.cwd()` of the server process |
+| Resource registration | Defining resources with a static `uri` | Use `uriTemplate` for parameterized resources (e.g., schema for different LOGIC.md versions) |
+| `init` tool writing files | Writing to arbitrary paths supplied by the caller | Scope all writes to a `targetDir` parameter validated the same way as file reads |
 
 ---
 
@@ -219,42 +311,27 @@ Patterns that work at small scale but fail as usage grows.
 
 | Trap | Symptoms | Prevention | When It Breaks |
 |------|----------|------------|----------------|
-| `usePolling: true` as default in watch mode | CPU pegged at 100% on developer's machine; battery drain; entire system sluggish | Use native fs.watch (default); add `--poll` flag for users who need it (WSL, Docker volumes, NFS) | Immediately on any codebase with 100+ files |
-| Re-parsing all LOGIC.md files on every file save in watch mode | Watch mode slows from instant to 500ms+ on medium codebases | Cache parse results keyed by file path + mtime; only re-parse changed files | At ~20 LOGIC.md files in a workspace |
-| Calling `compileWorkflow()` in watch mode for every file | Compilation includes DAG resolution — O(n²) steps for complex workflows | Only validate on save (cheap); only compile on explicit `logic-md compile` command (expensive) | Any workflow with 15+ steps |
-| Loading all templates into memory at CLI startup | Startup time > 500ms; noticeable on every invocation | Lazy-load templates — only read template files when `logic-md init` is invoked, not on every CLI startup | After 10+ templates are shipped |
-| Recursive directory watching without depth limit | `chokidar.watch('.')` with no `depth` option in a repo with `node_modules/` | Always pass `ignored: /node_modules/` to chokidar; add `depth: 5` as a sensible default | Immediately in any project with node_modules |
-| `logic-md diff` loading both files and building full AST trees synchronously on large files | CLI hangs for 2-3 seconds on LOGIC.md files with 50+ steps | Stream/chunk large files; bail early if file exceeds a size threshold (suggest pagination) | LOGIC.md files with 50+ steps |
+| Reading full file contents before size check | `validate` tool hangs or OOMs on 100MB file | Check `fs.stat().size` against `LOGIC_MD_MAX_FILE_SIZE` before any `fs.readFile()` call | Any file >10MB in a misconfigured workspace |
+| Synchronous file I/O in tool handlers | MCP client times out; server appears frozen | All file operations must be `await`-ed with `fs/promises` — never use `fs.readFileSync` | Any file operation during a concurrent tool call |
+| Re-initializing `@logic-md/core` on every tool call | Each tool call takes 50-200ms longer than necessary | Initialize the core parser/validator once at server startup, not inside each tool handler | First concurrent tool call |
+| No timeout on `compile_workflow` for deeply nested DAGs | Client waits indefinitely; session appears hung | Add a 30-second abort signal to compilation calls; return a timeout error to the client | Workflows with 50+ steps or circular references |
+| Serving both stdio and HTTP simultaneously in one process | Port conflicts; stdio corruption if HTTP error logs to stdout | Run as two separate commands (`server stdio` vs `server http`) with separate entry points | Any multi-transport production deployment |
 
 ---
 
 ## Security Mistakes
 
-Domain-specific security issues for a CLI developer tool.
+Domain-specific security issues for a file-reading MCP server.
 
 | Mistake | Risk | Prevention |
 |---------|------|------------|
-| `logic-md init` writing files without checking for existing files | Overwrites user's existing LOGIC.md spec without warning, data loss | Always check if target file exists; prompt for overwrite confirmation or use `--force` flag |
-| Shell completion registration modifying `~/.zshrc` without confirmation | Unexpected modification of shell config; potential breakage of user's shell | Always show what will be written and require explicit opt-in (`logic-md completion install`) |
-| Template files containing placeholder API keys or secrets | Users accidentally commit real secrets if they don't notice placeholder format | Use obviously fake placeholders (`your-api-key-here`, not `sk-...`); add `# DO NOT COMMIT` comments |
-| `logic-md watch --exec` (hypothetical future feature) | Command injection if user-supplied exec string is passed to `child_process.exec()` | Use `execFile()` with array args, never `exec()` with string interpolation; sandbox the execution |
-| CLI reading files from paths supplied as arguments without sanitization | Path traversal — `logic-md validate ../../../../etc/passwd` | Resolve paths with `path.resolve()` and verify they are within the CWD or explicitly allowed directories; reject absolute paths outside project root |
-
----
-
-## UX Pitfalls
-
-Common user experience mistakes in this domain.
-
-| Pitfall | User Impact | Better Approach |
-|---------|-------------|-----------------|
-| Validation errors showing only line numbers without file context | User must manually open file to find the error; confusing in multi-file watch mode | Show `file:line:column: error message` format (same as TypeScript compiler output) |
-| `logic-md fmt` silently reformatting files | User loses custom YAML formatting without knowing | Show a diff preview by default; require `--write` flag to actually write changes (same as Prettier) |
-| Watch mode outputting a wall of text on every save | Terminal flooded; errors hard to spot | Clear terminal on each save cycle (like `tsc --watch`) or use diff output showing only what changed |
-| `logic-md diff` outputting raw JSON for semantic changes | Unreadable for humans | Format diff as human-readable text: `step "analyze" → added gate "quality_check"` |
-| Crashing with a stack trace on invalid LOGIC.md input | User sees internal implementation details; frightening | Always catch errors at the top-level CLI handler; print friendly error message + suggestion |
-| Interactive `logic-md init` with no `--yes` flag for non-interactive use | Cannot be used in CI scripts or `npx` pipelines | Support `--yes` / `-y` to accept all defaults non-interactively |
-| `logic-md validate` exiting 0 even when validation errors exist | CI pipelines do not fail on invalid specs | Validation with errors must exit non-zero; document exit codes in `--help` output |
+| Path traversal via `../` sequences in `filePath` | Read arbitrary files on the system (`/etc/passwd`, `.env`, SSH keys) | `path.resolve` + `fs.realpath` two-step validation; verify result starts with allowed dir |
+| Symlink bypass of directory restriction | Symlink in allowed dir pointing to `/etc` passes string-only check | Always call `fs.realpath()` to resolve symlinks before the directory prefix check |
+| Returning full file contents on parse error | Error messages reveal file contents to MCP caller | Return only error summary, line/column info; never echo the raw file content in error responses |
+| No max file size limit | 100MB file causes OOM; potential DoS | Check `LOGIC_MD_MAX_FILE_SIZE` env var before reading; default to 1MB max |
+| `init` tool writing to arbitrary `targetDir` | Server writes files anywhere on the filesystem | Validate `targetDir` with the same two-step path check as file reads |
+| Stack traces in MCP error responses | Exposes internal module paths, function names, dependency versions | Catch all errors at the tool boundary; log full stack to stderr; return only the message string to the client |
+| Unbounded template directory path from env var | `LOGIC_MD_TEMPLATES_DIR=/etc/sensitive` would allow listing sensitive paths as templates | Validate env var values at startup: must be absolute path pointing to an existing directory |
 
 ---
 
@@ -262,15 +339,15 @@ Common user experience mistakes in this domain.
 
 Things that appear complete but are missing critical pieces.
 
-- [ ] **ESM setup:** Appears done when TypeScript compiles — verify `node dist/cli.js` (not `ts-node`) runs without ERR_REQUIRE_ESM on Node 20 and Node 22
-- [ ] **Watch mode:** Appears done when watcher starts — verify a file save *actually fires* the validate callback by checking the event handler, not just that chokidar doesn't throw
-- [ ] **Template init:** Appears done when files are written locally — verify with `npm pack --dry-run` that dotfile-named templates are not stripped; run on a fresh machine
-- [ ] **Shell completion:** Appears done when `<TAB>` works for simple paths — test with a directory containing a space and a filename containing `$`
-- [ ] **Semantic diff:** Appears done when two different LOGIC.md files show changes — verify that two semantically *identical* specs with different YAML key ordering show no diff (YAML is order-insensitive)
-- [ ] **Bin permissions:** Appears done when `npm link` works locally — test `npm pack && npm install -g *.tgz` on a fresh environment and verify `logic-md --version` executes without `permission denied`
-- [ ] **Exit codes:** Appears done when commands run — verify `logic-md validate invalid.md; echo $?` returns non-zero; CI gate depends on this
-- [ ] **Non-interactive mode:** Appears done when prompts work in terminal — verify `echo "" | logic-md init` or `logic-md init --yes` completes without hanging for TTY input
-- [ ] **Core build dependency:** Appears done in local dev — verify CI job for CLI fails gracefully (not with a cryptic ENOENT) when core is not pre-built
+- [ ] **stdio transport:** Appears done when server starts — verify with `echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test","version":"1.0"}}}' | node dist/server.js` — first line of output must be valid JSON-RPC, not a log message
+- [ ] **Tool registration:** Appears done when `tools/list` returns results — verify each tool can actually be called with valid args via `client.callTool(...)` without an error response
+- [ ] **Path security:** Appears done when `../../etc/passwd` is rejected — verify symlink bypass: create a symlink inside the test directory pointing to `/tmp`, call the tool with the symlink path, verify it is rejected
+- [ ] **Error handling:** Appears done when tools return errors for bad input — verify no tool call can throw an unhandled exception (use a fuzzer input: empty string, null bytes, 10000-char string)
+- [ ] **Process lifecycle:** Appears done when server starts and responds — verify the process exits when stdin is closed: `echo "" | node dist/server.js; echo "exit code: $?"`
+- [ ] **Clean install:** Appears done when `npm link` works locally — test `npm pack && npm install -g *.tgz` in a fresh directory with no workspace packages available
+- [ ] **Zod version:** Appears done when tools compile — run `npm ls zod` and verify only one Zod version is resolved
+- [ ] **Integration tests:** Appears done when unit tests pass — verify tests use `InMemoryTransport` client/server round-trips, not direct handler function calls
+- [ ] **SSE vs StreamableHTTP:** Appears done when HTTP transport works — verify the import path is `streamableHttp.js`, not `sse.js`
 
 ---
 
@@ -280,13 +357,13 @@ When pitfalls occur despite prevention, how to recover.
 
 | Pitfall | Recovery Cost | Recovery Steps |
 |---------|---------------|----------------|
-| ERR_REQUIRE_ESM shipped to users | HIGH | Patch release converting CLI to `"type": "module"`; re-publish; add engine constraint; post changelog with upgrade instructions |
-| Dotfiles missing from published templates | MEDIUM | Rename dotfiles to `_gitignore` convention, rebuild templates, patch release; users re-run `logic-md init` with `--force` |
-| Chokidar glob silently broken | LOW | Replace glob string with filter function or tinyglobby pre-resolution; patch release same day |
-| Bin permission denied at install | LOW | Add `chmod +x` to prepare script, re-publish patch; affected users run `chmod +x $(which logic-md)` as workaround |
-| Semantic diff false positives from key ordering | MEDIUM | Add YAML key-order normalization before diff; patch release; diff output changes so warn users in changelog |
-| Shell completion corrupted user's `.zshrc` | HIGH | Provide a `logic-md completion uninstall` command immediately; document manual revert steps; never auto-install completion on `npm install` |
-| CLI startup time >1 second | LOW | Profile with `node --prof`; lazy-load heavy imports; patch release |
+| stdout logging corrupting stdio | LOW | Find and replace all `console.log` with `console.error`; patch release same day |
+| Path traversal vulnerability discovered post-release | HIGH | Patch release immediately with `fs.realpath()` validation; publish security advisory; notify users via npm advisory |
+| Bundled SDK causing duplicate Zod instances | MEDIUM | Move SDK to `external` in tsup config; re-publish; users must `npm update` |
+| SSE transport deprecated, clients stop connecting | MEDIUM | Migrate to `StreamableHTTPServerTransport`; minor version bump; update docs |
+| Zod version conflict breaking tool calls | MEDIUM | Pin exact Zod version matching SDK; add `npm ls zod` check to CI; patch release |
+| Process orphaning after client disconnect | LOW | Add `process.stdin.on('close', ...)` handler; patch release; users kill orphans with `pkill -f logic-md-mcp` |
+| Tool response format wrong (not returning content blocks) | LOW | Update all tool handlers to return `{ content: [{ type: 'text', text }] }`; schema tests catch this |
 
 ---
 
@@ -296,37 +373,42 @@ How roadmap phases should address these pitfalls.
 
 | Pitfall | Prevention Phase | Verification |
 |---------|------------------|--------------|
-| ERR_REQUIRE_ESM — CLI consuming ESM core | Phase 1: Package scaffold | `node dist/cli.js` executes on Node 20 without module errors |
-| Shebang / Node version compatibility | Phase 1: Package scaffold | CI matrix includes Node 20.19+ and Node 22; `engines` field set |
-| Chokidar v4 glob removal | Phase 3: `logic-md watch` | Integration test: create temp file, save it, assert change event fires |
-| Template dotfile stripping | Phase 2: `logic-md init` + templates | `npm pack --dry-run` audit before every template PR; dotfiles renamed to `_*` convention |
-| Monorepo build order | Phase 1: CI setup | CI pipeline builds core before CLI; pre-test hook verifies `dist/index.js` exists |
-| Bin executable permissions | Phase 5: Packaging + release | `npm install -g *.tgz` test in CI; `prepare` script sets `chmod +x` |
-| Shell completion edge cases | Phase 4: Shell completion | Completion test matrix: paths with spaces, `$`, deep nesting, 3 shells |
-| Interactive prompt testing difficulty | Phase 2: `logic-md init` | Use `mock-stdin` + `--yes` flag; integration tests in addition to unit tests |
-| Semantic diff YAML ordering false positives | Phase 6: `logic-md diff` | Test: two logically identical specs with different key order → zero diff output |
-| Watch mode CPU from polling | Phase 3: `logic-md watch` | Default uses native fs.watch; `usePolling` only via explicit `--poll` flag |
+| stdout logging corrupting stdio | Phase 1: server skeleton | `echo <init-msg> \| node dist/server.js \| head -1` is valid JSON-RPC |
+| SDK ESM-only / CJS bundling fails | Phase 1: package scaffold | `format: ['esm']` only; `node dist/server.js` no ERR_REQUIRE_ESM |
+| SDK bundled via noExternal (wrong) | Phase 1: tsup config | `npm ls` shows SDK as external; tarball <2MB |
+| Zod version conflict | Phase 1: dependency install | `npm ls zod` shows single resolved version |
+| SSE deprecated / using StreamableHTTP | Phase 1: transport selection | Import from `streamableHttp.js`, not `sse.js` |
+| Process lifecycle (orphan on disconnect) | Phase 1: entry point | `echo "" \| node dist/server.js; echo $?` exits 0 |
+| Path traversal (string-only normalize) | Phase 2: first file-reading tool | Fuzzing test + symlink bypass test in CI |
+| Bundling mismatch (@logic-md/core vs SDK) | Phase 1 + Phase 3: scaffold + release | Clean-install test in CI; tarball size check |
+| Testing without protocol round-trips | Phase 2: tool implementations | All integration tests use InMemoryTransport |
+| Tool response format wrong | Phase 2: first tool | Integration test verifies `content[0].type === 'text'` |
 
 ---
 
 ## Sources
 
-- [require(esm) in Node.js: from experiment to stability — Joyee Cheung](https://joyeecheung.github.io/blog/2025/12/30/require-esm-in-node-js-from-experiment-to-stability/) — HIGH confidence, Node.js core team blog post
-- [TypeScript in 2025 with ESM and CJS npm publishing is still a mess — Liran Tal](https://lirantal.com/blog/typescript-in-2025-with-esm-and-cjs-npm-publishing) — HIGH confidence, detailed practitioner analysis
-- [Migrating from chokidar 3.x to 4.x — DEV Community](https://dev.to/43081j/migrating-from-chokidar-3x-to-4x-5ab5) — HIGH confidence, migration guide from v4 author
-- [chokidar GitHub — paulmillr/chokidar](https://github.com/paulmillr/chokidar) — HIGH confidence, official repository
-- [Smuggling .gitignore, .npmrc and friends in npm packages — johnnyreilly](https://johnnyreilly.com/smuggling-gitignore-npmrc-in-npm-packages) — HIGH confidence, documented production issue with workaround
-- [Files & Ignores — npm/cli Wiki](https://github.com/npm/cli/wiki/Files-&-Ignores) — HIGH confidence, official npm documentation
-- [npm publish and pack leaving out files — npm/npm Issue #13106](https://github.com/npm/npm/issues/13106) — HIGH confidence, official issue tracker
-- [bin executable permissions not set — npm/cli Issue #4149](https://github.com/npm/cli/issues/4149) — HIGH confidence, official issue tracker
-- [bin/codex.js missing execute permission — openai/codex Issue #9520](https://github.com/openai/codex/issues/9520) — HIGH confidence, real production case from 2024
-- [Building an npm package compatible with ESM and CJS in 2024 — Snyk](https://snyk.io/blog/building-npm-package-compatible-with-esm-and-cjs-2024/) — MEDIUM confidence, practitioner guide
-- [Integration Testing Interactive CLIs — Infinite Red](https://shift.infinite.red/integration-testing-interactive-clis-93af3cc0d56f) — MEDIUM confidence, practitioner guide
-- [Vitest should not eat stdin while running non-interactively — vitest-dev/vitest Issue #3928](https://github.com/vitest-dev/vitest/issues/3928) — HIGH confidence, official issue tracker
-- [File system watch does not work with mounted volumes — Docker Community Forums](https://forums.docker.com/t/file-system-watch-does-not-work-with-mounted-volumes/12038?page=2) — MEDIUM confidence, community verified
-- [chokidar very slow on large network drives — paulmillr/chokidar Issue #970](https://github.com/paulmillr/chokidar/issues/970) — HIGH confidence, official issue tracker
-- [Node.js ESM documentation — nodejs.org](https://nodejs.org/api/esm.html) — HIGH confidence, official documentation
+- [@modelcontextprotocol/sdk fails in CommonJS projects — SDK issue #217](https://github.com/modelcontextprotocol/typescript-sdk/issues/217) — HIGH confidence, official issue tracker
+- [CJS Build Fails Due to Top-Level Await in SSEClientTransport — SDK issue #213](https://github.com/modelcontextprotocol/typescript-sdk/issues/213) — HIGH confidence, official issue tracker
+- [MCP SDK v1.17.5 Incompatible with Zod v4 — SDK issue #925](https://github.com/modelcontextprotocol/typescript-sdk/issues/925) — HIGH confidence, official issue tracker
+- [Zod version compatibility issue — SDK issue #906](https://github.com/modelcontextprotocol/typescript-sdk/issues/906) — HIGH confidence, official issue tracker
+- [connect() silently overwrites transport — SDK issue #1405](https://github.com/modelcontextprotocol/typescript-sdk/issues/1405) — HIGH confidence, official issue tracker
+- [Non-JSON stdio version log causes clients to fail — azure-devops-mcp issue #147](https://github.com/microsoft/azure-devops-mcp/issues/147) — HIGH confidence, official issue tracker
+- [MCP server stdio mode corrupted by stdout log messages — claude-flow issue #835](https://github.com/ruvnet/claude-flow/issues/835) — HIGH confidence, official issue tracker
+- [MCP servers not properly terminated — anthropics/claude-code issue #1935](https://github.com/anthropics/claude-code/issues/1935) — HIGH confidence, official issue tracker
+- [EscapeRoute: Breaking Anthropic's Filesystem MCP Server (CVE-2025-53109, CVE-2025-53110) — Cymulate](https://cymulate.com/blog/cve-2025-53109-53110-escaperoute-anthropic/) — HIGH confidence, security advisory
+- [CVE-2025-67364: fast-filesystem-mcp Path Traversal — SentinelOne](https://www.sentinelone.com/vulnerability-database/cve-2025-67364/) — HIGH confidence, CVE advisory
+- [CVE-2025-5273: Markdownify MCP Path Traversal — Miggo](https://www.miggo.io/vulnerability-database/cve/CVE-2025-5273) — HIGH confidence, CVE advisory
+- [Preventing Path Traversal Vulnerabilities in MCP Server Function Handlers — Snyk](https://snyk.io/articles/preventing-path-traversal-vulnerabilities-in-mcp-server-function-handlers/) — HIGH confidence, Snyk security research
+- [Building Secure MCP Servers — Snyk](https://snyk.io/articles/building-secure-mcp-servers/) — HIGH confidence, Snyk security research
+- [Why MCP Deprecated SSE and Went with Streamable HTTP — fka.dev](https://blog.fka.dev/blog/2025-06-06-why-mcp-deprecated-sse-and-go-with-streamable-http/) — MEDIUM confidence, practitioner analysis
+- [TypeScript SDK server.md — official docs](https://github.com/modelcontextprotocol/typescript-sdk/blob/main/docs/server.md) — HIGH confidence, official documentation
+- [Unit Testing MCP Servers — MCPcat](https://mcpcat.io/guides/writing-unit-tests-mcp-servers/) — MEDIUM confidence, practitioner guide
+- [Stop Vibe-Testing Your MCP Server — jlowin.dev](https://www.jlowin.dev/blog/stop-vibe-testing-mcp-servers) — MEDIUM confidence, practitioner guide
+- [Build stdio MCP Servers — MCPcat](https://mcpcat.io/guides/building-stdio-mcp-server/) — MEDIUM confidence, practitioner guide
+- [MCP SDK Debugging — Model Context Protocol official docs](https://modelcontextprotocol.io/docs/tools/debugging) — HIGH confidence, official documentation
+- [TypeScript in 2025 with ESM and CJS publishing is still a mess — Liran Tal](https://lirantal.com/blog/typescript-in-2025-with-esm-and-cjs-npm-publishing) — HIGH confidence, practitioner analysis
 
 ---
-*Pitfalls research for: CLI developer tool added to @logic-md/core ESM monorepo*
-*Researched: 2026-04-03*
+*Pitfalls research for: MCP server added to @logic-md ESM monorepo*
+*Researched: 2026-04-04*
