@@ -111,7 +111,10 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. Developer runs `logic-md test --step summarize my-agent.logic.md` and sees isolated validation of that single step without simulating the full DAG
   4. Developer runs `logic-md test --input '{"topic":"AI"}' my-agent.logic.md` and sees branch condition evaluation results for that sample input
   5. Developer pipes `logic-md test --json` into tooling and receives machine-readable test results with all plan data
-**Plans**: TBD
+**Plans**: 2 plans
+Plans:
+- [ ] 14-01-PLAN.md — Core test command with DAG simulation, token estimation, and JSON output
+- [ ] 14-02-PLAN.md — Contract compatibility, --step isolation, and --input branch evaluation
 
 ### Phase 15: Watch Mode and Semantic Diff
 **Goal**: Developers can keep a terminal pane open that validates LOGIC.md files on every save, and compare two versions of a file to understand structural changes between them
@@ -153,10 +156,10 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 11. Execution Trace | v1.1 | 2/2 | Complete | 2026-04-03 |
 | 12. Package Scaffold and Core Validation Commands | 3/3 | Complete    | 2026-04-03 | - |
 | 13. Compile, Format, Init, and Templates | 4/4 | Complete    | 2026-04-03 | - |
-| 14. Test Command (DAG Simulation) | v1.2 | 0/TBD | Not started | - |
+| 14. Test Command (DAG Simulation) | v1.2 | 0/2 | Not started | - |
 | 15. Watch Mode and Semantic Diff | v1.2 | 0/TBD | Not started | - |
 | 16. Shell Completion, Packaging, and Release | v1.2 | 0/TBD | Not started | - |
 
 ---
 *Roadmap created: 2026-02-24*
-*Last updated: 2026-04-03 — v1.2 CLI Extension roadmap added (Phases 12-16)*
+*Last updated: 2026-04-04 — Phase 14 planned (2 plans)*
