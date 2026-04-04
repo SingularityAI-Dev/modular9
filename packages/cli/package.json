@@ -1,5 +1,5 @@
 {
-  "name": "@logic-md/cli",
+  "name": "logic-md",
   "version": "0.0.0",
   "type": "module",
   "bin": {
