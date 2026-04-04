@@ -160,7 +160,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 12. Package Scaffold and Core Validation Commands | 3/3 | Complete    | 2026-04-03 | - |
 | 13. Compile, Format, Init, and Templates | 4/4 | Complete    | 2026-04-03 | - |
 | 14. Test Command (DAG Simulation) | 2/2 | Complete    | 2026-04-04 | - |
-| 15. Watch Mode and Semantic Diff | v1.2 | 0/2 | Not started | - |
+| 15. Watch Mode and Semantic Diff | 1/2 | In Progress|  | - |
 | 16. Shell Completion, Packaging, and Release | v1.2 | 0/TBD | Not started | - |
 
 ---

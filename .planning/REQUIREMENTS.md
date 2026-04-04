@@ -62,10 +62,10 @@ Requirements for CLI developer experience milestone. Each maps to roadmap phases
 
 ### Watch Mode
 
-- [ ] **WATCH-01**: `logic-md watch <file|dir>` watches .logic.md and LOGIC.md files for changes
-- [ ] **WATCH-02**: Watch re-runs validate + lint on each file change with debounce
-- [ ] **WATCH-03**: Watch uses clear/replace terminal output (not scrolling)
-- [ ] **WATCH-04**: `logic-md watch --fix` auto-formats files on save using fmt logic
+- [x] **WATCH-01**: `logic-md watch <file|dir>` watches .logic.md and LOGIC.md files for changes
+- [x] **WATCH-02**: Watch re-runs validate + lint on each file change with debounce
+- [x] **WATCH-03**: Watch uses clear/replace terminal output (not scrolling)
+- [x] **WATCH-04**: `logic-md watch --fix` auto-formats files on save using fmt logic
 
 ### Shell Completion
 
@@ -138,10 +138,10 @@ Deferred to future release. Tracked but not in current roadmap.
 | DIFF-01 | Phase 15 | Pending |
 | DIFF-02 | Phase 15 | Pending |
 | DIFF-03 | Phase 15 | Pending |
-| WATCH-01 | Phase 15 | Pending |
-| WATCH-02 | Phase 15 | Pending |
-| WATCH-03 | Phase 15 | Pending |
-| WATCH-04 | Phase 15 | Pending |
+| WATCH-01 | Phase 15 | Complete |
+| WATCH-02 | Phase 15 | Complete |
+| WATCH-03 | Phase 15 | Complete |
+| WATCH-04 | Phase 15 | Complete |
 | COMP-01 | Phase 16 | Pending |
 | COMP-02 | Phase 16 | Pending |
 

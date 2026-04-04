@@ -5,14 +5,14 @@
 See: .planning/PROJECT.md (updated 2026-04-03)
 
 **Core value:** Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
-**Current focus:** v1.2 CLI Extension — Phase 14: Test Command DAG Simulation
+**Current focus:** v1.2 CLI Extension — Phase 15: Watch Mode and Semantic Diff
 
 ## Current Position
 
-Phase: 14 of 16 (Test Command DAG Simulation)
-Plan: 2 of 2 in current phase
-Status: Phase 14 Plan 02 complete
-Last activity: 2026-04-04 — Phase 14 Plan 02 completed (contract checking, --step isolation, --input branch evaluation; TEST-03, TEST-04, TEST-05 requirements met)
+Phase: 15 of 16 (Watch Mode and Semantic Diff)
+Plan: 1 of 2 in current phase
+Status: Phase 15 Plan 01 complete
+Last activity: 2026-04-04 — Phase 15 Plan 01 completed (watch command with chokidar, debounced clear-repaint, --fix support; WATCH-01 through WATCH-04 requirements met)
 
 Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD complete)
 
@@ -43,6 +43,7 @@ Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD comple
 | Phase 13-compile-format-init-templates P04 | 12 | 2 tasks | 3 files |
 | Phase 14-test-command-dag-simulation P01 | 3 | 2 tasks | 3 files |
 | Phase 14-test-command-dag-simulation P02 | 3 | 2 tasks | 1 file |
+| Phase 15-watch-mode-and-semantic-diff P01 | 3 | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -75,6 +76,8 @@ Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD comple
 - [Phase 14]: runSingleStepMode() extracted as named async function — keeps action handler clean and avoids deep nesting
 - [Phase 14]: {{ }} delimiters stripped before calling evaluate() — expressions authored as {{ expr }} in LOGIC.md YAML
 - [Phase 14]: Agent boundary contracts (spec.contracts) reported informationally only — field counts, not pass/fail
+- [Phase 15]: justFormatted Set used to suppress chokidar change event from own --fix writeFileSync, with 500ms safety-net auto-remove timeout
+- [Phase 15]: Watch runValidation runs validate first, then lint only if validate passes — sequential gate pattern
 
 ### Pending Todos
 
@@ -88,5 +91,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-04-04
-Stopped at: Completed Phase 14 Plan 02 — contract checking, --step isolation, --input branch evaluation; TEST-03/04/05 requirements met
+Stopped at: Completed Phase 15 Plan 01 — watch command with chokidar, debounced clear-repaint, --fix support; WATCH-01/02/03/04 requirements met
 Resume file: None
