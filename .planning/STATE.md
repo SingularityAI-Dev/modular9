@@ -5,24 +5,24 @@
 See: .planning/PROJECT.md (updated 2026-04-04)
 
 **Core value:** Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
-**Current focus:** Planning next milestone (v1.2 shipped 2026-04-04)
+**Current focus:** v1.3 MCP Server — Phase 17 (Package Scaffold and Server Skeleton)
 
 ## Current Position
 
 Milestone: v1.3 MCP Server
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-04-04 — Milestone v1.3 started
+Phase: 17 of 20 (Package Scaffold and Server Skeleton)
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-04-04 — v1.3 roadmap created (4 phases, 33 requirements mapped)
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [░░░░░░░░░░] 0% (v1.3)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 41 (v1.0: 31, M2: 1, v1.1: 9)
+- Total plans completed: 54 (v1.0: 31, M2: 1, v1.1: 9, v1.2: 13)
 - Average duration: ~5.5 minutes
-- Total execution time: ~3.5 hours
+- Total execution time: ~5 hours
 
 **By Phase:**
 
@@ -31,64 +31,24 @@ Progress: [░░░░░░░░░░] 0%
 | v1.0 (1-6) | 31 | ~2.8h | ~5.5 min |
 | M2 (7) | 1 | ~5 min | ~5 min |
 | v1.1 (8-11) | 9 | ~50 min | ~5.5 min |
+| v1.2 (12-16) | 13 | ~1.2h | ~5.5 min |
 
 **Recent Trend:**
-- Last 5 plans: v1.1 Phase 11 (Execution Trace, 2 plans) — stable
+- Last 5 plans: v1.2 Phase 16 (shell completion, packaging) — stable
 - Trend: Stable
-| Phase 12 P01 | 5 | 2 tasks | 8 files |
-| Phase 12-package-scaffold-core-validation P03 | 3 | 2 tasks | 3 files |
-| Phase 12 P02 | 5 | 2 tasks | 2 files |
-| Phase 13-compile-format-init-templates P02 | 8 | 2 tasks | 2 files |
-| Phase 13-compile-format-init-templates P01 | 4 | 2 tasks | 2 files |
-| Phase 13 P03 | 8 | 2 tasks | 13 files |
-| Phase 13-compile-format-init-templates P04 | 12 | 2 tasks | 3 files |
-| Phase 14-test-command-dag-simulation P01 | 3 | 2 tasks | 3 files |
-| Phase 14-test-command-dag-simulation P02 | 3 | 2 tasks | 1 file |
-| Phase 15-watch-mode-and-semantic-diff P01 | 3 | 2 tasks | 3 files |
-| Phase 15 P02 | 5 | 2 tasks | 3 files |
-| Phase 16 P01 | 8 | 2 tasks | 2 files |
-| Phase 16-shell-completion-packaging-and-release P02 | 15 | 2 tasks | 3 files |
 
 ## Accumulated Context
 
 ### Decisions
 
-- Phase 12: ESM-only package from first commit — NodeNext tsconfig + "type": "module" in package.json; no retrofitting possible
-- Phase 13: Templates stored as static .logic.md files under packages/cli/templates/, resolved via import.meta.url at runtime (not __dirname)
-- Phase 14: logic-md test requires a synthetic WorkflowContext — inspect packages/logic-md-core/dist/*.d.ts before implementation begins to map required fields
-- Phase 16: omelette ESM interop (createRequire) needs proof-of-concept before committing; fallback is static shell scripts (cobra pattern)
-- [Phase 12]: exitOverride() with code mapping: commander.help/version -> exit 0, usage error codes -> exit 2, else -> exit 1
-- [Phase 12]: Pre-parse no-args check (process.argv.length <= 2) calls program.help() directly to guarantee exit 0 when Commander exitOverride is active
-- [Phase 12]: commander.help (not commander.helpDisplayed) is the error code fired by program.help() when exitOverride is set
-- [Phase 12]: Lint uses process.exit(2) directly for no-files-matched — program.error() routes through exitOverride and maps to exit 1
-- [Phase 12]: checkUnreachableSteps returns [] when DAG resolve() fails — cycle errors are validate's responsibility, not lint's
-- [Phase 12]: validate.ts uses direct YAML frontmatter line manipulation for --fix mode (not yaml.parse/stringify) — preserves formatting and avoids restructuring valid YAML
-- [Phase 12]: commander.error exit code passthrough in exitOverride required for program.error({ exitCode: 2 }) to correctly exit 2 from command action handlers
-- [Phase 13-compile-format-init-templates]: toCanonical() returns null for files with no YAML frontmatter — skipped with stderr warning, exit 0
-- [Phase 13-compile-format-init-templates]: process.exitCode = 1 used in fmt --check mode rather than process.exit(1) to allow event loop cleanup
-- [Phase 13-compile-format-init-templates P01]: compile uses process.exit(2) directly for missing file (not program.error()) — consistent with lint pattern for file-not-found
-- [Phase 13-compile-format-init-templates P01]: compileWorkflow requires WorkflowContext — construct minimal mock with zeroed values; pure function so safe for structural compilation
-- [Phase 13-compile-format-init-templates P03]: Templates stored as static .logic.md files — no runtime code generation, purely declarative YAML + markdown
-- [Phase 13-compile-format-init-templates P03]: quality_gates.post_output array used for all gate definitions to match QualityGates schema structure (not a flat array)
-- [Phase 13-compile-format-init-templates P03]: orchestrator uses got strategy with dispatch_a/dispatch_b both depending on plan step (DAG fan-out pattern)
-- [Phase 13-compile-format-init-templates]: init command: process.exit(2) used directly for invalid template and non-TTY guard — consistent with lint/compile pattern
-- [Phase 13-compile-format-init-templates]: init command: TEMPLATES_DIR resolved via import.meta.url dirname for correct dist/cli.js bundle resolution
-- [Phase 13-compile-format-init-templates]: init command: loadTemplate is lazy (called in action handler) to avoid disk reads at module load time
-- [Phase 14]: test.ts: ParseError cast to ValidationError via as unknown as ValidationError — safe since formatError only uses message/line/column fields shared by both types
-- [Phase 14]: Token warning threshold 4000 tokens — steps above this show yellow warning in human-readable test output
-- [Phase 14]: Contract failures are advisory — exit code 0 even if FAIL; only parse/validate/DAG errors exit 1
-- [Phase 14]: runSingleStepMode() extracted as named async function — keeps action handler clean and avoids deep nesting
-- [Phase 14]: {{ }} delimiters stripped before calling evaluate() — expressions authored as {{ expr }} in LOGIC.md YAML
-- [Phase 14]: Agent boundary contracts (spec.contracts) reported informationally only — field counts, not pass/fail
-- [Phase 15]: justFormatted Set used to suppress chokidar change event from own --fix writeFileSync, with 500ms safety-net auto-remove timeout
-- [Phase 15]: Watch runValidation runs validate first, then lint only if validate passes — sequential gate pattern
-- [Phase 15]: microdiff hybrid: hand-iterate sections for added/removed, microdiff for field-level changes within matched items
-- [Phase 15]: diff exit codes: 0=identical, 1=differences, 2=error/validation — Unix diff convention; process.exitCode=1 for flush
-- [Phase 16]: Static completion scripts chosen over omelette/dynamic generation — simpler, no new deps, avoids ESM interop risk (pre-identified in research)
-- [Phase 16]: Bash macOS __logic_md_init_completion() fallback included for bash 3.x where bash-completion 2.x _init_completion is unavailable
-- [Phase 16]: _colors accepted but unused in registerCompletionCommand — completion output is plain text (piped to files), colorization would corrupt scripts
-- [Phase 16]: Bundle @logic-md/core via tsup noExternal for global install — private workspace package not on npm registry
-- [Phase 16]: Add gray-matter and ajv-formats as explicit runtime dependencies — CJS createRequire interop in bundled core cannot be statically inlined by tsup
+- [Phase 16]: Bundle @logic-md/core via tsup noExternal — private workspace package not on npm registry
+- [Phase 16]: Static completion scripts over omelette — simpler, no ESM interop risk
+- [Phase 16]: gray-matter and ajv-formats as explicit runtime dependencies — CJS createRequire interop
+- [v1.3 Roadmap]: ESM-only format locked — SDK must NOT be in noExternal (causes duplicate Zod, w._parse errors)
+- [v1.3 Roadmap]: StreamableHTTP transport selected over deprecated SSE — SSEServerTransport has confirmed SDK bug #1405
+- [v1.3 Roadmap]: Content-processing tools accept content string (not file_path) — eliminates path traversal from 5 of 7 tools
+- [v1.3 Roadmap]: Two-step path security (path.resolve + fs.realpath) required for init tool — string-only normalization is bypassable via symlink (CVE-2025-53109/53110)
+- [v1.3 Roadmap]: Lint rules strategy unresolved — copy runAllRules() from CLI or move to core; decide before Phase 18
 
 ### Pending Todos
 
@@ -96,11 +56,11 @@ None.
 
 ### Blockers/Concerns
 
-- @logic-md/core is compiled (dist/ only) — CLI will import from it; monorepo build order must be enforced in CI
-- WorkflowContext mock structure for `logic-md test` — resolved: compileStep uses ExecutionContext (not WorkflowContext); minimal mock with zeroed values works correctly
+- [Phase 18 pre-work]: Lint rules extraction decision — inspect packages/cli/src/rules/lint-rules.ts size before starting Phase 18; copy into packages/mcp/src/ is acceptable for v1.3
+- [Phase 18 pre-work]: WorkflowContext minimum required fields for compile tools — inspect packages/logic-md-core/dist/index.d.ts before Phase 19
 
 ## Session Continuity
 
 Last session: 2026-04-04
-Stopped at: Defining requirements for v1.3 MCP Server
+Stopped at: v1.3 roadmap written — Phase 17 ready to plan
 Resume file: None

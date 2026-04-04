@@ -91,45 +91,51 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| PKG-01 | — | Pending |
-| PKG-02 | — | Pending |
-| PKG-03 | — | Pending |
-| PKG-04 | — | Pending |
-| PKG-05 | — | Pending |
-| PKG-06 | — | Pending |
-| PKG-07 | — | Pending |
-| PKG-08 | — | Pending |
-| TOOL-01 | — | Pending |
-| TOOL-02 | — | Pending |
-| TOOL-03 | — | Pending |
-| TOOL-04 | — | Pending |
-| TOOL-05 | — | Pending |
-| TOOL-06 | — | Pending |
-| TOOL-07 | — | Pending |
-| TOOL-08 | — | Pending |
-| TOOL-09 | — | Pending |
-| TOOL-10 | — | Pending |
-| TOOL-11 | — | Pending |
-| RES-01 | — | Pending |
-| RES-02 | — | Pending |
-| CFG-01 | — | Pending |
-| CFG-02 | — | Pending |
-| SEC-01 | — | Pending |
-| SEC-02 | — | Pending |
-| TEST-01 | — | Pending |
-| TEST-02 | — | Pending |
-| TEST-03 | — | Pending |
-| TEST-04 | — | Pending |
-| PUB-01 | — | Pending |
-| PUB-02 | — | Pending |
-| PUB-03 | — | Pending |
-| PUB-04 | — | Pending |
+| PKG-01 | Phase 17 | Pending |
+| PKG-02 | Phase 17 | Pending |
+| PKG-03 | Phase 17 | Pending |
+| PKG-04 | Phase 17 | Pending |
+| PKG-05 | Phase 17 | Pending |
+| PKG-06 | Phase 17 | Pending |
+| PKG-07 | Phase 17 | Pending |
+| PKG-08 | Phase 17 | Pending |
+| TOOL-01 | Phase 18 | Pending |
+| TOOL-02 | Phase 18 | Pending |
+| TOOL-03 | Phase 18 | Pending |
+| TOOL-04 | Phase 19 | Pending |
+| TOOL-05 | Phase 19 | Pending |
+| TOOL-06 | Phase 19 | Pending |
+| TOOL-07 | Phase 18 | Pending |
+| TOOL-08 | Phase 19 | Pending |
+| TOOL-09 | Phase 18 | Pending |
+| TOOL-10 | Phase 18 | Pending |
+| TOOL-11 | Phase 19 | Pending |
+| RES-01 | Phase 18 | Pending |
+| RES-02 | Phase 18 | Pending |
+| CFG-01 | Phase 17 | Pending |
+| CFG-02 | Phase 17 | Pending |
+| SEC-01 | Phase 18 | Pending |
+| SEC-02 | Phase 18 | Pending |
+| TEST-01 | Phase 18 | Pending |
+| TEST-02 | Phase 18 | Pending |
+| TEST-03 | Phase 19 | Pending |
+| TEST-04 | Phase 17 | Pending |
+| PUB-01 | Phase 20 | Pending |
+| PUB-02 | Phase 20 | Pending |
+| PUB-03 | Phase 20 | Pending |
+| PUB-04 | Phase 20 | Pending |
 
 **Coverage:**
 - v1.3 requirements: 33 total
-- Mapped to phases: 0
-- Unmapped: 33 (pending roadmap creation)
+- Mapped to phases: 33
+- Unmapped: 0
+
+Phase breakdown:
+- Phase 17 (Package Scaffold & Server Skeleton): PKG-01..08, CFG-01..02, TEST-04 = 11 requirements
+- Phase 18 (Security, Read-Only Tools & Resources): SEC-01..02, TOOL-01..03, TOOL-07, TOOL-09..10, RES-01..02, TEST-01..02 = 12 requirements
+- Phase 19 (Compile Pipeline & Init Tool): TOOL-04..06, TOOL-08, TOOL-11, TEST-03 = 6 requirements
+- Phase 20 (Packaging & Publishing): PUB-01..04 = 4 requirements
 
 ---
 *Requirements defined: 2026-04-04*
-*Last updated: 2026-04-04 after initial definition*
+*Last updated: 2026-04-04 after roadmap creation (all 33 requirements mapped)*

@@ -1,34 +1,142 @@
 # Roadmap
 
-> Last updated: 2026-04-03
+> Last updated: 2026-04-04 (v1.3 MCP Server roadmap initialized)
 
 ## Vision
 
 Enable anyone to build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — without writing code.
 
-## Near Term
+## Milestones
 
-- [ ] Gemini and OpenRouter LLM gateway routing
-- [ ] OAuth flow for social connectors (Twitter, LinkedIn, Instagram, YouTube, Facebook)
-- [ ] Plugin tool wiring (MCP server execution in agent-runner)
-- [ ] Knowledge Base URL ingestion (crawl + chunk + embed)
+- ✅ **v1.0 Core Platform** — Phases 1-6 (shipped 2026-03-01)
+- ✅ **M2 AI Orchestration & UI** — Phase 7 (shipped 2026-03-31)
+- ✅ **v1.1 Logic-MD Reasoning Middleware** — Phases 8-11 (shipped 2026-04-03)
+- ✅ **v1.2 CLI Extension** — Phases 12-16 (shipped 2026-04-04)
+- 🚧 **v1.3 MCP Server** — Phases 17-20 (in progress)
 
-## Medium Term
+## Phases
 
-- [ ] Workflow sharing and team collaboration
-- [ ] Custom/community plugin system
-- [ ] Workflow version history
-- [ ] Public API for programmatic workflow management
+<details>
+<summary>✅ v1.0 Core Platform (Phases 1-6) — SHIPPED 2026-03-01</summary>
 
-## Long Term / Backlog
+- [x] **Phase 1: Foundation** — Auth, DB, settings, shell
+- [x] **Phase 2: Canvas & Plugin System** — React Flow, plugin registry, specialist nodes, sidebar
+- [x] **Phase 3: Execution Engine, LLM Gateway & Triggers** — Agent-runner, BullMQ worker, SSE, cron/webhook/chat
+- [x] **Phase 4: AI Look-Ahead System** — Filter edges, cache, timeline
+- [x] **Phase 5: Docker Self-Host Packaging & Deployment** — Compose, Traefik, setup gate, export/import
+- [x] **Phase 6: Launch Hardening & Validation** — Lint, CSP, audit, stress test, tests, launch checklist
 
-- [ ] SOC 2 Type II certification
-- [ ] More native connectors (Linear, Jira, Salesforce)
-- [ ] Real-time collaboration (multi-user editing)
-- [ ] Mobile companion app
+</details>
 
-## Completed Milestones
+<details>
+<summary>✅ M2 AI Orchestration & UI (Phase 7) — SHIPPED 2026-03-31</summary>
 
-- [x] **v1.0 Core Platform** (Feb 24 – Mar 1, 2026) — 6 phases, 31 plans: Foundation, Canvas & Plugins, Execution Engine, AI Look-Ahead, Docker/Deploy, Launch Hardening
-- [x] **AI Orchestration & UI (M2)** (Mar 3 – Mar 31, 2026) — AI agent chat, 120 plugins, 11 packs, 20 connectors, 17 templates, Knowledge Base RAG, Composer, trigger rework, Vercel inline executor
-- [x] **v1.1 Logic-MD Reasoning Middleware** (Apr 2–3, 2026) — 4 phases, 9 plans, 23 requirements: LogicMiddleware, contract validation, quality gates, circuit breaker, visual LOGIC.md editor, execution trace
+- [x] **Phase 7: AI Orchestration & UI** — AI chat, 120 plugins, Vercel executor, Knowledge Base, Composer, connectors
+
+</details>
+
+<details>
+<summary>✅ v1.1 Logic-MD Reasoning Middleware (Phases 8-11) — SHIPPED 2026-04-03</summary>
+
+- [x] **Phase 8: Plugin SDK & Middleware Engine Core** — Manifest schema, registry loader, LogicMiddleware, agent-runner integration
+- [x] **Phase 9: Contract Validation, Quality Gates & Circuit Breaker** — Output schema validation, gate runners, retry/escalate/fallback, circuit breaker
+- [x] **Phase 10: Visual LOGIC.md Editor** — Strategy selector, contract editor, quality gate builder, raw YAML, import/export
+- [x] **Phase 11: Execution Trace** — TraceCollector, node:trace SSE events, TraceInspector UI
+
+</details>
+
+<details>
+<summary>✅ v1.2 CLI Extension (Phases 12-16) — SHIPPED 2026-04-04</summary>
+
+- [x] **Phase 12: Package Scaffold and Core Validation** — ESM-only CLI, validate, lint, --json, --fix, exit codes
+- [x] **Phase 13: Compile, Format, Init, and Templates** — compile, fmt, init wizard, 12 archetype templates
+- [x] **Phase 14: Test Command — DAG Simulation** — dry-run execution plan, token budgets, contract compatibility
+- [x] **Phase 15: Watch Mode and Semantic Diff** — watch with auto-fix, structural diff with section grouping
+- [x] **Phase 16: Shell Completion, Packaging, and Release** — bash/zsh/fish completion, npm global install
+
+</details>
+
+### 🚧 v1.3 MCP Server (In Progress)
+
+**Milestone Goal:** Expose @logic-md/core capabilities as MCP tools — any MCP-compatible host (Claude Desktop, Cursor, Windsurf) can parse, validate, compile, and lint LOGIC.md files via the `@logic-md/mcp` package.
+
+- [ ] **Phase 17: Package Scaffold and Server Skeleton** — ESM package, tsup config, stdio/HTTP transports, process lifecycle, env config, server init test
+- [ ] **Phase 18: Security, Read-Only Tools, and Resources** — path traversal guard, parse/validate/lint/list_templates tools, resources, annotations, error handling, integration tests
+- [ ] **Phase 19: Compile Pipeline and Init Tool** — compile_step/compile_workflow/init tools, parse→validate→compile pipeline, path security on init, path traversal tests
+- [ ] **Phase 20: Packaging and Publishing** — prepack template copy, bin entry, README config examples, npm publish
+
+## Phase Details
+
+### Phase 17: Package Scaffold and Server Skeleton
+**Goal**: A runnable `packages/mcp/` package that responds correctly to `initialize`, `tools/list`, and `resources/list` over both stdio and Streamable HTTP transports — all scaffold-time risks eliminated before any tool is written
+**Depends on**: Phase 16 (v1.2 complete)
+**Requirements**: PKG-01, PKG-02, PKG-03, PKG-04, PKG-05, PKG-06, PKG-07, PKG-08, CFG-01, CFG-02, TEST-04
+**Success Criteria** (what must be TRUE):
+  1. `echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"0"}}}' | node packages/mcp/dist/index.js` responds with valid JSON-RPC on stdout (nothing else on stdout)
+  2. `npm ls zod` in the monorepo shows exactly one resolved Zod version with no duplicates
+  3. `npm pack --dry-run` in `packages/mcp/` produces a tarball under 2MB with SDK not bundled
+  4. Sending SIGTERM or closing stdin causes the server process to exit cleanly (no orphaned processes)
+  5. `LOGIC_MD_TEMPLATES_DIR=/tmp LOGIC_MD_MAX_FILE_SIZE=500000 node packages/mcp/dist/index.js` starts without errors and picks up the env var overrides
+**Plans**: TBD
+
+### Phase 18: Security, Read-Only Tools, and Resources
+**Goal**: All five read-only tools (parse, validate, lint, compile_step for content, list_templates) and both resources are implemented, annotated correctly, and covered by full MCP protocol integration tests — security guard written before any file-reading path is possible
+**Depends on**: Phase 17
+**Requirements**: SEC-01, SEC-02, TOOL-01, TOOL-02, TOOL-03, TOOL-07, TOOL-09, TOOL-10, RES-01, RES-02, TEST-01, TEST-02
+**Success Criteria** (what must be TRUE):
+  1. An MCP client calling `logic_md_parse` with `{ content: "..." }` receives a `{ success, spec }` response with `readOnlyHint: true` in the tool listing
+  2. An MCP client calling `logic_md_validate` with invalid LOGIC.md content receives `{ valid: false, errors: [...] }` with line/column numbers — not a JSON-RPC error
+  3. An MCP client calling `logic_md_list_templates` returns the full template array; calling `logic_md_lint` returns `{ issues[], summary }` — both via `InMemoryTransport` round-trip
+  4. Reading `logic-md://schema` resource returns valid JSON Schema; reading `logic-md://spec` resource returns markdown text
+  5. A file path containing `../` passed to any tool that accepts `file_path` is rejected with a clear "outside working directory" error and `isError: true`
+**Plans**: TBD
+
+### Phase 19: Compile Pipeline and Init Tool
+**Goal**: The two compile tools and the init tool are fully implemented — compile tools internally pipeline parse → validate → compile so callers pass raw content, and the init tool writes files safely using the two-step realpath security guard
+**Depends on**: Phase 18
+**Requirements**: TOOL-04, TOOL-05, TOOL-06, TOOL-08, TOOL-11, TEST-03
+**Success Criteria** (what must be TRUE):
+  1. An MCP client calling `logic_md_compile_step` with raw LOGIC.md content and a step name receives `{ systemPromptSegment, qualityGates[], tokenEstimate }` without the caller needing to parse first
+  2. An MCP client calling `logic_md_compile_workflow` with raw LOGIC.md content receives `{ executionPlan[], globalGates[], fallbackPolicy? }` — the pipeline (parse → validate → compile) runs internally
+  3. An MCP client calling `logic_md_init` with `{ template: "analyst", name: "my-agent" }` returns `{ content, template_used }` — no file is written outside the working directory
+  4. A symlink inside the working directory pointing to a path outside it is rejected by the security guard when passed as `file_path` (realpath check catches it, not just string normalization)
+  5. A `../` path traversal attempt via `file_path` to any file-reading tool is rejected with `isError: true` and does not read the file
+**Plans**: TBD
+
+### Phase 20: Packaging and Publishing
+**Goal**: `@logic-md/mcp` is published to npm, installable via `npx @logic-md/mcp` or `npm install -g @logic-md/mcp`, with templates included in the tarball and README config examples for Claude Desktop, Cursor, and Windsurf
+**Depends on**: Phase 19
+**Requirements**: PUB-01, PUB-02, PUB-03, PUB-04
+**Success Criteria** (what must be TRUE):
+  1. `npx @logic-md/mcp` in a clean environment (outside the monorepo) starts the server and responds to `initialize` without errors
+  2. Claude Desktop `mcpServers` config with `"command": "npx", "args": ["@logic-md/mcp"]` connects successfully and lists all 7 tools
+  3. `npm pack --dry-run` confirms the `templates/` directory is included in the tarball alongside `dist/`
+  4. README contains copy-paste ready `mcpServers` config blocks for Claude Desktop, Cursor, and Windsurf
+**Plans**: TBD
+
+## Progress
+
+**Execution Order:** 17 → 18 → 19 → 20
+
+| Phase | Milestone | Plans Complete | Status | Completed |
+|-------|-----------|----------------|--------|-----------|
+| 1. Foundation | v1.0 | 5/5 | Complete | 2026-03-01 |
+| 2. Canvas & Plugin System | v1.0 | 7/7 | Complete | 2026-03-01 |
+| 3. Execution Engine & Triggers | v1.0 | 6/6 | Complete | 2026-03-01 |
+| 4. AI Look-Ahead | v1.0 | 5/5 | Complete | 2026-03-01 |
+| 5. Docker Self-Host | v1.0 | 4/4 | Complete | 2026-03-01 |
+| 6. Launch Hardening | v1.0 | 4/4 | Complete | 2026-03-01 |
+| 7. AI Orchestration & UI | M2 | 1/1 | Complete | 2026-03-31 |
+| 8. Plugin SDK & Middleware Core | v1.1 | 2/2 | Complete | 2026-04-03 |
+| 9. Contract Validation & Gates | v1.1 | 2/2 | Complete | 2026-04-03 |
+| 10. Visual LOGIC.md Editor | v1.1 | 3/3 | Complete | 2026-04-03 |
+| 11. Execution Trace | v1.1 | 2/2 | Complete | 2026-04-03 |
+| 12. Package Scaffold & Validation | v1.2 | 3/3 | Complete | 2026-04-04 |
+| 13. Compile, Format, Init, Templates | v1.2 | 4/4 | Complete | 2026-04-04 |
+| 14. Test Command — DAG Simulation | v1.2 | 2/2 | Complete | 2026-04-04 |
+| 15. Watch Mode & Semantic Diff | v1.2 | 2/2 | Complete | 2026-04-04 |
+| 16. Shell Completion & Release | v1.2 | 2/2 | Complete | 2026-04-04 |
+| 17. Package Scaffold & Server Skeleton | v1.3 | 0/TBD | Not started | - |
+| 18. Security, Read-Only Tools & Resources | v1.3 | 0/TBD | Not started | - |
+| 19. Compile Pipeline & Init Tool | v1.3 | 0/TBD | Not started | - |
+| 20. Packaging & Publishing | v1.3 | 0/TBD | Not started | - |
