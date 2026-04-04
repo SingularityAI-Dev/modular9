@@ -56,9 +56,9 @@ Requirements for CLI developer experience milestone. Each maps to roadmap phases
 
 ### Semantic Diff
 
-- [ ] **DIFF-01**: `logic-md diff <file1> <file2>` shows structural differences grouped by section
-- [ ] **DIFF-02**: Diff reports added/removed/changed steps, contracts, gates, and reasoning config
-- [ ] **DIFF-03**: Diff output uses human-readable labels, not raw JSON paths
+- [x] **DIFF-01**: `logic-md diff <file1> <file2>` shows structural differences grouped by section
+- [x] **DIFF-02**: Diff reports added/removed/changed steps, contracts, gates, and reasoning config
+- [x] **DIFF-03**: Diff output uses human-readable labels, not raw JSON paths
 
 ### Watch Mode
 
@@ -135,9 +135,9 @@ Deferred to future release. Tracked but not in current roadmap.
 | TEST-04 | Phase 14 | Complete |
 | TEST-05 | Phase 14 | Complete |
 | TEST-06 | Phase 14 | Complete |
-| DIFF-01 | Phase 15 | Pending |
-| DIFF-02 | Phase 15 | Pending |
-| DIFF-03 | Phase 15 | Pending |
+| DIFF-01 | Phase 15 | Complete |
+| DIFF-02 | Phase 15 | Complete |
+| DIFF-03 | Phase 15 | Complete |
 | WATCH-01 | Phase 15 | Complete |
 | WATCH-02 | Phase 15 | Complete |
 | WATCH-03 | Phase 15 | Complete |

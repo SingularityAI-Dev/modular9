@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-04-03)
 ## Current Position
 
 Phase: 15 of 16 (Watch Mode and Semantic Diff)
-Plan: 1 of 2 in current phase
-Status: Phase 15 Plan 01 complete
-Last activity: 2026-04-04 — Phase 15 Plan 01 completed (watch command with chokidar, debounced clear-repaint, --fix support; WATCH-01 through WATCH-04 requirements met)
+Plan: 2 of 2 in current phase
+Status: Phase 15 complete (both plans done)
+Last activity: 2026-04-04 — Phase 15 Plan 02 completed (semantic diff command with microdiff, section-by-section comparison; DIFF-01/02/03 requirements met)
 
 Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD complete)
 
@@ -44,6 +44,7 @@ Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD comple
 | Phase 14-test-command-dag-simulation P01 | 3 | 2 tasks | 3 files |
 | Phase 14-test-command-dag-simulation P02 | 3 | 2 tasks | 1 file |
 | Phase 15-watch-mode-and-semantic-diff P01 | 3 | 2 tasks | 3 files |
+| Phase 15 P02 | 5 | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -78,6 +79,8 @@ Progress: [█░░░░░░░░░] 5% (v1.2: Phase 12 Plan 03/TBD comple
 - [Phase 14]: Agent boundary contracts (spec.contracts) reported informationally only — field counts, not pass/fail
 - [Phase 15]: justFormatted Set used to suppress chokidar change event from own --fix writeFileSync, with 500ms safety-net auto-remove timeout
 - [Phase 15]: Watch runValidation runs validate first, then lint only if validate passes — sequential gate pattern
+- [Phase 15]: microdiff hybrid: hand-iterate sections for added/removed, microdiff for field-level changes within matched items
+- [Phase 15]: diff exit codes: 0=identical, 1=differences, 2=error/validation — Unix diff convention; process.exitCode=1 for flush
 
 ### Pending Todos
 
@@ -91,5 +94,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-04-04
-Stopped at: Completed Phase 15 Plan 01 — watch command with chokidar, debounced clear-repaint, --fix support; WATCH-01/02/03/04 requirements met
+Stopped at: Completed Phase 15 Plan 02 — semantic diff command with microdiff, section-by-section structural comparison; DIFF-01/02/03 requirements met. Phase 15 complete.
 Resume file: None
