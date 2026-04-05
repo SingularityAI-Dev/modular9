@@ -1,6 +1,6 @@
 # Roadmap
 
-> Last updated: 2026-04-04 (v1.3 MCP Server roadmap initialized)
+> Last updated: 2026-04-05 (v1.3 MCP Server phases 17-19 complete, M6 Claude Code Plugin shipped)
 
 ## Vision
 
@@ -12,7 +12,8 @@ Enable anyone to build sophisticated multi-agent AI workflows by wiring together
 - ✅ **M2 AI Orchestration & UI** — Phase 7 (shipped 2026-03-31)
 - ✅ **v1.1 Logic-MD Reasoning Middleware** — Phases 8-11 (shipped 2026-04-03)
 - ✅ **v1.2 CLI Extension** — Phases 12-16 (shipped 2026-04-04)
-- 🚧 **v1.3 MCP Server** — Phases 17-20 (in progress)
+- 🚧 **v1.3 MCP Server** — Phases 17-19 complete, Phase 20 pending
+- ✅ **M6 Claude Code Plugin** — Slash commands + MCP integration (shipped 2026-04-05)
 
 ## Phases
 
@@ -56,14 +57,21 @@ Enable anyone to build sophisticated multi-agent AI workflows by wiring together
 
 </details>
 
-### 🚧 v1.3 MCP Server (In Progress)
+### 🚧 v1.3 MCP Server (3/4 Phases Complete)
 
 **Milestone Goal:** Expose @logic-md/core capabilities as MCP tools — any MCP-compatible host (Claude Desktop, Cursor, Windsurf) can parse, validate, compile, and lint LOGIC.md files via the `@logic-md/mcp` package.
 
-- [ ] **Phase 17: Package Scaffold and Server Skeleton** — ESM package, tsup config, stdio/HTTP transports, process lifecycle, env config, server init test
-- [ ] **Phase 18: Security, Read-Only Tools, and Resources** — path traversal guard, parse/validate/lint/list_templates tools, resources, annotations, error handling, integration tests
-- [ ] **Phase 19: Compile Pipeline and Init Tool** — compile_step/compile_workflow/init tools, parse→validate→compile pipeline, path security on init, path traversal tests
+- [x] **Phase 17: Package Scaffold and Server Skeleton** — ESM package, tsup config, stdio/HTTP transports, process lifecycle, env config, server init test (completed 2026-04-04)
+- [x] **Phase 18: Security, Read-Only Tools, and Resources** — path traversal guard, parse/validate/lint/list_templates tools, resources, annotations, error handling, integration tests (completed 2026-04-04)
+- [x] **Phase 19: Compile Pipeline and Init Tool** — compile_step/compile_workflow/init tools, parse→validate→compile pipeline, path security on init, path traversal tests (completed 2026-04-05)
 - [ ] **Phase 20: Packaging and Publishing** — prepack template copy, bin entry, README config examples, npm publish
+
+### ✅ M6 Claude Code Plugin (shipped 2026-04-05)
+
+- [x] 5 slash commands: `/logic:status`, `/logic:apply`, `/logic:validate`, `/logic:init`, `/logic:compile`
+- [x] MCP server config in `.claude/settings.json`
+- [x] 4 Claude Code workflow templates (code-review, debug-workflow, refactor, architecture)
+- [x] Plugin documentation at `docs/claude-code-plugin.md`
 
 ## Phase Details
 
@@ -139,7 +147,7 @@ Plans:
 | 14. Test Command — DAG Simulation | v1.2 | 2/2 | Complete | 2026-04-04 |
 | 15. Watch Mode & Semantic Diff | v1.2 | 2/2 | Complete | 2026-04-04 |
 | 16. Shell Completion & Release | v1.2 | 2/2 | Complete | 2026-04-04 |
-| 17. Package Scaffold & Server Skeleton | v1.3 | 0/2 | Not started | - |
-| 18. Security, Read-Only Tools & Resources | v1.3 | 0/TBD | Not started | - |
-| 19. Compile Pipeline & Init Tool | v1.3 | 0/TBD | Not started | - |
-| 20. Packaging & Publishing | v1.3 | 0/TBD | Not started | - |
+| 17. Package Scaffold & Server Skeleton | v1.3 | 2/2 | Complete | 2026-04-04 |
+| 18. Security, Read-Only Tools & Resources | v1.3 | 3/3 | Complete | 2026-04-04 |
+| 19. Compile Pipeline & Init Tool | v1.3 | 3/3 | Complete | 2026-04-05 |
+| 20. Packaging & Publishing | v1.3 | 0/? | Planned | — |

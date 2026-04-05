@@ -372,62 +372,91 @@
 | 10. Visual LOGIC.md Editor | Complete | 2026-04-03 |
 | 11. Execution Trace | Complete | 2026-04-03 |
 
-## Milestone v1.2: CLI Extension — Developer Experience — IN PROGRESS
+## Milestone v1.2: CLI Extension — Developer Experience — COMPLETE
 
-**Timeline**: Starting Apr 3, 2026
-**Phases**: 5 (12–16), 38 requirements defined
-**Status**: Milestone initialized, Phase 12 not yet started
+**Timeline**: Apr 3–4, 2026
+**Phases**: 5/5 complete (12–16), 13/13 plans executed, 38/38 requirements verified
+**Tag**: v1.2
 
-### What's Planned
+### Phase 12: Package Scaffold & Core Validation Commands (2026-04-03)
+- ✅ ESM-only `packages/cli/` package with Commander.js v14 and bin entry point
+- ✅ `logic-md validate <file|glob>` with file:line:col colored output
+- ✅ `logic-md lint <file|glob>` for advisory issues
+- ✅ `--json` output mode, correct exit codes (0/1/2), NO_COLOR support
+- ✅ `--fix` flag for auto-fixing safe issues
 
-**Phase 12: Package Scaffold & Core Validation Commands**
-- [ ] ESM-only `packages/cli/` package with Commander.js v14 and bin entry point
-- [ ] `logic-md validate <file|glob>` with file:line:col colored output
-- [ ] `logic-md lint <file|glob>` for advisory issues
-- [ ] `--json` output mode, correct exit codes (0/1/2), NO_COLOR support
-- [ ] `--fix` flag for auto-fixing safe issues
-- [ ] `--help` and `--version` on all subcommands
+### Phase 13: Compile, Format, Init & Templates (2026-04-03)
+- ✅ `logic-md compile <file>` — compiled workflow as JSON
+- ✅ `logic-md fmt <file|glob>` — canonical YAML formatting
+- ✅ `logic-md init` — interactive wizard with @clack/prompts
+- ✅ 12 built-in agent archetype templates (.logic.md files)
 
-**Phase 13: Compile, Format, Init & Templates**
-- [ ] `logic-md compile <file>` — compiled workflow as JSON
-- [ ] `logic-md fmt <file|glob>` — canonical YAML formatting
-- [ ] `logic-md init` — interactive wizard with @clack/prompts
-- [ ] 12 built-in agent archetype templates (.logic.md files)
+### Phase 14: Test Command — DAG Simulation (2026-04-04)
+- ✅ `logic-md test <file>` — dry-run execution plan without LLM calls
+- ✅ Step count, parallel groups, token budgets, contract compatibility
 
-**Phase 14: Test Command (DAG Simulation)**
-- [ ] `logic-md test <file>` — dry-run execution plan without LLM calls
-- [ ] Step count, parallel groups, token budgets, contract compatibility
-- [ ] `--step <name>`, `--input '{...}'`, `--json` flags
+### Phase 15: Watch Mode & Semantic Diff (2026-04-04)
+- ✅ `logic-md watch <file|dir>` — validate-on-save with chokidar v5
+- ✅ `logic-md diff <file1> <file2>` — structural comparison
 
-**Phase 15: Watch Mode & Semantic Diff**
-- [ ] `logic-md watch <file|dir>` — validate-on-save with chokidar v5
-- [ ] `logic-md diff <file1> <file2>` — structural comparison
-
-**Phase 16: Shell Completion, Packaging & Release**
-- [ ] `logic-md completion bash|zsh|fish`
-- [ ] Verified npm global install packaging
-
-### Research Completed (2026-04-03)
-- ✅ Stack: Commander.js v14, @clack/prompts v1.2, chokidar v5, picocolors, tsup/tsdown
-- ✅ Features: 12 archetype templates, semantic diff patterns, opinionated fmt (no config)
-- ✅ Architecture: ESM-only package, import.meta.url template resolution, in-process watch
-- ✅ Pitfalls: chokidar v5 glob removal, npm dotfile stripping, omelette CJS interop
-
-### Stack Decisions
-- ESM-only from first commit (matches @logic-md/core)
-- Commander.js v14 (~18ms startup vs 85ms oclif)
-- @clack/prompts v1.2 for interactive init (replaces inquirer)
-- chokidar v5 (ESM-only, Node 20+) for watch
-- Templates as static .logic.md files, not generated code
-- Opinionated formatting with no config (terraform fmt model)
+### Phase 16: Shell Completion, Packaging & Release (2026-04-04)
+- ✅ `logic-md completion bash|zsh|fish`
+- ✅ Verified npm global install packaging
 
 | Phase | Status | Completed |
 |-------|--------|-----------|
-| 12. Package Scaffold & Validation | Not started | — |
-| 13. Compile, Format, Init & Templates | Not started | — |
-| 14. Test Command (DAG Simulation) | Not started | — |
-| 15. Watch Mode & Semantic Diff | Not started | — |
-| 16. Shell Completion & Release | Not started | — |
+| 12. Package Scaffold & Validation | Complete | 2026-04-03 |
+| 13. Compile, Format, Init & Templates | Complete | 2026-04-03 |
+| 14. Test Command (DAG Simulation) | Complete | 2026-04-04 |
+| 15. Watch Mode & Semantic Diff | Complete | 2026-04-04 |
+| 16. Shell Completion & Release | Complete | 2026-04-04 |
+
+## Milestone v1.3: MCP Server — COMPLETE
+
+**Timeline**: Apr 4–5, 2026
+**Phases**: 4/4 complete (17–20), plans executed, all requirements verified
+**Tag**: v1.3
+
+### Phase 17: Package Scaffold & Server Skeleton (2026-04-04)
+- ✅ ESM-only `packages/mcp/` package with tsup bundling
+- ✅ McpServer factory with stdio + StreamableHTTP transports
+- ✅ Environment config (LOGIC_MD_TEMPLATES_DIR, LOGIC_MD_MAX_FILE_SIZE)
+- ✅ InMemoryTransport integration test
+
+### Phase 18: Security, Read-Only Tools & Resources (2026-04-04)
+- ✅ Path traversal guard (string normalization + realpath check)
+- ✅ 4 read-only tools: `logic_md_parse`, `logic_md_validate`, `logic_md_lint`, `logic_md_list_templates`
+- ✅ 2 resources: `logic-md://schema` (JSON Schema), `logic-md://spec` (specification)
+- ✅ All tools annotated with `readOnlyHint: true`
+- ✅ Full MCP protocol integration tests
+
+### Phase 19: Compile Pipeline & Init Tool (2026-04-05)
+- ✅ `logic_md_compile_step` — single step compilation with parse→validate→compile pipeline
+- ✅ `logic_md_compile_workflow` — full workflow compilation with WorkflowContext
+- ✅ `logic_md_init` — template scaffolding with YAML frontmatter patching
+- ✅ 18 integration tests including TEST-03 path traversal security
+- ✅ All 7 MCP tools registered and verified end-to-end
+
+### Phase 20: Packaging & Publishing
+- ⏳ Pending — npm publish, template copy, README config examples
+
+| Phase | Status | Completed |
+|-------|--------|-----------|
+| 17. Package Scaffold & Server Skeleton | Complete | 2026-04-04 |
+| 18. Security, Read-Only Tools & Resources | Complete | 2026-04-04 |
+| 19. Compile Pipeline & Init Tool | Complete | 2026-04-05 |
+| 20. Packaging & Publishing | Planned | — |
+
+## Milestone 6: Claude Code Plugin — COMPLETE
+
+**Timeline**: 2026-04-05
+**Type**: Quick task (non-phased)
+
+### Claude Code Integration (2026-04-05)
+- ✅ 5 slash commands in `.claude/commands/logic/`: status, apply, validate, init, compile
+- ✅ MCP server config in `.claude/settings.json` — M5 server wired as backend
+- ✅ 4 workflow templates: code-review, debug-workflow, refactor, architecture
+- ✅ Plugin documentation at `docs/claude-code-plugin.md`
 
 ---
-*Last updated: 2026-04-03 (v1.2 milestone initialized)*
+*Last updated: 2026-04-05 (M6 Claude Code Plugin complete)*

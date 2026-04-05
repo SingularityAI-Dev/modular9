@@ -2,19 +2,77 @@
 
 All notable changes to Modular9 are documented here.
 
-## [Unreleased — v1.2 CLI Extension]
+## [Unreleased]
 
 ### Added
-- Milestone v1.2 initialized: CLI Extension — Developer Experience (5 phases, 38 requirements)
-- Domain research completed: Stack, Features, Architecture, Pitfalls (4 parallel researchers)
-- Requirements defined across 9 categories: PKG, VAL, CMP, INIT, TEST, FMT, DIFF, WATCH, COMP
-- Roadmap created: Phases 12–16 with 100% requirement coverage
+- **M6 Claude Code Plugin** — 5 slash commands (`/logic:status`, `/logic:apply`, `/logic:validate`, `/logic:init`, `/logic:compile`) for LOGIC.md-aware Claude Code sessions
+- MCP server config in `.claude/settings.json` wiring M5 server as backend for slash commands
+- 4 Claude Code workflow templates: code-review, debug-workflow, refactor, architecture
+- Plugin documentation at `docs/claude-code-plugin.md`
 
-### Planned
-- `packages/cli/` — new ESM-only CLI package wrapping @logic-md/core
-- Commands: `validate`, `lint`, `compile`, `init`, `test`, `fmt`, `diff`, `watch`, `completion`
+### Fixed
+- `formatError` type widened to accept both `ParseError` and `ValidationError` — Vercel build was failing on `compile.ts` passing `ParseError` (missing `path` field)
+- Watcher callback typed as `(err: unknown)` instead of `(err: Error)` — pre-existing strict type error
+- Plugin/model dropdowns now show placeholder text ("Select plugin…" / "Select model…") when empty — was passing `''` instead of `undefined` to Radix Select
+
+## [v1.3] - 2026-04-05
+
+### MCP Server (Phases 17-19)
+
+**Package Scaffold & Server Skeleton (Phase 17)**
+- Created `packages/mcp/` ESM-only package with tsup bundling
+- McpServer factory with `createServer()` function
+- Stdio transport (default) and StreamableHTTP transport (via `--http` flag)
+- Environment config: `LOGIC_MD_TEMPLATES_DIR`, `LOGIC_MD_MAX_FILE_SIZE`
+- Process lifecycle: graceful SIGTERM/SIGINT handling
+
+**Security, Read-Only Tools & Resources (Phase 18)**
+- Path traversal guard (`guardPath()`) with string normalization + `fs.realpath` symlink check
+- `logic_md_parse` — parse LOGIC.md content/file into typed LogicSpec
+- `logic_md_validate` — validate against JSON Schema with line/column errors
+- `logic_md_lint` — run lint rules with severity, summary counts
+- `logic_md_list_templates` — list available templates with name, description, strategy
+- `logic-md://schema` resource — JSON Schema for validation
+- `logic-md://spec` resource — LOGIC.md specification summary
+- All tools annotated with `readOnlyHint: true`
+
+**Compile Pipeline & Init Tool (Phase 19)**
+- `logic_md_compile_step` — compile single step with internal parse→validate→compile pipeline
+- `logic_md_compile_workflow` — compile full workflow with DAG ordering, quality gates, fallback policy
+- `logic_md_init` — generate LOGIC.md from template with optional frontmatter patching
+- QualityGateValidator functions serialized as count (not passed as functions over wire)
+- 18 integration tests including path traversal and symlink security tests
+- All 7 MCP tools registered and verified end-to-end
+
+## [v1.2] - 2026-04-04
+
+### CLI Extension — Developer Experience (Phases 12-16)
+
+**Package Scaffold & Validation (Phase 12)**
+- ESM-only `packages/cli/` package with Commander.js v14
+- `logic-md validate <file|glob>` with file:line:col colored output
+- `logic-md lint <file|glob>` for advisory issues
+- `--json` output mode, correct exit codes (0/1/2), NO_COLOR support
+- `--fix` flag for auto-fixing safe lint issues
+
+**Compile, Format, Init & Templates (Phase 13)**
+- `logic-md compile <file>` — compiled workflow as JSON
+- `logic-md fmt <file|glob>` — canonical YAML key ordering and indentation
+- `logic-md init` — interactive wizard with @clack/prompts
 - 12 built-in agent archetype templates (analyst, researcher, reviewer, planner, etc.)
-- Shell tab completion for bash/zsh/fish
+
+**Test Command — DAG Simulation (Phase 14)**
+- `logic-md test <file>` — dry-run execution plan without LLM calls
+- Step count, parallel groups, token budgets, contract compatibility
+- `--step <name>`, `--input '{...}'`, `--json` flags
+
+**Watch Mode & Semantic Diff (Phase 15)**
+- `logic-md watch <file|dir>` — validate-on-save with chokidar v5 and `--fix` support
+- `logic-md diff <file1> <file2>` — structural comparison of parsed specs
+
+**Shell Completion & Release (Phase 16)**
+- `logic-md completion bash|zsh|fish` — static completion scripts
+- Verified npm global install packaging with bundled @logic-md/core
 
 ## [v1.1] - 2026-04-03
 
