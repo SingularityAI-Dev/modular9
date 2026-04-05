@@ -381,7 +381,7 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
               {/* Plugin tab (NODE-01) */}
               <TabsContent value="plugin" className="mt-1.5">
                 <Select
-                  value={nodeData.pluginId ?? ''}
+                  value={nodeData.pluginId ?? undefined}
                   onValueChange={handlePluginChange}
                 >
                   <SelectTrigger
@@ -447,7 +447,7 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
               {/* Model tab (NODE-03) */}
               <TabsContent value="model" className="mt-1.5">
                 <Select
-                  value={nodeData.selectedModel ?? ''}
+                  value={nodeData.selectedModel ?? undefined}
                   onValueChange={handleModelChange}
                 >
                   <SelectTrigger
