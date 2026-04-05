@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//Users/rainierpotgieter/.claude/get-shit-done/templates/**)"
+    ]
+  },
+  "mcpServers": {
+    "logic-md": {
+      "command": "npx",
+      "args": ["-y", "logic-md-mcp"]
+    }
+  }
+}

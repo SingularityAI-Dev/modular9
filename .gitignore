@@ -25,8 +25,11 @@ yarn-error.log*
 .DS_Store
 .vercel
 
-# Claude Code
-.claude/
+# Claude Code — ignore local config but track slash commands and public settings
+.claude/settings.local.json
+!.claude/
+!.claude/settings.json
+!.claude/commands/
 
 # Build artifacts
 tsconfig.tsbuildinfo
