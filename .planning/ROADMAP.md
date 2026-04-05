@@ -123,7 +123,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 16. Shell Completion, Packaging, and Release | v1.2 | 2/2 | Complete | 2026-04-04 |
 | 17. Package Scaffold and Server Skeleton | v1.3 | 2/2 | Complete | 2026-04-04 |
 | 18. Security, Read-Only Tools, and Resources | 3/3 | Complete    | 2026-04-04 | — |
-| 19. Compile Pipeline and Init Tool | 3/3 | Complete   | 2026-04-05 | — |
+| 19. Compile Pipeline and Init Tool | 3/3 | Complete    | 2026-04-05 | — |
 | 20. Packaging and Publishing | v1.3 | 0/? | Planned | — |
 
 ---
