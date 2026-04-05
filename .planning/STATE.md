@@ -13,7 +13,7 @@ Milestone: v1.3 MCP Server
 Phase: 19 of 20 (Compile Pipeline and Init Tool) — In Progress
 Plan: 3 of 3 complete
 Status: Phase 19 Complete — all 3 plans done (compile step + workflow tools + init tool + integration tests + path traversal)
-Last activity: 2026-04-05 — 19-03 complete (all 7 tools wired, full integration test suite, TEST-03 path traversal)
+Last activity: 2026-04-05 - Completed quick task 1: M6 Claude Code Plugin — slash commands, MCP integration, LOGIC.md templates
 
 Progress: [████░░░░░░] 40% (v1.3)
 
@@ -76,6 +76,12 @@ Progress: [████░░░░░░] 40% (v1.3)
 ### Pending Todos
 
 None.
+
+### Quick Tasks Completed
+
+| # | Description | Date | Commit | Directory |
+|---|-------------|------|--------|-----------|
+| 1 | M6 Claude Code Plugin — slash commands, MCP integration, LOGIC.md templates | 2026-04-05 | 78e5a66 | [1-m6-claude-code-plugin-slash-commands-mcp](./quick/1-m6-claude-code-plugin-slash-commands-mcp/) |
 
 ### Blockers/Concerns
 
