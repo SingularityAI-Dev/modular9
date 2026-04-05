@@ -23,14 +23,14 @@ Requirements for MCP Server milestone. Each maps to roadmap phases.
 - [x] **TOOL-01**: `logic_md_parse` tool accepts { file_path?: string, content?: string } and returns { success, spec?, errors? }
 - [x] **TOOL-02**: `logic_md_validate` tool accepts { file_path?: string, content?: string } and returns { valid, errors?, warnings? }
 - [x] **TOOL-03**: `logic_md_lint` tool accepts { file_path?: string, content?: string } and returns { issues[], summary }
-- [ ] **TOOL-04**: `logic_md_compile_step` tool accepts { file_path?: string, content?: string, step_name, context? } and returns { systemPromptSegment, outputSchema?, qualityGates[], tokenEstimate }
-- [ ] **TOOL-05**: `logic_md_compile_workflow` tool accepts { file_path?: string, content?: string, context? } and returns { executionPlan[], globalGates[], fallbackPolicy? }
+- [x] **TOOL-04**: `logic_md_compile_step` tool accepts { file_path?: string, content?: string, step_name, context? } and returns { systemPromptSegment, outputSchema?, qualityGates[], tokenEstimate }
+- [x] **TOOL-05**: `logic_md_compile_workflow` tool accepts { file_path?: string, content?: string, context? } and returns { executionPlan[], globalGates[], fallbackPolicy? }
 - [x] **TOOL-06**: `logic_md_init` tool accepts { template, name?, description? } and returns { content, template_used }
 - [x] **TOOL-07**: `logic_md_list_templates` tool returns { templates: { name, description, strategy }[] }
 - [ ] **TOOL-08**: All tools that accept file_path read files scoped to working directory only (path traversal prevention)
 - [x] **TOOL-09**: All read-only tools (parse, validate, lint, compile_step, compile_workflow, list_templates) have `readOnlyHint: true` annotation
 - [x] **TOOL-10**: Tool execution errors return `isError: true` with descriptive text content (not JSON-RPC errors)
-- [ ] **TOOL-11**: Compile tools internally pipeline parse → validate → compile (callers send raw content, not pre-parsed specs)
+- [x] **TOOL-11**: Compile tools internally pipeline parse → validate → compile (callers send raw content, not pre-parsed specs)
 
 ### MCP Resources
 
@@ -102,14 +102,14 @@ Which phases cover which requirements. Updated during roadmap creation.
 | TOOL-01 | Phase 18 | Complete |
 | TOOL-02 | Phase 18 | Complete |
 | TOOL-03 | Phase 18 | Complete |
-| TOOL-04 | Phase 19 | Pending |
-| TOOL-05 | Phase 19 | Pending |
+| TOOL-04 | Phase 19 | Complete |
+| TOOL-05 | Phase 19 | Complete |
 | TOOL-06 | Phase 19 | Complete |
 | TOOL-07 | Phase 18 | Complete |
 | TOOL-08 | Phase 19 | Pending |
 | TOOL-09 | Phase 18 | Complete |
 | TOOL-10 | Phase 18 | Complete |
-| TOOL-11 | Phase 19 | Pending |
+| TOOL-11 | Phase 19 | Complete |
 | RES-01 | Phase 18 | Complete |
 | RES-02 | Phase 18 | Complete |
 | CFG-01 | Phase 17 | Complete |

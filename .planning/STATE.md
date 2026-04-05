@@ -42,6 +42,7 @@ Progress: [███░░░░░░░] 25% (v1.3)
 | Phase 18-security-read-only-tools-and-resources P02 | 3 | 2 tasks | 8 files |
 | Phase 18-security-read-only-tools-and-resources P03 | 4 | 2 tasks | 3 files |
 | Phase 19 P02 | 5 | 1 tasks | 2 files |
+| Phase 19 P01 | 3min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -68,6 +69,8 @@ Progress: [███░░░░░░░] 25% (v1.3)
 - [Phase 18-03]: Set LOGIC_MD_TEMPLATES_DIR in test file — hermetic template path resolution regardless of invocation cwd
 - [Phase 19]: Template names validated against readdirSync listing — no guardPath needed since template dir is server-controlled config
 - [Phase 19]: registerInitTool added to tools/index.ts inline with task — required for tool to be discoverable via MCP tools/list
+- [Phase 19-01]: validate() takes raw source string (not LogicSpec) — both compile tools pass source string to validate, then parseResult.data to compile functions
+- [Phase 19-01]: WorkflowContext totalSteps defaults to computed step count from parsed spec when caller omits context
 
 ### Pending Todos
 
@@ -80,5 +83,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-04-05
-Stopped at: Completed 19-02-PLAN.md
+Stopped at: Completed 19-01-PLAN.md
 Resume file: None
