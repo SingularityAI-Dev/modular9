@@ -86,6 +86,12 @@ Path traversal guard, parse/validate/lint/list_templates tools, schema/spec reso
 compile_step, compile_workflow, init tool with realpath security
 **Goal:** Complete the tool suite with compile pipeline and scaffolding
 **Requirements:** TOOL-04, TOOL-05, TOOL-06, TOOL-08, TOOL-11, TEST-03
+**Plans:** 3 plans
+
+Plans:
+- [ ] 19-01-PLAN.md -- compile_step and compile_workflow tools with parse->validate->compile pipeline
+- [ ] 19-02-PLAN.md -- init tool with template loading and frontmatter patching
+- [ ] 19-03-PLAN.md -- Wire all tools into index, integration tests, TEST-03 path traversal tests
 
 ### Phase 20: Packaging and Publishing
 npm publish, template copy, README with Claude Desktop/Cursor/Windsurf configs
