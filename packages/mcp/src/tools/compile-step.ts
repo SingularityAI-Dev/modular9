@@ -15,7 +15,7 @@ export function registerCompileStepTool(server: McpServer): void {
         step_name: z.string().describe('Name of the step to compile'),
         context: z.object({
           currentStep: z.string().optional(),
-          previousOutputs: z.record(z.unknown()).optional(),
+          previousOutputs: z.record(z.string(), z.unknown()).optional(),
           input: z.unknown().optional(),
           attemptNumber: z.number().optional(),
           branchReason: z.string().nullable().optional(),

@@ -14,7 +14,7 @@ export function registerCompileWorkflowTool(server: McpServer): void {
         file_path: z.string().optional().describe('Path to a LOGIC.md file (must be within working directory)'),
         context: z.object({
           currentStep: z.string().optional(),
-          previousOutputs: z.record(z.unknown()).optional(),
+          previousOutputs: z.record(z.string(), z.unknown()).optional(),
           input: z.unknown().optional(),
           attemptNumber: z.number().optional(),
           branchReason: z.string().nullable().optional(),

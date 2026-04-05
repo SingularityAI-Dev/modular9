@@ -4,6 +4,8 @@ import { registerValidateTool } from './validate.js'
 import { registerLintTool } from './lint.js'
 import { registerListTemplatesTool } from './list-templates.js'
 import { registerInitTool } from './init.js'
+import { registerCompileStepTool } from './compile-step.js'
+import { registerCompileWorkflowTool } from './compile-workflow.js'
 
 export function registerAllTools(server: McpServer): void {
   registerParseTool(server)
@@ -11,4 +13,6 @@ export function registerAllTools(server: McpServer): void {
   registerLintTool(server)
   registerListTemplatesTool(server)
   registerInitTool(server)
+  registerCompileStepTool(server)
+  registerCompileWorkflowTool(server)
 }
