@@ -13,7 +13,7 @@ Milestone: v1.3 MCP Server
 Phase: 19 of 20 (Compile Pipeline and Init Tool) — In Progress
 Plan: 3 of 3 complete
 Status: Phase 19 Complete — all 3 plans done (compile step + workflow tools + init tool + integration tests + path traversal)
-Last activity: 2026-04-05 - Completed quick task 1: M6 Claude Code Plugin — slash commands, MCP integration, LOGIC.md templates
+Last activity: 2026-04-05 - Completed quick task 2: StoryForge Renderer connector — submit/poll render job
 
 Progress: [████░░░░░░] 40% (v1.3)
 
@@ -82,6 +82,7 @@ None.
 | # | Description | Date | Commit | Directory |
 |---|-------------|------|--------|-----------|
 | 1 | M6 Claude Code Plugin — slash commands, MCP integration, LOGIC.md templates | 2026-04-05 | 78e5a66 | [1-m6-claude-code-plugin-slash-commands-mcp](./quick/1-m6-claude-code-plugin-slash-commands-mcp/) |
+| 2 | StoryForge Renderer connector — submit render job, poll for completion, return video_url | 2026-04-05 | 1e928fa | [2-build-a-storyforge-renderer-connector-no](./quick/2-build-a-storyforge-renderer-connector-no/) |
 
 ### Blockers/Concerns
 
