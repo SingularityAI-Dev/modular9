@@ -11,11 +11,11 @@ See: .planning/PROJECT.md (updated 2026-04-04)
 
 Milestone: v1.3 MCP Server
 Phase: 19 of 20 (Compile Pipeline and Init Tool) — In Progress
-Plan: 2 of 3 complete
-Status: Phase 19 In Progress — plans 01 and 02 done (compile step + workflow tools + init tool)
-Last activity: 2026-04-05 — 19-01 complete (logic_md_compile_step + logic_md_compile_workflow MCP tools)
+Plan: 3 of 3 complete
+Status: Phase 19 Complete — all 3 plans done (compile step + workflow tools + init tool + integration tests + path traversal)
+Last activity: 2026-04-05 — 19-03 complete (all 7 tools wired, full integration test suite, TEST-03 path traversal)
 
-Progress: [███░░░░░░░] 25% (v1.3)
+Progress: [████░░░░░░] 40% (v1.3)
 
 ## Performance Metrics
 
@@ -71,6 +71,7 @@ Progress: [███░░░░░░░] 25% (v1.3)
 - [Phase 19]: registerInitTool added to tools/index.ts inline with task — required for tool to be discoverable via MCP tools/list
 - [Phase 19-01]: validate() takes raw source string (not LogicSpec) — both compile tools pass source string to validate, then parseResult.data to compile functions
 - [Phase 19-01]: WorkflowContext totalSteps defaults to computed step count from parsed spec when caller omits context
+- [Phase 19-03]: z.record(z.string(), z.unknown()) required in Zod v4 — z.record(schema) sets the KEY type (breaking change from v3 where it set value type)
 
 ### Pending Todos
 
@@ -83,5 +84,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-04-05
-Stopped at: Completed 19-01-PLAN.md
+Stopped at: Completed 19-03-PLAN.md
 Resume file: None

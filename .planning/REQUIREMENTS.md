@@ -27,7 +27,7 @@ Requirements for MCP Server milestone. Each maps to roadmap phases.
 - [x] **TOOL-05**: `logic_md_compile_workflow` tool accepts { file_path?: string, content?: string, context? } and returns { executionPlan[], globalGates[], fallbackPolicy? }
 - [x] **TOOL-06**: `logic_md_init` tool accepts { template, name?, description? } and returns { content, template_used }
 - [x] **TOOL-07**: `logic_md_list_templates` tool returns { templates: { name, description, strategy }[] }
-- [ ] **TOOL-08**: All tools that accept file_path read files scoped to working directory only (path traversal prevention)
+- [x] **TOOL-08**: All tools that accept file_path read files scoped to working directory only (path traversal prevention)
 - [x] **TOOL-09**: All read-only tools (parse, validate, lint, compile_step, compile_workflow, list_templates) have `readOnlyHint: true` annotation
 - [x] **TOOL-10**: Tool execution errors return `isError: true` with descriptive text content (not JSON-RPC errors)
 - [x] **TOOL-11**: Compile tools internally pipeline parse → validate → compile (callers send raw content, not pre-parsed specs)
@@ -51,7 +51,7 @@ Requirements for MCP Server milestone. Each maps to roadmap phases.
 
 - [x] **TEST-01**: Each tool has integration test using InMemoryTransport (full MCP protocol round-trip)
 - [x] **TEST-02**: Resource endpoints tested via MCP protocol
-- [ ] **TEST-03**: Path traversal prevention tested with symlink and ../ attack vectors
+- [x] **TEST-03**: Path traversal prevention tested with symlink and ../ attack vectors
 - [x] **TEST-04**: Server initialization test verifies tool and resource registration via tools/list and resources/list
 
 ### Publishing
@@ -106,7 +106,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | TOOL-05 | Phase 19 | Complete |
 | TOOL-06 | Phase 19 | Complete |
 | TOOL-07 | Phase 18 | Complete |
-| TOOL-08 | Phase 19 | Pending |
+| TOOL-08 | Phase 19 | Complete |
 | TOOL-09 | Phase 18 | Complete |
 | TOOL-10 | Phase 18 | Complete |
 | TOOL-11 | Phase 19 | Complete |
@@ -118,7 +118,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SEC-02 | Phase 18 | Complete |
 | TEST-01 | Phase 18 | Complete |
 | TEST-02 | Phase 18 | Complete |
-| TEST-03 | Phase 19 | Pending |
+| TEST-03 | Phase 19 | Complete |
 | TEST-04 | Phase 17 | Complete |
 | PUB-01 | Phase 20 | Pending |
 | PUB-02 | Phase 20 | Pending |
