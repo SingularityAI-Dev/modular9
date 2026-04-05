@@ -1,0 +1,10 @@
+{
+  "id": "storyforge-renderer",
+  "name": "StoryForge Renderer",
+  "version": "1.0.0",
+  "description": "Render video from script input via the StoryForge API",
+  "icon": "video",
+  "color": "#8B5CF6",
+  "category": "integrations",
+  "skills": ["connector"]
+}
