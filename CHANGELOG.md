@@ -2,6 +2,20 @@
 
 All notable changes to Modular9 are documented here.
 
+## [Unreleased — v1.2 CLI Extension]
+
+### Added
+- Milestone v1.2 initialized: CLI Extension — Developer Experience (5 phases, 38 requirements)
+- Domain research completed: Stack, Features, Architecture, Pitfalls (4 parallel researchers)
+- Requirements defined across 9 categories: PKG, VAL, CMP, INIT, TEST, FMT, DIFF, WATCH, COMP
+- Roadmap created: Phases 12–16 with 100% requirement coverage
+
+### Planned
+- `packages/cli/` — new ESM-only CLI package wrapping @logic-md/core
+- Commands: `validate`, `lint`, `compile`, `init`, `test`, `fmt`, `diff`, `watch`, `completion`
+- 12 built-in agent archetype templates (analyst, researcher, reviewer, planner, etc.)
+- Shell tab completion for bash/zsh/fish
+
 ## [v1.1] - 2026-04-03
 
 ### Logic-MD Reasoning Middleware (Phases 8-11)

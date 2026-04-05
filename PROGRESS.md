@@ -372,5 +372,62 @@
 | 10. Visual LOGIC.md Editor | Complete | 2026-04-03 |
 | 11. Execution Trace | Complete | 2026-04-03 |
 
+## Milestone v1.2: CLI Extension — Developer Experience — IN PROGRESS
+
+**Timeline**: Starting Apr 3, 2026
+**Phases**: 5 (12–16), 38 requirements defined
+**Status**: Milestone initialized, Phase 12 not yet started
+
+### What's Planned
+
+**Phase 12: Package Scaffold & Core Validation Commands**
+- [ ] ESM-only `packages/cli/` package with Commander.js v14 and bin entry point
+- [ ] `logic-md validate <file|glob>` with file:line:col colored output
+- [ ] `logic-md lint <file|glob>` for advisory issues
+- [ ] `--json` output mode, correct exit codes (0/1/2), NO_COLOR support
+- [ ] `--fix` flag for auto-fixing safe issues
+- [ ] `--help` and `--version` on all subcommands
+
+**Phase 13: Compile, Format, Init & Templates**
+- [ ] `logic-md compile <file>` — compiled workflow as JSON
+- [ ] `logic-md fmt <file|glob>` — canonical YAML formatting
+- [ ] `logic-md init` — interactive wizard with @clack/prompts
+- [ ] 12 built-in agent archetype templates (.logic.md files)
+
+**Phase 14: Test Command (DAG Simulation)**
+- [ ] `logic-md test <file>` — dry-run execution plan without LLM calls
+- [ ] Step count, parallel groups, token budgets, contract compatibility
+- [ ] `--step <name>`, `--input '{...}'`, `--json` flags
+
+**Phase 15: Watch Mode & Semantic Diff**
+- [ ] `logic-md watch <file|dir>` — validate-on-save with chokidar v5
+- [ ] `logic-md diff <file1> <file2>` — structural comparison
+
+**Phase 16: Shell Completion, Packaging & Release**
+- [ ] `logic-md completion bash|zsh|fish`
+- [ ] Verified npm global install packaging
+
+### Research Completed (2026-04-03)
+- ✅ Stack: Commander.js v14, @clack/prompts v1.2, chokidar v5, picocolors, tsup/tsdown
+- ✅ Features: 12 archetype templates, semantic diff patterns, opinionated fmt (no config)
+- ✅ Architecture: ESM-only package, import.meta.url template resolution, in-process watch
+- ✅ Pitfalls: chokidar v5 glob removal, npm dotfile stripping, omelette CJS interop
+
+### Stack Decisions
+- ESM-only from first commit (matches @logic-md/core)
+- Commander.js v14 (~18ms startup vs 85ms oclif)
+- @clack/prompts v1.2 for interactive init (replaces inquirer)
+- chokidar v5 (ESM-only, Node 20+) for watch
+- Templates as static .logic.md files, not generated code
+- Opinionated formatting with no config (terraform fmt model)
+
+| Phase | Status | Completed |
+|-------|--------|-----------|
+| 12. Package Scaffold & Validation | Not started | — |
+| 13. Compile, Format, Init & Templates | Not started | — |
+| 14. Test Command (DAG Simulation) | Not started | — |
+| 15. Watch Mode & Semantic Diff | Not started | — |
+| 16. Shell Completion & Release | Not started | — |
+
 ---
-*Last updated: 2026-04-03 (v1.1 milestone complete)*
+*Last updated: 2026-04-03 (v1.2 milestone initialized)*

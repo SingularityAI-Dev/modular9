@@ -3571,24 +3571,24 @@ var require_fast_uri = __commonJS({
     function normalize2(uri, options) {
       if (typeof uri === "string") {
         uri = /** @type {T} */
-        serialize(parse2(uri, options), options);
+        serialize(parse3(uri, options), options);
       } else if (typeof uri === "object") {
         uri = /** @type {T} */
-        parse2(serialize(uri, options), options);
+        parse3(serialize(uri, options), options);
       }
       return uri;
     }
     function resolve4(baseURI, relativeURI, options) {
       const schemelessOptions = options ? Object.assign({ scheme: "null" }, options) : { scheme: "null" };
-      const resolved = resolveComponent(parse2(baseURI, schemelessOptions), parse2(relativeURI, schemelessOptions), schemelessOptions, true);
+      const resolved = resolveComponent(parse3(baseURI, schemelessOptions), parse3(relativeURI, schemelessOptions), schemelessOptions, true);
       schemelessOptions.skipEscape = true;
       return serialize(resolved, schemelessOptions);
     }
     function resolveComponent(base, relative, options, skipNormalization) {
       const target = {};
       if (!skipNormalization) {
-        base = parse2(serialize(base, options), options);
-        relative = parse2(serialize(relative, options), options);
+        base = parse3(serialize(base, options), options);
+        relative = parse3(serialize(relative, options), options);
       }
       options = options || {};
       if (!options.tolerant && relative.scheme) {
@@ -3640,13 +3640,13 @@ var require_fast_uri = __commonJS({
     function equal(uriA, uriB, options) {
       if (typeof uriA === "string") {
         uriA = unescape(uriA);
-        uriA = serialize(normalizeComponentEncoding(parse2(uriA, options), true), { ...options, skipEscape: true });
+        uriA = serialize(normalizeComponentEncoding(parse3(uriA, options), true), { ...options, skipEscape: true });
       } else if (typeof uriA === "object") {
         uriA = serialize(normalizeComponentEncoding(uriA, true), { ...options, skipEscape: true });
       }
       if (typeof uriB === "string") {
         uriB = unescape(uriB);
-        uriB = serialize(normalizeComponentEncoding(parse2(uriB, options), true), { ...options, skipEscape: true });
+        uriB = serialize(normalizeComponentEncoding(parse3(uriB, options), true), { ...options, skipEscape: true });
       } else if (typeof uriB === "object") {
         uriB = serialize(normalizeComponentEncoding(uriB, true), { ...options, skipEscape: true });
       }
@@ -3715,7 +3715,7 @@ var require_fast_uri = __commonJS({
       return uriTokens.join("");
     }
     var URI_PARSE = /^(?:([^#/:?]+):)?(?:\/\/((?:([^#/?@]*)@)?(\[[^#/?\]]+\]|[^#/:?]*)(?::(\d*))?))?([^#?]*)(?:\?([^#]*))?(?:#((?:.|[\n\r])*))?/u;
-    function parse2(uri, opts) {
+    function parse3(uri, opts) {
       const options = Object.assign({}, opts);
       const parsed = {
         scheme: void 0,
@@ -3809,7 +3809,7 @@ var require_fast_uri = __commonJS({
       resolveComponent,
       equal,
       serialize,
-      parse: parse2
+      parse: parse3
     };
     module.exports = fastUri;
     module.exports.default = fastUri;
@@ -6479,14 +6479,152 @@ var require_ajv = __commonJS({
 
 // src/server.ts
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { readFileSync as readFileSync4 } from "fs";
+import { readFileSync as readFileSync5 } from "fs";
 import { fileURLToPath as fileURLToPath3 } from "url";
-import { join as join4, dirname as dirname4 } from "path";
+import { join as join5, dirname as dirname4 } from "path";
 
 // src/tools/parse.ts
 import { readFile } from "fs/promises";
 
+// ../logic-md-core/dist/dag.js
+function extractCyclePath(cycleMembers, steps) {
+  const memberSet = new Set(cycleMembers);
+  const gray = /* @__PURE__ */ new Set();
+  const black = /* @__PURE__ */ new Set();
+  let cyclePath = [];
+  function dfs(node, path) {
+    if (gray.has(node)) {
+      const cycleStart = path.indexOf(node);
+      cyclePath = [...path.slice(cycleStart), node];
+      return true;
+    }
+    if (black.has(node))
+      return false;
+    gray.add(node);
+    path.push(node);
+    for (const dep of (steps[node]?.needs ?? []).slice().sort()) {
+      if (memberSet.has(dep) && dfs(dep, path))
+        return true;
+    }
+    gray.delete(node);
+    black.add(node);
+    path.pop();
+    return false;
+  }
+  for (const member of [...cycleMembers].sort()) {
+    if (!black.has(member) && dfs(member, []))
+      break;
+  }
+  return cyclePath.join(" -> ");
+}
+function resolve(steps) {
+  const names = Object.keys(steps).sort();
+  if (names.length === 0)
+    return { ok: true, levels: [], order: [] };
+  const errors = [];
+  const inDegree = /* @__PURE__ */ new Map();
+  const dependents = /* @__PURE__ */ new Map();
+  for (const name of names) {
+    inDegree.set(name, 0);
+    dependents.set(name, []);
+  }
+  for (const name of names) {
+    const needs = steps[name]?.needs ?? [];
+    for (const dep of needs) {
+      if (dep === name) {
+        errors.push({
+          type: "cycle",
+          message: `Step "${name}" depends on itself`,
+          nodes: [name]
+        });
+        continue;
+      }
+      if (!inDegree.has(dep)) {
+        errors.push({
+          type: "missing_dependency",
+          message: `Step "${name}" depends on "${dep}" which does not exist`,
+          nodes: [name, dep]
+        });
+        continue;
+      }
+      inDegree.set(name, (inDegree.get(name) ?? 0) + 1);
+      dependents.get(dep).push(name);
+    }
+  }
+  if (errors.length > 0)
+    return { ok: false, errors };
+  const depth = /* @__PURE__ */ new Map();
+  const queue = [];
+  for (const name of names) {
+    if (inDegree.get(name) === 0) {
+      queue.push(name);
+      depth.set(name, 0);
+    }
+  }
+  const sorted = [];
+  while (queue.length > 0) {
+    queue.sort();
+    const current = queue.shift();
+    sorted.push(current);
+    const d = depth.get(current);
+    for (const dep of dependents.get(current).slice().sort()) {
+      const newDeg = inDegree.get(dep) - 1;
+      inDegree.set(dep, newDeg);
+      depth.set(dep, Math.max(depth.get(dep) ?? 0, d + 1));
+      if (newDeg === 0)
+        queue.push(dep);
+    }
+  }
+  if (sorted.length < names.length) {
+    const sortedSet2 = new Set(sorted);
+    const cycleMembers = names.filter((n) => !sortedSet2.has(n));
+    errors.push({
+      type: "cycle",
+      message: `Circular dependency detected: ${extractCyclePath(cycleMembers, steps)}`,
+      nodes: cycleMembers
+    });
+  }
+  const roots = names.filter((n) => !steps[n]?.needs?.length);
+  const reachable = /* @__PURE__ */ new Set();
+  const reachQueue = [...roots];
+  while (reachQueue.length > 0) {
+    const current = reachQueue.shift();
+    if (reachable.has(current))
+      continue;
+    reachable.add(current);
+    for (const dep of dependents.get(current) ?? []) {
+      reachQueue.push(dep);
+    }
+  }
+  const sortedSet = new Set(sorted);
+  const unreachable = sorted.filter((n) => !reachable.has(n) && sortedSet.has(n));
+  if (unreachable.length > 0) {
+    errors.push({
+      type: "unreachable",
+      message: `Steps unreachable from any root: ${unreachable.join(", ")}`,
+      nodes: unreachable
+    });
+  }
+  if (errors.length > 0)
+    return { ok: false, errors };
+  const maxDepth = Math.max(...sorted.map((n) => depth.get(n)), -1);
+  const levels = [];
+  for (let d = 0; d <= maxDepth; d++) {
+    levels.push(sorted.filter((n) => depth.get(n) === d).sort());
+  }
+  return { ok: true, levels, order: levels.flat() };
+}
+
 // ../logic-md-core/dist/expression.js
+var MAX_AST_DEPTH = 50;
+var ExpressionError = class extends Error {
+  position;
+  constructor(message, position) {
+    super(message);
+    this.name = "ExpressionError";
+    this.position = position;
+  }
+};
 var TokenType;
 (function(TokenType2) {
   TokenType2["Number"] = "Number";
@@ -6523,6 +6661,665 @@ var Precedence;
   Precedence2[Precedence2["Call"] = 7] = "Call";
   Precedence2[Precedence2["Member"] = 8] = "Member";
 })(Precedence || (Precedence = {}));
+function getInfixPrecedence(type) {
+  switch (type) {
+    case TokenType.Question:
+      return Precedence.Ternary;
+    case TokenType.PipePipe:
+      return Precedence.Or;
+    case TokenType.AmpAmp:
+      return Precedence.And;
+    case TokenType.EqualEqual:
+    case TokenType.BangEqual:
+      return Precedence.Equality;
+    case TokenType.Less:
+    case TokenType.Greater:
+    case TokenType.LessEqual:
+    case TokenType.GreaterEqual:
+      return Precedence.Comparison;
+    case TokenType.Dot:
+      return Precedence.Member;
+    default:
+      return Precedence.None;
+  }
+}
+function isDigit(ch) {
+  return ch >= "0" && ch <= "9";
+}
+function isAlpha(ch) {
+  return ch >= "a" && ch <= "z" || ch >= "A" && ch <= "Z" || ch === "_";
+}
+function isAlphaNumeric(ch) {
+  return isAlpha(ch) || isDigit(ch);
+}
+function tokenize(input) {
+  const tokens = [];
+  let pos = 0;
+  while (pos < input.length) {
+    const ch = input[pos];
+    if (ch === " " || ch === "	" || ch === "\n" || ch === "\r") {
+      pos++;
+      continue;
+    }
+    if (pos + 1 < input.length) {
+      const two = `${input[pos]}${input[pos + 1]}`;
+      let twoCharType;
+      switch (two) {
+        case "==":
+          twoCharType = TokenType.EqualEqual;
+          break;
+        case "!=":
+          twoCharType = TokenType.BangEqual;
+          break;
+        case "<=":
+          twoCharType = TokenType.LessEqual;
+          break;
+        case ">=":
+          twoCharType = TokenType.GreaterEqual;
+          break;
+        case "&&":
+          twoCharType = TokenType.AmpAmp;
+          break;
+        case "||":
+          twoCharType = TokenType.PipePipe;
+          break;
+      }
+      if (twoCharType !== void 0) {
+        tokens.push({ type: twoCharType, value: two, position: pos });
+        pos += 2;
+        continue;
+      }
+    }
+    let singleType;
+    switch (ch) {
+      case ".":
+        singleType = TokenType.Dot;
+        break;
+      case "<":
+        singleType = TokenType.Less;
+        break;
+      case ">":
+        singleType = TokenType.Greater;
+        break;
+      case "!":
+        singleType = TokenType.Bang;
+        break;
+      case "?":
+        singleType = TokenType.Question;
+        break;
+      case ":":
+        singleType = TokenType.Colon;
+        break;
+      case "(":
+        singleType = TokenType.LeftParen;
+        break;
+      case ")":
+        singleType = TokenType.RightParen;
+        break;
+      case ",":
+        singleType = TokenType.Comma;
+        break;
+    }
+    if (singleType !== void 0) {
+      tokens.push({ type: singleType, value: ch, position: pos });
+      pos++;
+      continue;
+    }
+    if (isDigit(ch)) {
+      const start = pos;
+      while (pos < input.length && isDigit(input[pos])) {
+        pos++;
+      }
+      if (pos < input.length && input[pos] === ".") {
+        pos++;
+        while (pos < input.length && isDigit(input[pos])) {
+          pos++;
+        }
+      }
+      tokens.push({
+        type: TokenType.Number,
+        value: input.slice(start, pos),
+        position: start
+      });
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      const quote = ch;
+      const start = pos;
+      pos++;
+      const strStart = pos;
+      while (pos < input.length && input[pos] !== quote) {
+        pos++;
+      }
+      if (pos >= input.length) {
+        throw new ExpressionError(`Unterminated string literal`, start);
+      }
+      const value = input.slice(strStart, pos);
+      pos++;
+      tokens.push({ type: TokenType.String, value, position: start });
+      continue;
+    }
+    if (isAlpha(ch)) {
+      const start = pos;
+      while (pos < input.length && isAlphaNumeric(input[pos])) {
+        pos++;
+      }
+      const word = input.slice(start, pos);
+      if (word === "true" || word === "false") {
+        tokens.push({ type: TokenType.Boolean, value: word, position: start });
+      } else if (word === "null") {
+        tokens.push({ type: TokenType.Null, value: word, position: start });
+      } else {
+        tokens.push({
+          type: TokenType.Identifier,
+          value: word,
+          position: start
+        });
+      }
+      continue;
+    }
+    throw new ExpressionError(`Unexpected character: ${ch}`, pos);
+  }
+  tokens.push({ type: TokenType.EOF, value: "", position: pos });
+  return tokens;
+}
+function parse(tokens) {
+  let pos = 0;
+  let depth = 0;
+  function peek() {
+    const token = tokens[pos];
+    if (!token) {
+      throw new ExpressionError("Unexpected end of expression");
+    }
+    return token;
+  }
+  function advance() {
+    const token = peek();
+    pos++;
+    return token;
+  }
+  function expect(type) {
+    const token = peek();
+    if (token.type !== type) {
+      throw new ExpressionError(`Expected ${type} but got ${token.type}`, token.position);
+    }
+    return advance();
+  }
+  function parseExpression(precedence) {
+    depth++;
+    if (depth > MAX_AST_DEPTH) {
+      throw new ExpressionError("Expression too deeply nested");
+    }
+    let left = parsePrefix();
+    while (precedence < getInfixPrecedence(peek().type)) {
+      left = parseInfix(left);
+    }
+    depth--;
+    return left;
+  }
+  function parsePrefix() {
+    const token = advance();
+    switch (token.type) {
+      case TokenType.Number:
+        return { type: "Literal", value: Number(token.value) };
+      case TokenType.String:
+        return { type: "Literal", value: token.value };
+      case TokenType.Boolean:
+        return { type: "Literal", value: token.value === "true" };
+      case TokenType.Null:
+        return { type: "Literal", value: null };
+      case TokenType.Identifier:
+        return { type: "Identifier", name: token.value };
+      case TokenType.Bang: {
+        const operand = parseExpression(Precedence.Unary);
+        return { type: "UnaryExpression", operator: "!", operand };
+      }
+      case TokenType.LeftParen: {
+        const expr = parseExpression(Precedence.None);
+        expect(TokenType.RightParen);
+        return expr;
+      }
+      default:
+        throw new ExpressionError(`Unexpected token: ${token.type}`, token.position);
+    }
+  }
+  function parseInfix(left) {
+    const token = peek();
+    switch (token.type) {
+      case TokenType.EqualEqual:
+      case TokenType.BangEqual:
+      case TokenType.Less:
+      case TokenType.Greater:
+      case TokenType.LessEqual:
+      case TokenType.GreaterEqual:
+      case TokenType.AmpAmp:
+      case TokenType.PipePipe: {
+        const prec = getInfixPrecedence(token.type);
+        advance();
+        const right = parseExpression(prec);
+        return {
+          type: "BinaryExpression",
+          operator: token.value,
+          left,
+          right
+        };
+      }
+      case TokenType.Dot: {
+        advance();
+        const propToken = expect(TokenType.Identifier);
+        if (peek().type === TokenType.LeftParen) {
+          advance();
+          const args = [];
+          if (peek().type !== TokenType.RightParen) {
+            args.push(parseExpression(Precedence.None));
+            while (peek().type === TokenType.Comma) {
+              advance();
+              args.push(parseExpression(Precedence.None));
+            }
+          }
+          expect(TokenType.RightParen);
+          return {
+            type: "CallExpression",
+            callee: left,
+            property: propToken.value,
+            args
+          };
+        }
+        return {
+          type: "MemberExpression",
+          object: left,
+          property: propToken.value
+        };
+      }
+      case TokenType.Question: {
+        advance();
+        const consequent = parseExpression(Precedence.None);
+        expect(TokenType.Colon);
+        const alternate = parseExpression(Precedence.Ternary);
+        return {
+          type: "ConditionalExpression",
+          test: left,
+          consequent,
+          alternate
+        };
+      }
+      default:
+        throw new ExpressionError(`Unexpected infix token: ${token.type}`, token.position);
+    }
+  }
+  const result = parseExpression(Precedence.None);
+  if (peek().type !== TokenType.EOF) {
+    throw new ExpressionError(`Unexpected token after expression: ${peek().type}`, peek().position);
+  }
+  return result;
+}
+function extractExpression(template) {
+  const trimmed = template.trim();
+  if (!trimmed.startsWith("{{") || !trimmed.endsWith("}}")) {
+    throw new ExpressionError("Expression must be wrapped in {{ }} delimiters");
+  }
+  return trimmed.slice(2, -2).trim();
+}
+function evaluateNode(node, context) {
+  switch (node.type) {
+    case "Literal":
+      return node.value;
+    case "Identifier":
+      return context[node.name];
+    case "MemberExpression": {
+      const obj = evaluateNode(node.object, context);
+      if (obj === null || obj === void 0) {
+        return void 0;
+      }
+      return obj[node.property];
+    }
+    case "BinaryExpression": {
+      if (node.operator === "&&") {
+        const leftVal = evaluateNode(node.left, context);
+        if (!leftVal)
+          return leftVal;
+        return evaluateNode(node.right, context);
+      }
+      if (node.operator === "||") {
+        const leftVal = evaluateNode(node.left, context);
+        if (leftVal)
+          return leftVal;
+        return evaluateNode(node.right, context);
+      }
+      const left = evaluateNode(node.left, context);
+      const right = evaluateNode(node.right, context);
+      switch (node.operator) {
+        case "==":
+          return left == right;
+        case "!=":
+          return left != right;
+        case "<":
+          return left < right;
+        case ">":
+          return left > right;
+        case "<=":
+          return left <= right;
+        case ">=":
+          return left >= right;
+        default:
+          throw new ExpressionError(`Unknown operator: ${node.operator}`);
+      }
+    }
+    case "UnaryExpression": {
+      const operand = evaluateNode(node.operand, context);
+      if (node.operator === "!") {
+        return !operand;
+      }
+      throw new ExpressionError(`Unknown unary operator: ${node.operator}`);
+    }
+    case "ConditionalExpression": {
+      const test = evaluateNode(node.test, context);
+      return test ? evaluateNode(node.consequent, context) : evaluateNode(node.alternate, context);
+    }
+    case "CallExpression": {
+      const target = evaluateNode(node.callee, context);
+      if (!Array.isArray(target)) {
+        throw new ExpressionError(`Cannot call .${node.property}() on non-array value`);
+      }
+      const evaluatedArgs = node.args.map((arg) => evaluateNode(arg, context));
+      switch (node.property) {
+        case "contains":
+          return target.includes(evaluatedArgs[0]);
+        case "every": {
+          if (evaluatedArgs.length === 0) {
+            return target.every(Boolean);
+          }
+          const propName = evaluatedArgs[0];
+          return target.every((item) => item[propName]);
+        }
+        case "some": {
+          if (evaluatedArgs.length === 0) {
+            return target.some(Boolean);
+          }
+          const propName = evaluatedArgs[0];
+          return target.some((item) => item[propName]);
+        }
+        default:
+          throw new ExpressionError(`Unknown method: .${node.property}()`);
+      }
+    }
+  }
+}
+function evaluate(template, context) {
+  const expr = extractExpression(template);
+  const tokens = tokenize(expr);
+  const ast = parse(tokens);
+  return evaluateNode(ast, context);
+}
+
+// ../logic-md-core/dist/compiler.js
+var CompilerError = class extends Error {
+  name = "CompilerError";
+};
+function formatStrategyPreamble(reasoning) {
+  const lines = [
+    "## Reasoning Strategy",
+    `You are using ${reasoning.strategy} reasoning.`,
+    `Max iterations: ${reasoning.max_iterations ?? "unlimited"}`
+  ];
+  if (reasoning.temperature !== void 0) {
+    lines.push(`Temperature: ${reasoning.temperature}`);
+  }
+  if (reasoning.thinking_budget !== void 0) {
+    lines.push(`Thinking budget: ${reasoning.thinking_budget} tokens`);
+  }
+  return lines.join("\n");
+}
+function formatStepInstructions(stepName, step) {
+  const lines = [`## Current Step: ${stepName}`];
+  if (step.description) {
+    lines.push(step.description);
+  }
+  if (step.instructions) {
+    if (step.description) {
+      lines.push("");
+    }
+    lines.push(step.instructions);
+  }
+  return lines.join("\n");
+}
+function formatBranchContext(reason, step) {
+  const lines = ["## Branch Context", `This step was reached because: ${reason}`];
+  if (step.branches && step.branches.length > 0) {
+    lines.push("");
+    lines.push("Alternative branches from this step:");
+    for (const branch of step.branches) {
+      if (branch.default) {
+        lines.push(`- ${branch.then} (default)`);
+      } else {
+        lines.push(`- ${branch.then} (condition: ${branch.if})`);
+      }
+    }
+  }
+  return lines.join("\n");
+}
+function formatRetryContext(attemptNumber, previousFailureReason, retryConfig) {
+  let attemptLine = `Attempt ${attemptNumber}`;
+  if (retryConfig) {
+    attemptLine += ` of ${retryConfig.max_attempts ?? 3}`;
+  }
+  const lines = ["## Retry Context", attemptLine];
+  if (previousFailureReason !== null) {
+    lines.push(`Previous failure: ${previousFailureReason}`);
+  }
+  return lines.join("\n");
+}
+function formatConfidenceRequirements(confidence) {
+  const lines = ["## Confidence Requirements"];
+  if (confidence.minimum !== void 0) {
+    lines.push(`You must achieve a minimum confidence of ${confidence.minimum} in your response.`);
+  }
+  if (confidence.target !== void 0) {
+    lines.push(`Target confidence level: ${confidence.target}`);
+  }
+  if (confidence.escalate_below !== void 0) {
+    lines.push(`If your confidence falls below ${confidence.escalate_below}, escalate to a human reviewer rather than proceeding.`);
+  }
+  return lines.join("\n");
+}
+function formatQualityGateChecklist(step, spec) {
+  const items = [];
+  if (step.verification) {
+    items.push(step.verification.on_fail_message ?? step.verification.check);
+  }
+  if (spec.quality_gates?.pre_output) {
+    for (const gate of spec.quality_gates.pre_output) {
+      items.push(gate.message ?? gate.name);
+    }
+  }
+  if (items.length === 0) {
+    return "";
+  }
+  const lines = [
+    "## Pre-Response Checklist",
+    "Before responding, verify:",
+    ...items.map((item) => `- [ ] ${item}`)
+  ];
+  return lines.join("\n");
+}
+function formatOutputSchema(schema) {
+  const schemaJson = JSON.stringify(schema, null, 2);
+  return [
+    "## Required Output Format",
+    "Your response must be valid JSON matching the following schema:",
+    "",
+    "```json",
+    schemaJson,
+    "```",
+    "",
+    "Ensure your output can be parsed as JSON. Include all required fields.",
+    "If using structured output mode, this schema defines the response shape."
+  ].join("\n");
+}
+function compileRetryPolicy(retry) {
+  const initialInterval = retry.initial_interval ?? "1s";
+  return {
+    maxAttempts: retry.max_attempts ?? 3,
+    initialInterval,
+    backoffCoefficient: retry.backoff_coefficient ?? 1,
+    maximumInterval: retry.maximum_interval ?? (retry.initial_interval ? initialInterval : "60s"),
+    nonRetryableErrors: retry.non_retryable_errors ?? []
+  };
+}
+function compileSelfReflection(selfVerification) {
+  if (selfVerification.enabled === false) {
+    return null;
+  }
+  if (selfVerification.strategy === "rubric" && selfVerification.rubric) {
+    const criteria = selfVerification.rubric.criteria ?? [];
+    const minimumScore = selfVerification.rubric.minimum_score ?? 0.5;
+    const criteriaLines = criteria.map((c) => `- **${c.name}** (weight: ${c.weight}): ${c.description ?? "No description"}`);
+    const prompt = [
+      "## Self-Evaluation",
+      "",
+      "Review your output against the following criteria and score each from 0.0 to 1.0:",
+      "",
+      ...criteriaLines,
+      "",
+      `Calculate your weighted total score. Minimum passing score: ${minimumScore}.`
+    ].join("\n");
+    return { prompt, minimumScore };
+  }
+  if (selfVerification.strategy === "reflection" && selfVerification.reflection) {
+    const prompt = selfVerification.reflection.prompt ?? "Review your output for accuracy and completeness.";
+    return { prompt, minimumScore: 0 };
+  }
+  return null;
+}
+function compileGateValidator(checkExpression, message) {
+  return (output) => {
+    const result = evaluate(checkExpression, { output });
+    if (result) {
+      return { passed: true };
+    }
+    return { passed: false, ...message ? { message } : {} };
+  };
+}
+function compileStep(spec, stepName, context) {
+  const steps = spec.steps;
+  if (!steps || Object.keys(steps).length === 0) {
+    throw new CompilerError(`Cannot compile step "${stepName}": spec has no steps`);
+  }
+  const step = steps[stepName];
+  if (!step) {
+    throw new CompilerError(`Step "${stepName}" not found in spec "${spec.name}"`);
+  }
+  const dagResult = resolve(steps);
+  let dagLevel = 0;
+  if (dagResult.ok) {
+    for (let level = 0; level < dagResult.levels.length; level++) {
+      const levelSteps = dagResult.levels[level];
+      if (levelSteps?.includes(stepName)) {
+        dagLevel = level;
+        break;
+      }
+    }
+  }
+  const segments = [];
+  if (spec.reasoning) {
+    segments.push(formatStrategyPreamble(spec.reasoning));
+  }
+  segments.push(formatStepInstructions(stepName, step));
+  if (context.branchReason !== null) {
+    segments.push(formatBranchContext(context.branchReason, step));
+  }
+  if (context.attemptNumber > 1) {
+    segments.push(formatRetryContext(context.attemptNumber, context.previousFailureReason, step.retry));
+  }
+  if (step.confidence) {
+    segments.push(formatConfidenceRequirements(step.confidence));
+  }
+  const qualityGateSection = formatQualityGateChecklist(step, spec);
+  if (qualityGateSection) {
+    segments.push(qualityGateSection);
+  }
+  if (step.output_schema) {
+    segments.push(formatOutputSchema(step.output_schema));
+  }
+  const systemPromptSegment = segments.join("\n\n");
+  const estimatedTokens = estimateTokens(systemPromptSegment);
+  const tokenWarning = estimatedTokens > 2e3 ? `Prompt segment is ~${estimatedTokens} tokens (exceeds 2000 token budget)` : void 0;
+  return {
+    systemPromptSegment,
+    outputSchema: step.output_schema ?? null,
+    qualityGates: (() => {
+      const gates = [];
+      if (step.verification) {
+        gates.push(compileGateValidator(step.verification.check, step.verification.on_fail_message));
+      }
+      if (spec.quality_gates?.pre_output) {
+        for (const gate of spec.quality_gates.pre_output) {
+          gates.push(compileGateValidator(gate.check, gate.message));
+        }
+      }
+      return gates;
+    })(),
+    selfReflection: spec.quality_gates?.self_verification ? compileSelfReflection(spec.quality_gates.self_verification) : null,
+    retryPolicy: step.retry ? compileRetryPolicy(step.retry) : null,
+    metadata: {
+      stepName,
+      dagLevel,
+      totalSteps: Object.keys(steps).length,
+      attemptNumber: context.attemptNumber,
+      branchTaken: context.branchReason
+    },
+    tokenWarning
+  };
+}
+function compileWorkflow(spec, context) {
+  if (!spec.steps || Object.keys(spec.steps).length === 0) {
+    return {
+      steps: [],
+      dagLevels: [],
+      globalQualityGates: [],
+      fallbackPolicy: spec.fallback ?? null,
+      metadata: { name: spec.name, totalSteps: 0, totalLevels: 0 }
+    };
+  }
+  const dagResult = resolve(spec.steps);
+  if (!dagResult.ok) {
+    throw new CompilerError("Workflow DAG resolution failed: " + dagResult.errors.map((e) => e.message).join("; "));
+  }
+  const compiledSteps = [];
+  for (const stepName of dagResult.order) {
+    const ctx = {
+      currentStep: stepName,
+      previousOutputs: context.previousOutputs,
+      input: context.input,
+      attemptNumber: context.attemptNumber,
+      branchReason: context.branchReason,
+      previousFailureReason: context.previousFailureReason
+    };
+    compiledSteps.push(compileStep(spec, stepName, ctx));
+  }
+  const globalGates = [];
+  if (spec.quality_gates?.pre_output) {
+    for (const gate of spec.quality_gates.pre_output) {
+      globalGates.push(compileGateValidator(gate.check, gate.message));
+    }
+  }
+  return {
+    steps: compiledSteps,
+    dagLevels: dagResult.levels,
+    globalQualityGates: globalGates,
+    fallbackPolicy: spec.fallback ?? null,
+    metadata: {
+      name: spec.name,
+      totalSteps: Object.keys(spec.steps).length,
+      totalLevels: dagResult.levels.length
+    }
+  };
+}
+function estimateTokens(text) {
+  if (text.length === 0)
+    return 0;
+  return Math.ceil(text.length / 4);
+}
 
 // ../logic-md-core/dist/imports.js
 import { readFileSync } from "fs";
@@ -6532,7 +7329,7 @@ import { dirname, normalize, resolve as resolve2 } from "path";
 import { createRequire } from "module";
 var require2 = createRequire(import.meta.url);
 var matter = require2("gray-matter");
-function parse(input) {
+function parse2(input) {
   if (!input || input.trim() === "") {
     return {
       ok: false,
@@ -6759,7 +7556,7 @@ function registerParseTool(server) {
           content: [{ type: "text", text: "Either content or file_path is required" }]
         };
       }
-      const result = parse(source);
+      const result = parse2(source);
       if (result.ok) {
         return {
           content: [{ type: "text", text: JSON.stringify({ success: true, spec: result.data }, null, 2) }]
@@ -6963,7 +7760,7 @@ function registerLintTool(server) {
           content: [{ type: "text", text: "Either content or file_path is required" }]
         };
       }
-      const parseResult = parse(source);
+      const parseResult = parse2(source);
       if (!parseResult.ok) {
         return {
           isError: true,
@@ -7029,7 +7826,7 @@ function registerListTemplatesTool(server) {
         const name = filename.replace(/\.logic\.md$/, "");
         try {
           const content = readFileSync3(join3(config.templatesDir, filename), "utf8");
-          const result = parse(content);
+          const result = parse2(content);
           if (result.ok) {
             return {
               name,
@@ -7052,12 +7849,322 @@ function registerListTemplatesTool(server) {
   );
 }
 
+// src/tools/init.ts
+import { readdirSync as readdirSync2, readFileSync as readFileSync4 } from "fs";
+import { join as join4 } from "path";
+import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
+import { z as z4 } from "zod";
+function registerInitTool(server) {
+  server.registerTool(
+    "logic_md_init",
+    {
+      description: "Generate a new LOGIC.md file from a template. Returns the file content as a string -- does not write to disk.",
+      inputSchema: {
+        template: z4.string().describe("Template name (use logic_md_list_templates to see available templates)"),
+        name: z4.string().optional().describe("Agent name to substitute in the generated file"),
+        description: z4.string().optional().describe("Agent description to substitute in the generated file")
+      },
+      annotations: { readOnlyHint: true }
+    },
+    async ({ template, name, description }) => {
+      let files;
+      try {
+        files = readdirSync2(config.templatesDir).filter((f) => f.endsWith(".logic.md"));
+      } catch {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: "Templates directory not found"
+            }
+          ]
+        };
+      }
+      const available = files.map((f) => f.replace(/\.logic\.md$/, ""));
+      if (!available.includes(template)) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: `Unknown template "${template}". Available: ${available.join(", ")}`
+            }
+          ]
+        };
+      }
+      let templateContent = readFileSync4(
+        join4(config.templatesDir, `${template}.logic.md`),
+        "utf8"
+      );
+      if (name !== void 0 || description !== void 0) {
+        const frontmatterMatch = templateContent.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/);
+        if (frontmatterMatch) {
+          const frontmatterRaw = frontmatterMatch[1];
+          const bodyAfterFrontmatter = frontmatterMatch[2];
+          const parsed = parseYaml(frontmatterRaw);
+          if (name !== void 0) {
+            parsed.name = name;
+          }
+          if (description !== void 0) {
+            parsed.description = description;
+          }
+          const patchedYaml = stringifyYaml(parsed, { lineWidth: 0 });
+          templateContent = `---
+${patchedYaml}---
+${bodyAfterFrontmatter}`;
+        }
+      }
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              { content: templateContent, template_used: template },
+              null,
+              2
+            )
+          }
+        ]
+      };
+    }
+  );
+}
+
+// src/tools/compile-step.ts
+import { readFile as readFile4 } from "fs/promises";
+import { z as z5 } from "zod";
+function registerCompileStepTool(server) {
+  server.registerTool(
+    "logic_md_compile_step",
+    {
+      description: "Compile a single named step from a LOGIC.md spec into an executable form with system prompt segment, output schema, quality gates, and token estimate.",
+      inputSchema: {
+        content: z5.string().optional().describe("LOGIC.md content to compile directly"),
+        file_path: z5.string().optional().describe("Path to a LOGIC.md file (must be within working directory)"),
+        step_name: z5.string().describe("Name of the step to compile"),
+        context: z5.object({
+          currentStep: z5.string().optional(),
+          previousOutputs: z5.record(z5.string(), z5.unknown()).optional(),
+          input: z5.unknown().optional(),
+          attemptNumber: z5.number().optional(),
+          branchReason: z5.string().nullable().optional(),
+          previousFailureReason: z5.string().nullable().optional()
+        }).optional().describe("Execution context for compilation")
+      },
+      annotations: { readOnlyHint: true }
+    },
+    async ({ content, file_path, step_name, context }) => {
+      let source;
+      if (content !== void 0) {
+        source = content;
+      } else if (file_path !== void 0) {
+        const guard = await guardPath(file_path);
+        if (!guard.allowed) {
+          return {
+            isError: true,
+            content: [{ type: "text", text: guard.reason ?? "Path not allowed" }]
+          };
+        }
+        try {
+          source = await readFile4(guard.resolved, "utf8");
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          return {
+            isError: true,
+            content: [{ type: "text", text: `Failed to read file: ${message}` }]
+          };
+        }
+      } else {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Either content or file_path is required" }]
+        };
+      }
+      const parseResult = parse2(source);
+      if (!parseResult.ok) {
+        return {
+          isError: true,
+          content: [{
+            type: "text",
+            text: `Parse failed: ${parseResult.errors.map((e) => e.message).join("; ")}`
+          }]
+        };
+      }
+      const validateResult = validate(source);
+      if (!validateResult.ok) {
+        return {
+          isError: true,
+          content: [{
+            type: "text",
+            text: `Validation failed: ${validateResult.errors.map((e) => e.message).join("; ")}`
+          }]
+        };
+      }
+      const execContext = {
+        currentStep: context?.currentStep ?? step_name,
+        previousOutputs: context?.previousOutputs ?? {},
+        input: context?.input ?? null,
+        attemptNumber: context?.attemptNumber ?? 1,
+        branchReason: context?.branchReason ?? null,
+        previousFailureReason: context?.previousFailureReason ?? null
+      };
+      let compiled;
+      try {
+        compiled = compileStep(parseResult.data, step_name, execContext);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        return {
+          isError: true,
+          content: [{ type: "text", text: `Compile failed: ${message}` }]
+        };
+      }
+      return {
+        content: [{
+          type: "text",
+          text: JSON.stringify({
+            systemPromptSegment: compiled.systemPromptSegment,
+            outputSchema: compiled.outputSchema,
+            qualityGates: compiled.qualityGates.length,
+            tokenEstimate: estimateTokens(compiled.systemPromptSegment),
+            tokenWarning: compiled.tokenWarning,
+            metadata: compiled.metadata
+          }, null, 2)
+        }]
+      };
+    }
+  );
+}
+
+// src/tools/compile-workflow.ts
+import { readFile as readFile5 } from "fs/promises";
+import { z as z6 } from "zod";
+function registerCompileWorkflowTool(server) {
+  server.registerTool(
+    "logic_md_compile_workflow",
+    {
+      description: "Compile an entire LOGIC.md spec into a workflow execution plan with DAG ordering, quality gates, and fallback policy.",
+      inputSchema: {
+        content: z6.string().optional().describe("LOGIC.md content to compile directly"),
+        file_path: z6.string().optional().describe("Path to a LOGIC.md file (must be within working directory)"),
+        context: z6.object({
+          currentStep: z6.string().optional(),
+          previousOutputs: z6.record(z6.string(), z6.unknown()).optional(),
+          input: z6.unknown().optional(),
+          attemptNumber: z6.number().optional(),
+          branchReason: z6.string().nullable().optional(),
+          previousFailureReason: z6.string().nullable().optional(),
+          totalSteps: z6.number().optional(),
+          completedSteps: z6.array(z6.string()).optional(),
+          dagLevels: z6.array(z6.array(z6.string())).optional()
+        }).optional().describe("Workflow context for compilation")
+      },
+      annotations: { readOnlyHint: true }
+    },
+    async ({ content, file_path, context }) => {
+      let source;
+      if (content !== void 0) {
+        source = content;
+      } else if (file_path !== void 0) {
+        const guard = await guardPath(file_path);
+        if (!guard.allowed) {
+          return {
+            isError: true,
+            content: [{ type: "text", text: guard.reason ?? "Path not allowed" }]
+          };
+        }
+        try {
+          source = await readFile5(guard.resolved, "utf8");
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          return {
+            isError: true,
+            content: [{ type: "text", text: `Failed to read file: ${message}` }]
+          };
+        }
+      } else {
+        return {
+          isError: true,
+          content: [{ type: "text", text: "Either content or file_path is required" }]
+        };
+      }
+      const parseResult = parse2(source);
+      if (!parseResult.ok) {
+        return {
+          isError: true,
+          content: [{
+            type: "text",
+            text: `Parse failed: ${parseResult.errors.map((e) => e.message).join("; ")}`
+          }]
+        };
+      }
+      const validateResult = validate(source);
+      if (!validateResult.ok) {
+        return {
+          isError: true,
+          content: [{
+            type: "text",
+            text: `Validation failed: ${validateResult.errors.map((e) => e.message).join("; ")}`
+          }]
+        };
+      }
+      const stepKeys = Object.keys(parseResult.data.steps ?? {});
+      const workflowContext = {
+        currentStep: context?.currentStep ?? stepKeys[0] ?? "unknown",
+        previousOutputs: context?.previousOutputs ?? {},
+        input: context?.input ?? null,
+        attemptNumber: context?.attemptNumber ?? 1,
+        branchReason: context?.branchReason ?? null,
+        previousFailureReason: context?.previousFailureReason ?? null,
+        totalSteps: context?.totalSteps ?? stepKeys.length,
+        completedSteps: context?.completedSteps ?? [],
+        dagLevels: context?.dagLevels ?? []
+      };
+      let compiled;
+      try {
+        compiled = compileWorkflow(parseResult.data, workflowContext);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        return {
+          isError: true,
+          content: [{ type: "text", text: `Compile failed: ${message}` }]
+        };
+      }
+      const executionPlan = compiled.steps.map((step) => ({
+        stepName: step.metadata.stepName,
+        dagLevel: step.metadata.dagLevel,
+        systemPromptSegment: step.systemPromptSegment,
+        outputSchema: step.outputSchema,
+        qualityGates: step.qualityGates.length,
+        tokenEstimate: estimateTokens(step.systemPromptSegment),
+        tokenWarning: step.tokenWarning,
+        metadata: step.metadata
+      }));
+      return {
+        content: [{
+          type: "text",
+          text: JSON.stringify({
+            executionPlan,
+            dagLevels: compiled.dagLevels,
+            globalGates: compiled.globalQualityGates.length,
+            fallbackPolicy: compiled.fallbackPolicy,
+            metadata: compiled.metadata
+          }, null, 2)
+        }]
+      };
+    }
+  );
+}
+
 // src/tools/index.ts
 function registerAllTools(server) {
   registerParseTool(server);
   registerValidateTool(server);
   registerLintTool(server);
   registerListTemplatesTool(server);
+  registerInitTool(server);
+  registerCompileStepTool(server);
+  registerCompileWorkflowTool(server);
 }
 
 // src/resources/schema.ts
@@ -7181,7 +8288,7 @@ function registerAllResources(server) {
 var __filename3 = fileURLToPath3(import.meta.url);
 var __dirname3 = dirname4(__filename3);
 var pkg = JSON.parse(
-  readFileSync4(join4(__dirname3, "../package.json"), "utf8")
+  readFileSync5(join5(__dirname3, "../package.json"), "utf8")
 );
 function createServer() {
   const server = new McpServer({

@@ -2,13 +2,15 @@
 
 ## Tools
 
-**Always use the jcodemunch MCP** for codebase indexing, symbol search, and navigation. If not installed, add it from: https://github.com/jgravelle/jcodemunch-mcp
+**Always use the jcodemunch MCP** for codebase indexing, symbol search, and
+navigation.
 
 ## Project
 
 Next.js 15 + Tailwind v4 (OKLCH dark theme) + shadcn/ui + React Flow + Zustand.
 
-Plugin system: filesystem-based in `src/plugins/`, Zod-validated `plugin.json`, skill `.md` files.
+Plugin system: filesystem-based in `src/plugins/`, Zod-validated `plugin.json`,
+skill `.md` files.
 
 ## Key Paths
 
