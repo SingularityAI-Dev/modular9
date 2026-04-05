@@ -240,6 +240,7 @@ export const CONNECTOR_IDS: string[] = [
   'youtube-connector',
   'facebook-pages',
   'supabase',
+  'storyforge-renderer',
 ]
 
 /** Ordered pack IDs — controls render order in sidebar and dropdowns */

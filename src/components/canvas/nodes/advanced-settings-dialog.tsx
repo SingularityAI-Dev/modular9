@@ -436,6 +436,21 @@ export const CONNECTOR_META: Record<string, ConnectorMeta> = {
       ]},
     ],
   },
+  'storyforge-renderer': {
+    label: 'StoryForge Renderer',
+    color: '#8B5CF6',
+    authFields: [
+      { key: 'api_key', label: 'API Key', type: 'password', placeholder: 'sf_...' },
+      { key: 'render_url', label: 'Render URL', type: 'text', placeholder: 'https://api.storyforge.ai' },
+    ],
+    actions: [
+      { value: 'render_video', label: 'Render Video', params: [
+        { key: 'title', label: 'Title', placeholder: 'My Video' },
+        { key: 'voice', label: 'Voice (optional)', placeholder: 'en-US-Neural2-F' },
+        { key: 'resolution', label: 'Resolution (optional)', placeholder: '1080p' },
+      ]},
+    ],
+  },
 }
 
 // ---- Props ----

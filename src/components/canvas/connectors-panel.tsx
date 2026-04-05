@@ -8,7 +8,7 @@ import {
   MessageSquare, Github, FileText, Users, Headphones,
   Folder, Database, Search, Plus, Mail, Send, Webhook,
   ChevronDown, ChevronRight, Share2, Twitter, Linkedin,
-  Instagram, Youtube, Facebook,
+  Instagram, Youtube, Facebook, Video,
   type LucideProps,
 } from 'lucide-react'
 import type { FC } from 'react'
@@ -28,6 +28,7 @@ const ICON_MAP: Record<string, FC<LucideProps>> = {
   twitter: Twitter,
   linkedin: Linkedin,
   instagram: Instagram,
+  video: Video,
   youtube: Youtube,
   facebook: Facebook,
   'share-2': Share2,
@@ -44,6 +45,7 @@ const CONNECTOR_CATEGORIES = [
   { id: 'webhooks', label: 'Webhooks', icon: Webhook, ids: ['webhook'] },
   { id: 'knowledge', label: 'Knowledge', icon: Database, ids: ['knowledge-base'] },
   { id: 'database', label: 'Database', icon: Database, ids: ['supabase'] },
+  { id: 'media', label: 'Media & Video', icon: Headphones, ids: ['storyforge-renderer'] },
 ] as const
 
 interface ConnectorsPanelProps {
