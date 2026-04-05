@@ -5,15 +5,15 @@
 See: .planning/PROJECT.md (updated 2026-04-04)
 
 **Core value:** Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
-**Current focus:** v1.3 MCP Server — Phase 18 (Tools and Resources)
+**Current focus:** v1.3 MCP Server — Phase 19 (Compile Pipeline and Init Tool)
 
 ## Current Position
 
 Milestone: v1.3 MCP Server
-Phase: 18 of 20 (Security, Read-Only Tools and Resources) — In Progress
-Plan: 3 of 3 complete
-Status: Phase 18 Complete — all 3 plans done, 12 integration tests passing
-Last activity: 2026-04-05 — 18-03 complete (integration tests for all 4 tools and 2 resources)
+Phase: 19 of 20 (Compile Pipeline and Init Tool) — In Progress
+Plan: 2 of 3 complete
+Status: Phase 19 In Progress — plans 01 and 02 done (compile step + workflow tools + init tool)
+Last activity: 2026-04-05 — 19-01 complete (logic_md_compile_step + logic_md_compile_workflow MCP tools)
 
 Progress: [███░░░░░░░] 25% (v1.3)
 
@@ -41,6 +41,7 @@ Progress: [███░░░░░░░] 25% (v1.3)
 | Phase 18-security-read-only-tools-and-resources P01 | 8 | 2 tasks | 15 files |
 | Phase 18-security-read-only-tools-and-resources P02 | 3 | 2 tasks | 8 files |
 | Phase 18-security-read-only-tools-and-resources P03 | 4 | 2 tasks | 3 files |
+| Phase 19 P02 | 5 | 1 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -65,6 +66,8 @@ Progress: [███░░░░░░░] 25% (v1.3)
 - [Phase 18-03]: Externalize gray-matter and yaml in tsup — CJS packages using require('process') fail in __require shim; externalizing preserves native Node.js module resolution
 - [Phase 18-03]: Copy schema.json in postbuild — getSchema() uses import.meta.url relative path that resolves to mcp/dist after bundling, not core/dist
 - [Phase 18-03]: Set LOGIC_MD_TEMPLATES_DIR in test file — hermetic template path resolution regardless of invocation cwd
+- [Phase 19]: Template names validated against readdirSync listing — no guardPath needed since template dir is server-controlled config
+- [Phase 19]: registerInitTool added to tools/index.ts inline with task — required for tool to be discoverable via MCP tools/list
 
 ### Pending Todos
 
@@ -77,5 +80,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-04-05
-Stopped at: Completed 18-03-PLAN.md
+Stopped at: Completed 19-02-PLAN.md
 Resume file: None

@@ -25,7 +25,7 @@ Requirements for MCP Server milestone. Each maps to roadmap phases.
 - [x] **TOOL-03**: `logic_md_lint` tool accepts { file_path?: string, content?: string } and returns { issues[], summary }
 - [ ] **TOOL-04**: `logic_md_compile_step` tool accepts { file_path?: string, content?: string, step_name, context? } and returns { systemPromptSegment, outputSchema?, qualityGates[], tokenEstimate }
 - [ ] **TOOL-05**: `logic_md_compile_workflow` tool accepts { file_path?: string, content?: string, context? } and returns { executionPlan[], globalGates[], fallbackPolicy? }
-- [ ] **TOOL-06**: `logic_md_init` tool accepts { template, name?, description? } and returns { content, template_used }
+- [x] **TOOL-06**: `logic_md_init` tool accepts { template, name?, description? } and returns { content, template_used }
 - [x] **TOOL-07**: `logic_md_list_templates` tool returns { templates: { name, description, strategy }[] }
 - [ ] **TOOL-08**: All tools that accept file_path read files scoped to working directory only (path traversal prevention)
 - [x] **TOOL-09**: All read-only tools (parse, validate, lint, compile_step, compile_workflow, list_templates) have `readOnlyHint: true` annotation
@@ -104,7 +104,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | TOOL-03 | Phase 18 | Complete |
 | TOOL-04 | Phase 19 | Pending |
 | TOOL-05 | Phase 19 | Pending |
-| TOOL-06 | Phase 19 | Pending |
+| TOOL-06 | Phase 19 | Complete |
 | TOOL-07 | Phase 18 | Complete |
 | TOOL-08 | Phase 19 | Pending |
 | TOOL-09 | Phase 18 | Complete |
