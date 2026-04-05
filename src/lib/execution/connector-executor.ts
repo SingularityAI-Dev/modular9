@@ -28,6 +28,7 @@ export const CONNECTOR_PLUGIN_IDS = [
   'youtube-connector',
   'facebook-pages',
   'supabase',
+  'storyforge-renderer',
 ] as const
 
 export type ConnectorPluginId = (typeof CONNECTOR_PLUGIN_IDS)[number]
@@ -95,6 +96,8 @@ export async function executeConnector(
       return executeFacebookPages(config, upstreamContent, signal, timeout)
     case 'supabase':
       return executeSupabase(config, upstreamContent, signal, timeout)
+    case 'storyforge-renderer':
+      return executeStoryForgeRenderer(config, upstreamContent, signal)
     default:
       return { success: false, data: null, raw: `Unknown connector: ${pluginId}` }
   }
@@ -2228,5 +2231,133 @@ export async function testConnectorAuth(
     }
   } catch (err: any) {
     return { ok: false, message: err?.message ?? 'Connection test failed' }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// StoryForge Renderer
+// ---------------------------------------------------------------------------
+
+async function executeStoryForgeRenderer(
+  config: ConnectorConfig,
+  upstream: string,
+  signal?: AbortSignal
+): Promise<ConnectorResult> {
+  // Auth: config.auth.api_key — maps to STORYFORGE_API_KEY env var
+  const apiKey = config.auth.api_key
+  if (!apiKey) return { success: false, data: null, raw: 'StoryForge API key is required' }
+
+  // Base URL from config.params.render_url — maps to STORYFORGE_RENDER_URL env var
+  // Falls back to a sensible default
+  const baseUrl = (config.params.render_url || 'https://api.storyforge.ai').replace(/\/$/, '')
+
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${apiKey}`,
+    'Content-Type': 'application/json',
+  }
+
+  // Only action is "render" for now
+  // Build render payload from upstream content (script) and params
+  const script = upstream || config.params.script || ''
+  if (!script) return { success: false, data: null, raw: 'Script content is required (provide via upstream or params.script)' }
+
+  const body: Record<string, unknown> = {
+    script,
+    title: config.params.title || 'Untitled',
+  }
+  if (config.params.voice) body.voice = config.params.voice
+  if (config.params.resolution) body.resolution = config.params.resolution
+
+  // Step 1: Submit render job
+  const submitRes = await fetch(`${baseUrl}/api/render`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(body),
+    signal: mergedSignal(signal, 60_000), // 60s timeout for submission
+  })
+
+  const submitText = await submitRes.text()
+  let submitData: Record<string, unknown> = {}
+  try { submitData = JSON.parse(submitText) } catch { /* keep empty */ }
+
+  if (!submitRes.ok) {
+    return { success: false, data: submitData, raw: `Submit failed: ${submitRes.status} ${submitRes.statusText}: ${submitText.slice(0, 500)}` }
+  }
+
+  const jobId = (submitData.job_id || submitData.jobId || submitData.id) as string | undefined
+  if (!jobId) {
+    return { success: false, data: submitData, raw: 'No job_id returned from render submission' }
+  }
+
+  // Step 2: Poll for completion — every 30s, max 10 min
+  const pollInterval = 30_000
+  const maxWait = 10 * 60 * 1000 // 10 minutes
+  const deadline = Date.now() + maxWait
+
+  while (Date.now() < deadline) {
+    // Check abort signal
+    if (signal?.aborted) {
+      return { success: false, data: { job_id: jobId, status: 'aborted' }, raw: 'Aborted by caller' }
+    }
+
+    // Wait 30s before polling (first poll after 30s)
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(resolve, pollInterval)
+      if (signal) {
+        signal.addEventListener('abort', () => { clearTimeout(timer); reject(new Error('Aborted')) }, { once: true })
+      }
+    }).catch(() => {
+      return // signal aborted during wait
+    })
+
+    // If aborted during sleep
+    if (signal?.aborted) {
+      return { success: false, data: { job_id: jobId, status: 'aborted' }, raw: 'Aborted by caller' }
+    }
+
+    const pollRes = await fetch(`${baseUrl}/api/render/${jobId}`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${apiKey}` },
+      signal: mergedSignal(signal, 30_000),
+    })
+
+    const pollText = await pollRes.text()
+    let pollData: Record<string, unknown> = {}
+    try { pollData = JSON.parse(pollText) } catch { /* keep empty */ }
+
+    if (!pollRes.ok) {
+      return { success: false, data: pollData, raw: `Poll failed: ${pollRes.status}: ${pollText.slice(0, 500)}` }
+    }
+
+    const status = (pollData.status as string || '').toLowerCase()
+
+    if (status === 'complete' || status === 'completed' || status === 'done') {
+      return {
+        success: true,
+        data: {
+          video_url: pollData.video_url || pollData.videoUrl || pollData.url || '',
+          job_id: jobId,
+          status: 'complete',
+        },
+        raw: pollText,
+      }
+    }
+
+    if (status === 'failed' || status === 'error') {
+      return {
+        success: false,
+        data: { job_id: jobId, status: 'failed', error: pollData.error || pollData.message || '' },
+        raw: pollText,
+      }
+    }
+
+    // Otherwise still processing — continue polling
+  }
+
+  // Timed out
+  return {
+    success: false,
+    data: { job_id: jobId, status: 'timeout' },
+    raw: `Render job ${jobId} did not complete within 10 minutes`,
   }
 }
