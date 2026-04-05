@@ -458,5 +458,17 @@
 - ✅ 4 workflow templates: code-review, debug-workflow, refactor, architecture
 - ✅ Plugin documentation at `docs/claude-code-plugin.md`
 
+## Quick Task: StoryForge Renderer Connector (2026-04-05)
+
+- ✅ Created `src/plugins/storyforge-renderer/plugin.json` — connector plugin manifest (category: integrations, icon: video)
+- ✅ Added `executeStoryForgeRenderer()` to `connector-executor.ts` — POST `/api/render` + polling GET `/api/render/:job_id` every 30s (10 min max timeout), AbortSignal support
+- ✅ Registered in `CONNECTOR_IDS` (packs.ts), `CONNECTOR_CATEGORIES` as "Media & Video" (connectors-panel.tsx), `CONNECTOR_META` with API key/URL auth fields (advanced-settings-dialog.tsx)
+- ✅ Added `Video` icon to connector icon map
+- ✅ Created `skills/connector/SKILL.md` — required for connector plugin structure
+- ✅ Config via `STORYFORGE_API_KEY` and `STORYFORGE_RENDER_URL` env vars
+- ✅ Input: script (string), title (string), optional voice/resolution
+- ✅ Output: `{ video_url, job_id, status }`
+- 📋 **Current state: 120 plugins, 11 packs, 21 connectors, 17 templates**
+
 ---
-*Last updated: 2026-04-05 (M6 Claude Code Plugin complete)*
+*Last updated: 2026-04-05 (StoryForge Renderer connector complete)*

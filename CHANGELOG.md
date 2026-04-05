@@ -9,11 +9,18 @@ All notable changes to Modular9 are documented here.
 - MCP server config in `.claude/settings.json` wiring M5 server as backend for slash commands
 - 4 Claude Code workflow templates: code-review, debug-workflow, refactor, architecture
 - Plugin documentation at `docs/claude-code-plugin.md`
+- **StoryForge Renderer connector** — new connector plugin for video rendering via the StoryForge API
+  - POST `/api/render` to submit jobs, poll GET `/api/render/:job_id` every 30s (10 min timeout)
+  - Config via `STORYFORGE_API_KEY` and `STORYFORGE_RENDER_URL` env vars
+  - Input: script, title, optional voice/resolution → Output: `{ video_url, job_id, status }`
+  - Registered in Connectors panel under new "Media & Video" category with Video icon
 
 ### Fixed
 - `formatError` type widened to accept both `ParseError` and `ValidationError` — Vercel build was failing on `compile.ts` passing `ParseError` (missing `path` field)
 - Watcher callback typed as `(err: unknown)` instead of `(err: Error)` — pre-existing strict type error
 - Plugin/model dropdowns now show placeholder text ("Select plugin…" / "Select model…") when empty — was passing `''` instead of `undefined` to Radix Select
+- StoryForge Renderer connector missing from UI — added to `CONNECTOR_IDS`, `CONNECTOR_CATEGORIES`, `CONNECTOR_META`, and icon map
+- StoryForge Renderer missing `skills/connector/SKILL.md` — created per canonical connector plugin structure
 
 ## [v1.3] - 2026-04-05
 

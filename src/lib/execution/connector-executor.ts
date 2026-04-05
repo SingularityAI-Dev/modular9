@@ -2226,6 +2226,22 @@ export async function testConnectorAuth(
         return { ok: false, message: `${res.status} ${res.statusText}` }
       }
 
+      case 'storyforge-renderer': {
+        const baseUrl = auth.render_url
+        const apiKey = auth.api_key
+        if (!baseUrl) return { ok: false, message: 'Render URL is required' }
+        if (!apiKey) return { ok: false, message: 'API Key is required' }
+        const res = await fetch(`${baseUrl.replace(/\/$/, '')}/api/render`, {
+          method: 'OPTIONS',
+          headers: { Authorization: `Bearer ${apiKey}` },
+          signal: AbortSignal.timeout(10_000),
+        })
+        if (res.ok || res.status === 204 || res.status === 405) {
+          return { ok: true, message: 'Connected to StoryForge' }
+        }
+        return { ok: false, message: `${res.status} ${res.statusText}` }
+      }
+
       default:
         return { ok: false, message: `Unknown connector: ${pluginId}` }
     }

@@ -1,6 +1,6 @@
 # Roadmap
 
-> Last updated: 2026-04-05 (v1.3 MCP Server phases 17-19 complete, M6 Claude Code Plugin shipped)
+> Last updated: 2026-04-05 (v1.3 phases 17-19, M6 Claude Code Plugin, StoryForge Renderer connector)
 
 ## Vision
 
