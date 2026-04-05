@@ -182,8 +182,8 @@ export function registerWatchCommand(program: Command, colors: Colors): void {
         )
       })
 
-      watcher.on('error', (err: Error) => {
-        process.stderr.write(`Watcher error: ${err.message}\n`)
+      watcher.on('error', (err: unknown) => {
+        process.stderr.write(`Watcher error: ${err instanceof Error ? err.message : String(err)}\n`)
       })
 
       // Clean exit on Ctrl+C
