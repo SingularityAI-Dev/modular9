@@ -1,0 +1,39 @@
+---
+title: Introduction
+description: What is Modular9 and how it helps you build AI workflows visually.
+order: 1
+---
+
+# Introduction
+
+Modular9 is a visual multi-agent AI workflow builder that lets you create sophisticated AI pipelines by wiring together specialist nodes on a canvas — no code required.
+
+<Callout type="tip" title="No-code AI workflows">
+  You can build complex multi-agent workflows by connecting specialist nodes on the canvas. Each node is a complete AI agent with domain skills, commands, and tool connections.
+</Callout>
+
+## What is Modular9?
+
+Modular9 provides a visual canvas where you can design, connect, and execute AI agent workflows. Each node on the canvas represents an AI specialist — a focused agent with a specific set of skills and capabilities.
+
+### Key Features
+
+- **Visual canvas** — drag-and-drop interface powered by React Flow
+- **Specialist nodes** — each node is a complete AI agent with domain-specific skills
+- **Plugin ecosystem** — extend functionality with community or custom plugins
+- **LLM gateway** — connect to OpenAI, Anthropic, and other providers
+- **Execution engine** — run workflows with full observability and error handling
+- **Templates** — start from pre-built workflow configurations
+
+## Architecture Overview
+
+Modular9 is built on Next.js 15 with a plugin-first architecture. The core system consists of:
+
+- **Canvas layer** — React Flow-based visual editor for composing workflows
+- **Plugin registry** — discovers and loads plugins from the filesystem
+- **LLM gateway** — unified interface for multiple AI providers
+- **Execution worker** — processes workflows step by step
+
+## Next Steps
+
+Ready to get started? Head to the [Quick Start](/docs/quick-start) guide to create your first workflow, or read about [Core Concepts](/docs/concepts/canvas-and-nodes) to understand the building blocks.
