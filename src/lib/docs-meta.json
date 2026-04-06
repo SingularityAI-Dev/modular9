@@ -1,0 +1,30 @@
+{
+  "nav": [
+    {
+      "title": "Getting Started",
+      "items": [
+        { "title": "Introduction", "slug": "introduction" },
+        { "title": "Quick Start", "slug": "quick-start" },
+        { "title": "Installation", "slug": "installation" }
+      ]
+    },
+    {
+      "title": "Core Concepts",
+      "items": [
+        { "title": "Canvas & Nodes", "slug": "concepts/canvas-and-nodes" },
+        { "title": "Plugins", "slug": "concepts/plugins" },
+        { "title": "Connectors", "slug": "concepts/connectors" },
+        { "title": "Execution Engine", "slug": "concepts/execution-engine" }
+      ]
+    },
+    {
+      "title": "Guides",
+      "items": [
+        { "title": "Building Workflows", "slug": "guides/building-workflows" },
+        { "title": "Creating Plugins", "slug": "guides/creating-plugins" },
+        { "title": "LLM Configuration", "slug": "guides/llm-configuration" },
+        { "title": "Templates", "slug": "guides/templates" }
+      ]
+    }
+  ]
+}
