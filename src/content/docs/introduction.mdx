@@ -1,39 +1,109 @@
 ---
 title: Introduction
-description: What is Modular9 and how it helps you build AI workflows visually.
+description: Modular9 is a visual multi-agent AI workflow builder. Chain specialist AI nodes together on a canvas to build production-grade automation pipelines — no code required.
 order: 1
 ---
 
 # Introduction
 
-Modular9 is a visual multi-agent AI workflow builder that lets you create sophisticated AI pipelines by wiring together specialist nodes on a canvas — no code required.
+Modular9 is a visual multi-agent AI workflow builder. Instead of writing code or configuring brittle rule engines, you describe what you want and the AI designs the workflow for you — or you compose it yourself by placing specialist nodes on a canvas and connecting them.
 
-<Callout type="tip" title="No-code AI workflows">
-  You can build complex multi-agent workflows by connecting specialist nodes on the canvas. Each node is a complete AI agent with domain skills, commands, and tool connections.
+<Callout type="tip" title="No code. Real intelligence.">
+  Every node on the canvas is a complete AI agent with deep domain expertise. Legal thinks like a lawyer. Code Review thinks like a senior engineer. Finance thinks like an analyst. Chain them together and they pass their work to each other automatically.
 </Callout>
 
 ## What is Modular9?
 
-Modular9 provides a visual canvas where you can design, connect, and execute AI agent workflows. Each node on the canvas represents an AI specialist — a focused agent with a specific set of skills and capabilities.
+Most AI tools give you a generic chatbot. Modular9 gives you a team of specialists.
 
-### Key Features
+Each **Specialist Node** on the canvas is a focused AI agent with:
+- A domain-specific system prompt written by an expert
+- A library of skills injected into the LLM call at execution time
+- Optional connectors to external services (GitHub, Slack, Notion, databases)
+- A configured LLM with temperature, token budget, and reasoning strategy
 
-- **Visual canvas** — drag-and-drop interface powered by React Flow
-- **Specialist nodes** — each node is a complete AI agent with domain-specific skills
-- **Plugin ecosystem** — extend functionality with community or custom plugins
-- **LLM gateway** — connect to OpenAI, Anthropic, and other providers
-- **Execution engine** — run workflows with full observability and error handling
-- **Templates** — start from pre-built workflow configurations
+You wire nodes together with edges. When a workflow runs, output from one node flows directly into the input of the next — automatically. There is no manual data plumbing.
+
+## How It Compares
+
+| Platform | Type | Visual canvas | AI-native | Specialist depth |
+|----------|------|--------------|-----------|------------------|
+| Modular9 | Multi-agent workflow | Yes | Yes | Yes — per-node experts |
+| n8n / Make | Rule-based automation | Yes | No (bolt-on) | No |
+| Dust / Cassidy | AI assistant | No | Yes | No |
+| LangGraph | Code framework | No | Yes | DIY |
+
+Unlike automation platforms that bolt AI onto rule-based pipelines, Modular9 is AI-native from the ground up. Unlike AI assistant platforms, Modular9 gives you full control over the execution graph.
+
+## Key Features
+
+### Composer
+
+Describe a workflow in plain English. The AI agent (Llama 3.3 70B via NVIDIA NIM) designs the full directed acyclic graph, places nodes on the canvas, and wires the edges — ready to run in seconds.
+
+### 120+ Specialist Plugins
+
+Modular9 ships with over 120 specialist plugins organized into focused packs:
+
+- **DevPack** — code review, PR review, test writer, debugger, backend architect, security guidance
+- **GrowthPack** — marketing, sales, customer support, SEO strategist
+- **ContentPack** — blog writer, email copywriter, social content creator
+- **SecurityPack** — security auditor, dependency scanner, secrets detector, compliance checker
+- **DataPack** — data engineer, ML engineer, analytics engineer, vector DB specialist
+- **FinancePack** — financial analysis, investment banking, equity research
+
+### Native Connectors
+
+21 native connectors bridge your workflows to external services: GitHub, Slack, Notion, HubSpot, Zendesk, Google Drive, Gmail, Outlook, Mailchimp, SendGrid, Supabase, and more.
+
+Connectors bypass the LLM entirely — they call the target service's REST API directly using credentials you configure on the node.
+
+### Knowledge Base (RAG)
+
+Upload internal documents (PDF, TXT, MD). The Knowledge Base node embeds them using pgvector, retrieves relevant chunks at execution time, and injects them as context into downstream nodes. Workflows become company-aware, not just task-aware.
+
+### BYOK — Bring Your Own Keys
+
+Connect your own AI providers: NVIDIA NIM, OpenAI, Anthropic, Google Gemini, or OpenRouter. API keys are AES-256-GCM encrypted at rest and never sent to the browser in plaintext.
+
+### Docker Self-Host
+
+A full 7-service Docker Compose stack is included for teams that cannot send data to third-party infrastructure — ideal for HIPAA, GDPR, and regulated industries.
 
 ## Architecture Overview
 
-Modular9 is built on Next.js 15 with a plugin-first architecture. The core system consists of:
+Modular9 is built on Next.js 15 with a plugin-first architecture.
 
-- **Canvas layer** — React Flow-based visual editor for composing workflows
-- **Plugin registry** — discovers and loads plugins from the filesystem
-- **LLM gateway** — unified interface for multiple AI providers
-- **Execution worker** — processes workflows step by step
+```
+Browser (React Flow canvas)
+  └── Canvas Store (Zustand)
+        └── Specialist Nodes ──► Plugin Registry (filesystem)
+              └── Execution Engine (DAG traversal)
+                    ├── LLM Gateway (NVIDIA NIM / OpenAI / Anthropic)
+                    ├── Connector Executor (direct API calls)
+                    └── SSE Event Stream (real-time output)
+```
+
+The **Canvas Store** (Zustand) manages nodes, edges, and workflow metadata. The **Plugin Registry** discovers and loads plugins from `src/plugins/` at startup, validating each plugin's manifest against a Zod schema. The **Execution Engine** traverses the workflow DAG step by step, calling either the LLM Gateway or Connector Executor for each node, and emitting Server-Sent Events for real-time progress.
+
+### Tech Stack
+
+| Layer | Technology |
+|-------|-----------|
+| Framework | Next.js 15 (App Router) |
+| Language | TypeScript (strict) |
+| Canvas | React Flow |
+| Database | PostgreSQL via Neon + Drizzle ORM |
+| Vector search | pgvector |
+| Queue | BullMQ (Docker) / `next/server` `after()` (Vercel) |
+| Cache / events | Redis via Upstash |
+| Auth | Auth.js v5 |
+| AI | NVIDIA NIM (Llama 3.3 70B) |
+| Embeddings | NVIDIA NIM (nv-embedqa-e5-v5) |
 
 ## Next Steps
 
-Ready to get started? Head to the [Quick Start](/docs/quick-start) guide to create your first workflow, or read about [Core Concepts](/docs/concepts/canvas-and-nodes) to understand the building blocks.
+- **[Quick Start](/docs/quick-start)** — clone, configure, and run your first workflow in minutes
+- **[Installation](/docs/installation)** — detailed environment setup and self-hosting guide
+- **[Canvas & Nodes](/docs/concepts/canvas-and-nodes)** — understand the building blocks
+- **[Plugins](/docs/concepts/plugins)** — how the plugin system works
