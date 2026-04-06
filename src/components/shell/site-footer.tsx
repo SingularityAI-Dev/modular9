@@ -9,6 +9,9 @@ export function SiteFooter() {
             &copy; {new Date().getFullYear()} Modular9. All rights reserved.
           </div>
           <nav className="flex items-center gap-6 text-sm text-muted-foreground">
+            <Link href="/docs" className="hover:text-foreground transition-colors">
+              Docs
+            </Link>
             <Link href="/pricing" className="hover:text-foreground transition-colors">
               Pricing
             </Link>

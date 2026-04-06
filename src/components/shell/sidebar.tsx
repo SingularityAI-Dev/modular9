@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import Link from "next/link"
-import { Layers, GitBranch, Settings, ChevronsLeft, ChevronsRight, Sparkles, LayoutTemplate } from "lucide-react"
+import { Layers, GitBranch, Settings, ChevronsLeft, ChevronsRight, Sparkles, LayoutTemplate, BookOpen } from "lucide-react"
 import { cn } from "@/lib/utils"
 import {
   Tooltip,
@@ -47,6 +47,11 @@ const navItems: NavItem[] = [
     href: "/canvas",
     icon: LayoutTemplate,
     canvasEvent: "modular9:sidebar:templates",
+  },
+  {
+    label: "Documentation",
+    href: "/docs",
+    icon: BookOpen,
   },
   {
     label: "Settings",
