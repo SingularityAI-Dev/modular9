@@ -125,7 +125,7 @@ Claude cannot automate steps 1–5 (account signup, dashboard secrets, visual ve
 - [ ] **Render service deployed** (human)
 - [ ] **Vercel REDIS_URL configured** (human)
 - [ ] **End-to-end workflow runs past 10s** (human verify)
-- [ ] **README.md architecture section** (Claude, post-deploy)
+- [x] **README.md architecture section** (architecture diagram + env var matrix + Render deploy steps added)
 
 ## Commits
 

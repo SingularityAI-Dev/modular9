@@ -109,12 +109,61 @@ Open [http://localhost:3000](http://localhost:3000)
 | Canvas | React Flow |
 | Database | PostgreSQL via Neon + Drizzle ORM |
 | Vector search | pgvector |
-| Queue | BullMQ (Docker) / Next.js after() (Vercel) |
-| Cache / events | Redis via Upstash |
+| Queue | BullMQ on Render (free tier) — web UI on Vercel |
+| Cache / events | Redis via Upstash (`rediss://` TLS) |
 | Auth | Auth.js v5 |
 | AI | NVIDIA NIM (Llama 3.3 70B) |
 | Embeddings | NVIDIA NIM (nv-embedqa-e5-v5) |
 | Deployment | Vercel + Docker self-host |
+
+---
+
+## Deployment Architecture
+
+Modular9 splits across three free-tier services to stay within Vercel's 10s serverless timeout while running unbounded workflow executions:
+
+```
+  ┌─────────────────┐       enqueue job        ┌──────────────────┐
+  │   Vercel (Web)  │ ───────────────────────▶ │  Upstash Redis   │
+  │  Next.js 15 UI  │    rediss:// (TLS)       │   (BullMQ queue  │
+  │   /api routes   │ ◀─────────────────────── │    + pub/sub)    │
+  └─────────────────┘    run:{runId} events    └──────────────────┘
+                                                         ▲
+                                                         │ BRPOP / publish
+                                                         ▼
+                                                ┌──────────────────┐
+                                                │  Render (Worker) │
+                                                │  BullMQ consumer │
+                                                │  + /health ping  │
+                                                └──────────────────┘
+```
+
+**Request flow:** user triggers a workflow → Vercel API route validates, enqueues a BullMQ job, returns `{ runId, status: "queued" }` immediately → Render worker consumes the job, executes the DAG with no timeout, publishes events to `run:{runId}` Redis channel → Vercel SSE endpoint subscribes and streams events to the browser.
+
+**Keepalive:** the Render free tier spins services down after 15 minutes of idle traffic. The worker self-pings `GET /health` every 10 minutes using `RENDER_EXTERNAL_URL` to stay warm. One always-on worker uses ~720 of Render's 750 free hours/month.
+
+**Local development** still runs the worker inline — no Redis required when `REDIS_URL` is unset (falls back to `localhost:6379` or in-process execution).
+
+### Environment variables by service
+
+| Variable             | Vercel (web) | Render (worker) | Notes |
+|----------------------|:------------:|:---------------:|-------|
+| `DATABASE_URL`       | ✅           | ✅              | Same Neon URL (prefer non-pooled/direct on Render) |
+| `REDIS_URL`          | ✅           | ✅              | Upstash `rediss://default:…@…upstash.io:6380` |
+| `NVIDIA_API_KEY`     | ✅           | ✅              | LLM gateway |
+| `OPENAI_API_KEY`     | ✅           | ✅              | Optional BYOK / embeddings |
+| `ANTHROPIC_API_KEY`  | ✅           | ✅              | Optional BYOK |
+| `STORYFORGE_API_KEY` | ✅           | ✅              | StoryForge renderer connector |
+| `AUTH_SECRET`        | ✅           | —               | Vercel only (session signing) |
+| `RENDER_EXTERNAL_URL`| —            | (auto)          | Injected by Render; enables self-ping |
+
+### Deploying the worker to Render
+
+1. Create a free **Upstash Redis** database at [console.upstash.com](https://console.upstash.com), copy the `rediss://` URL from the `ioredis` tab.
+2. In [dashboard.render.com](https://dashboard.render.com): **New → Blueprint** → connect this repo. Render auto-detects [`render.yaml`](./render.yaml).
+3. Paste the secrets declared as `sync: false` in the blueprint (`REDIS_URL`, `DATABASE_URL`, LLM keys).
+4. Add the **same** `REDIS_URL` to your Vercel project environment and redeploy.
+5. Verify: `curl https://<service>.onrender.com/health` → `{"status":"ok",…}` and run a multi-node workflow that previously hit the 10s Vercel timeout.
 
 ---
 
