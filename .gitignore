@@ -38,3 +38,4 @@ tsconfig.tsbuildinfo
 letsencrypt/
 backups/
 .env.self-host
+.env*.local
