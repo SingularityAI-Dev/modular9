@@ -77,6 +77,11 @@ export function getExecutionQueue(): Queue<ExecutionJobData> {
         removeOnFail: { count: 50 },
       },
     })
+    // Surface Redis/BullMQ connection failures (bad Upstash URL, TLS mismatch,
+    // expired password) instead of silently dropping them.
+    _queue.on("error", (err) => {
+      console.error("[queue] BullMQ queue error:", err instanceof Error ? err.message : err)
+    })
   }
   return _queue
 }

@@ -739,6 +739,16 @@ const worker = new Worker<ExecutionJobData>(
 logRedisTarget()
 console.log("[worker] Execution worker started, waiting for jobs...")
 
+// Surface Redis/BullMQ connection failures (bad Upstash URL, TLS mismatch,
+// expired password) — without this listener, BullMQ silently swallows errors
+// and the worker appears idle while jobs pile up in Vercel.
+worker.on("error", (err) => {
+  console.error("[worker] BullMQ worker error:", err instanceof Error ? err.message : err)
+})
+worker.on("failed", (job, err) => {
+  console.error(`[worker] Job ${job?.id ?? "<unknown>"} failed:`, err instanceof Error ? err.message : err)
+})
+
 // ---------------------------------------------------------------------------
 // Worker heartbeat — written to Redis every 30 seconds
 // The /api/health endpoint reads this key to determine if the worker is alive.
