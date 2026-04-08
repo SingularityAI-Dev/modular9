@@ -184,10 +184,31 @@ const worker = new Worker<ExecutionJobData>(
     const pubClient = createRedisClient()
     const cancelCheckClient = createRedisClient()
 
+    // Monotonic event ID counter — injected into every event payload as `_eventId`.
+    // Shared transport-layer field used by SSE route (emits `id:` frames) and
+    // the /events replay endpoint. Not part of ExecutionEvent type.
+    let nextEventId = 0
+    const eventListKey = `run:${runId}:events`
+    let eventListTtlSet = false
+
     // Publish helper — serialises event to Redis channel keyed by runId
+    // AND appends to the per-run events list (single source of truth for replay,
+    // regardless of execution path). Pub/sub remains for low-latency fanout.
     const publish = async (event: ExecutionEvent): Promise<void> => {
       console.log(`[worker] publish ${event.event} for run ${runId}`)
-      await pubClient.publish(`run:${runId}`, JSON.stringify(event))
+      const eventId = nextEventId++
+      const tagged = { ...(event as unknown as Record<string, unknown>), _eventId: eventId }
+      const serialized = JSON.stringify(tagged)
+      await pubClient.publish(`run:${runId}`, serialized)
+      try {
+        await pubClient.rpush(eventListKey, serialized)
+        if (!eventListTtlSet) {
+          await pubClient.expire(eventListKey, 3600)
+          eventListTtlSet = true
+        }
+      } catch (listErr) {
+        console.error(`[worker] RPUSH events list failed for run ${runId}:`, listErr)
+      }
     }
 
     // Per-run AbortController — wall-clock timeout (EXEC-04)

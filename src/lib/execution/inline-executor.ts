@@ -195,16 +195,26 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
     console.warn("[inline-executor] ioredis unavailable — running without look-ahead cache")
   }
 
+  // Monotonic event ID counter — injected into every event payload as `_eventId`.
+  // This is a transport-layer field consumed by the SSE route to emit `id:` SSE
+  // frames and by the /events replay endpoint. It is NOT part of the ExecutionEvent
+  // union type; the client strips/ignores it when dispatching.
+  let nextEventId = 0
+
   // Publish helper — pushes events to Upstash Redis List so the SSE stream
   // route (running in a separate Vercel function instance) can poll them
   // via LRANGE. Also calls the direct send() callback for legacy compatibility.
   const publish = async (event: ExecutionEvent): Promise<void> => {
     console.log(`[inline-executor] event ${event.event} for run ${runId}`)
-    send(event.event, event)
+    // Tag event with monotonic ID before sending/persisting. Guarantees
+    // stable ordering for Last-Event-ID replay even if RPUSH is racy.
+    const eventId = nextEventId++
+    const tagged = { ...(event as unknown as Record<string, unknown>), _eventId: eventId }
+    send(event.event, tagged)
     if (upstash) {
       try {
         const listKey = EVENT_LIST_KEY(runId)
-        await upstash.rpush(listKey, JSON.stringify(event))
+        await upstash.rpush(listKey, JSON.stringify(tagged))
         // Refresh TTL on every push so the list lives long enough for the SSE
         // stream to drain it, then auto-cleans
         await upstash.expire(listKey, EVENT_LIST_TTL_SECONDS)

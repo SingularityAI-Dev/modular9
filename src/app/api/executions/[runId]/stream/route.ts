@@ -69,12 +69,23 @@ export async function GET(
     })
   }
 
-  // Step 3: Choose event source based on environment
+  // Step 3: Determine replay starting point — client may ask to resume from a
+  // specific event ID via Last-Event-ID header (native EventSource property)
+  // OR ?lastEventId=N query param (EventSource constructor can't set headers,
+  // so client passes it in the URL).
+  const lastEventIdHeader = request.headers.get("last-event-id")
+  const url = new URL(request.url)
+  const lastEventIdQuery = url.searchParams.get("lastEventId")
+  const rawLastEventId = lastEventIdHeader ?? lastEventIdQuery
+  const parsedLastEventId = rawLastEventId != null ? parseInt(rawLastEventId, 10) : NaN
+  const lastEventId = Number.isFinite(parsedLastEventId) ? parsedLastEventId : -1
+
+  // Step 4: Choose event source based on environment
   const useUpstashPolling = isVercelEnvironment()
 
   const stream = useUpstashPolling
-    ? buildUpstashPollingStream(request, runId)
-    : await buildRedisStream(request, runId)
+    ? buildUpstashPollingStream(request, runId, lastEventId)
+    : await buildRedisStream(request, runId, lastEventId)
 
   // Step 4: Return Response immediately with stream — do NOT await
   return new Response(stream, {
@@ -103,20 +114,25 @@ export async function GET(
  * runs the executor and SSE stream in separate function instances with
  * separate memory spaces.
  */
-function buildUpstashPollingStream(request: Request, runId: string): ReadableStream {
+function buildUpstashPollingStream(request: Request, runId: string, lastEventId: number): ReadableStream {
   return new ReadableStream({
     start(controller) {
       const encoder = new TextEncoder()
       let closed = false
-      let lastIndex = 0 // Track position in the Redis List
+      // Track position in the Redis List. If the client supplied a Last-Event-ID,
+      // resume from the next index so we replay missed events first.
+      let lastIndex = lastEventId >= 0 ? lastEventId + 1 : 0
       let pollHandle: ReturnType<typeof setInterval> | null = null
 
       // Lazy-import @upstash/redis to avoid bundling it for Docker path
       let upstashClient: { lrange: (key: string, start: number, end: number) => Promise<string[]> } | null = null
 
-      const send = (event: string, data: unknown) => {
+      const send = (event: string, data: unknown, id?: number) => {
         if (closed) return
-        const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
+        // Emit `id:` line before `event:` when we have a monotonic event ID —
+        // this populates EventSource.lastEventId on the client for reconnection.
+        const idLine = typeof id === "number" ? `id: ${id}\n` : ""
+        const msg = `${idLine}event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
         try {
           controller.enqueue(encoder.encode(msg))
         } catch {
@@ -172,18 +188,18 @@ function buildUpstashPollingStream(request: Request, runId: string): ReadableStr
             for (const raw of newEvents) {
               if (closed) break
 
-              let event: ExecutionEvent
+              let event: ExecutionEvent & { _eventId?: number }
               try {
                 // @upstash/redis auto-deserializes JSON, but the value was
                 // stored as a JSON string via RPUSH, so it may come back as
                 // a string or as a parsed object depending on the value shape
-                event = typeof raw === "string" ? JSON.parse(raw) : raw as unknown as ExecutionEvent
+                event = typeof raw === "string" ? JSON.parse(raw) : raw as unknown as ExecutionEvent & { _eventId?: number }
               } catch {
                 continue // Skip malformed events
               }
 
               const eventName = event.event
-              send(eventName, event)
+              send(eventName, event, typeof event._eventId === "number" ? event._eventId : undefined)
 
               // On terminal events, close the SSE stream after a short delay
               // to ensure the final event is flushed to the client
@@ -226,9 +242,13 @@ function buildUpstashPollingStream(request: Request, runId: string): ReadableStr
  * Uses dynamic import for ioredis to avoid loading it on Vercel where
  * Redis pub/sub is not used.
  */
-async function buildRedisStream(request: Request, runId: string): Promise<ReadableStream> {
+async function buildRedisStream(request: Request, runId: string, lastEventId: number): Promise<ReadableStream> {
   const { Redis } = await import("ioredis")
   const subscriber = new Redis(
+    process.env.REDIS_URL ?? "redis://localhost:6379"
+  )
+  // Separate client for LRANGE replay — can't LRANGE on a subscribed connection
+  const replayClient = new Redis(
     process.env.REDIS_URL ?? "redis://localhost:6379"
   )
 
@@ -237,9 +257,10 @@ async function buildRedisStream(request: Request, runId: string): Promise<Readab
       const encoder = new TextEncoder()
       let closed = false
 
-      const send = (event: string, data: unknown) => {
+      const send = (event: string, data: unknown, id?: number) => {
         if (closed) return
-        const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
+        const idLine = typeof id === "number" ? `id: ${id}\n` : ""
+        const msg = `${idLine}event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
         try {
           controller.enqueue(encoder.encode(msg))
         } catch {
@@ -252,6 +273,7 @@ async function buildRedisStream(request: Request, runId: string): Promise<Readab
         closed = true
         subscriber.unsubscribe().catch(() => {})
         subscriber.disconnect()
+        replayClient.disconnect()
         try {
           controller.close()
         } catch {
@@ -262,7 +284,29 @@ async function buildRedisStream(request: Request, runId: string): Promise<Readab
       // Send initial heartbeat so client knows the connection is alive
       send("connected", { runId })
 
+      // If the client is resuming with a Last-Event-ID, replay missed events
+      // from the events list BEFORE subscribing to live pub/sub. There may be
+      // a small overlap window where the next few pub/sub messages were also
+      // RPUSH'd to the list — client dedupes by _eventId.
+      const replayStart = lastEventId >= 0 ? lastEventId + 1 : 0
+      const replayPromise = replayStart > 0
+        ? replayClient.lrange(`run:${runId}:events`, replayStart, -1).then((items) => {
+            if (closed) return
+            for (const raw of items) {
+              if (closed) break
+              try {
+                const parsed = JSON.parse(raw) as ExecutionEvent & { _eventId?: number }
+                send(parsed.event, parsed, typeof parsed._eventId === "number" ? parsed._eventId : undefined)
+              } catch {
+                // Skip malformed
+              }
+            }
+          }).catch(() => { /* replay failure is non-fatal */ })
+        : Promise.resolve()
+
       // Subscribe to the run's Redis pub/sub channel
+      void replayPromise.then(() => {
+      if (closed) return
       subscriber.subscribe(`run:${runId}`, (err) => {
         if (err) {
           send("error", { error: "Failed to subscribe to run channel" })
@@ -305,7 +349,7 @@ async function buildRedisStream(request: Request, runId: string): Promise<Readab
       subscriber.on("message", (channel, message) => {
         if (channel !== `run:${runId}`) return
 
-        let parsed: { event: string; [key: string]: unknown }
+        let parsed: { event: string; _eventId?: number; [key: string]: unknown }
         try {
           parsed = JSON.parse(message)
         } catch {
@@ -313,13 +357,14 @@ async function buildRedisStream(request: Request, runId: string): Promise<Readab
         }
 
         const { event, ...data } = parsed
-        send(event, data)
+        send(event, data, typeof parsed._eventId === "number" ? parsed._eventId : undefined)
 
         // On terminal events, close the SSE stream
         if (event === "run:complete" || event === "run:error" || event === "run:cancelled") {
           cleanup()
         }
       })
+      }) // end replayPromise.then
 
       // 10-minute safety timeout — prevents zombie connections
       const timeout = setTimeout(cleanup, SSE_TIMEOUT_MS)
