@@ -96,6 +96,7 @@ export function ExecutionMonitor({
     lookAheadTokens,
     error,
     traceData,
+    reconnecting,
   } = stream
 
   // Bubble currentNodeId changes to CanvasShell for auto-pan
@@ -165,6 +166,11 @@ export function ExecutionMonitor({
           >
             {badge.label}
           </span>
+          {reconnecting && (
+            <span className="text-[10px] text-amber-400 animate-pulse">
+              Reconnecting…
+            </span>
+          )}
         </div>
 
         {/* Center: running total tokens (node + filter) */}

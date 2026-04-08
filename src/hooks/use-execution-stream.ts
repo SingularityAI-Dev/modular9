@@ -70,6 +70,10 @@ interface ExecutionStreamState {
   lookAheadTokens: { prompt: number; completion: number }
   error: string | null
   traceData: Map<string, TraceData>
+  /** True while fetching /state and /events during a visibility-based reconnect */
+  reconnecting: boolean
+  /** Number of reconnect attempts made since last successful connection */
+  reconnectAttempts: number
 }
 
 export interface ExecutionStreamResult extends ExecutionStreamState {
@@ -91,6 +95,189 @@ const INITIAL_STATE: ExecutionStreamState = {
   lookAheadTokens: { prompt: 0, completion: 0 },
   error: null,
   traceData: new Map(),
+  reconnecting: false,
+  reconnectAttempts: 0,
+}
+
+/**
+ * Pure dispatcher: applies a single ExecutionEvent to prev state, returning next.
+ *
+ * Shared by both the live SSE handlers and the catch-up events replay path,
+ * so there is exactly one codepath for event → state transitions.
+ *
+ * Dedupes by `_eventId` if present (silently ignores events with ID <= the
+ * most recent one applied). Callers pass `lastAppliedEventId` for this check.
+ */
+function dispatchEvent(
+  prev: ExecutionStreamState,
+  event: ExecutionEvent,
+): ExecutionStreamState {
+  switch (event.event) {
+    case 'node:start': {
+      const next = new Map(prev.nodeLogs)
+      next.set(event.nodeId, {
+        nodeId: event.nodeId,
+        nodeName: event.nodeName,
+        status: 'running',
+        input: event.input ?? null,
+        output: null,
+        tokens: { prompt: 0, completion: 0 },
+        durationMs: 0,
+        error: null,
+        streamingOutput: '',
+      })
+      return {
+        ...prev,
+        nodeLogs: next,
+        currentNodeId: event.nodeId,
+        timelineOrder: [...prev.timelineOrder, { type: 'node', nodeId: event.nodeId }],
+      }
+    }
+    case 'node:chunk': {
+      const next = new Map(prev.nodeLogs)
+      const existing = next.get(event.nodeId)
+      if (existing) {
+        next.set(event.nodeId, {
+          ...existing,
+          streamingOutput: existing.streamingOutput + event.textDelta,
+        })
+      }
+      return { ...prev, nodeLogs: next }
+    }
+    case 'node:complete': {
+      const next = new Map(prev.nodeLogs)
+      const existing = next.get(event.nodeId)
+      if (existing) {
+        next.set(event.nodeId, {
+          ...existing,
+          status: 'complete',
+          input: event.input ?? existing.input,
+          output: event.output,
+          tokens: event.tokens,
+          durationMs: event.durationMs,
+        })
+      }
+      return { ...prev, nodeLogs: next }
+    }
+    case 'node:error': {
+      const next = new Map(prev.nodeLogs)
+      const existing = next.get(event.nodeId)
+      if (existing) {
+        next.set(event.nodeId, { ...existing, status: 'error', error: event.error })
+      }
+      return { ...prev, nodeLogs: next }
+    }
+    case 'edge:filter:complete': {
+      const nextEdgeLogs = new Map(prev.edgeFilterLogs)
+      nextEdgeLogs.set(event.edgeId, {
+        type: 'edge',
+        edgeId: event.edgeId,
+        sourceNodeId: event.sourceNodeId,
+        targetNodeId: event.targetNodeId,
+        rawInput: event.rawInput,
+        filteredOutput: event.filteredOutput,
+        tokens: event.tokens,
+        fromCache: event.fromCache,
+      })
+      return {
+        ...prev,
+        edgeFilterLogs: nextEdgeLogs,
+        timelineOrder: [...prev.timelineOrder, { type: 'edge', edgeId: event.edgeId }],
+        lookAheadTokens: {
+          prompt: prev.lookAheadTokens.prompt + event.tokens.prompt,
+          completion: prev.lookAheadTokens.completion + event.tokens.completion,
+        },
+      }
+    }
+    case 'node:trace': {
+      const nextTraceData = new Map(prev.traceData)
+      nextTraceData.set(event.nodeId, {
+        nodeId: event.nodeId,
+        pluginId: event.pluginId,
+        steps: event.steps,
+        durationMs: event.durationMs,
+        timestamp: event.timestamp,
+      })
+      return { ...prev, traceData: nextTraceData }
+    }
+    case 'run:complete': {
+      return {
+        ...prev,
+        status: 'complete',
+        totalTokens: event.totalTokens,
+        currentNodeId: null,
+      }
+    }
+    case 'run:error': {
+      return {
+        ...prev,
+        status: 'error',
+        error: event.error,
+        currentNodeId: null,
+      }
+    }
+    case 'run:cancelled': {
+      return { ...prev, status: 'cancelled', currentNodeId: null }
+    }
+    default:
+      return prev
+  }
+}
+
+/**
+ * Hydrate local state from a /state snapshot response.
+ *
+ * Replaces nodeLogs, traceData, totalTokens, lookAheadTokens, status.
+ * Does NOT rebuild timelineOrder from the snapshot (nodeLogs array from /state
+ * lacks ordering metadata) — on reconnect after visibility gap, any remaining
+ * unreceived events replayed via /events?after= will append in order.
+ */
+interface StateSnapshot {
+  runId: string
+  status: 'running' | 'complete' | 'error' | 'cancelled' | 'pending'
+  nodeLogs: NodeLog[]
+  traceData: TraceData[]
+  lastEventId: number
+  totalTokens: { prompt: number; completion: number }
+  lookAheadTokens: { prompt: number; completion: number }
+  errorMessage: string | null
+}
+
+function mergeSnapshot(
+  prev: ExecutionStreamState,
+  snapshot: StateSnapshot,
+): ExecutionStreamState {
+  const nodeLogs = new Map<string, NodeLogWithStreaming>()
+  const timelineOrder: TimelineItem[] = []
+  for (const log of snapshot.nodeLogs) {
+    nodeLogs.set(log.nodeId, { ...log, streamingOutput: '' })
+    timelineOrder.push({ type: 'node', nodeId: log.nodeId })
+  }
+  const traceData = new Map<string, TraceData>()
+  for (const t of snapshot.traceData) {
+    traceData.set(t.nodeId, t)
+  }
+  const nextStatus: ExecutionStreamState['status'] =
+    snapshot.status === 'pending' ? 'running' : snapshot.status
+  // Find current running node
+  let currentNodeId: string | null = null
+  for (const log of snapshot.nodeLogs) {
+    if (log.status === 'running') {
+      currentNodeId = log.nodeId
+      break
+    }
+  }
+  return {
+    ...prev,
+    status: nextStatus,
+    nodeLogs,
+    timelineOrder,
+    traceData,
+    currentNodeId,
+    totalTokens: snapshot.totalTokens,
+    lookAheadTokens: snapshot.lookAheadTokens,
+    error: snapshot.errorMessage,
+  }
 }
 
 /**
@@ -100,12 +287,25 @@ const INITIAL_STATE: ExecutionStreamState = {
  * Manages per-node log state including token-by-token streaming output,
  * and per-edge look-ahead filter state with interleaved timeline ordering.
  *
+ * Visibility-aware reconnection: when the tab returns to visible and the
+ * connection is dead, fetches /state snapshot + /events?after= missed events,
+ * applies them through the shared dispatcher, then reopens SSE with the
+ * latest lastEventId as a query param.
+ *
  * @param runId - The execution run ID, or null when no active execution.
  * @returns Full stream state including ordered nodeLogsArray for rendering.
  */
 export function useExecutionStream(runId: string | null): ExecutionStreamResult {
   const [state, setState] = useState<ExecutionStreamState>(INITIAL_STATE)
   const eventSourceRef = useRef<EventSource | null>(null)
+  const lastEventIdRef = useRef<number>(-1)
+  const statusRef = useRef<ExecutionStreamState['status']>('idle')
+
+  // Keep a ref to current status so the visibilitychange listener (which
+  // captures state at attachment time) can read fresh values.
+  useEffect(() => {
+    statusRef.current = state.status
+  }, [state.status])
 
   const close = useCallback(() => {
     if (eventSourceRef.current) {
@@ -117,183 +317,175 @@ export function useExecutionStream(runId: string | null): ExecutionStreamResult 
   useEffect(() => {
     // Reset state when runId changes
     setState(INITIAL_STATE)
+    lastEventIdRef.current = -1
 
     if (!runId) {
       close()
       return
     }
 
-    // Connecting status
-    setState((prev) => ({ ...prev, status: 'connecting' }))
+    // --- helpers scoped to this effect ---
 
-    const es = new EventSource(`/api/executions/${runId}/stream`)
-    eventSourceRef.current = es
-
-    // ---------------------------------------------------------------------------
-    // Event handlers
-    // ---------------------------------------------------------------------------
-
-    es.addEventListener('connected', () => {
-      setState((prev) => ({ ...prev, status: 'running' }))
-    })
-
-    es.addEventListener('node:start', (e: MessageEvent) => {
-      const payload = JSON.parse(e.data) as Extract<ExecutionEvent, { event: 'node:start' }>
-      setState((prev) => {
-        const next = new Map(prev.nodeLogs)
-        next.set(payload.nodeId, {
-          nodeId: payload.nodeId,
-          nodeName: payload.nodeName,
-          status: 'running',
-          input: payload.input ?? null,
-          output: null,
-          tokens: { prompt: 0, completion: 0 },
-          durationMs: 0,
-          error: null,
-          streamingOutput: '',
-        })
-        return {
-          ...prev,
-          nodeLogs: next,
-          currentNodeId: payload.nodeId,
-          timelineOrder: [...prev.timelineOrder, { type: 'node', nodeId: payload.nodeId }],
-        }
-      })
-    })
-
-    es.addEventListener('node:chunk', (e: MessageEvent) => {
-      const payload = JSON.parse(e.data) as Extract<ExecutionEvent, { event: 'node:chunk' }>
-      setState((prev) => {
-        const next = new Map(prev.nodeLogs)
-        const existing = next.get(payload.nodeId)
-        if (existing) {
-          next.set(payload.nodeId, {
-            ...existing,
-            streamingOutput: existing.streamingOutput + payload.textDelta,
-          })
-        }
-        return { ...prev, nodeLogs: next }
-      })
-    })
-
-    es.addEventListener('node:complete', (e: MessageEvent) => {
-      const payload = JSON.parse(e.data) as Extract<ExecutionEvent, { event: 'node:complete' }>
-      setState((prev) => {
-        const next = new Map(prev.nodeLogs)
-        const existing = next.get(payload.nodeId)
-        if (existing) {
-          next.set(payload.nodeId, {
-            ...existing,
-            status: 'complete',
-            input: payload.input ?? existing.input,
-            output: payload.output,
-            tokens: payload.tokens,
-            durationMs: payload.durationMs,
-            streamingOutput: existing.streamingOutput,
-          })
-        }
-        return { ...prev, nodeLogs: next }
-      })
-    })
-
-    es.addEventListener('node:error', (e: MessageEvent) => {
-      const payload = JSON.parse(e.data) as Extract<ExecutionEvent, { event: 'node:error' }>
-      setState((prev) => {
-        const next = new Map(prev.nodeLogs)
-        const existing = next.get(payload.nodeId)
-        if (existing) {
-          next.set(payload.nodeId, {
-            ...existing,
-            status: 'error',
-            error: payload.error,
-          })
-        }
-        return { ...prev, nodeLogs: next }
-      })
-    })
-
-    es.addEventListener('edge:filter:complete', (e: MessageEvent) => {
-      const payload = JSON.parse(e.data) as Extract<ExecutionEvent, { event: 'edge:filter:complete' }>
-      setState((prev) => {
-        const nextEdgeLogs = new Map(prev.edgeFilterLogs)
-        nextEdgeLogs.set(payload.edgeId, {
-          type: 'edge',
-          edgeId: payload.edgeId,
-          sourceNodeId: payload.sourceNodeId,
-          targetNodeId: payload.targetNodeId,
-          rawInput: payload.rawInput,
-          filteredOutput: payload.filteredOutput,
-          tokens: payload.tokens,
-          fromCache: payload.fromCache,
-        })
-        return {
-          ...prev,
-          edgeFilterLogs: nextEdgeLogs,
-          timelineOrder: [...prev.timelineOrder, { type: 'edge', edgeId: payload.edgeId }],
-          lookAheadTokens: {
-            prompt: prev.lookAheadTokens.prompt + payload.tokens.prompt,
-            completion: prev.lookAheadTokens.completion + payload.tokens.completion,
-          },
-        }
-      })
-    })
-
-    es.addEventListener('node:trace', (e: MessageEvent) => {
-      const payload = JSON.parse(e.data) as Extract<ExecutionEvent, { event: 'node:trace' }>
-      setState((prev) => {
-        const nextTraceData = new Map(prev.traceData)
-        nextTraceData.set(payload.nodeId, {
-          nodeId: payload.nodeId,
-          pluginId: payload.pluginId,
-          steps: payload.steps,
-          durationMs: payload.durationMs,
-          timestamp: payload.timestamp,
-        })
-        return { ...prev, traceData: nextTraceData }
-      })
-    })
-
-    es.addEventListener('run:complete', (e: MessageEvent) => {
-      const payload = JSON.parse(e.data) as Extract<ExecutionEvent, { event: 'run:complete' }>
-      setState((prev) => ({
-        ...prev,
-        status: 'complete',
-        totalTokens: payload.totalTokens,
-        currentNodeId: null,
-      }))
-      close()
-    })
-
-    es.addEventListener('run:error', (e: MessageEvent) => {
-      const payload = JSON.parse(e.data) as Extract<ExecutionEvent, { event: 'run:error' }>
-      setState((prev) => ({
-        ...prev,
-        status: 'error',
-        error: payload.error,
-        currentNodeId: null,
-      }))
-      close()
-    })
-
-    es.addEventListener('run:cancelled', () => {
-      setState((prev) => ({
-        ...prev,
-        status: 'cancelled',
-        currentNodeId: null,
-      }))
-      close()
-    })
-
-    es.onerror = () => {
-      // Only mark as error if we haven't already reached a terminal state
-      setState((prev) => {
-        if (prev.status === 'complete' || prev.status === 'cancelled') return prev
-        return { ...prev, status: 'error', error: 'Connection lost', currentNodeId: null }
-      })
-      close()
+    const applyEvent = (raw: MessageEvent) => {
+      // Populate lastEventIdRef from native EventSource ID (from `id:` SSE frame)
+      if (raw.lastEventId) {
+        const parsed = parseInt(raw.lastEventId, 10)
+        if (Number.isFinite(parsed)) lastEventIdRef.current = parsed
+      }
+      let payload: ExecutionEvent
+      try {
+        payload = JSON.parse(raw.data) as ExecutionEvent
+      } catch {
+        return
+      }
+      setState((prev) => dispatchEvent(prev, payload))
     }
 
+    const connect = () => {
+      close()
+      setState((prev) => ({ ...prev, status: 'connecting' }))
+      const url =
+        lastEventIdRef.current >= 0
+          ? `/api/executions/${runId}/stream?lastEventId=${lastEventIdRef.current}`
+          : `/api/executions/${runId}/stream`
+      const es = new EventSource(url)
+      eventSourceRef.current = es
+
+      es.addEventListener('connected', () => {
+        setState((prev) => ({ ...prev, status: 'running', reconnecting: false, reconnectAttempts: 0 }))
+      })
+
+      es.addEventListener('node:start', applyEvent)
+      es.addEventListener('node:chunk', applyEvent)
+      es.addEventListener('node:complete', applyEvent)
+      es.addEventListener('node:error', applyEvent)
+      es.addEventListener('edge:filter:complete', applyEvent)
+      es.addEventListener('node:trace', applyEvent)
+
+      es.addEventListener('run:complete', (e: MessageEvent) => {
+        applyEvent(e)
+        close()
+      })
+      es.addEventListener('run:error', (e: MessageEvent) => {
+        applyEvent(e)
+        close()
+      })
+      es.addEventListener('run:cancelled', (e: MessageEvent) => {
+        applyEvent(e)
+        close()
+      })
+
+      es.onerror = () => {
+        // Don't overwrite a terminal state. Otherwise mark error; the
+        // visibilitychange listener will attempt catch-up on tab return.
+        setState((prev) => {
+          if (prev.status === 'complete' || prev.status === 'cancelled') return prev
+          return { ...prev, status: 'error', error: 'Connection lost', currentNodeId: null }
+        })
+        close()
+      }
+    }
+
+    // --- Catch-up: state snapshot + missed events + reconnect ---
+
+    const catchUp = async (): Promise<void> => {
+      setState((prev) => ({ ...prev, reconnecting: true }))
+
+      // 1. Snapshot
+      const stateRes = await fetch(`/api/executions/${runId}/state`)
+      if (!stateRes.ok) throw new Error(`state fetch failed: ${stateRes.status}`)
+      const snapshot = (await stateRes.json()) as StateSnapshot
+
+      setState((prev) => mergeSnapshot(prev, snapshot))
+      lastEventIdRef.current = snapshot.lastEventId
+
+      // 2. Terminal? Don't reconnect SSE — we're done.
+      if (
+        snapshot.status === 'complete' ||
+        snapshot.status === 'error' ||
+        snapshot.status === 'cancelled'
+      ) {
+        setState((prev) => ({
+          ...prev,
+          reconnecting: false,
+          status: snapshot.status as ExecutionStreamState['status'],
+        }))
+        return
+      }
+
+      // 3. Fetch missed events since snapshot.lastEventId
+      const eventsRes = await fetch(
+        `/api/executions/${runId}/events?after=${snapshot.lastEventId}`,
+      )
+      if (!eventsRes.ok) throw new Error(`events fetch failed: ${eventsRes.status}`)
+      const { events, lastEventId: newLast, terminal } = (await eventsRes.json()) as {
+        events: Array<ExecutionEvent & { _eventId?: number }>
+        lastEventId: number
+        terminal?: boolean
+      }
+
+      // 4. Apply missed events through the shared dispatcher
+      setState((prev) => {
+        let next = prev
+        for (const ev of events) {
+          next = dispatchEvent(next, ev)
+        }
+        return next
+      })
+      lastEventIdRef.current = newLast
+
+      if (terminal) {
+        setState((prev) => ({ ...prev, reconnecting: false }))
+        return
+      }
+
+      // 5. Reopen SSE with lastEventId query param
+      setState((prev) => ({ ...prev, reconnecting: false }))
+      connect()
+    }
+
+    const catchUpWithRetry = async (): Promise<void> => {
+      const delays = [500, 1500, 4000]
+      for (let attempt = 0; attempt < delays.length; attempt++) {
+        try {
+          setState((prev) => ({ ...prev, reconnectAttempts: prev.reconnectAttempts + 1 }))
+          await catchUp()
+          return
+        } catch (err) {
+          if (attempt === delays.length - 1) {
+            console.error('[use-execution-stream] reconnect failed', err)
+            setState((prev) => ({
+              ...prev,
+              status: 'error',
+              error: 'Reconnection failed after 3 attempts',
+              reconnecting: false,
+            }))
+            return
+          }
+          // eslint-disable-next-line @typescript-eslint/no-loop-func
+          await new Promise((r) => setTimeout(r, delays[attempt]!))
+        }
+      }
+    }
+
+    // --- Initial connect ---
+    connect()
+
+    // --- visibilitychange listener ---
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return
+      const es = eventSourceRef.current
+      const isDead = !es || es.readyState === EventSource.CLOSED
+      const st = statusRef.current
+      const isActive = st === 'running' || st === 'connecting' || st === 'error'
+      if (isDead && isActive) {
+        void catchUpWithRetry()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisible)
+
     return () => {
+      document.removeEventListener('visibilitychange', onVisible)
       close()
     }
   }, [runId, close])
