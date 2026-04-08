@@ -30,7 +30,7 @@ export const maxDuration = 300 // 5 minutes max for inline execution on Vercel
 // ---------------------------------------------------------------------------
 
 function shouldRunInline(): boolean {
-  return !!(process.env.VERCEL || process.env.FORCE_INLINE_EXECUTION)
+  return !!process.env.FORCE_INLINE_EXECUTION
 }
 
 // ---------------------------------------------------------------------------

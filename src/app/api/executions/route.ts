@@ -29,15 +29,15 @@ export const maxDuration = 300 // 5 minutes max for inline execution on Vercel
 // ---------------------------------------------------------------------------
 
 /**
- * Returns true when running on Vercel serverless (no BullMQ worker available).
- * In Docker self-host, the BullMQ worker runs as a separate process.
+ * Returns true only when FORCE_INLINE_EXECUTION is explicitly set.
  *
- * Detection: Vercel sets the VERCEL env var automatically on all deployments.
- * Users can also force inline mode via FORCE_INLINE_EXECUTION=true for local dev
- * without running the worker process.
+ * Vercel no longer auto-selects inline execution — the Render-hosted BullMQ
+ * worker is the canonical execution path in all environments, and Vercel
+ * enqueues to it over Upstash Redis. Local dev without a worker can still
+ * set FORCE_INLINE_EXECUTION=true to run synchronously in-process.
  */
 function shouldRunInline(): boolean {
-  return !!(process.env.VERCEL || process.env.FORCE_INLINE_EXECUTION)
+  return !!process.env.FORCE_INLINE_EXECUTION
 }
 
 // ---------------------------------------------------------------------------
