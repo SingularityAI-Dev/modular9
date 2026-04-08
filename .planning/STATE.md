@@ -84,7 +84,7 @@ None.
 | 1 | M6 Claude Code Plugin — slash commands, MCP integration, LOGIC.md templates | 2026-04-05 | 78e5a66 | [1-m6-claude-code-plugin-slash-commands-mcp](./quick/1-m6-claude-code-plugin-slash-commands-mcp/) |
 | 2 | StoryForge Renderer connector — submit render job, poll for completion, return video_url | 2026-04-05 | 1e928fa | [2-build-a-storyforge-renderer-connector-no](./quick/2-build-a-storyforge-renderer-connector-no/) |
 | 4 | Fix SSE workflow execution stream getting killed when browser tab is backgrounded | 2026-04-08 | eddfd4b | [4-fix-sse-workflow-execution-stream-gettin](./quick/4-fix-sse-workflow-execution-stream-gettin/) |
-| 5 | Deploy BullMQ worker to Render free tier (Tasks 1-2 complete; Task 3 human deploy pending) | 2026-04-08 | bccb904 | [5-deploy-bullmq-worker-to-render-free-tier](./quick/5-deploy-bullmq-worker-to-render-free-tier/) |
+| 5 | Deploy BullMQ worker to Render free tier (code + docs complete; human deploy pending) | 2026-04-08 | 6fff368 | [5-deploy-bullmq-worker-to-render-free-tier](./quick/5-deploy-bullmq-worker-to-render-free-tier/) |
 
 ### Blockers/Concerns
 
