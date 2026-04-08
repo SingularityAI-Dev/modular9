@@ -20,15 +20,30 @@ import type { ExecutionJobData } from "@/types/execution"
 
 // BullMQ uses ioredis internally. ioredis supports URL-string construction
 // but the BullMQ connection option expects an ioredis-compatible config object.
-// Parse the URL to extract host/port so BullMQ can connect regardless of format.
-function parseRedisConnection(): { host: string; port: number } {
+// Parse the URL to extract host/port/auth/tls so BullMQ can connect to Upstash.
+type RedisConnectionConfig = {
+  host: string
+  port: number
+  username?: string
+  password?: string
+  tls?: Record<string, never>
+  family?: 0
+}
+
+function parseRedisConnection(): RedisConnectionConfig {
   const url = process.env.REDIS_URL
   if (url) {
     try {
       const parsed = new URL(url)
+      const isTls = parsed.protocol === "rediss:"
       return {
         host: parsed.hostname || "localhost",
-        port: Number(parsed.port) || 6379,
+        port: Number(parsed.port) || (isTls ? 6380 : 6379),
+        username: parsed.username || undefined,
+        password: parsed.password ? decodeURIComponent(parsed.password) : undefined,
+        ...(isTls ? { tls: {} as Record<string, never> } : {}),
+        // Upstash/serverless: prefer IPv4+IPv6 auto
+        family: 0 as const,
       }
     } catch {
       // Fall through to defaults if URL is malformed

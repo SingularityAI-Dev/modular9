@@ -51,14 +51,28 @@ import type { LogicSpec } from "@logic-md/core"
  * — passing an ioredis instance causes type conflicts because BullMQ bundles its own
  * internal ioredis version that is incompatible with the standalone ioredis package).
  */
-function getRedisConnectionConfig(): { host: string; port: number } {
+type RedisConnectionConfig = {
+  host: string
+  port: number
+  username?: string
+  password?: string
+  tls?: Record<string, never>
+  family?: 0
+}
+
+function getRedisConnectionConfig(): RedisConnectionConfig {
   const url = process.env.REDIS_URL
   if (url) {
     try {
       const parsed = new URL(url)
+      const isTls = parsed.protocol === "rediss:"
       return {
         host: parsed.hostname || "localhost",
-        port: Number(parsed.port) || 6379,
+        port: Number(parsed.port) || (isTls ? 6380 : 6379),
+        username: parsed.username || undefined,
+        password: parsed.password ? decodeURIComponent(parsed.password) : undefined,
+        ...(isTls ? { tls: {} as Record<string, never> } : {}),
+        family: 0 as const,
       }
     } catch {
       // Fall through to defaults if URL is malformed
@@ -73,17 +87,39 @@ function getRedisConnectionConfig(): { host: string; port: number } {
 /**
  * Creates a new ioredis client from REDIS_URL (or localhost fallback).
  * Used for pub/sub and cancel key polling — separate from BullMQ's internal connection.
+ * For rediss:// URLs, ioredis handles TLS + auth natively from the URL string.
  */
 function createRedisClient(): Redis {
   const url = process.env.REDIS_URL
   if (url) {
-    return new Redis(url, { maxRetriesPerRequest: null })
+    return new Redis(url, { maxRetriesPerRequest: null, family: 0 })
   }
   return new Redis({
     host: process.env.REDIS_HOST ?? "localhost",
     port: Number(process.env.REDIS_PORT ?? 6379),
     maxRetriesPerRequest: null,
   })
+}
+
+/**
+ * Print a redacted version of the Redis connection target for deployment sanity checks.
+ */
+function logRedisTarget(): void {
+  const url = process.env.REDIS_URL
+  if (url) {
+    try {
+      const parsed = new URL(url)
+      const tlsTag = parsed.protocol === "rediss:" ? " (tls)" : ""
+      const port = parsed.port || (parsed.protocol === "rediss:" ? "6380" : "6379")
+      console.log(`[worker] Redis target: ${parsed.hostname}:${port}${tlsTag}`)
+    } catch {
+      console.log("[worker] Redis target: <malformed REDIS_URL>")
+    }
+  } else {
+    const host = process.env.REDIS_HOST ?? "localhost"
+    const port = process.env.REDIS_PORT ?? "6379"
+    console.log(`[worker] Redis target: ${host}:${port} (local)`)
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -699,6 +735,7 @@ const worker = new Worker<ExecutionJobData>(
 // Startup log
 // ---------------------------------------------------------------------------
 
+logRedisTarget()
 console.log("[worker] Execution worker started, waiting for jobs...")
 
 // ---------------------------------------------------------------------------
