@@ -21,6 +21,7 @@
  * Path aliases (@/) are resolved by tsx using the tsconfig.json paths config.
  */
 
+import { createServer } from "node:http"
 import { Worker, type Job } from "bullmq"
 import { Redis } from "ioredis"
 import { eq } from "drizzle-orm"
@@ -758,21 +759,76 @@ const heartbeatTimer = setInterval(() => {
 }, HEARTBEAT_INTERVAL)
 
 // ---------------------------------------------------------------------------
+// HTTP keepalive server — required by Render free-tier web services.
+// Exposes GET /health returning 200 with heartbeat freshness info.
+// Render "background workers" are paid-only, so we run as a web service and
+// bind to PORT. Locally, PORT defaults to 3001 (doesn't collide with Next 3000).
+// ---------------------------------------------------------------------------
+
+const PORT = Number(process.env.PORT ?? 3001)
+
+const httpServer = createServer(async (req, res) => {
+  if (req.url === "/health" || req.url === "/") {
+    let lastSeen: string | null = null
+    try {
+      lastSeen = await heartbeatClient.hget(HEARTBEAT_KEY, "last_seen")
+    } catch {}
+    const ageMs = lastSeen ? Date.now() - Number(lastSeen) : null
+    const healthy = ageMs !== null && ageMs < 90_000
+    res.writeHead(healthy ? 200 : 503, { "content-type": "application/json" })
+    res.end(
+      JSON.stringify({
+        status: healthy ? "ok" : "degraded",
+        heartbeatAgeMs: ageMs,
+        service: "modular9-worker",
+      })
+    )
+    return
+  }
+  res.writeHead(404).end()
+})
+
+httpServer.listen(PORT, () => {
+  console.log(`[worker] HTTP keepalive server listening on :${PORT}`)
+})
+
+// ---------------------------------------------------------------------------
+// Self-ping keepalive — prevents Render free-tier 15-min spin-down.
+// RENDER_EXTERNAL_URL is injected automatically by Render for web services.
+// Locally this is a no-op (env var unset).
+// ---------------------------------------------------------------------------
+
+const KEEPALIVE_INTERVAL_MS = 10 * 60 * 1000
+const externalUrl = process.env.RENDER_EXTERNAL_URL
+const keepaliveTimer: NodeJS.Timeout | null = externalUrl
+  ? setInterval(() => {
+      fetch(`${externalUrl}/health`)
+        .then((r) => console.log(`[worker] keepalive ping ${r.status}`))
+        .catch((e: unknown) => {
+          const msg = e instanceof Error ? e.message : String(e)
+          console.warn(`[worker] keepalive ping failed:`, msg)
+        })
+    }, KEEPALIVE_INTERVAL_MS)
+  : null
+
+// ---------------------------------------------------------------------------
 // Graceful shutdown
 // ---------------------------------------------------------------------------
 
-process.on("SIGTERM", async () => {
-  console.log("[worker] Received SIGTERM — shutting down gracefully")
+async function shutdown(signal: string): Promise<void> {
+  console.log(`[worker] Received ${signal} — shutting down gracefully`)
+  if (keepaliveTimer) clearInterval(keepaliveTimer)
   clearInterval(heartbeatTimer)
+  await new Promise<void>((resolve) => httpServer.close(() => resolve()))
   await heartbeatClient.disconnect()
   await worker.close()
   process.exit(0)
+}
+
+process.on("SIGTERM", () => {
+  void shutdown("SIGTERM")
 })
 
-process.on("SIGINT", async () => {
-  console.log("[worker] Received SIGINT — shutting down gracefully")
-  clearInterval(heartbeatTimer)
-  await heartbeatClient.disconnect()
-  await worker.close()
-  process.exit(0)
+process.on("SIGINT", () => {
+  void shutdown("SIGINT")
 })
