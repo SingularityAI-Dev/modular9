@@ -40,25 +40,73 @@ const DEFAULT_MODEL = "nvidia/llama-3.1-nemotron-70b-instruct"
  * the specialist-node.tsx UI list.
  */
 const KNOWN_VALID_MODELS = new Set([
+  // NVIDIA Nemotron
   "nvidia/llama-3.3-nemotron-super-49b-v1",
-  "nvidia/llama-3.1-nemotron-70b-instruct",
+  "nvidia/llama-3.3-nemotron-super-49b-v1.5",
   "nvidia/llama-3.1-nemotron-ultra-253b-v1",
+  "nvidia/nemotron-4-340b-instruct",
+  "nvidia/llama-3.1-nemotron-70b-instruct",
+  "nvidia/llama-3.1-nemotron-51b-instruct",
+  "nvidia/nemotron-nano-3-30b-a3b",
+  "nvidia/llama-3.1-nemotron-nano-8b-v1",
+  "nvidia/nemotron-mini-4b-instruct",
+  "nvidia/mistral-nemo-minitron-8b-8k-instruct",
+  // Meta Llama
   "meta/llama-4-maverick-17b-128e-instruct",
   "meta/llama-4-scout-17b-16e-instruct",
   "meta/llama-3.3-70b-instruct",
+  "meta/llama-3.1-405b-instruct",
+  "meta/llama-3.1-70b-instruct",
+  "meta/llama-3.1-8b-instruct",
+  // DeepSeek
   "deepseek-ai/deepseek-r1",
   "deepseek-ai/deepseek-v3.2",
+  "deepseek-ai/deepseek-v3.1",
+  "deepseek-ai/deepseek-r1-distill-qwen-32b",
+  "deepseek-ai/deepseek-r1-distill-llama-8b",
+  // Mistral
+  "mistralai/mistral-large-3-675b-instruct-2512",
   "mistralai/mistral-large-2-instruct",
+  "mistralai/mistral-medium-3-instruct",
+  "mistralai/mistral-small-3.1-24b-instruct-2503",
+  "mistralai/ministral-14b-instruct-2512",
+  "mistralai/codestral-22b-instruct-v0.1",
+  "mistralai/mixtral-8x22b-instruct-v0.1",
+  "mistralai/mistral-nemotron",
+  "nv-mistralai/mistral-nemo-12b-instruct",
+  // Qwen
+  "qwen/qwen3.5-397b-a17b",
   "qwen/qwen3.5-122b-a10b",
   "qwen/qwq-32b",
+  "qwen/qwen3-coder-480b-a35b-instruct",
+  "qwen/qwen3-next-80b-a3b-instruct",
+  "qwen/qwen2.5-72b-instruct",
+  "qwen/qwen2.5-coder-32b-instruct",
+  // Google Gemma
+  "google/gemma-4-31b-it",
+  "google/gemma-3-27b-it",
+  "google/gemma-3-12b-it",
+  "google/gemma-3-4b-it",
+  // Microsoft Phi
+  "microsoft/phi-4-mini-instruct",
+  "microsoft/phi-3.5-moe-instruct",
+  "microsoft/phi-3.5-mini-instruct",
+  // Other NIM
+  "moonshotai/kimi-k2-instruct",
+  "openai/gpt-oss-120b",
+  "ibm/granite-3.3-8b-instruct",
+  // OpenAI
   "gpt-4o-mini",
   "gpt-4o",
   "o1",
   "o3",
+  // Anthropic
   "claude-3-5-haiku-20241022",
   "claude-3-5-sonnet-20241022",
+  // Google Gemini
   "gemini-2.0-flash",
   "gemini-1.5-pro",
+  // OpenRouter
   "openrouter/auto",
 ])
 
