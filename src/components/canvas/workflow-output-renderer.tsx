@@ -108,7 +108,7 @@ function ArtifactsIframe({ html }: { html: string }) {
     <iframe
       srcDoc={html}
       sandbox="allow-scripts"
-      className="w-full h-full min-h-[400px] rounded-md border border-border bg-white"
+      className="w-full h-full min-h-[400px] rounded-md border border-border bg-background"
       title="Artifacts Builder output"
     />
   )

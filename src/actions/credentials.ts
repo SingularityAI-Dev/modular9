@@ -17,13 +17,16 @@ const SUPPORTED_MODELS = [
   "gemini-1.5-pro",
   "openrouter/auto",
   "deepseek-ai/deepseek-r1",
+  "deepseek-ai/deepseek-v3.2",
+  "nvidia/llama-3.3-nemotron-super-49b-v1",
   "nvidia/llama-3.1-nemotron-70b-instruct",
   "nvidia/llama-3.1-nemotron-ultra-253b-v1",
+  "meta/llama-4-maverick-17b-128e-instruct",
+  "meta/llama-4-scout-17b-16e-instruct",
   "meta/llama-3.3-70b-instruct",
   "mistralai/mistral-large-2-instruct",
-  "qwen/qwen2.5-72b-instruct",
   "qwen/qwen3.5-122b-a10b",
-  "nvidia/llama-3.1-nemotron-70b-instruct",
+  "qwen/qwq-32b",
 ] as const
 
 /**
