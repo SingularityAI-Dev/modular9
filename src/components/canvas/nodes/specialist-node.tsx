@@ -289,7 +289,7 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
   }
 
   function handleModelChange(model: string) {
-    updateNodeData(id, { selectedModel: model })
+    updateNodeData(id, { selectedModel: model === '__default__' ? null : model })
   }
 
   const activeCustomSkills = (nodeData.activeCustomSkills ?? []) as string[]
@@ -544,7 +544,13 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
                   >
                     <SelectValue placeholder="Select model…" />
                   </SelectTrigger>
-                  <SelectContent className="max-h-96">
+                  <SelectContent className="max-h-[min(20rem,60vh)]">
+                    <SelectGroup>
+                      <SelectItem value="__default__" className="text-xs text-muted-foreground italic">
+                        Use default model
+                      </SelectItem>
+                    </SelectGroup>
+                    <SelectSeparator />
                     {SUPPORTED_MODEL_GROUPS.map((group, idx) => (
                       <SelectGroup key={group.group}>
                         {idx > 0 && <SelectSeparator />}
