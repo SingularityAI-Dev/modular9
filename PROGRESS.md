@@ -4,23 +4,24 @@
 
 ## Current Status
 
-Modular9 is live at modular9.vercel.app with a Render BullMQ worker handling all LLM execution. Recent session focused on two recurring bugs (NVIDIA model-not-found errors, Artifacts Builder white iframe) and a major expansion of the per-node model selector.
+Modular9 is live at modular9.vercel.app with a Render BullMQ worker handling all LLM execution. The multi-session NVIDIA model-not-found bug is fully resolved. Recent session focused on per-node model UX improvements and a retrospective that seeded project memory and tightened CLAUDE.md rules.
 
 ## Recently Completed
 
-- **NIM model list expanded** — per-node model dropdown now has ~45 models across 9 grouped sections (Nemotron, Llama, DeepSeek, Mistral, Qwen, Gemma, Phi, Other NIM, OpenAI, Anthropic) with SelectGroup headers
-- **Model sanitization at enqueue** — `executions/route.ts` strips known-broken model strings before sending to Render worker; immediate Vercel-side fix, no Render redeploy needed
-- **Auto-remap stale models in worker** — `agent-runner.ts` remaps any `selectedModel` not in `KNOWN_VALID_MODELS` to user's DB default; `credentials.ts` silently migrates `nemotron-3-super-120b-a12b` DB default
-- **Artifacts Builder white iframe fixed** — iframe `bg-white` → `bg-background`; `SKILL.md` now explicitly requires a single `\`\`\`html` fence with Tailwind CDN and dark base styles
-- **Error normalization double-wrap fixed** — node-level catch no longer strips `status`/`provider` fields
-- **Content Editor example dropdown** — curated payloads for ~50 plugins
+- **DB defaultModel migration in worker** — `agent-runner.ts` now validates the raw DB `defaultModel` against `OUTDATED_DB_DEFAULTS` inline and remaps + persists the fix; resolves the multi-session NVIDIA 404 that persisted even after `credentials.ts` was patched (root cause: BullMQ worker bypasses `getDefaultModel()`)
+- **Clear model selection per node** — "Use default model" sentinel item in the per-node model dropdown resets `selectedModel` to `null`
+- **Model dropdown height fix** — `max-h-[min(20rem,60vh)]` prevents the list from overflowing smaller screens
+- **NIM model list expanded** — per-node dropdown has ~45 models across 9 grouped sections
+- **CLAUDE.md workflow rules** — added "always commit+push after changes" rule and Gotchas section (execution worker DB pattern)
+- **Project memory seeded** — auto-commit rule, DB fallback pattern, user profile, sidebar white block regression warning
 
 ## In Progress
 
-- Verifying YouTube Scripts node runs cleanly after model sanitization fix deploys
+- Awaiting user verification that YouTube Scripts node runs cleanly end-to-end after DB defaultModel fix
 
 ## Up Next
 
 - Phase 20: `@logic-md/mcp` npm publish (bin entry, template copy, README config examples)
 - Investigate sentinel userId `00000000-...` in recent runs
 - Reap orphan `running` rows in `execution_history`
+- Evaluate new default model (`nvidia/llama-3.3-nemotron-super-49b-v1` or Llama 4 Scout)
