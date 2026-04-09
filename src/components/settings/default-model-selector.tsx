@@ -15,7 +15,6 @@ const MODELS = [
   // NVIDIA NIM (free tier)
   { value: "nvidia/llama-3.3-nemotron-super-49b-v1", label: "Nemotron Super 49B" },
   { value: "nvidia/llama-3.1-nemotron-ultra-253b-v1", label: "Nemotron Ultra 253B" },
-  { value: "nvidia/llama-3.1-nemotron-70b-instruct", label: "Nemotron 70B" },
   { value: "meta/llama-4-maverick-17b-128e-instruct", label: "Llama 4 Maverick" },
   { value: "meta/llama-4-scout-17b-16e-instruct", label: "Llama 4 Scout" },
   { value: "meta/llama-3.3-70b-instruct", label: "Llama 3.3 70B" },

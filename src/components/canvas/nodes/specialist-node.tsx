@@ -64,7 +64,6 @@ const SUPPORTED_MODEL_GROUPS = [
       { value: 'nvidia/llama-3.3-nemotron-super-49b-v1.5', label: 'Nemotron Super 49B v1.5' },
       { value: 'nvidia/llama-3.1-nemotron-ultra-253b-v1', label: 'Nemotron Ultra 253B' },
       { value: 'nvidia/nemotron-4-340b-instruct', label: 'Nemotron 4 340B' },
-      { value: 'nvidia/llama-3.1-nemotron-70b-instruct', label: 'Nemotron 70B' },
       { value: 'nvidia/llama-3.1-nemotron-51b-instruct', label: 'Nemotron 51B' },
       { value: 'nvidia/nemotron-nano-3-30b-a3b', label: 'Nemotron Nano 30B' },
       { value: 'nvidia/llama-3.1-nemotron-nano-8b-v1', label: 'Nemotron Nano 8B' },

@@ -4,6 +4,7 @@ import { db } from "@/lib/db"
 import { encryptedCredentials, users } from "@/lib/db/schema"
 import { encryptApiKey, decryptApiKey, maskApiKey } from "@/lib/crypto"
 import { eq, and } from "drizzle-orm"
+import { DEFAULT_MODEL } from "@/lib/execution/default-model"
 
 const SUPPORTED_PROVIDERS = ["openai", "anthropic", "gemini", "openrouter", "nvidia"] as const
 type Provider = (typeof SUPPORTED_PROVIDERS)[number]
@@ -19,7 +20,6 @@ const SUPPORTED_MODELS = [
   "deepseek-ai/deepseek-r1",
   "deepseek-ai/deepseek-v3.2",
   "nvidia/llama-3.3-nemotron-super-49b-v1",
-  "nvidia/llama-3.1-nemotron-70b-instruct",
   "nvidia/llama-3.1-nemotron-ultra-253b-v1",
   "meta/llama-4-maverick-17b-128e-instruct",
   "meta/llama-4-scout-17b-16e-instruct",
@@ -232,7 +232,7 @@ export async function getDefaultModel(): Promise<string> {
     .where(eq(users.id, userId))
     .limit(1)
 
-  return user?.defaultModel ?? "nvidia/llama-3.1-nemotron-70b-instruct"
+  return user?.defaultModel ?? DEFAULT_MODEL
 }
 
 // ---------------------------------------------------------------------------

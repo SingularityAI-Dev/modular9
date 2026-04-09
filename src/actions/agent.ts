@@ -3,6 +3,7 @@
 import { getSessionUserId } from "@/lib/auth"
 import { loadPlugins } from "@/lib/plugins/registry"
 import { callLLM } from "@/lib/execution/llm-gateway"
+import { DEFAULT_NVIDIA_MODEL } from "@/lib/execution/default-model"
 import type { Node, Edge } from "@xyflow/react"
 
 export interface AgentResponse {
@@ -14,7 +15,7 @@ export interface AgentResponse {
   }
 }
 
-const AGENT_MODEL = "nvidia/llama-3.1-nemotron-70b-instruct"
+const AGENT_MODEL = DEFAULT_NVIDIA_MODEL
 
 /** Compressed node shape sent from client — stripped of advancedSettings, skills, status, etc. */
 interface CompressedNode {

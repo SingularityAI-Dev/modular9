@@ -40,7 +40,7 @@ export const users = pgTable("users", {
   emailVerified: timestamp("email_verified", { mode: "date" }),
   password: text("password"), // null for OAuth-only users
   image: text("image"),
-  defaultModel: text("default_model").default("nvidia/llama-3.1-nemotron-70b-instruct"), // SETT-03
+  defaultModel: text("default_model").default("nvidia/llama-3.3-nemotron-super-49b-v1"), // SETT-03
   jurisdiction: text("jurisdiction"), // User's operating jurisdiction (ISO 3166-1 alpha-2 or free text)
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),

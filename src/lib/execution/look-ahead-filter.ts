@@ -19,6 +19,7 @@ import { createHash } from "node:crypto"
 import { Redis } from "ioredis"
 import { eq } from "drizzle-orm"
 
+import { DEFAULT_NVIDIA_MODEL, DEFAULT_OPENAI_MODEL, DEFAULT_ANTHROPIC_MODEL } from "./default-model"
 import { callLLM } from "@/lib/execution/llm-gateway"
 import { db } from "@/lib/db"
 import { encryptedCredentials } from "@/lib/db/schema"
@@ -36,9 +37,9 @@ const CHARS_PER_TOKEN_ESTIMATE = 4
 
 /** Preferred filter model per provider — NVIDIA is free, so it's first choice */
 const FILTER_MODELS: Record<string, string> = {
-  nvidia: "nvidia/llama-3.1-nemotron-70b-instruct",
-  openai: "gpt-4o-mini",
-  anthropic: "claude-3-5-haiku-20241022",
+  nvidia: DEFAULT_NVIDIA_MODEL,
+  openai: DEFAULT_OPENAI_MODEL,
+  anthropic: DEFAULT_ANTHROPIC_MODEL,
 }
 
 /**
