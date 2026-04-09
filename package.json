@@ -17,7 +17,8 @@
     "worker:start": "tsx src/workers/execution.worker.ts",
     "worker:dev": "tsx --watch src/workers/execution.worker.ts",
     "test": "vitest run",
-    "audit:defaults": "tsx scripts/audit-user-default-models.ts"
+    "audit:defaults": "tsx scripts/audit-user-default-models.ts",
+    "audit:nodes": "tsx scripts/audit-node-models.ts"
   },
   "keywords": [],
   "author": "",
