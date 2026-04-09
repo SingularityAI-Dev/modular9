@@ -8,9 +8,9 @@
 
 ## Next
 
-- [ ] **Artifacts Builder prompt fix** — system prompt wraps entire output in one code fence, defeating per-block syntax highlighting
-- [ ] **Reap orphan `running` rows** — 3 rows in `execution_history` never transitioned to terminal state
 - [ ] **Investigate sentinel userId** — `00000000-0000-0000-0000-000000000000` appearing in recent runs
+- [ ] **Reap orphan `running` rows** — 3 rows in `execution_history` never transitioned to terminal state
+- [ ] **Change default model** — evaluate `nvidia/llama-3.3-nemotron-super-49b-v1` or Llama 4 Scout as replacement for `nemotron-70b` default after testing
 - [ ] **Delete orphaned Render env vars** — `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `STORYFORGE_API_KEY` set but unused
 
 ## Later

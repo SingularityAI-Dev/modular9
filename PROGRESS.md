@@ -4,25 +4,23 @@
 
 ## Current Status
 
-Modular9 is live at modular9.vercel.app with a Render BullMQ worker handling all LLM execution. Recent focus has been on execution UX polish, node-level usability improvements, and bug fixes in error surfacing.
+Modular9 is live at modular9.vercel.app with a Render BullMQ worker handling all LLM execution. Recent session focused on two recurring bugs (NVIDIA model-not-found errors, Artifacts Builder white iframe) and a major expansion of the per-node model selector.
 
 ## Recently Completed
 
-- **Double-normalization error bug fixed** — node-level catch re-threw `new Error(normalizedMsg)`, stripping `status`/`provider` fields; run-level `normalizeError` then fell back to generic message. Fixed in both `inline-executor.ts` and `execution.worker.ts`
-- **Content Editor example dropdown** — `Select` above JSON textarea pre-fills 2–4 curated payloads per plugin type, covering ~50 plugins across all packs
-- **Default model reverted to `nvidia/llama-3.1-nemotron-70b-instruct`** — `nemotron-3-super-120b-a12b` returns 404; reverted across all 7 references
-- **Errors tab in LivePreviewDrawer** — aggregates per-node and run-level errors; red badge; auto-activates on failed run
-- **Collapsible Input/Output in ExecutionCard** — chevron toggles; Raw/Rendered toggle preserved
-- **NVIDIA error normalizer** — per-provider handling for 401/429/402/404/5xx; bodies no longer false-trigger generic message
-- **StoryForge auth header fix** — corrected from `Authorization: Bearer` to `X-API-Key`
-- **Execution performance** — parallelized edge filters + trivial filter detection (skips 60–120s LLM calls)
+- **NIM model list expanded** — per-node model dropdown now has ~45 models across 9 grouped sections (Nemotron, Llama, DeepSeek, Mistral, Qwen, Gemma, Phi, Other NIM, OpenAI, Anthropic) with SelectGroup headers
+- **Model sanitization at enqueue** — `executions/route.ts` strips known-broken model strings before sending to Render worker; immediate Vercel-side fix, no Render redeploy needed
+- **Auto-remap stale models in worker** — `agent-runner.ts` remaps any `selectedModel` not in `KNOWN_VALID_MODELS` to user's DB default; `credentials.ts` silently migrates `nemotron-3-super-120b-a12b` DB default
+- **Artifacts Builder white iframe fixed** — iframe `bg-white` → `bg-background`; `SKILL.md` now explicitly requires a single `\`\`\`html` fence with Tailwind CDN and dark base styles
+- **Error normalization double-wrap fixed** — node-level catch no longer strips `status`/`provider` fields
+- **Content Editor example dropdown** — curated payloads for ~50 plugins
 
 ## In Progress
 
-- Users with existing nodes on broken `nemotron-3-super-120b-a12b` must manually re-select model
+- Verifying YouTube Scripts node runs cleanly after model sanitization fix deploys
 
 ## Up Next
 
 - Phase 20: `@logic-md/mcp` npm publish (bin entry, template copy, README config examples)
-- Artifacts Builder prompt fix — stop wrapping entire output in one code fence
 - Investigate sentinel userId `00000000-...` in recent runs
+- Reap orphan `running` rows in `execution_history`
