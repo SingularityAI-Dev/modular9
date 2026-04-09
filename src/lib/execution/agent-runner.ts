@@ -31,6 +31,33 @@ import type { SpecialistNodeData } from "@/components/canvas/nodes/specialist-no
 
 const DEFAULT_MODEL = "nvidia/llama-3.1-nemotron-70b-instruct"
 
+/**
+ * Models known to be valid. Used to detect stale/broken persisted model values
+ * so we can silently fall back to the default rather than sending a 404-bound
+ * model string to the NVIDIA API.
+ *
+ * Keep in sync with SUPPORTED_MODELS in src/actions/credentials.ts and
+ * the specialist-node.tsx UI list.
+ */
+const KNOWN_VALID_MODELS = new Set([
+  "nvidia/llama-3.1-nemotron-70b-instruct",
+  "nvidia/llama-3.1-nemotron-ultra-253b-v1",
+  "deepseek-ai/deepseek-r1",
+  "meta/llama-3.3-70b-instruct",
+  "mistralai/mistral-large-2-instruct",
+  "qwen/qwen2.5-72b-instruct",
+  "qwen/qwen3.5-122b-a10b",
+  "gpt-4o-mini",
+  "gpt-4o",
+  "o1",
+  "o3",
+  "claude-3-5-haiku-20241022",
+  "claude-3-5-sonnet-20241022",
+  "gemini-2.0-flash",
+  "gemini-1.5-pro",
+  "openrouter/auto",
+])
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -102,7 +129,19 @@ export async function runAgentNode({
     )
   }
   // Resolve model: node selection → user default → hardcoded fallback
-  if (!nodeData.selectedModel) {
+  //
+  // Two conditions require resolution:
+  //   1. selectedModel is falsy (null/undefined) — node was added before any model was chosen
+  //   2. selectedModel is a non-empty string that is NOT in KNOWN_VALID_MODELS — the node was
+  //      saved while a now-defunct model was the default (e.g. "nemotron-3-super-120b-a12b").
+  //      Rather than propagating the bad model string to the NVIDIA API (which returns 404),
+  //      we silently remap to the user's current default (or the hardcoded fallback).
+  if (!nodeData.selectedModel || !KNOWN_VALID_MODELS.has(nodeData.selectedModel)) {
+    if (nodeData.selectedModel && !KNOWN_VALID_MODELS.has(nodeData.selectedModel)) {
+      console.warn(
+        `[agent-runner] Node "${node.id}" has unknown model "${nodeData.selectedModel}" — remapping to user default.`
+      )
+    }
     try {
       const user = await db.select({ defaultModel: users.defaultModel })
         .from(users).where(eq(users.id, userId)).limit(1)
