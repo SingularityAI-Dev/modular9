@@ -18,7 +18,7 @@ Requires a StoryForge API key (`sf_...`) and optionally a custom render URL.
 | Field | Required | Description |
 |-------|----------|-------------|
 | `api_key` | Yes | StoryForge API key (sf_...) |
-| `render_url` | No | Custom render endpoint (defaults to https://api.storyforge.ai) |
+| `render_url` | No | Custom render endpoint (defaults to https://storyforge-vfm5.onrender.com) |
 
 ## Usage
 

@@ -441,7 +441,7 @@ export const CONNECTOR_META: Record<string, ConnectorMeta> = {
     color: '#8B5CF6',
     authFields: [
       { key: 'api_key', label: 'API Key', type: 'password', placeholder: 'sf_...' },
-      { key: 'render_url', label: 'Render URL', type: 'text', placeholder: 'https://api.storyforge.ai' },
+      { key: 'render_url', label: 'Render URL', type: 'text', placeholder: 'https://storyforge-vfm5.onrender.com' },
     ],
     actions: [
       { value: 'render_video', label: 'Render Video', params: [

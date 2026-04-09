@@ -2227,9 +2227,8 @@ export async function testConnectorAuth(
       }
 
       case 'storyforge-renderer': {
-        const baseUrl = auth.render_url
+        const baseUrl = (auth.render_url || 'https://storyforge-vfm5.onrender.com').replace(/\/$/, '')
         const apiKey = auth.api_key
-        if (!baseUrl) return { ok: false, message: 'Render URL is required' }
         if (!apiKey) return { ok: false, message: 'API Key is required' }
         const res = await fetch(`${baseUrl.replace(/\/$/, '')}/api/render`, {
           method: 'OPTIONS',
@@ -2265,7 +2264,7 @@ async function executeStoryForgeRenderer(
 
   // Base URL from config.params.render_url — maps to STORYFORGE_RENDER_URL env var
   // Falls back to a sensible default
-  const baseUrl = (config.params.render_url || 'https://api.storyforge.ai').replace(/\/$/, '')
+  const baseUrl = (config.params.render_url || 'https://storyforge-vfm5.onrender.com').replace(/\/$/, '')
 
   const headers: Record<string, string> = {
     Authorization: `Bearer ${apiKey}`,
