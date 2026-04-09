@@ -29,7 +29,7 @@ import { users } from "@/lib/db/schema"
 import type { ExecutionEvent } from "@/types/execution"
 import type { SpecialistNodeData } from "@/components/canvas/nodes/specialist-node"
 
-const DEFAULT_MODEL = "nvidia/llama-3.1-nemotron-70b-instruct"
+const DEFAULT_MODEL = "nvidia/llama-3.3-nemotron-super-49b-v1"
 
 /**
  * Models known to be valid. Used to detect stale/broken persisted model values
@@ -202,6 +202,8 @@ export async function runAgentNode({
       "gpt-4o-mini",
       "meta/llama-3.3-70b-instruct",
       "nemotron-3-super-120b-a12b",
+      // Removed from NVIDIA NIM catalog
+      "nvidia/llama-3.1-nemotron-70b-instruct",
     ])
     try {
       const [user] = await db.select({ defaultModel: users.defaultModel })

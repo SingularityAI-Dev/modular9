@@ -232,7 +232,7 @@ export async function getDefaultModel(): Promise<string> {
     .where(eq(users.id, userId))
     .limit(1)
 
-  const current = user?.defaultModel ?? "nvidia/llama-3.1-nemotron-70b-instruct"
+  const current = user?.defaultModel ?? "nvidia/llama-3.3-nemotron-super-49b-v1"
 
   // Silent migrations: upgrade users on outdated or broken model defaults.
   // Add each defunct model string here when a previously-valid default is removed.
@@ -241,9 +241,11 @@ export async function getDefaultModel(): Promise<string> {
     "meta/llama-3.3-70b-instruct",
     // Briefly used as default; 404s from NVIDIA NIM — revert all users
     "nemotron-3-super-120b-a12b",
+    // Removed from NVIDIA NIM catalog
+    "nvidia/llama-3.1-nemotron-70b-instruct",
   ])
   if (OUTDATED_DEFAULTS.has(current)) {
-    const newDefault = "nvidia/llama-3.1-nemotron-70b-instruct"
+    const newDefault = "nvidia/llama-3.3-nemotron-super-49b-v1"
     await db
       .update(users)
       .set({ defaultModel: newDefault, updatedAt: new Date() })
