@@ -684,8 +684,11 @@ const worker = new Worker<ExecutionJobData>(
           // Notify monitor of the node error
           await publish({ event: "node:error", nodeId: node.id, error: errorMsg })
 
-          // Halt execution at the failed node (per architecture decision)
-          throw new Error(errorMsg)
+          // Halt execution at the failed node (per architecture decision).
+          // Re-throw the original error (not a new Error wrapping errorMsg) so the
+          // run-level catch can call normalizeError on the original object, which
+          // still carries status/provider fields needed for accurate error mapping.
+          throw nodeErr
         }
       }
 

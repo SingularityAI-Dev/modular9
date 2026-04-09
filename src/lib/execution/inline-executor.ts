@@ -629,7 +629,7 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
         })
 
         await publish({ event: "node:error", nodeId: node.id, error: errorMsg })
-        throw new Error(errorMsg)
+        throw nodeErr
       }
     }
 
