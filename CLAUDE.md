@@ -4,6 +4,8 @@
 
 **ALWAYS commit and push immediately after completing any code change** (fix, feature, edit) — do not wait for the user to ask. Exception: user has said "don't commit yet", or the change is mid-implementation (partial work in progress).
 
+**When the user describes a problem or idea, DIAGNOSE first** — do not start coding until the user confirms the approach or explicitly asks for a fix. Present analysis, then wait. Feature suggestions embedded in bug reports ("it would be great if...") are NOT requests to implement — acknowledge and move on.
+
 ## Tools
 
 **Prefer the jcodemunch MCP** for broad codebase exploration and symbol search.
