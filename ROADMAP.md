@@ -1,6 +1,6 @@
 # Roadmap
 
-> Last updated: 2026-04-05 (v1.3 phases 17-19, M6 Claude Code Plugin, StoryForge Renderer connector)
+> Last updated: 2026-04-09 (quick-3 docs, quick-4 SSE reconnect, quick-5 Render worker, Vercel→Render wiring, Shiki code rendering, error-visibility fixes)
 
 ## Vision
 
@@ -14,6 +14,18 @@ Enable anyone to build sophisticated multi-agent AI workflows by wiring together
 - ✅ **v1.2 CLI Extension** — Phases 12-16 (shipped 2026-04-04)
 - 🚧 **v1.3 MCP Server** — Phases 17-19 complete, Phase 20 pending
 - ✅ **M6 Claude Code Plugin** — Slash commands + MCP integration (shipped 2026-04-05)
+- ✅ **quick-3 In-App Docs** — `/docs` route, Getting Started / Core Concepts / Guides content (shipped 2026-04-07)
+- ✅ **quick-4 SSE Reconnection** — event IDs, `/state` + `/events` catch-up endpoints, visibility-aware reconnect (shipped 2026-04-07)
+- ✅ **quick-5 Render Worker Deployment** — Upstash TLS config, HTTP keepalive, `render.yaml` blueprint, BullMQ error surfacing (shipped 2026-04-08)
+
+## Near-Term Backlog (Not Yet Phased)
+
+- [ ] **Phase 20: `@logic-md/mcp` npm publish** — bin entry, template copy in prepack, README config examples for Claude Desktop / Cursor / Windsurf, `npx @logic-md/mcp` smoke test
+- [ ] **Error normalizer: NVIDIA / NIM branch** — currently any NVIDIA API error (401, 429, model not found, raw fetch failure) falls through to the generic "An unexpected error occurred" string because `normalizeError` only recognizes `openai` and `anthropic` providers and only extracts `status` from a `.status` field that string-thrown errors lack
+- [ ] **Artifacts Builder: stop wrapping the whole output in one code fence** — system prompt currently produces output where markdown narrative and code are all inside a single unclosed ``` block, which defeats per-block syntax highlighting and mangles headings. Needs a targeted prompt revision to fence only the code sections.
+- [ ] **Orphan `running` rows in `execution_history`** — a few rows from early Render worker builds never transitioned to a terminal state because the worker crashed mid-run on `ERR_PACKAGE_PATH_NOT_EXPORTED`. Clutters monitor history until reaped.
+- [ ] **Orphaned env vars on Render worker** — `OPENAI_API_KEY` (currently holds an `nvapi-…` value), `ANTHROPIC_API_KEY`, `STORYFORGE_API_KEY` are declared in `render.yaml` and set on the service but no code path reads them. The LLM gateway loads keys from `encryptedCredentials` in Postgres keyed by user + provider. Safe to delete in a future cleanup.
+- [ ] **Session user `00000000-0000-0000-0000-000000000000`** — recent runs show this sentinel userId. Either the demo/anon path is leaking into auth-gated routes or `getSessionUserId()` is returning a placeholder in some code path. Worth confirming it's intentional.
 
 ## Phases
 

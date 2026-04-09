@@ -14,6 +14,31 @@ All notable changes to Modular9 are documented here.
   - Config via `STORYFORGE_API_KEY` and `STORYFORGE_RENDER_URL` env vars
   - Input: script, title, optional voice/resolution → Output: `{ video_url, job_id, status }`
   - Registered in Connectors panel under new "Media & Video" category with Video icon
+- **quick-3: In-app documentation system** — Next.js `/docs` route with MDX-powered pages
+  - Docs layout, header, sidebar with sections, TOC, client-side search (fuse.js), footer nav
+  - Getting Started pages: installation, quick start, first workflow
+  - Core Concepts pages: canvas & nodes, plugins, execution engine, connectors, LOGIC.md
+  - Guides pages: building workflows, LLM configuration, knowledge base, deployment
+  - Documentation link added to sidebar and site footer
+  - Server-rendered Shiki code blocks with VS Code theming in `src/components/docs/code-block.tsx`
+- **quick-4: SSE reconnection for backgrounded tabs** — the execution stream no longer dies when the browser tab is hidden
+  - Monotonic `_eventId` tagged on every ExecutionEvent at publish time (inline executor + BullMQ worker)
+  - `GET /api/executions/[runId]/state` — full snapshot endpoint (status, nodeLogs, traceData, lastEventId, tokens)
+  - `GET /api/executions/[runId]/events?after=<id>` — catch-up endpoint returning missed events
+  - `useExecutionStream` hook has a `visibilitychange` listener: on tab return, fetches `/state` → `/events?after=` → replays through the same dispatcher → reopens EventSource with `?lastEventId=` query param
+  - Exponential backoff retry (500ms → 1500ms → 4000ms) with `reconnecting` and `reconnectAttempts` state flags
+- **quick-5: Render worker deployment** — the BullMQ execution worker now runs as a long-lived process on Render alongside Vercel
+  - `render.yaml` blueprint defining the `modular9-worker` web service (Node, Oregon, free plan, auto-deploy on `main`)
+  - Upstash TLS-aware Redis connection config: parses `rediss://` URLs, extracts host/port/username/password/tls, sets `family: 0` for Upstash serverless
+  - HTTP keepalive server on `$PORT` with `/health` endpoint (reports BullMQ heartbeat age) so Render keeps the free-tier service warm
+  - Self-ping every 10 minutes to avoid idle suspension on the free plan
+  - `[queue]` and `[worker]` error-prefixed logging for BullMQ connection failures (bad URL, TLS mismatch, expired password)
+  - Deployment architecture section in README with env var matrix for Vercel + Render
+- **Shiki syntax highlighting in workflow outputs** — fenced code blocks in the Output drawer and Execution Monitor cards now render with VS Code Dark+ theming via a new `ShikiCodeBlock` client component, replacing plain `<pre>` rendering. Falls back gracefully on unknown languages and during Shiki's first-paint lazy-load.
+
+### Changed
+- **Execution routing: Vercel always enqueues to Render worker** — `shouldRunInline()` in `/api/executions`, `/api/chat`, and `/api/triggers/webhook/[webhookId]` no longer returns `true` when `process.env.VERCEL` is set; it now only honors `FORCE_INLINE_EXECUTION`. Previously the Render worker was deployed but receiving zero jobs because every Vercel request took the inline-executor path via `after()`.
+- **Worker logs raw errors before normalizing** — `src/workers/execution.worker.ts` now `console.error`s the raw `nodeErr` (stack trace, provider response body) inside the node catch block before calling `normalizeError`. Previously the unredacted detail was thrown away, making root-cause diagnosis from Render logs impossible.
 
 ### Fixed
 - `formatError` type widened to accept both `ParseError` and `ValidationError` — Vercel build was failing on `compile.ts` passing `ParseError` (missing `path` field)
@@ -21,6 +46,15 @@ All notable changes to Modular9 are documented here.
 - Plugin/model dropdowns now show placeholder text ("Select plugin…" / "Select model…") when empty — was passing `''` instead of `undefined` to Radix Select
 - StoryForge Renderer connector missing from UI — added to `CONNECTOR_IDS`, `CONNECTOR_CATEGORIES`, `CONNECTOR_META`, and icon map
 - StoryForge Renderer missing `skills/connector/SKILL.md` — created per canonical connector plugin structure
+- StoryForge Renderer missing from `testConnectorAuth` switch statement — test-auth UI was returning "unsupported connector" for valid StoryForge credentials
+- `@logic-md/core` `ERR_PACKAGE_PATH_NOT_EXPORTED` on Render worker builds — added top-level `main`/`types` fields, `default` condition in exports, and `./package.json` subpath export to `packages/logic-md-core/package.json` for resolver compatibility
+- **EventSource `onerror` clobbering real error messages** — `use-execution-stream.ts` was overwriting the server-published `run:error` payload with the generic string `"Connection lost"` because the handler only preserved `complete` and `cancelled` statuses. Fixed to also preserve `prev.status === 'error'`, so the actual error text from the worker now surfaces in the Execution Monitor.
+- BullMQ/ioredis connection errors were silently swallowed — `queue.ts` and `execution.worker.ts` now register `.on("error", ...)` handlers that log with `[queue]` and `[worker]` prefixes so bad Upstash URLs or TLS mismatches surface in logs.
+
+### Infrastructure
+- Render worker `modular9-worker` live at `https://modular9-worker.onrender.com` on commit `main@HEAD`
+- Vercel production `https://modular9.vercel.app` env vars updated: added `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (for SSE Upstash list polling on the Vercel side, even though the BullMQ path is now canonical)
+- Render worker env vars: `ENCRYPTION_KEY` added (was blocking credential decryption; the worker was throwing `"ENCRYPTION_KEY env var is not set"` at `src/lib/crypto.ts:10` on every node execution, which `normalizeError` was surfacing as "An unexpected error occurred")
 
 ## [v1.3] - 2026-04-05
 

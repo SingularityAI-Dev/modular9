@@ -470,5 +470,44 @@
 - ✅ Output: `{ video_url, job_id, status }`
 - 📋 **Current state: 120 plugins, 11 packs, 21 connectors, 17 templates**
 
+## Quick Task: In-App Documentation System (quick-3, 2026-04-06 to 2026-04-07)
+
+- ✅ **Plan 1: Docs infrastructure** — docs layout, header with search, collapsible sidebar with sections, TOC, Shiki-powered server code blocks, MDX component map, page route (`app/docs/[[...slug]]/page.tsx`), footer nav, utility lib for nav metadata
+- ✅ **Plan 2: Content pages** — Getting Started (installation, quick start, first workflow), Core Concepts (canvas & nodes, plugins, execution engine, connectors, LOGIC.md), Guides (building workflows, LLM configuration, knowledge base, deployment)
+- ✅ **Plan 3: App integration** — Documentation link in sidebar, site footer link
+- ✅ Client-side search via `fuse.js` across all MDX files
+- ✅ Fixed missing `building-workflows.mdx` commit
+- 📋 **`/docs` is now a first-class in-app experience — users can learn Modular9 without leaving the app**
+
+## Quick Task: SSE Reconnection for Backgrounded Tabs (quick-4, 2026-04-07)
+
+- ✅ **Event IDs & catch-up endpoints** — monotonic `_eventId` tagged on every ExecutionEvent at publish time (inline executor + BullMQ worker)
+- ✅ `GET /api/executions/[runId]/state` — full snapshot endpoint returning `{ status, nodeLogs[], traceData[], lastEventId, totalTokens, lookAheadTokens, errorMessage }`
+- ✅ `GET /api/executions/[runId]/events?after=<id>` — catch-up endpoint returning missed events since a given ID
+- ✅ **Visibility-aware SSE reconnect with state catch-up** — `useExecutionStream` hook has a `visibilitychange` listener that detects dead EventSource connections on tab return, fetches `/state` → `/events?after=` → replays through the shared dispatcher → reopens EventSource with `?lastEventId=` query param for id-based resume
+- ✅ Exponential backoff retry (500ms → 1500ms → 4000ms) with `reconnecting` and `reconnectAttempts` state flags exposed through the stream hook
+- 📋 **SSE stream survives tab backgrounding — users can switch tabs mid-run without losing monitor state**
+
+## Quick Task: Render Worker Deployment (quick-5, 2026-04-08)
+
+- ✅ **Upstash TLS-aware Redis connection** — `parseRedisConnection()` in worker, queue, and inline-executor parses `rediss://` URLs into `{ host, port, username, password, tls: {}, family: 0 }` config objects (ioredis can't take a URL string for BullMQ because of bundled-ioredis version conflicts)
+- ✅ **HTTP keepalive server** — worker process now listens on `$PORT` with `/health` endpoint reporting BullMQ heartbeat age (200 if < 90s, 503 otherwise); keeps Render free-tier service warm
+- ✅ **Self-ping every 10 minutes** — prevents free-tier idle suspension
+- ✅ **BullMQ error surfacing** — `queue.ts` and `execution.worker.ts` now register `.on("error", ...)` handlers with `[queue]` / `[worker]` log prefixes so connection failures (bad URL, TLS mismatch, expired password) show up in Render logs
+- ✅ **`render.yaml` blueprint** — defines `modular9-worker` web service (Node, Oregon, free plan, auto-deploy on `main`), health check `/health`, env var declarations
+- ✅ **README deployment architecture section + env var matrix** — documents the Vercel + Render split, which env vars live where, and why
+- 📋 **Render worker live at `https://modular9-worker.onrender.com` — BullMQ execution path is the canonical runtime**
+
+## Operational Fixes (2026-04-08 to 2026-04-09)
+
+- ✅ **`@logic-md/core` exports hardening** — `packages/logic-md-core/package.json` gained top-level `main`/`types` fields, a `default` condition in the `.` export, and a `./package.json` subpath export to fix `ERR_PACKAGE_PATH_NOT_EXPORTED` on Render worker builds from resolvers that don't respect the `import` condition
+- ✅ **Vercel → Render worker routing** — `shouldRunInline()` in three route handlers (`/api/executions`, `/api/chat`, `/api/triggers/webhook/[webhookId]`) no longer returns `true` on Vercel; it only honors `FORCE_INLINE_EXECUTION`. Previously the Render worker was receiving zero jobs because Vercel always took the inline-executor `after()` path.
+- ✅ **Vercel prod env vars: `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`** — added via `vercel env add` so the SSE stream route's Upstash-polling path can read the Redis List that the Render worker publishes events to
+- ✅ **Render prod env var: `ENCRYPTION_KEY`** — was missing, causing the worker to throw `"ENCRYPTION_KEY env var is not set"` at `src/lib/crypto.ts:10` on every LLM call (credential decryption step). `normalizeError` was catching it and returning the generic "An unexpected error occurred during execution" fallthrough, masking the real cause.
+- ✅ **Shiki syntax highlighting for workflow outputs** — new `src/components/canvas/shiki-code-block.tsx` client component uses `codeToHtml` with the `dark-plus` theme to render fenced code blocks. Wired into both `workflow-output-renderer.tsx` (Output drawer) and `execution-card.tsx` (Execution Monitor timeline) via react-markdown `code`/`pre` override pattern.
+- ✅ **EventSource `onerror` clobber fix** — `use-execution-stream.ts` now preserves `prev.status === 'error'` alongside `complete` and `cancelled`, so server-published `run:error` messages aren't overwritten by the generic `"Connection lost"` string when the browser fires onerror on stream close
+- ✅ **Worker raw error logging** — `execution.worker.ts` now `console.error`s the raw `nodeErr` (stack trace or message) before calling `normalizeError`, so Render console has unredacted diagnosis for node failures
+- 📋 **End-to-end execution on hosted infra is now working: Vercel enqueues → Render worker processes → SSE stream reports real errors with syntax-highlighted output**
+
 ---
-*Last updated: 2026-04-05 (StoryForge Renderer connector complete)*
+*Last updated: 2026-04-09 (quick-3/4/5 complete, Vercel→Render worker wiring, Shiki highlighting, error visibility fixes)*
