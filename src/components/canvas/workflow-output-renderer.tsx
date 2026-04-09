@@ -18,6 +18,7 @@ import remarkGfm from 'remark-gfm'
 import { cn } from '@/lib/utils'
 import { useCanvasStore } from '@/lib/canvas/store'
 import type { NodeLogWithStreaming } from '@/hooks/use-execution-stream'
+import { ShikiCodeBlock } from './shiki-code-block'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -145,18 +146,30 @@ function MarkdownOutput({ content }: { content: string }) {
           li: ({ node, ...props }) => (
             <li className="mb-1 text-muted-foreground" {...props} />
           ),
-          code: ({ node, ...props }) => (
-            <code
-              className="bg-muted px-1 py-0.5 rounded text-[10px]"
-              {...props}
-            />
-          ),
-          pre: ({ node, ...props }) => (
-            <pre
-              className="bg-muted/50 rounded-md p-3 overflow-x-auto text-[11px] mb-3"
-              {...props}
-            />
-          ),
+          // Flatten react-markdown's <pre> wrapper so ShikiCodeBlock controls
+          // its own container styling and we don't get nested <pre> elements.
+          pre: ({ children }) => <>{children}</>,
+          code: ({ className, children, ...props }) => {
+            // react-markdown tags fenced code blocks with `language-<lang>` on the
+            // inner <code> element. Inline code has no language class.
+            const match = /language-(\w+)/.exec(className || '')
+            if (match) {
+              return (
+                <ShikiCodeBlock
+                  code={String(children).replace(/\n$/, '')}
+                  language={match[1]!}
+                />
+              )
+            }
+            return (
+              <code
+                className="bg-muted px-1 py-0.5 rounded text-[10px]"
+                {...props}
+              >
+                {children}
+              </code>
+            )
+          },
           table: ({ node, ...props }) => (
             <table
               className="w-full text-xs border-collapse mb-3"

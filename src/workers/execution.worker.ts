@@ -654,6 +654,15 @@ const worker = new Worker<ExecutionJobData>(
             }
           }
         } catch (nodeErr) {
+          // Log the raw error FIRST so the Render console has the unredacted
+          // diagnosis (stack trace, provider response body, etc.) — normalizeError
+          // intentionally returns a safe user-facing string and throws away the
+          // underlying detail, so without this we lose root cause on every
+          // node failure.
+          console.error(
+            `[worker] node ${node.id} (${nodeName}) raw error:`,
+            nodeErr instanceof Error ? (nodeErr.stack ?? nodeErr.message) : nodeErr
+          )
           // Normalize the error before surfacing it (MNTR-05)
           const errorMsg = normalizeError(nodeErr)
 

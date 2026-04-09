@@ -378,8 +378,20 @@ export function useExecutionStream(runId: string | null): ExecutionStreamResult 
       es.onerror = () => {
         // Don't overwrite a terminal state. Otherwise mark error; the
         // visibilitychange listener will attempt catch-up on tab return.
+        //
+        // Critical: also preserve `error` status. The worker publishes a
+        // `run:error` event (with the real error message from the server)
+        // immediately before closing the stream; the browser then fires
+        // `onerror` on the close. If we clobber the state here, the user
+        // only ever sees "Connection lost" instead of the actual error.
         setState((prev) => {
-          if (prev.status === 'complete' || prev.status === 'cancelled') return prev
+          if (
+            prev.status === 'complete' ||
+            prev.status === 'cancelled' ||
+            prev.status === 'error'
+          ) {
+            return prev
+          }
           return { ...prev, status: 'error', error: 'Connection lost', currentNodeId: null }
         })
         close()

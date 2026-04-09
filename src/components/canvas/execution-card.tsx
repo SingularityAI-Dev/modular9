@@ -7,6 +7,7 @@ import remarkGfm from 'remark-gfm'
 import { cn } from '@/lib/utils'
 import type { NodeLogWithStreaming, TraceData } from '@/hooks/use-execution-stream'
 import { TraceInspector } from './trace-inspector'
+import { ShikiCodeBlock } from './shiki-code-block'
 
 // ---------------------------------------------------------------------------
 // Status indicator helpers
@@ -170,8 +171,30 @@ export function ExecutionCard({ nodeLog, isActive, defaultExpanded = false, trac
                   )}
                 </pre>
               ) : (
-                <div className="text-xs bg-muted/50 p-2 rounded max-h-60 overflow-y-auto prose prose-sm prose-invert max-w-none [&_code]:bg-muted [&_code]:px-1 [&_code]:rounded [&_pre]:bg-muted [&_pre]:p-2 [&_pre]:rounded [&_h1]:text-sm [&_h2]:text-sm [&_h3]:text-xs">
-                  <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                <div className="text-xs bg-muted/50 p-2 rounded max-h-60 overflow-y-auto prose prose-sm prose-invert max-w-none [&_code]:bg-muted [&_code]:px-1 [&_code]:rounded [&_h1]:text-sm [&_h2]:text-sm [&_h3]:text-xs">
+                  <ReactMarkdown
+                    remarkPlugins={[remarkGfm]}
+                    components={{
+                      // Flatten <pre> wrapper so ShikiCodeBlock owns its container.
+                      pre: ({ children }) => <>{children}</>,
+                      code: ({ className, children, ...props }) => {
+                        const match = /language-(\w+)/.exec(className || '')
+                        if (match) {
+                          return (
+                            <ShikiCodeBlock
+                              code={String(children).replace(/\n$/, '')}
+                              language={match[1]!}
+                            />
+                          )
+                        }
+                        return (
+                          <code className={className} {...props}>
+                            {children}
+                          </code>
+                        )
+                      },
+                    }}
+                  >
                     {displayOutput}
                   </ReactMarkdown>
                 </div>
