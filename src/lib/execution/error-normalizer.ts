@@ -192,6 +192,13 @@ export function normalizeError(err: unknown): string {
     return err instanceof Error ? err.message : "API key not configured. Add one in Settings."
   }
 
+  // Workflow wall-clock timeout — the worker aborts with a plain Error whose
+  // message contains "timed out" but isn't an AbortError (name !== "AbortError"
+  // and message doesn't include "aborted"), so the AbortError branch above misses it.
+  if (msg.includes("timed out")) {
+    return "Workflow timed out. Try reducing the number of nodes or increasing the timeout in workflow settings."
+  }
+
   // Unknown error: generic safe message
   return "An unexpected error occurred during execution. Please try again."
 }

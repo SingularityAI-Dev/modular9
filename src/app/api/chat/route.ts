@@ -112,7 +112,7 @@ export async function POST(request: Request) {
     userId,
     source: "chat" as const,
     tokenCeiling: 100000,
-    timeoutMinutes: 5,
+    timeoutMinutes: 15,
     nodes: canvas.nodes,
     edges: canvas.edges,
     payload: message,

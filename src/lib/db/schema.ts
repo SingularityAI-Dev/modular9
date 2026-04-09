@@ -127,7 +127,7 @@ export const workflows = pgTable("workflows", {
   description: text("description"),
   canvas: jsonb("canvas"), // Serialized canvas state
   tokenCeiling: integer("token_ceiling").default(100000), // EXEC-04: per-workflow max token limit
-  timeoutMinutes: integer("timeout_minutes").default(5), // EXEC-04: per-workflow timeout in minutes
+  timeoutMinutes: integer("timeout_minutes").default(15), // EXEC-04: per-workflow timeout in minutes
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 })

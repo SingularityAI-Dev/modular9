@@ -117,7 +117,7 @@ export async function POST(
     userId: trigger.userId,
     source: "webhook" as const,
     tokenCeiling: workflow.tokenCeiling ?? 100000,
-    timeoutMinutes: workflow.timeoutMinutes ?? 5,
+    timeoutMinutes: workflow.timeoutMinutes ?? 15,
     nodes: canvas.nodes,
     edges: canvas.edges,
     payload: parsedPayload,

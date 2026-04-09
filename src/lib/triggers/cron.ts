@@ -46,7 +46,7 @@ export async function upsertCronTrigger(
         // Placeholder values — worker overwrites from DB
         runId: "", // populated by worker after DB insert
         tokenCeiling: 100000,
-        timeoutMinutes: 5,
+        timeoutMinutes: 15,
         nodes: [],
         edges: [],
         payload: { triggerId },

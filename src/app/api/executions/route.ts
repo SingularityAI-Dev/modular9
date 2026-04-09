@@ -117,7 +117,7 @@ export async function POST(request: Request) {
     userId,
     source,
     tokenCeiling: workflow.tokenCeiling ?? 100000,
-    timeoutMinutes: workflow.timeoutMinutes ?? 5,
+    timeoutMinutes: workflow.timeoutMinutes ?? 15,
     nodes,
     edges,
     jurisdiction,
