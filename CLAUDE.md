@@ -6,8 +6,8 @@
 
 ## Tools
 
-**Always use the jcodemunch MCP** for codebase indexing, symbol search, and
-navigation.
+**Prefer the jcodemunch MCP** for broad codebase exploration and symbol search.
+Use Grep/Read/Glob for targeted lookups when exact paths are already known.
 
 ## Project
 
@@ -22,12 +22,18 @@ skill `.md` files.
 - Specialist node: `src/components/canvas/nodes/specialist-node.tsx`
 - Plugin registry: `src/lib/plugins/registry.ts`
 - Canvas shell: `src/components/canvas/canvas-shell.tsx`
-- LLM gateway: `src/lib/llm/gateway.ts`
-- Execution worker: `src/lib/execution/worker.ts`
+- LLM gateway: `src/lib/execution/llm-gateway.ts`
+- Execution worker: `src/workers/execution.worker.ts`
+- Agent runner: `src/lib/execution/agent-runner.ts`
+- Default models (SSOT): `src/lib/execution/default-model.ts`
+- Error normalizer: `src/lib/execution/error-normalizer.ts`
+- Credential errors: `src/lib/execution/errors.ts`
 - Plugin packs: `src/lib/plugins/packs.ts`
 - Connector executor: `src/lib/execution/connector-executor.ts`
 - Templates: `src/lib/templates/index.ts`
 
 ## Gotchas
 
-- **Execution worker reads `defaultModel` raw from DB** — `agent-runner.ts` does a direct DB query, it does NOT call `getDefaultModel()` from `credentials.ts`. Any model migration/validation must also be applied inline in `agent-runner.ts`. When debugging model-not-found errors, always check both the node's `selectedModel` AND the raw DB value.
+- **NEVER hardcode LLM model strings** — all default model values live in `src/lib/execution/default-model.ts`. Import `DEFAULT_MODEL`, `DEFAULT_NVIDIA_MODEL`, etc. from there. Hardcoded strings across 8 files caused a multi-day debugging saga.
+- **Model resolution is a simple fallback chain** — `selectedModel ?? user.defaultModel ?? DEFAULT_MODEL`. There is NO migration logic, NO validation lists, NO sanitization layers. When a model is deprecated, change it in `default-model.ts` and remove it from the UI dropdown. Orphaned per-node values self-heal via `VALID_MODEL_VALUES` in `specialist-node.tsx` on mount. Manual cleanup via UI is the policy.
+- **Error normalizer classifies by HTTP status, not response text** — `error-normalizer.ts` maps 401/403/404/429/5xx per provider. `MissingCredentialError` and `CredentialDecryptionError` (from `errors.ts`) bypass provider mapping entirely. NEVER pattern-match on response body to classify errors.
