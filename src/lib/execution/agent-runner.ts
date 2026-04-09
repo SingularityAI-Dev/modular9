@@ -29,7 +29,7 @@ import { users } from "@/lib/db/schema"
 import type { ExecutionEvent } from "@/types/execution"
 import type { SpecialistNodeData } from "@/components/canvas/nodes/specialist-node"
 
-const DEFAULT_MODEL = "nemotron-3-super-120b-a12b"
+const DEFAULT_MODEL = "nvidia/llama-3.1-nemotron-70b-instruct"
 
 // ---------------------------------------------------------------------------
 // Types

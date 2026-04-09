@@ -36,7 +36,7 @@ const CHARS_PER_TOKEN_ESTIMATE = 4
 
 /** Preferred filter model per provider — NVIDIA is free, so it's first choice */
 const FILTER_MODELS: Record<string, string> = {
-  nvidia: "nemotron-3-super-120b-a12b",
+  nvidia: "nvidia/llama-3.1-nemotron-70b-instruct",
   openai: "gpt-4o-mini",
   anthropic: "claude-3-5-haiku-20241022",
 }

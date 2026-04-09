@@ -97,10 +97,10 @@ export function LivePreviewDrawer({
         </div>
 
         {/* Tab Selection */}
-        <div className="flex border-b px-4 gap-4">
+        <div className="flex border-b px-2 gap-1">
           <button
             onClick={() => setActiveTab('preview')}
-            className={`py-3 text-xs font-medium border-b-2 transition-colors -mb-px ${
+            className={`py-2.5 px-1.5 text-xs font-medium border-b-2 transition-colors -mb-px whitespace-nowrap ${
               activeTab === 'preview' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -108,7 +108,7 @@ export function LivePreviewDrawer({
           </button>
           <button
             onClick={() => setActiveTab('summary')}
-            className={`py-3 text-xs font-medium border-b-2 transition-colors -mb-px ${
+            className={`py-2.5 px-1.5 text-xs font-medium border-b-2 transition-colors -mb-px whitespace-nowrap ${
               activeTab === 'summary' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -116,7 +116,7 @@ export function LivePreviewDrawer({
           </button>
           <button
             onClick={() => setActiveTab('errors')}
-            className={`py-3 text-xs font-medium border-b-2 transition-colors -mb-px flex items-center gap-1 ${
+            className={`py-2.5 px-1.5 text-xs font-medium border-b-2 transition-colors -mb-px flex items-center gap-1 whitespace-nowrap ${
               activeTab === 'errors' ? 'border-red-500 text-red-400' : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -129,7 +129,7 @@ export function LivePreviewDrawer({
           </button>
           <button
             onClick={() => setActiveTab('code')}
-            className={`py-3 text-xs font-medium border-b-2 transition-colors -mb-px ${
+            className={`py-2.5 px-1.5 text-xs font-medium border-b-2 transition-colors -mb-px whitespace-nowrap ${
               activeTab === 'code' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
@@ -137,7 +137,7 @@ export function LivePreviewDrawer({
           </button>
           <button
             onClick={() => setActiveTab('connectors')}
-            className={`py-3 text-xs font-medium border-b-2 transition-colors -mb-px ${
+            className={`py-2.5 px-1.5 text-xs font-medium border-b-2 transition-colors -mb-px whitespace-nowrap ${
               activeTab === 'connectors' ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
           >
