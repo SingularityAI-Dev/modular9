@@ -39,7 +39,7 @@ import { executionHistory } from "@/lib/db/schema"
 import { topologicalSort } from "@/lib/execution/dag"
 import { runAgentNode } from "@/lib/execution/agent-runner"
 import { LogicMiddleware } from "@/lib/execution/logic-middleware"
-import { runLookAheadFilter } from "@/lib/execution/look-ahead-filter"
+import { runLookAheadFilter, resolveFilterModel } from "@/lib/execution/look-ahead-filter"
 import type { LookAheadEdgeData } from "@/lib/execution/look-ahead-filter"
 import { loadSkillContent } from "@/lib/plugins/registry"
 import { checkTokenLimit } from "@/lib/execution/limits"
@@ -264,6 +264,9 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
 
     // Topological sort
     const sortedNodes = topologicalSort(nodes as Node[], typedEdges)
+
+    // Resolve the look-ahead filter model once per run
+    const filterModel = await resolveFilterModel(userId)
 
     for (const node of sortedNodes) {
       if (controller.signal.aborted) break
@@ -535,50 +538,57 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
           tokenCeiling
         )
 
-        // Look-ahead filter for outgoing edges
+        // Look-ahead filters for ALL outgoing edges concurrently
         const outgoingEdges = getOutgoingEdges(node.id, typedEdges)
 
-        for (const outEdge of outgoingEdges) {
-          if (controller.signal.aborted) break
+        if (ioRedisClient) {
+          const filterResults = await Promise.all(
+            outgoingEdges.map(async (outEdge) => {
+              if (controller.signal.aborted) return null
 
-          const edgeData = (outEdge.data as LookAheadEdgeData | undefined)
+              const edgeData = (outEdge.data as LookAheadEdgeData | undefined)
+              const filterInstruction =
+                edgeData?.filterEnabled && edgeData?.filterInstruction
+                  ? edgeData.filterInstruction
+                  : null
 
-          const filterInstruction =
-            edgeData?.filterEnabled && edgeData?.filterInstruction
-              ? edgeData.filterInstruction
-              : null
-
-          let downstreamSchema: string | null = null
-          const targetNode = sortedNodes.find((n) => n.id === outEdge.target)
-          if (targetNode) {
-            const targetData = targetNode.data as { pluginId?: string; selectedSkill?: string }
-            if (targetData.pluginId && targetData.selectedSkill) {
-              try {
-                const skill = await loadSkillContent(
-                  targetData.pluginId,
-                  targetData.selectedSkill
-                )
-                downstreamSchema = skill.inputSchema ?? null
-              } catch {
-                downstreamSchema = null
+              let downstreamSchema: string | null = null
+              const targetNode = sortedNodes.find((n) => n.id === outEdge.target)
+              if (targetNode) {
+                const targetData = targetNode.data as { pluginId?: string; selectedSkill?: string }
+                if (targetData.pluginId && targetData.selectedSkill) {
+                  try {
+                    const skill = await loadSkillContent(
+                      targetData.pluginId,
+                      targetData.selectedSkill
+                    )
+                    downstreamSchema = skill.inputSchema ?? null
+                  } catch {
+                    downstreamSchema = null
+                  }
+                }
               }
-            }
-          }
 
-          // Run look-ahead filter — requires an ioredis client for caching (GET/SET)
-          // If ioredis is unavailable, skip the filter and pass through raw output
-          if (ioRedisClient) {
-            const filterResult = await runLookAheadFilter({
-              edgeId: outEdge.id,
-              sourceNodeId: node.id,
-              targetNodeId: outEdge.target,
-              upstreamOutput: result.text,
-              filterInstruction,
-              downstreamSchema,
-              userId,
-              redisClient: ioRedisClient,
-              onEvent: publish,
+              const filterResult = await runLookAheadFilter({
+                edgeId: outEdge.id,
+                sourceNodeId: node.id,
+                targetNodeId: outEdge.target,
+                upstreamOutput: result.text,
+                filterInstruction,
+                downstreamSchema,
+                userId,
+                filterModel,
+                redisClient: ioRedisClient,
+                onEvent: publish,
+              })
+
+              return { outEdge, filterResult, filterInstruction, downstreamSchema }
             })
+          )
+
+          for (const entry of filterResults) {
+            if (!entry) continue
+            const { outEdge, filterResult, filterInstruction, downstreamSchema } = entry
 
             filteredInputs.set(outEdge.target, filterResult.filteredOutput)
 
@@ -596,8 +606,10 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
                 fromCache: filterResult.fromCache,
               })
             }
-          } else {
-            // No ioredis — pass through raw output without filtering
+          }
+        } else {
+          // No ioredis — pass through raw output without filtering
+          for (const outEdge of outgoingEdges) {
             filteredInputs.set(outEdge.target, result.text)
           }
         }

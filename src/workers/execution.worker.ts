@@ -32,7 +32,7 @@ import { executionHistory } from "@/lib/db/schema"
 import { topologicalSort } from "@/lib/execution/dag"
 import { runAgentNode } from "@/lib/execution/agent-runner"
 import { LogicMiddleware } from "@/lib/execution/logic-middleware"
-import { runLookAheadFilter } from "@/lib/execution/look-ahead-filter"
+import { runLookAheadFilter, resolveFilterModel } from "@/lib/execution/look-ahead-filter"
 import type { LookAheadEdgeData } from "@/lib/execution/look-ahead-filter"
 import { loadSkillContent } from "@/lib/plugins/registry"
 import { checkTokenLimit } from "@/lib/execution/limits"
@@ -296,6 +296,10 @@ const worker = new Worker<ExecutionJobData>(
 
       // Topological sort — deterministic execution order (EXEC-01, EXEC-06)
       const sortedNodes = topologicalSort(nodes as Node[], typedEdges)
+
+      // Resolve the look-ahead filter model ONCE per run — the user's available
+      // providers don't change mid-execution, so this avoids N redundant DB queries
+      const filterModel = await resolveFilterModel(userId)
 
       for (const node of sortedNodes) {
         // Bail out immediately if the run was already aborted (timeout hit)
@@ -582,65 +586,65 @@ const worker = new Worker<ExecutionJobData>(
             tokenCeiling
           )
 
-          // Phase 4: Run look-ahead filter for each OUTGOING edge from this node
-          // Each edge gets its own filter call (fan-out: independent filter per downstream node)
-          // This must happen AFTER node completes so result.text is available
+          // Phase 4: Run look-ahead filters for ALL outgoing edges concurrently.
+          // Outgoing edges from one source always have distinct targets (React Flow
+          // invariant), so parallel Map writes are safe — no key conflicts.
           const outgoingEdges = getOutgoingEdges(node.id, typedEdges)
 
-          for (const outEdge of outgoingEdges) {
-            // Check abort state before each filter call
-            if (controller.signal.aborted) break
+          const filterResults = await Promise.all(
+            outgoingEdges.map(async (outEdge) => {
+              if (controller.signal.aborted) return null
 
-            const edgeData = (outEdge.data as LookAheadEdgeData | undefined)
+              const edgeData = (outEdge.data as LookAheadEdgeData | undefined)
+              const filterInstruction =
+                edgeData?.filterEnabled && edgeData?.filterInstruction
+                  ? edgeData.filterInstruction
+                  : null
 
-            // Extract filter instruction — null if not configured or filter is disabled
-            const filterInstruction =
-              edgeData?.filterEnabled && edgeData?.filterInstruction
-                ? edgeData.filterInstruction
-                : null
-
-            // Load downstream node's skill inputSchema for schema normalization (LOOK-05)
-            let downstreamSchema: string | null = null
-            const targetNode = sortedNodes.find((n) => n.id === outEdge.target)
-            if (targetNode) {
-              const targetData = targetNode.data as { pluginId?: string; selectedSkill?: string }
-              if (targetData.pluginId && targetData.selectedSkill) {
-                try {
-                  const skill = await loadSkillContent(
-                    targetData.pluginId,
-                    targetData.selectedSkill
-                  )
-                  downstreamSchema = skill.inputSchema ?? null
-                } catch {
-                  // Skill load failure is non-fatal for filter — pass through raw if schema unavailable
-                  downstreamSchema = null
+              let downstreamSchema: string | null = null
+              const targetNode = sortedNodes.find((n) => n.id === outEdge.target)
+              if (targetNode) {
+                const targetData = targetNode.data as { pluginId?: string; selectedSkill?: string }
+                if (targetData.pluginId && targetData.selectedSkill) {
+                  try {
+                    const skill = await loadSkillContent(
+                      targetData.pluginId,
+                      targetData.selectedSkill
+                    )
+                    downstreamSchema = skill.inputSchema ?? null
+                  } catch {
+                    downstreamSchema = null
+                  }
                 }
               }
-            }
 
-            // Run the look-ahead filter (or fast-path skip if no filter/schema)
-            const filterResult = await runLookAheadFilter({
-              edgeId: outEdge.id,
-              sourceNodeId: node.id,
-              targetNodeId: outEdge.target,
-              upstreamOutput: result.text,
-              filterInstruction,
-              downstreamSchema,
-              userId,
-              redisClient: pubClient,
-              onEvent: publish,
+              const filterResult = await runLookAheadFilter({
+                edgeId: outEdge.id,
+                sourceNodeId: node.id,
+                targetNodeId: outEdge.target,
+                upstreamOutput: result.text,
+                filterInstruction,
+                downstreamSchema,
+                userId,
+                filterModel,
+                redisClient: pubClient,
+                onEvent: publish,
+              })
+
+              return { outEdge, filterResult, filterInstruction, downstreamSchema }
             })
+          )
 
-            // Store filtered output as the target node's input
-            // If multiple edges target the same node (join), last writer wins — join handling
-            // happens in the nodeInput resolution block above via filteredInputs
+          // Process results synchronously — accumulate tokens and logs
+          for (const entry of filterResults) {
+            if (!entry) continue
+            const { outEdge, filterResult, filterInstruction, downstreamSchema } = entry
+
             filteredInputs.set(outEdge.target, filterResult.filteredOutput)
 
-            // Accumulate look-ahead tokens SEPARATELY (Pitfall 7)
             totalLookAheadTokens.prompt += filterResult.tokens.prompt
             totalLookAheadTokens.completion += filterResult.tokens.completion
 
-            // Log edge filter activity alongside node logs
             if (filterInstruction || downstreamSchema) {
               edgeFilterLogs.push({
                 edgeId: outEdge.id,

@@ -41,6 +41,21 @@ const FILTER_MODELS: Record<string, string> = {
   anthropic: "claude-3-5-haiku-20241022",
 }
 
+/**
+ * Patterns that indicate a pass-through filter instruction — no LLM call needed.
+ * Matches instructions like "Pass research output to asset finder" or "Forward results
+ * to the next node" that don't actually transform the data.
+ */
+const TRIVIAL_FILTER_PATTERNS = [
+  /^pass\b.*\bto\b/i,
+  /^forward\b.*\bto\b/i,
+  /^send\b.*\bto\b/i,
+  /^relay\b.*\bto\b/i,
+  /^pipe\b.*\bto\b/i,
+  /^pass[\s-]?through/i,
+  /^no\s+filter/i,
+]
+
 // ---------------------------------------------------------------------------
 // Interfaces
 // ---------------------------------------------------------------------------
@@ -72,6 +87,8 @@ export interface LookAheadParams {
   userId: string
   /** ioredis client for cache get/set — caller owns the lifecycle */
   redisClient: Redis
+  /** Pre-resolved filter model — skips per-edge DB query when provided */
+  filterModel?: string
   /** SSE publish callback — called once after filter completes */
   onEvent: (event: ExecutionEvent) => Promise<void>
 }
@@ -115,8 +132,28 @@ export async function runLookAheadFilter(params: LookAheadParams): Promise<LookA
     onEvent,
   } = params
 
-  // Fast path: nothing to filter — skip entirely (no LLM, no event, no cost)
+  // Fast path 1: nothing to filter — skip entirely (no LLM, no event, no cost)
   if (!filterInstruction && !downstreamSchema) {
+    return {
+      filteredOutput: upstreamOutput,
+      fromCache: false,
+      tokens: { prompt: 0, completion: 0 },
+    }
+  }
+
+  // Fast path 2: trivial pass-through instruction with no schema — skip LLM,
+  // but still publish event so the execution monitor shows the edge was processed
+  if (filterInstruction && !downstreamSchema && isTrivialFilterInstruction(filterInstruction)) {
+    await onEvent({
+      event: "edge:filter:complete",
+      edgeId,
+      sourceNodeId,
+      targetNodeId,
+      rawInput: upstreamOutput,
+      filteredOutput: upstreamOutput,
+      tokens: { prompt: 0, completion: 0 },
+      fromCache: false,
+    })
     return {
       filteredOutput: upstreamOutput,
       fromCache: false,
@@ -160,8 +197,8 @@ export async function runLookAheadFilter(params: LookAheadParams): Promise<LookA
     return { ...cachedResult, fromCache: true, tokens: { prompt: 0, completion: 0 } }
   }
 
-  // Cache miss — resolve best available model and call LLM
-  const filterModel = await resolveFilterModel(userId)
+  // Cache miss — use pre-resolved model or resolve on demand
+  const filterModel = params.filterModel ?? await resolveFilterModel(userId)
   const systemPrompt = buildFilterSystemPrompt(filterInstruction, downstreamSchema)
 
   const llmResult = await callLLM({
@@ -278,6 +315,17 @@ export function buildFilterSystemPrompt(
  * Falls back to gpt-4o-mini if no keys found (callLLM will fail gracefully with
  * a user-facing error about missing credentials).
  */
+/**
+ * Detects trivial pass-through filter instructions that don't transform data.
+ * Instructions like "Pass output to next node" waste a full LLM call to return
+ * the input unchanged. Short-circuit these with a regex check.
+ */
+export function isTrivialFilterInstruction(instruction: string): boolean {
+  const trimmed = instruction.trim()
+  if (trimmed.length > 100) return false // Long instructions likely have real intent
+  return TRIVIAL_FILTER_PATTERNS.some((p) => p.test(trimmed))
+}
+
 export async function resolveFilterModel(userId: string): Promise<string> {
   const credentials = await db
     .select({ provider: encryptedCredentials.provider })
