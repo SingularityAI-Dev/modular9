@@ -4,6 +4,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- **Double-normalization of execution errors** — node-level catch re-threw `new Error(normalizedMsg)`, stripping `status`/`provider` fields so run-level `normalizeError` always fell back to the generic message; now re-throws original error in both `inline-executor.ts` and `execution.worker.ts`
+
 ### Added
 - **Content Editor example dropdown** — `Select` above JSON textarea loads 2–4 curated example payloads per plugin type (~50 plugins covered across all packs)
 - **Errors tab in LivePreviewDrawer** — aggregates all run-level and per-node errors; red count badge; auto-activates on failed run
