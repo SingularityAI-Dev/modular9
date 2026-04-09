@@ -4,7 +4,7 @@ import { loadPlugins } from "@/lib/plugins/registry"
 import type { AgentResponse } from "@/actions/agent"
 import { cookies } from "next/headers"
 
-const AGENT_MODEL = "meta/llama-3.3-70b-instruct"
+const AGENT_MODEL = "nemotron-3-super-120b-a12b"
 const DEMO_RATE_LIMIT = 3
 const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000 // 1 hour
 

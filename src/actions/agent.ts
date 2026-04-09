@@ -14,7 +14,7 @@ export interface AgentResponse {
   }
 }
 
-const AGENT_MODEL = "meta/llama-3.3-70b-instruct"
+const AGENT_MODEL = "nemotron-3-super-120b-a12b"
 
 /** Compressed node shape sent from client — stripped of advancedSettings, skills, status, etc. */
 interface CompressedNode {
