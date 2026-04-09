@@ -1,27 +1,25 @@
 # Progress
 
-> Last updated: 2026-04-09
+> Last updated: 2026-04-10
 
 ## Current Status
 
-Modular9 is live at modular9.vercel.app with a Render BullMQ worker handling all LLM execution. The multi-session NVIDIA model-not-found bug is fully resolved. Recent session focused on per-node model UX improvements and a retrospective that seeded project memory and tightened CLAUDE.md rules.
+Modular9 is live at modular9.vercel.app with a Render BullMQ worker. The multi-day NVIDIA model debugging saga is fully resolved — root causes were a revoked API key, a deprecated model, and hardcoded dead model strings across 8 files. All three layers are fixed with a single source of truth (`default-model.ts`), status-based error classification, and typed credential errors.
 
 ## Recently Completed
 
-- **DB defaultModel migration in worker** — `agent-runner.ts` now validates the raw DB `defaultModel` against `OUTDATED_DB_DEFAULTS` inline and remaps + persists the fix; resolves the multi-session NVIDIA 404 that persisted even after `credentials.ts` was patched (root cause: BullMQ worker bypasses `getDefaultModel()`)
-- **Clear model selection per node** — "Use default model" sentinel item in the per-node model dropdown resets `selectedModel` to `null`
-- **Model dropdown height fix** — `max-h-[min(20rem,60vh)]` prevents the list from overflowing smaller screens
-- **NIM model list expanded** — per-node dropdown has ~45 models across 9 grouped sections
-- **CLAUDE.md workflow rules** — added "always commit+push after changes" rule and Gotchas section (execution worker DB pattern)
-- **Project memory seeded** — auto-commit rule, DB fallback pattern, user profile, sidebar white block regression warning
-
-## In Progress
-
-- Awaiting user verification that YouTube Scripts node runs cleanly end-to-end after DB defaultModel fix
+- **Single source of truth for default model** — `src/lib/execution/default-model.ts` exports all default model constants; 8 hardcoded references eliminated
+- **Error normalizer rewrite** — classifies by HTTP status (401/403/404/429/5xx) per provider, not response body text; dev-mode raw status+body suffix
+- **Typed credential errors** — `MissingCredentialError` / `CredentialDecryptionError` with clear user-facing messages that bypass provider error mapping
+- **Phantom fix revert** — deleted KNOWN_VALID_MODELS, OUTDATED_DB_DEFAULTS, BROKEN_MODELS, OUTDATED_DEFAULTS and all associated validation/migration logic
+- **Look-ahead filter fix** — was hardcoding the dead nvidia/nemotron-70b model for edge-level LLM calls (silent workflow failures)
+- **Orphaned selectedModel auto-clear** — nodes with stale model strings auto-clear to null on mount, self-healing via dropdown options
+- **Composer bar z-index fix** — hidden when node settings panel is open
+- **Audit scripts** — `npm run audit:defaults` (user table) and `npm run audit:nodes` (canvas JSON)
+- **Drizzle migration 0003** — schema column default updated to nemotron-super-49b
 
 ## Up Next
 
-- Phase 20: `@logic-md/mcp` npm publish (bin entry, template copy, README config examples)
-- Investigate sentinel userId `00000000-...` in recent runs
-- Reap orphan `running` rows in `execution_history`
-- Evaluate new default model (`nvidia/llama-3.3-nemotron-super-49b-v1` or Llama 4 Scout)
+- **StoryForge connector auth** — 401 from connector outbound call; find where API key is stored and fix the request header
+- **Error attribution** — connector failures should blame the connector, not the previous node
+- **Phase 20: `@logic-md/mcp` npm publish** — bin entry, template copy, README config
