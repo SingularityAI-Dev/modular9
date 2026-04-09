@@ -160,6 +160,11 @@ const SUPPORTED_MODEL_GROUPS = [
   },
 ]
 
+/** Flat set of all valid model values derived from the dropdown options. */
+const VALID_MODEL_VALUES = new Set(
+  SUPPORTED_MODEL_GROUPS.flatMap((g) => g.models.map((m) => m.value))
+)
+
 const STATUS_COLORS: Record<SpecialistNodeData['status'], string> = {
   idle: 'bg-muted-foreground/40',
   pending: 'bg-yellow-400',
@@ -248,6 +253,21 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
   const pluginColor = nodeData.pluginColor || '#6366f1'
   const status = nodeData.status || 'idle'
   const isConnectorNode = !!nodeData.pluginId && CONNECTOR_IDS.includes(nodeData.pluginId)
+
+  // Auto-clear orphaned selectedModel on mount — if the persisted value is not
+  // in the current dropdown options, reset to null (use default) so the canvas
+  // JSON stays in sync with what the UI displays. updateNodeData sets isDirty.
+  useEffect(() => {
+    const model = nodeData.selectedModel
+    if (model && !VALID_MODEL_VALUES.has(model)) {
+      if (process.env.NODE_ENV === 'development') {
+        console.warn(`[SpecialistNode] Orphaned model on node ${id}: "${model}". Cleared to null.`)
+      }
+      updateNodeData(id, { selectedModel: null })
+    }
+    // Run once on mount — id and updateNodeData are stable refs
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // Dialog state
   const [contentEditorOpen, setContentEditorOpen] = useState(false)

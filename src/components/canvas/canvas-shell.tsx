@@ -394,12 +394,15 @@ function CanvasFlowArea({
           </div>
         )}
 
-        <AgentChatInput
-          sidebarOpen={sidebarOpen}
-          previewOpen={previewOpen}
-          onResponse={handleAgentResponse}
-          pendingPrompt={pendingPrompt}
-        />
+        {/* Hide Composer bar when a node settings panel is open to avoid z-index overlap */}
+        {!nodes.some((n) => n.selected) && (
+          <AgentChatInput
+            sidebarOpen={sidebarOpen}
+            previewOpen={previewOpen}
+            onResponse={handleAgentResponse}
+            pendingPrompt={pendingPrompt}
+          />
+        )}
         <LivePreviewDrawer
           isOpen={previewOpen}
           onToggle={() => setPreviewOpen(!previewOpen)}
