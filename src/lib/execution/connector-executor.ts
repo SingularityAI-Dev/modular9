@@ -2232,7 +2232,7 @@ export async function testConnectorAuth(
         if (!apiKey) return { ok: false, message: 'API Key is required' }
         const res = await fetch(`${baseUrl.replace(/\/$/, '')}/api/render`, {
           method: 'OPTIONS',
-          headers: { Authorization: `Bearer ${apiKey}` },
+          headers: { 'X-API-Key': apiKey },
           signal: AbortSignal.timeout(10_000),
         })
         if (res.ok || res.status === 204 || res.status === 405) {
@@ -2267,7 +2267,7 @@ async function executeStoryForgeRenderer(
   const baseUrl = (config.params.render_url || 'https://storyforge-vfm5.onrender.com').replace(/\/$/, '')
 
   const headers: Record<string, string> = {
-    Authorization: `Bearer ${apiKey}`,
+    'X-API-Key': apiKey,
     'Content-Type': 'application/json',
   }
 
@@ -2332,7 +2332,7 @@ async function executeStoryForgeRenderer(
 
     const pollRes = await fetch(`${baseUrl}/api/render/${jobId}`, {
       method: 'GET',
-      headers: { Authorization: `Bearer ${apiKey}` },
+      headers: { 'X-API-Key': apiKey },
       signal: mergedSignal(signal, 30_000),
     })
 
