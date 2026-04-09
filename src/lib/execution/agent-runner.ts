@@ -194,10 +194,30 @@ export async function runAgentNode({
         `[agent-runner] Node "${node.id}" has unknown model "${nodeData.selectedModel}" — remapping to user default.`
       )
     }
+    // Models that were once defaults but are now defunct/404-bound.
+    // Kept in sync with OUTDATED_DEFAULTS in src/actions/credentials.ts.
+    // NOTE: We cannot call getDefaultModel() here (worker context — no HTTP session).
+    // We inline the same migration logic using the userId already available.
+    const OUTDATED_DB_DEFAULTS = new Set([
+      "gpt-4o-mini",
+      "meta/llama-3.3-70b-instruct",
+      "nemotron-3-super-120b-a12b",
+    ])
     try {
-      const user = await db.select({ defaultModel: users.defaultModel })
+      const [user] = await db.select({ defaultModel: users.defaultModel })
         .from(users).where(eq(users.id, userId)).limit(1)
-      nodeData.selectedModel = user[0]?.defaultModel ?? DEFAULT_MODEL
+      let resolvedDefault = user?.defaultModel ?? DEFAULT_MODEL
+      if (OUTDATED_DB_DEFAULTS.has(resolvedDefault)) {
+        console.warn(
+          `[agent-runner] User ${userId} has outdated DB defaultModel "${resolvedDefault}" — remapping to ${DEFAULT_MODEL}.`
+        )
+        resolvedDefault = DEFAULT_MODEL
+        // Persist the corrected default so subsequent runs don't re-hit this path.
+        await db.update(users)
+          .set({ defaultModel: DEFAULT_MODEL, updatedAt: new Date() })
+          .where(eq(users.id, userId))
+      }
+      nodeData.selectedModel = resolvedDefault
     } catch {
       nodeData.selectedModel = DEFAULT_MODEL
     }
