@@ -63,11 +63,11 @@ function isArtifactsBuilderNode(nodeId: string): boolean {
   return data.pluginId === ARTIFACTS_BUILDER_ID
 }
 
-function extractHtml(output: string): string {
+function extractHtml(output: string): string | null {
   const fenceMatch = output.match(/```html?\s*\n([\s\S]*?)```/)
   if (fenceMatch) return fenceMatch[1]!
   if (/^\s*(<(!DOCTYPE|html))/i.test(output)) return output
-  return output
+  return null // Not HTML — let MarkdownOutput handle it
 }
 
 function formatDuration(ms: number): string {
@@ -328,8 +328,8 @@ function OutputAccordionItem({
               )}
 
               <div className="max-h-[400px] overflow-y-auto pr-14">
-                {isArtifacts ? (
-                  <ArtifactsIframe html={extractHtml(displayOutput)} />
+                {isArtifacts && extractHtml(displayOutput) ? (
+                  <ArtifactsIframe html={extractHtml(displayOutput)!} />
                 ) : isStreaming && !log.output ? (
                   <pre className="text-xs font-mono whitespace-pre-wrap break-words text-muted-foreground">
                     {displayOutput}
