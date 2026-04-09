@@ -11,6 +11,7 @@ import { eq, and } from "drizzle-orm"
 import { decryptApiKey } from "@/lib/crypto"
 import { db } from "@/lib/db"
 import { encryptedCredentials } from "@/lib/db/schema"
+import { MissingCredentialError, CredentialDecryptionError } from "./errors"
 
 // ---------------------------------------------------------------------------
 // Provider inference
@@ -80,10 +81,18 @@ export async function callLLM({
   })
 
   if (!credential) {
-    throw new Error(`No ${provider} API key found. Add one in Settings.`)
+    throw new MissingCredentialError(provider, userId)
   }
 
-  const apiKey = decryptApiKey(credential.encryptedKey)
+  let apiKey: string
+  try {
+    apiKey = decryptApiKey(credential.encryptedKey)
+  } catch {
+    throw new CredentialDecryptionError(provider)
+  }
+  if (!apiKey || typeof apiKey !== "string") {
+    throw new CredentialDecryptionError(provider)
+  }
 
   // --- NVIDIA SPECIAL HANDLING (Direct Fetch for Precision) ---
   if (provider === "nvidia") {
@@ -112,9 +121,10 @@ export async function callLLM({
       if (!response.ok) {
         const errorText = await response.text()
         console.error("[LLMGateway] NVIDIA API Error:", errorText)
-        const err = new Error(`NVIDIA API Error (${response.status}): ${errorText}`) as Error & { status: number; provider: string }
+        const err = new Error(`NVIDIA API Error (${response.status}): ${errorText}`) as Error & { status: number; provider: string; model: string }
         err.status = response.status
         err.provider = "nvidia"
+        err.model = model
         throw err
       }
 

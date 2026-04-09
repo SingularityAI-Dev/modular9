@@ -9,13 +9,18 @@
  * - They expose internal implementation details
  *
  * This module maps known error patterns to safe, actionable user messages.
+ * Errors are classified by HTTP status code — NOT by pattern-matching on
+ * response body text. This prevents auth failures (403) from being
+ * misdiagnosed as model-not-found errors.
+ *
  * The normalizeError function is the ONLY place raw errors should be consumed.
  */
 
 import { TokenLimitExceededError } from "./limits"
+import { MissingCredentialError, CredentialDecryptionError } from "./errors"
 
 // ---------------------------------------------------------------------------
-// Error pattern detection helpers
+// Error field extraction helpers
 // ---------------------------------------------------------------------------
 
 /**
@@ -40,12 +45,21 @@ function getErrorMessage(err: unknown): string {
 }
 
 /**
+ * Extracts the model string from an error object if present.
+ */
+function getErrorModel(err: unknown): string | undefined {
+  if (err && typeof err === "object" && "model" in err) {
+    const model = (err as { model: unknown }).model
+    if (typeof model === "string") return model
+  }
+  return undefined
+}
+
+/**
  * Detects the LLM provider from an error object.
- * Vercel AI SDK provider errors typically include provider name in their structure.
  */
 function detectProvider(err: unknown): "openai" | "anthropic" | "nvidia" | "unknown" {
   if (!err || typeof err !== "object") return "unknown"
-  const msg = getErrorMessage(err).toLowerCase()
   // Check explicit provider field first (set by llm-gateway for NVIDIA errors)
   if ("provider" in err) {
     const provider = (err as { provider: unknown }).provider
@@ -53,10 +67,26 @@ function detectProvider(err: unknown): "openai" | "anthropic" | "nvidia" | "unkn
     if (provider === "anthropic") return "anthropic"
     if (provider === "nvidia") return "nvidia"
   }
+  const msg = getErrorMessage(err).toLowerCase()
   if (msg.includes("openai")) return "openai"
   if (msg.includes("anthropic")) return "anthropic"
   if (msg.includes("nvidia")) return "nvidia"
   return "unknown"
+}
+
+/**
+ * In development, appends raw HTTP status and first 200 chars of provider
+ * response body to aid debugging.
+ */
+function devSuffix(status: number | undefined, err: unknown): string {
+  if (process.env.NODE_ENV !== "development") return ""
+  const parts: string[] = []
+  if (status != null) parts.push(`status=${status}`)
+  // Extract body snippet from error message (format: "Provider API Error (NNN): <body>")
+  const msg = getErrorMessage(err)
+  const match = msg.match(/\(\d+\):\s*(.+)/)
+  if (match) parts.push(`body=${match[1].slice(0, 200)}`)
+  return parts.length > 0 ? ` [DEV: ${parts.join(", ")}]` : ""
 }
 
 // ---------------------------------------------------------------------------
@@ -66,30 +96,26 @@ function detectProvider(err: unknown): "openai" | "anthropic" | "nvidia" | "unkn
 /**
  * Converts a raw error from workflow execution into a safe, human-readable string.
  *
- * Error mapping priority:
- * 1. TokenLimitExceededError → pass through (already human-readable)
- * 2. AbortError → timeout message
- * 3. Network errors → connection error message
- * 4. OpenAI 401 → auth key error
- * 5. OpenAI 429 → rate limit error
- * 6. Anthropic 401 → auth key error
- * 7. Anthropic 429 → rate limit error
- * 8. Unknown → generic retry message
- *
- * @param err - Any caught error from the execution pipeline
- * @returns A safe, user-readable error message (never a raw stack trace)
+ * Classification priority:
+ * 1. Credential errors (MissingCredentialError, CredentialDecryptionError) — pass through
+ * 2. TokenLimitExceededError — pass through
+ * 3. User cancellation — pass through
+ * 4. AbortError — timeout message
+ * 5. Infrastructure errors (Redis, DB, Zod) — specific messages
+ * 6. HTTP status-based provider errors (401, 403, 404, 429, 5xx) — per-provider messages
+ * 7. Network errors — connection error message
+ * 8. Unknown — generic retry message
  */
 export function normalizeError(err: unknown): string {
+  // --- Credential errors: must bubble through with their own messages ---
+  if (err instanceof MissingCredentialError) return err.message
+  if (err instanceof CredentialDecryptionError) return err.message
+
   // TokenLimitExceededError messages are already human-readable
-  if (err instanceof TokenLimitExceededError) {
-    return err.message
-  }
+  if (err instanceof TokenLimitExceededError) return err.message
 
   // User-initiated cancellation — must be checked BEFORE generic AbortError
-  if (
-    err instanceof Error &&
-    err.message.includes("cancelled by user")
-  ) {
+  if (err instanceof Error && err.message.includes("cancelled by user")) {
     return "Execution cancelled by user."
   }
 
@@ -101,20 +127,14 @@ export function normalizeError(err: unknown): string {
     return "Workflow timed out. Try reducing the number of nodes or increasing the timeout in workflow settings."
   }
 
-  // Network errors: ECONNREFUSED, ENOTFOUND, fetch failed, etc.
   const msg = getErrorMessage(err).toLowerCase()
 
   // Redis/BullMQ connection errors — detected before generic network errors
-  // so the message can be more specific about the job queue
-  if (
-    msg.includes("redis") ||
-    msg.includes("bullmq") ||
-    msg.includes("job queue")
-  ) {
+  if (msg.includes("redis") || msg.includes("bullmq") || msg.includes("job queue")) {
     return "Job queue unavailable. Please try again in a moment."
   }
 
-  // Database connection errors — separate from LLM network errors
+  // Database connection errors
   if (
     msg.includes("database") ||
     (msg.includes("econnrefused") && msg.includes("5432")) ||
@@ -125,81 +145,79 @@ export function normalizeError(err: unknown): string {
   }
 
   // Zod validation errors from plugin loading
-  if (
-    err instanceof Error &&
-    err.name === "ZodError"
-  ) {
+  if (err instanceof Error && err.name === "ZodError") {
     return "Plugin configuration error: invalid plugin settings. Check the plugin configuration."
   }
 
-  // HTTP status-based errors from LLM providers
-  // Must run BEFORE the generic network string check — NVIDIA error bodies can
-  // contain the word "network" (e.g. "network routing error") which would otherwise
-  // incorrectly trigger the generic network message below.
+  // -------------------------------------------------------------------------
+  // HTTP status-based provider errors — primary classification path
+  // -------------------------------------------------------------------------
   const status = getErrorStatus(err)
   const provider = detectProvider(err)
+  const model = getErrorModel(err)
+  const dev = devSuffix(status, err)
 
+  // 401 — invalid API key
   if (status === 401) {
-    if (provider === "openai") return "Invalid OpenAI API key. Check your API key in Settings."
-    if (provider === "anthropic") return "Invalid Anthropic API key. Check your API key in Settings."
-    if (provider === "nvidia") return "Invalid NVIDIA API key. Check your API key in Settings."
-    return "Invalid API key. Check your API key in Settings."
+    if (provider === "nvidia") return `NVIDIA API key invalid. Update it in Settings \u2192 API Keys.${dev}`
+    if (provider === "openai") return `OpenAI API key invalid. Update it in Settings \u2192 API Keys.${dev}`
+    if (provider === "anthropic") return `Anthropic API key invalid. Update it in Settings \u2192 API Keys.${dev}`
+    return `Invalid API key. Check your API key in Settings.${dev}`
   }
 
+  // 403 — revoked key or missing model access
+  if (status === 403) {
+    if (provider === "nvidia") return `NVIDIA API key lacks access to this model, or the key is revoked. Check build.nvidia.com and update Settings \u2192 API Keys.${dev}`
+    if (provider === "openai") return `OpenAI API key lacks access or has been revoked. Check your OpenAI account and update Settings \u2192 API Keys.${dev}`
+    if (provider === "anthropic") return `Anthropic API key lacks access or has been revoked. Check your Anthropic account and update Settings \u2192 API Keys.${dev}`
+    return `API key lacks access or has been revoked. Update it in Settings \u2192 API Keys.${dev}`
+  }
+
+  // 402 — insufficient credits
+  if (status === 402) {
+    if (provider === "openai") return `OpenAI API key has insufficient credits. Check your OpenAI billing.${dev}`
+    if (provider === "anthropic") return `Anthropic API key has insufficient credits. Check your Anthropic billing.${dev}`
+    if (provider === "nvidia") return `NVIDIA API key has insufficient credits. Check your NVIDIA account.${dev}`
+    return `API key has insufficient credits. Check your provider billing.${dev}`
+  }
+
+  // 404 — model not found (includes model string when available)
+  if (status === 404) {
+    const modelStr = model ? `: ${model}` : ""
+    if (provider === "nvidia") return `NVIDIA model not found${modelStr}. The model name may be wrong or deprecated.${dev}`
+    if (provider === "openai") return `OpenAI model not found${modelStr}. The model name may be wrong or deprecated.${dev}`
+    if (provider === "anthropic") return `Anthropic model not found${modelStr}. The model name may be wrong or deprecated.${dev}`
+    return `Model not found${modelStr}. The model name may be wrong or deprecated.${dev}`
+  }
+
+  // 429 — rate limit
   if (status === 429) {
-    if (provider === "openai") return "Rate limited by OpenAI. Please wait a moment and try again."
-    if (provider === "anthropic") return "Rate limited by Anthropic. Please wait a moment and try again."
-    if (provider === "nvidia") return "Rate limited by NVIDIA. Please wait a moment and try again."
-    return "Rate limited by LLM provider. Please wait a moment and try again."
+    if (provider === "nvidia") return `NVIDIA rate limit hit. Retry shortly.${dev}`
+    if (provider === "openai") return `OpenAI rate limit hit. Retry shortly.${dev}`
+    if (provider === "anthropic") return `Anthropic rate limit hit. Retry shortly.${dev}`
+    return `Rate limited by LLM provider. Retry shortly.${dev}`
   }
 
-  if (status === 402 || status === 403) {
-    if (provider === "openai") return "OpenAI API key has insufficient credits or permissions. Check your OpenAI account."
-    if (provider === "anthropic") return "Anthropic API key has insufficient credits or permissions. Check your Anthropic account."
-    if (provider === "nvidia") return "NVIDIA API key has insufficient credits or permissions. Check your NVIDIA account."
+  // 5xx — provider server error
+  if (status != null && status >= 500) {
+    if (provider === "nvidia") return `NVIDIA NIM is having issues. Retry in a few minutes.${dev}`
+    if (provider === "openai") return `OpenAI is having issues. Retry in a few minutes.${dev}`
+    if (provider === "anthropic") return `Anthropic is having issues. Retry in a few minutes.${dev}`
+    return `LLM provider is having issues. Retry in a few minutes.${dev}`
   }
 
-  if (status === 404 && provider === "nvidia") {
-    return "NVIDIA model not found. The selected model may be unavailable — try a different model in Settings."
-  }
-
-  if (status != null && status >= 500 && provider === "nvidia") {
-    return "NVIDIA API server error. Please try again in a moment."
-  }
-
+  // Network errors: ECONNREFUSED, ENOTFOUND, fetch failed, etc.
   if (
     msg.includes("econnrefused") ||
     msg.includes("enotfound") ||
     msg.includes("fetch failed") ||
     msg.includes("failed to fetch") ||
-    // Only match bare "network" when it's not an NVIDIA HTTP API error message
     (msg.includes("network") && !msg.includes("nvidia api error"))
   ) {
     return "Network error connecting to LLM provider. Check your internet connection."
   }
 
-  // Message-based provider error detection (fallback when status not available)
-  if (msg.includes("openai") && (msg.includes("401") || msg.includes("invalid api key") || msg.includes("unauthorized"))) {
-    return "Invalid OpenAI API key. Check your API key in Settings."
-  }
-  if (msg.includes("openai") && (msg.includes("429") || msg.includes("rate limit"))) {
-    return "Rate limited by OpenAI. Please wait a moment and try again."
-  }
-  if (msg.includes("anthropic") && (msg.includes("401") || msg.includes("invalid api key") || msg.includes("unauthorized"))) {
-    return "Invalid Anthropic API key. Check your API key in Settings."
-  }
-  if (msg.includes("anthropic") && (msg.includes("429") || msg.includes("rate limit"))) {
-    return "Rate limited by Anthropic. Please wait a moment and try again."
-  }
-
-  // No API key found for provider (from llm-gateway resolveCredential)
-  if (msg.includes("no openai api key") || msg.includes("add one in settings")) {
-    return err instanceof Error ? err.message : "API key not configured. Add one in Settings."
-  }
-
-  // Workflow wall-clock timeout — the worker aborts with a plain Error whose
-  // message contains "timed out" but isn't an AbortError (name !== "AbortError"
-  // and message doesn't include "aborted"), so the AbortError branch above misses it.
+  // Workflow wall-clock timeout
   if (msg.includes("timed out")) {
     return "Workflow timed out. Try reducing the number of nodes or increasing the timeout in workflow settings."
   }

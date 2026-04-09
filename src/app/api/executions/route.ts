@@ -93,17 +93,7 @@ export async function POST(request: Request) {
   const rawNodes = canvas?.nodes ?? []
   const edges = canvas?.edges ?? []
 
-  // Sanitize nodes: clear any known-broken model strings so the worker falls
-  // back to the user's current default rather than sending a 404-bound model.
-  const BROKEN_MODELS = new Set(["nemotron-3-super-120b-a12b"])
-  const nodes = rawNodes.map((node) => {
-    const n = node as Record<string, unknown>
-    const data = n.data as Record<string, unknown> | undefined
-    if (data && typeof data.selectedModel === "string" && BROKEN_MODELS.has(data.selectedModel)) {
-      return { ...n, data: { ...data, selectedModel: null } }
-    }
-    return node
-  })
+  const nodes = rawNodes
 
   // Step 5: Create executionHistory record with status='pending'
   const [record] = await db

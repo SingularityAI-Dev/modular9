@@ -16,7 +16,8 @@
     "worker": "tsx src/workers/execution.worker.ts",
     "worker:start": "tsx src/workers/execution.worker.ts",
     "worker:dev": "tsx --watch src/workers/execution.worker.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "audit:defaults": "tsx scripts/audit-user-default-models.ts"
   },
   "keywords": [],
   "author": "",

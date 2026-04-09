@@ -29,86 +29,7 @@ import { users } from "@/lib/db/schema"
 import type { ExecutionEvent } from "@/types/execution"
 import type { SpecialistNodeData } from "@/components/canvas/nodes/specialist-node"
 
-const DEFAULT_MODEL = "nvidia/llama-3.3-nemotron-super-49b-v1"
-
-/**
- * Models known to be valid. Used to detect stale/broken persisted model values
- * so we can silently fall back to the default rather than sending a 404-bound
- * model string to the NVIDIA API.
- *
- * Keep in sync with SUPPORTED_MODELS in src/actions/credentials.ts and
- * the specialist-node.tsx UI list.
- */
-const KNOWN_VALID_MODELS = new Set([
-  // NVIDIA Nemotron
-  "nvidia/llama-3.3-nemotron-super-49b-v1",
-  "nvidia/llama-3.3-nemotron-super-49b-v1.5",
-  "nvidia/llama-3.1-nemotron-ultra-253b-v1",
-  "nvidia/nemotron-4-340b-instruct",
-  "nvidia/llama-3.1-nemotron-70b-instruct",
-  "nvidia/llama-3.1-nemotron-51b-instruct",
-  "nvidia/nemotron-nano-3-30b-a3b",
-  "nvidia/llama-3.1-nemotron-nano-8b-v1",
-  "nvidia/nemotron-mini-4b-instruct",
-  "nvidia/mistral-nemo-minitron-8b-8k-instruct",
-  // Meta Llama
-  "meta/llama-4-maverick-17b-128e-instruct",
-  "meta/llama-4-scout-17b-16e-instruct",
-  "meta/llama-3.3-70b-instruct",
-  "meta/llama-3.1-405b-instruct",
-  "meta/llama-3.1-70b-instruct",
-  "meta/llama-3.1-8b-instruct",
-  // DeepSeek
-  "deepseek-ai/deepseek-r1",
-  "deepseek-ai/deepseek-v3.2",
-  "deepseek-ai/deepseek-v3.1",
-  "deepseek-ai/deepseek-r1-distill-qwen-32b",
-  "deepseek-ai/deepseek-r1-distill-llama-8b",
-  // Mistral
-  "mistralai/mistral-large-3-675b-instruct-2512",
-  "mistralai/mistral-large-2-instruct",
-  "mistralai/mistral-medium-3-instruct",
-  "mistralai/mistral-small-3.1-24b-instruct-2503",
-  "mistralai/ministral-14b-instruct-2512",
-  "mistralai/codestral-22b-instruct-v0.1",
-  "mistralai/mixtral-8x22b-instruct-v0.1",
-  "mistralai/mistral-nemotron",
-  "nv-mistralai/mistral-nemo-12b-instruct",
-  // Qwen
-  "qwen/qwen3.5-397b-a17b",
-  "qwen/qwen3.5-122b-a10b",
-  "qwen/qwq-32b",
-  "qwen/qwen3-coder-480b-a35b-instruct",
-  "qwen/qwen3-next-80b-a3b-instruct",
-  "qwen/qwen2.5-72b-instruct",
-  "qwen/qwen2.5-coder-32b-instruct",
-  // Google Gemma
-  "google/gemma-4-31b-it",
-  "google/gemma-3-27b-it",
-  "google/gemma-3-12b-it",
-  "google/gemma-3-4b-it",
-  // Microsoft Phi
-  "microsoft/phi-4-mini-instruct",
-  "microsoft/phi-3.5-moe-instruct",
-  "microsoft/phi-3.5-mini-instruct",
-  // Other NIM
-  "moonshotai/kimi-k2-instruct",
-  "openai/gpt-oss-120b",
-  "ibm/granite-3.3-8b-instruct",
-  // OpenAI
-  "gpt-4o-mini",
-  "gpt-4o",
-  "o1",
-  "o3",
-  // Anthropic
-  "claude-3-5-haiku-20241022",
-  "claude-3-5-sonnet-20241022",
-  // Google Gemini
-  "gemini-2.0-flash",
-  "gemini-1.5-pro",
-  // OpenRouter
-  "openrouter/auto",
-])
+const DEFAULT_MODEL = "nvidia/llama-3.1-nemotron-70b-instruct"
 
 // ---------------------------------------------------------------------------
 // Types
@@ -181,45 +102,11 @@ export async function runAgentNode({
     )
   }
   // Resolve model: node selection → user default → hardcoded fallback
-  //
-  // Two conditions require resolution:
-  //   1. selectedModel is falsy (null/undefined) — node was added before any model was chosen
-  //   2. selectedModel is a non-empty string that is NOT in KNOWN_VALID_MODELS — the node was
-  //      saved while a now-defunct model was the default (e.g. "nemotron-3-super-120b-a12b").
-  //      Rather than propagating the bad model string to the NVIDIA API (which returns 404),
-  //      we silently remap to the user's current default (or the hardcoded fallback).
-  if (!nodeData.selectedModel || !KNOWN_VALID_MODELS.has(nodeData.selectedModel)) {
-    if (nodeData.selectedModel && !KNOWN_VALID_MODELS.has(nodeData.selectedModel)) {
-      console.warn(
-        `[agent-runner] Node "${node.id}" has unknown model "${nodeData.selectedModel}" — remapping to user default.`
-      )
-    }
-    // Models that were once defaults but are now defunct/404-bound.
-    // Kept in sync with OUTDATED_DEFAULTS in src/actions/credentials.ts.
-    // NOTE: We cannot call getDefaultModel() here (worker context — no HTTP session).
-    // We inline the same migration logic using the userId already available.
-    const OUTDATED_DB_DEFAULTS = new Set([
-      "gpt-4o-mini",
-      "meta/llama-3.3-70b-instruct",
-      "nemotron-3-super-120b-a12b",
-      // Removed from NVIDIA NIM catalog
-      "nvidia/llama-3.1-nemotron-70b-instruct",
-    ])
+  if (!nodeData.selectedModel) {
     try {
       const [user] = await db.select({ defaultModel: users.defaultModel })
         .from(users).where(eq(users.id, userId)).limit(1)
-      let resolvedDefault = user?.defaultModel ?? DEFAULT_MODEL
-      if (OUTDATED_DB_DEFAULTS.has(resolvedDefault)) {
-        console.warn(
-          `[agent-runner] User ${userId} has outdated DB defaultModel "${resolvedDefault}" — remapping to ${DEFAULT_MODEL}.`
-        )
-        resolvedDefault = DEFAULT_MODEL
-        // Persist the corrected default so subsequent runs don't re-hit this path.
-        await db.update(users)
-          .set({ defaultModel: DEFAULT_MODEL, updatedAt: new Date() })
-          .where(eq(users.id, userId))
-      }
-      nodeData.selectedModel = resolvedDefault
+      nodeData.selectedModel = user?.defaultModel ?? DEFAULT_MODEL
     } catch {
       nodeData.selectedModel = DEFAULT_MODEL
     }
