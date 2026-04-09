@@ -112,7 +112,10 @@ export async function callLLM({
       if (!response.ok) {
         const errorText = await response.text()
         console.error("[LLMGateway] NVIDIA API Error:", errorText)
-        throw new Error(`NVIDIA API Error (${response.status}): ${errorText}`)
+        const err = new Error(`NVIDIA API Error (${response.status}): ${errorText}`) as Error & { status: number; provider: string }
+        err.status = response.status
+        err.provider = "nvidia"
+        throw err
       }
 
       const data = await response.json()

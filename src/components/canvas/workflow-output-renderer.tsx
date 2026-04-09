@@ -31,6 +31,8 @@ export interface WorkflowOutputData {
   nodeLogs: Map<string, NodeLogWithStreaming>
   /** Run status */
   status: 'idle' | 'connecting' | 'running' | 'complete' | 'error' | 'cancelled'
+  /** Run-level error message, if the entire run failed */
+  runError?: string | null
 }
 
 interface WorkflowOutputRendererProps {

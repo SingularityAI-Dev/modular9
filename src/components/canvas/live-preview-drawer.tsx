@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { PanelRightClose, PanelRightOpen, Eye, FileText, AlertTriangle, Cable } from 'lucide-react'
+import { PanelRightClose, PanelRightOpen, Eye, FileText, AlertTriangle, Cable, CheckCircle2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -32,7 +32,7 @@ export function LivePreviewDrawer({
   runJustCompleted,
   onAddPlugin,
 }: LivePreviewDrawerProps) {
-  const [activeTab, setActiveTab] = useState<'preview' | 'code' | 'summary' | 'connectors'>('preview')
+  const [activeTab, setActiveTab] = useState<'preview' | 'code' | 'summary' | 'connectors' | 'errors'>('preview')
   const [clearedOutput, setClearedOutput] = useState(false)
 
   // Switch to summary tab when a new agent summary arrives
@@ -42,10 +42,13 @@ export function LivePreviewDrawer({
     }
   }, [agentSummary])
 
-  // Auto-activate App tab when a run completes and there's output
+  // Auto-activate appropriate tab when a run completes
   useEffect(() => {
     if (runJustCompleted && executionOutput && executionOutput.nodeIds.length > 0) {
-      setActiveTab('preview')
+      const hasErrors =
+        [...executionOutput.nodeLogs.values()].some((l) => l.status === 'error') ||
+        !!executionOutput.runError
+      setActiveTab(hasErrors ? 'errors' : 'preview')
       setClearedOutput(false)
     }
   }, [runJustCompleted, executionOutput])
@@ -59,6 +62,12 @@ export function LivePreviewDrawer({
 
   // Detect if the summary is an error message (starts with ### Error, ### Missing, etc.)
   const isErrorSummary = agentSummary != null && /^###\s*(Error|Missing|Invalid|Connection|Unexpected|Request Timed|NVIDIA)/m.test(agentSummary)
+
+  // Derive error nodes and count for the Errors tab
+  const errorNodes = effectiveOutput
+    ? [...effectiveOutput.nodeLogs.values()].filter((l) => l.status === 'error')
+    : []
+  const errorCount = errorNodes.length + (effectiveOutput?.runError ? 1 : 0)
 
   return (
     <>
@@ -82,8 +91,8 @@ export function LivePreviewDrawer({
       >
         <div className="flex items-center justify-between p-4 border-b">
           <h2 className="font-semibold text-sm flex items-center gap-2">
-            {activeTab === 'connectors' ? <Cable className="w-4 h-4" /> : activeTab === 'summary' ? (isErrorSummary ? <AlertTriangle className="w-4 h-4 text-amber-400" /> : <FileText className="w-4 h-4" />) : <Eye className="w-4 h-4" />}
-            {activeTab === 'connectors' ? 'Connectors' : activeTab === 'summary' ? 'Agent Summary' : activeTab === 'preview' ? 'Workflow Output' : 'Code'}
+            {activeTab === 'connectors' ? <Cable className="w-4 h-4" /> : activeTab === 'summary' ? (isErrorSummary ? <AlertTriangle className="w-4 h-4 text-amber-400" /> : <FileText className="w-4 h-4" />) : activeTab === 'errors' ? <AlertTriangle className="w-4 h-4 text-red-400" /> : <Eye className="w-4 h-4" />}
+            {activeTab === 'connectors' ? 'Connectors' : activeTab === 'summary' ? 'Agent Summary' : activeTab === 'preview' ? 'Workflow Output' : activeTab === 'errors' ? 'Error Log' : 'Code'}
           </h2>
         </div>
 
@@ -104,6 +113,19 @@ export function LivePreviewDrawer({
             }`}
           >
             Summary
+          </button>
+          <button
+            onClick={() => setActiveTab('errors')}
+            className={`py-3 text-xs font-medium border-b-2 transition-colors -mb-px flex items-center gap-1 ${
+              activeTab === 'errors' ? 'border-red-500 text-red-400' : 'border-transparent text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            Errors
+            {errorCount > 0 && (
+              <span className="rounded-full bg-red-500/20 text-red-400 text-[10px] px-1.5 py-0.5 leading-none">
+                {errorCount}
+              </span>
+            )}
           </button>
           <button
             onClick={() => setActiveTab('code')}
@@ -157,6 +179,32 @@ export function LivePreviewDrawer({
                   <FileText className="w-8 h-8 opacity-20 mb-2" />
                   <p className="text-sm">No agent summary available</p>
                 </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'errors' && (
+            <div className="space-y-3">
+              {errorCount === 0 ? (
+                <div className="flex flex-col items-center justify-center h-full text-muted-foreground pt-20">
+                  <CheckCircle2 className="w-8 h-8 opacity-20 mb-2" />
+                  <p className="text-sm">No errors</p>
+                </div>
+              ) : (
+                <>
+                  {effectiveOutput?.runError && (
+                    <div className="rounded border border-red-800/40 bg-red-950/30 px-3 py-2 text-xs text-red-300">
+                      <p className="font-semibold mb-1">Run Error</p>
+                      <p>{effectiveOutput.runError}</p>
+                    </div>
+                  )}
+                  {errorNodes.map((log) => (
+                    <div key={log.nodeId} className="rounded border border-red-800/40 bg-red-950/30 px-3 py-2 text-xs">
+                      <p className="font-semibold text-red-300 mb-1">{log.nodeName}</p>
+                      <p className="text-red-400/80">{log.error}</p>
+                    </div>
+                  ))}
+                </>
               )}
             </div>
           )}

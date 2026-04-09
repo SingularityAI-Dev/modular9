@@ -43,17 +43,19 @@ function getErrorMessage(err: unknown): string {
  * Detects the LLM provider from an error object.
  * Vercel AI SDK provider errors typically include provider name in their structure.
  */
-function detectProvider(err: unknown): "openai" | "anthropic" | "unknown" {
+function detectProvider(err: unknown): "openai" | "anthropic" | "nvidia" | "unknown" {
   if (!err || typeof err !== "object") return "unknown"
   const msg = getErrorMessage(err).toLowerCase()
-  if (msg.includes("openai")) return "openai"
-  if (msg.includes("anthropic")) return "anthropic"
-  // Check constructor name or error type field
+  // Check explicit provider field first (set by llm-gateway for NVIDIA errors)
   if ("provider" in err) {
     const provider = (err as { provider: unknown }).provider
     if (provider === "openai") return "openai"
     if (provider === "anthropic") return "anthropic"
+    if (provider === "nvidia") return "nvidia"
   }
+  if (msg.includes("openai")) return "openai"
+  if (msg.includes("anthropic")) return "anthropic"
+  if (msg.includes("nvidia")) return "nvidia"
   return "unknown"
 }
 
@@ -130,47 +132,50 @@ export function normalizeError(err: unknown): string {
     return "Plugin configuration error: invalid plugin settings. Check the plugin configuration."
   }
 
-  if (
-    msg.includes("econnrefused") ||
-    msg.includes("enotfound") ||
-    msg.includes("network") ||
-    msg.includes("fetch failed") ||
-    msg.includes("failed to fetch")
-  ) {
-    return "Network error connecting to LLM provider. Check your internet connection."
-  }
-
   // HTTP status-based errors from LLM providers
+  // Must run BEFORE the generic network string check — NVIDIA error bodies can
+  // contain the word "network" (e.g. "network routing error") which would otherwise
+  // incorrectly trigger the generic network message below.
   const status = getErrorStatus(err)
   const provider = detectProvider(err)
 
   if (status === 401) {
-    if (provider === "openai") {
-      return "Invalid OpenAI API key. Check your API key in Settings."
-    }
-    if (provider === "anthropic") {
-      return "Invalid Anthropic API key. Check your API key in Settings."
-    }
+    if (provider === "openai") return "Invalid OpenAI API key. Check your API key in Settings."
+    if (provider === "anthropic") return "Invalid Anthropic API key. Check your API key in Settings."
+    if (provider === "nvidia") return "Invalid NVIDIA API key. Check your API key in Settings."
     return "Invalid API key. Check your API key in Settings."
   }
 
   if (status === 429) {
-    if (provider === "openai") {
-      return "Rate limited by OpenAI. Please wait a moment and try again."
-    }
-    if (provider === "anthropic") {
-      return "Rate limited by Anthropic. Please wait a moment and try again."
-    }
+    if (provider === "openai") return "Rate limited by OpenAI. Please wait a moment and try again."
+    if (provider === "anthropic") return "Rate limited by Anthropic. Please wait a moment and try again."
+    if (provider === "nvidia") return "Rate limited by NVIDIA. Please wait a moment and try again."
     return "Rate limited by LLM provider. Please wait a moment and try again."
   }
 
   if (status === 402 || status === 403) {
-    if (provider === "openai") {
-      return "OpenAI API key has insufficient credits or permissions. Check your OpenAI account."
-    }
-    if (provider === "anthropic") {
-      return "Anthropic API key has insufficient credits or permissions. Check your Anthropic account."
-    }
+    if (provider === "openai") return "OpenAI API key has insufficient credits or permissions. Check your OpenAI account."
+    if (provider === "anthropic") return "Anthropic API key has insufficient credits or permissions. Check your Anthropic account."
+    if (provider === "nvidia") return "NVIDIA API key has insufficient credits or permissions. Check your NVIDIA account."
+  }
+
+  if (status === 404 && provider === "nvidia") {
+    return "NVIDIA model not found. The selected model may be unavailable — try a different model in Settings."
+  }
+
+  if (status != null && status >= 500 && provider === "nvidia") {
+    return "NVIDIA API server error. Please try again in a moment."
+  }
+
+  if (
+    msg.includes("econnrefused") ||
+    msg.includes("enotfound") ||
+    msg.includes("fetch failed") ||
+    msg.includes("failed to fetch") ||
+    // Only match bare "network" when it's not an NVIDIA HTTP API error message
+    (msg.includes("network") && !msg.includes("nvidia api error"))
+  ) {
+    return "Network error connecting to LLM provider. Check your internet connection."
   }
 
   // Message-based provider error detection (fallback when status not available)

@@ -62,6 +62,8 @@ interface ExecutionCardProps {
 export function ExecutionCard({ nodeLog, isActive, defaultExpanded = false, trace }: ExecutionCardProps) {
   const [expanded, setExpanded] = useState(defaultExpanded || isActive)
   const [showRaw, setShowRaw] = useState(false)
+  const [inputCollapsed, setInputCollapsed] = useState(false)
+  const [outputCollapsed, setOutputCollapsed] = useState(false)
 
   // Auto-expand when this node becomes active, collapse when another node takes over
   useEffect(() => {
@@ -137,13 +139,27 @@ export function ExecutionCard({ nodeLog, isActive, defaultExpanded = false, trac
         >
           {/* Input section */}
           <div>
-            <p className="text-xs font-semibold text-muted-foreground mb-1">Input</p>
-            {input ? (
-              <pre className="text-xs font-mono bg-muted/50 p-2 rounded max-h-40 overflow-y-auto whitespace-pre-wrap break-words">
-                {input}
-              </pre>
-            ) : (
-              <p className="text-xs text-muted-foreground italic">First node — no input</p>
+            <button
+              type="button"
+              className="flex w-full items-center justify-between mb-1 text-left"
+              onClick={() => setInputCollapsed((v) => !v)}
+            >
+              <p className="text-xs font-semibold text-muted-foreground">Input</p>
+              <ChevronDown
+                className={cn(
+                  'size-3 text-muted-foreground transition-transform',
+                  inputCollapsed && '-rotate-90'
+                )}
+              />
+            </button>
+            {!inputCollapsed && (
+              input ? (
+                <pre className="text-xs font-mono bg-muted/50 p-2 rounded max-h-40 overflow-y-auto whitespace-pre-wrap break-words">
+                  {input}
+                </pre>
+              ) : (
+                <p className="text-xs text-muted-foreground italic">First node — no input</p>
+              )
             )}
           </div>
 
@@ -152,18 +168,31 @@ export function ExecutionCard({ nodeLog, isActive, defaultExpanded = false, trac
             <div>
               <div className="flex items-center justify-between mb-1">
                 <p className="text-xs font-semibold text-muted-foreground">Output</p>
-                {hasOutput && !isStreaming && (
+                <div className="flex items-center gap-2">
+                  {hasOutput && !isStreaming && (
+                    <button
+                      type="button"
+                      className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+                      onClick={() => setShowRaw((v) => !v)}
+                    >
+                      {showRaw ? 'Rendered' : 'Raw'}
+                    </button>
+                  )}
                   <button
                     type="button"
-                    className="text-xs text-muted-foreground hover:text-foreground transition-colors"
-                    onClick={() => setShowRaw((v) => !v)}
+                    onClick={() => setOutputCollapsed((v) => !v)}
                   >
-                    {showRaw ? 'Rendered' : 'Raw'}
+                    <ChevronDown
+                      className={cn(
+                        'size-3 text-muted-foreground transition-transform',
+                        outputCollapsed && '-rotate-90'
+                      )}
+                    />
                   </button>
-                )}
+                </div>
               </div>
 
-              {showRaw || isStreaming ? (
+              {!outputCollapsed && (showRaw || isStreaming ? (
                 <pre className="text-xs font-mono bg-muted/50 p-2 rounded max-h-60 overflow-y-auto whitespace-pre-wrap break-words">
                   {displayOutput}
                   {isStreaming && (
@@ -198,7 +227,7 @@ export function ExecutionCard({ nodeLog, isActive, defaultExpanded = false, trac
                     {displayOutput}
                   </ReactMarkdown>
                 </div>
-              )}
+              ))}
             </div>
           )}
 

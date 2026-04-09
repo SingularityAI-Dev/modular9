@@ -502,6 +502,7 @@ export function CanvasShell({ initialShowComposer = false }: { initialShowCompos
       nodeIds,
       nodeLogs: stream.nodeLogs,
       status: stream.status,
+      runError: stream.error,
     }
   }, [stream.status, stream.timelineOrder, stream.nodeLogs])
 
