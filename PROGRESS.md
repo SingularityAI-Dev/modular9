@@ -4,26 +4,25 @@
 
 ## Current Status
 
-Modular9 is live at modular9.vercel.app with a Render BullMQ worker handling all LLM execution. The end-to-end pipeline (Vercel -> Upstash -> Render -> NVIDIA) is functional. Focus is on execution performance and operational polish.
+Modular9 is live at modular9.vercel.app with a Render BullMQ worker handling all LLM execution. Recent focus has been on execution UX polish and node-level usability improvements.
 
 ## Recently Completed
 
-- **Artifacts Builder dark theme fix** -- non-HTML output no longer renders in white iframe; falls through to dark-themed MarkdownOutput (`9eaec35`)
-- **Execution performance** -- parallelized edge filter loop + trivial filter detection eliminates 60-120s dead time between nodes (`a63e9b1`)
-- **Timeout fix** -- bumped default wall-clock timeout from 5 to 15 minutes; fixed `normalizeError` to surface timeout messages instead of generic error (`631cf09`)
-- **Shiki code blocks** -- VS Code Dark+ syntax highlighting in Output drawer and Execution Monitor (`e9f8dcc`)
-- **Error visibility** -- worker logs raw errors before normalizing; SSE `onerror` no longer clobbers real error payloads (`e9f8dcc`)
-- **Render worker deployment (quick-5)** -- Upstash TLS config, HTTP keepalive, `render.yaml` blueprint, BullMQ error surfacing
-- **SSE reconnection (quick-4)** -- event IDs, `/state` + `/events` catch-up endpoints, visibility-aware reconnect
-- **In-app docs (quick-3)** -- `/docs` route with Getting Started, Core Concepts, and Guides content
+- **Content Editor example dropdown** — `Select` above JSON textarea pre-fills 2–4 curated payloads per plugin type, covering ~50 plugins across all packs
+- **Default model reverted to `nvidia/llama-3.1-nemotron-70b-instruct`** — `nemotron-3-super-120b-a12b` returns 404; reverted across all 7 references
+- **Errors tab in LivePreviewDrawer** — aggregates per-node and run-level errors; red badge; auto-activates on failed run
+- **Collapsible Input/Output in ExecutionCard** — chevron toggles; Raw/Rendered toggle preserved
+- **NVIDIA error normalizer** — per-provider handling for 401/429/402/404/5xx; bodies no longer false-trigger generic message
+- **StoryForge auth header fix** — corrected from `Authorization: Bearer` to `X-API-Key`
+- **Artifacts Builder dark theme fix** — non-HTML falls through to dark-themed `MarkdownOutput`
+- **Execution performance** — parallelized edge filters + trivial filter detection (skips 60–120s LLM calls)
 
 ## In Progress
 
-- Awaiting user verification of execution speed + output rendering after latest deploys
+- Users with existing nodes on broken `nemotron-3-super-120b-a12b` must manually re-select model
 
 ## Up Next
 
 - Phase 20: `@logic-md/mcp` npm publish (bin entry, template copy, README config examples)
-- NVIDIA branch in `normalizeError` -- NVIDIA API errors still fall through to generic message
-- Artifacts Builder prompt fix -- stop wrapping entire output in one code fence
+- Artifacts Builder prompt fix — stop wrapping entire output in one code fence
 - Investigate sentinel userId `00000000-...` in recent runs

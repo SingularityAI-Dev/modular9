@@ -505,6 +505,7 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
         nodeId={id}
         initialValue={nodeData.customPayload ?? null}
         pluginName={nodeData.pluginName}
+        pluginId={nodeData.pluginId}
       />
       <AdvancedSettingsDialog
         open={settingsOpen}
