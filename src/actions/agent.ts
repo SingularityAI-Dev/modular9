@@ -195,7 +195,29 @@ Return JSON ONLY. No preamble.
 
     const jsonMatch = result.text.match(/\{[\s\S]*\}/)
     if (jsonMatch) {
-      return JSON.parse(jsonMatch[0]) as AgentResponse
+      let raw = jsonMatch[0]
+
+      // Repair common LLM JSON issues before parsing:
+      // 1. Strip single-line comments (// ...)
+      raw = raw.replace(/\/\/[^\n]*/g, "")
+      // 2. Strip multi-line comments (/* ... */)
+      raw = raw.replace(/\/\*[\s\S]*?\*\//g, "")
+      // 3. Replace single-quoted strings with double-quoted
+      //    Matches 'value' but avoids breaking apostrophes inside double-quoted strings
+      raw = raw.replace(/(?<=[:,\[\{]\s*)'([^']*)'/g, '"$1"')
+      // 4. Remove trailing commas before } or ]
+      raw = raw.replace(/,\s*([}\]])/g, "$1")
+
+      try {
+        return JSON.parse(raw) as AgentResponse
+      } catch (parseErr) {
+        console.error("[Agent] JSON parse failed after repair:", parseErr)
+        console.error("[Agent] Raw LLM output (first 500 chars):", result.text.slice(0, 500))
+        return {
+          message: "The AI returned a malformed response. Its output is shown below — try rephrasing your prompt.",
+          summary: `### Malformed AI Response\nThe model returned invalid JSON that could not be repaired.\n\n\`\`\`\n${result.text.slice(0, 2000)}\n\`\`\`\n\nTry again with a simpler prompt, or rephrase your request.`
+        }
+      }
     }
 
     return {
@@ -203,7 +225,7 @@ Return JSON ONLY. No preamble.
       summary: "### Response\n" + result.text
     }
   } catch (error: any) {
-    // Outermost catch — handles getSessionUserId, loadPlugins, JSON parse failures, etc.
+    // Outermost catch — handles getSessionUserId, loadPlugins, etc.
     console.error("Agent chat error:", error)
     const msg = error?.message ?? "Unknown error"
     return {
