@@ -13,7 +13,7 @@ Milestone: v1.3 MCP Server
 Phase: 19 of 20 (Compile Pipeline and Init Tool) — In Progress
 Plan: 3 of 3 complete
 Status: Phase 19 Complete — all 3 plans done (compile step + workflow tools + init tool + integration tests + path traversal)
-Last activity: 2026-04-12 - Completed quick task 260412-kct: Scaffold WebDevPack v1 as the 5th Modular9 plugin pack
+Last activity: 2026-04-12 - Fixed WebDevPack sidebar render — "web-development" category missing from Zod PluginManifestSchema enum
 
 Progress: [████░░░░░░] 40% (v1.3)
 
@@ -86,6 +86,7 @@ None.
 | 4 | Fix SSE workflow execution stream getting killed when browser tab is backgrounded | 2026-04-08 | eddfd4b | [4-fix-sse-workflow-execution-stream-gettin](./quick/4-fix-sse-workflow-execution-stream-gettin/) |
 | 5 | Deploy BullMQ worker to Render free tier (code + docs complete; human deploy pending) | 2026-04-08 | 6fff368 | [5-deploy-bullmq-worker-to-render-free-tier](./quick/5-deploy-bullmq-worker-to-render-free-tier/) |
 | 260412-kct | Scaffold WebDevPack v1 as the 5th Modular9 plugin pack | 2026-04-12 | 158e229 | [260412-kct-scaffold-webdevpack-v1-as-the-5th-modula](./quick/260412-kct-scaffold-webdevpack-v1-as-the-5th-modula/) |
+| 260412-m18 | Fix WebDevPack not rendering — add web-development category to Zod enum | 2026-04-12 | 2303c96 | — |
 
 ### Blockers/Concerns
 
