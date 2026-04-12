@@ -1095,6 +1095,183 @@ const seoContentMachine: WorkflowTemplate = {
 }
 
 // ---------------------------------------------------------------------------
+// WebDevPack Templates
+// ---------------------------------------------------------------------------
+
+const personalBrandSite: WorkflowTemplate = {
+  id: 'personal-brand-site',
+  name: 'Personal Brand Site in 30 Minutes',
+  description: 'Research brand, design system, build components, write copy, deploy to Vercel',
+  triggerType: 'webhook',
+  pluginIds: ['site-researcher', 'design-director', 'component-architect', 'web-copywriter', 'firecrawl', 'vercel-connector'],
+  canvas: {
+    nodes: [
+      trigger('t1', 'webhook', TX, Y, 'Brand Brief Webhook'),
+      specialist('n1', 'firecrawl', 'Firecrawl', '#FF6B35', 'flame', S1, Y, {
+        systemPrompt: 'Scrape the provided URL for brand research',
+      }),
+      specialist('n2', 'site-researcher', 'Site Researcher', '#06b6d4', 'globe', S1 + GAP, Y, {
+        logicConfig: logic('react', {
+          outputs: [
+            { name: 'audience', type: 'object', required: true, description: 'Target audience demographics' },
+            { name: 'competitors', type: 'array', required: true, description: 'Competitor analysis' },
+            { name: 'tone', type: 'string', required: true, description: 'Brand voice tone' },
+            { name: 'contentPillars', type: 'array', required: true, description: 'Core content themes' },
+          ],
+        }),
+      }),
+      specialist('n3', 'design-director', 'Design Director', '#a855f7', 'palette', S1 + GAP * 2, Y, {
+        logicConfig: logic('cot', {
+          outputs: [
+            { name: 'palette', type: 'array', required: true, description: 'Color palette' },
+            { name: 'typography', type: 'object', required: true, description: 'Typography system' },
+            { name: 'components', type: 'array', required: true, description: 'Required components' },
+          ],
+        }),
+      }),
+      specialist('n4', 'component-architect', 'Component Architect', '#ec4899', 'blocks', S1 + GAP * 3, Y, {
+        logicConfig: logic('plan-execute', {
+          outputs: [
+            { name: 'components', type: 'array', required: true, description: 'Component tree with props' },
+            { name: 'routes', type: 'array', required: true, description: 'Page routes' },
+          ],
+        }),
+      }),
+      specialist('n5', 'web-copywriter', 'Web Copywriter', '#f59e0b', 'pen-tool', S1 + GAP * 4, Y, {
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'copy', type: 'string', required: true, description: 'Landing page copy in markdown' }],
+          gates: [{ name: 'copy-length', check: '{{ output.copy.length > 500 }}', severity: 'warning', on_fail: 'retry' }],
+        }),
+      }),
+      specialist('n6', 'vercel-connector', 'Vercel', '#000000', 'triangle', S1 + GAP * 5, Y, {
+        systemPrompt: 'Deploy the generated site to Vercel',
+      }),
+    ],
+    edges: [
+      edge('t1', 'n1'),
+      edge('n1', 'n2'),
+      edge('n2', 'n3'),
+      edge('n3', 'n4'),
+      edge('n4', 'n5'),
+      edge('n5', 'n6'),
+    ],
+  },
+}
+
+const seoRescue: WorkflowTemplate = {
+  id: 'seo-rescue',
+  name: 'SEO Rescue',
+  description: 'Parallel SEO, accessibility, and performance audits with prioritized fix plan',
+  triggerType: 'chat',
+  pluginIds: ['firecrawl', 'seo-strategist-web', 'accessibility-auditor', 'performance-auditor', 'web-copywriter'],
+  canvas: {
+    nodes: [
+      trigger('t1', 'chat', TX, 200),
+      specialist('n1', 'firecrawl', 'Firecrawl', '#FF6B35', 'flame', S1, 200, {
+        systemPrompt: 'Scrape the target URL for audit analysis',
+      }),
+      specialist('n2', 'seo-strategist-web', 'SEO Strategist (Web)', '#22c55e', 'search', S1 + GAP, 80, {
+        logicConfig: logic('cot', {
+          outputs: [
+            { name: 'issues', type: 'array', required: true, description: 'SEO issues by severity' },
+            { name: 'score', type: 'number', required: true, description: 'SEO score 0-100' },
+          ],
+        }),
+      }),
+      specialist('n3', 'accessibility-auditor', 'Accessibility Auditor', '#ef4444', 'eye', S1 + GAP, 200, {
+        logicConfig: logic('cot', {
+          outputs: [
+            { name: 'violations', type: 'array', required: true, description: 'WCAG violations' },
+            { name: 'wcagLevel', type: 'string', required: true, description: 'Achieved WCAG level' },
+          ],
+        }),
+      }),
+      specialist('n4', 'performance-auditor', 'Performance Auditor', '#f97316', 'gauge', S1 + GAP, 320, {
+        logicConfig: logic('cot', {
+          outputs: [
+            { name: 'lighthouseScore', type: 'number', required: true, description: 'Lighthouse score estimate' },
+            { name: 'issues', type: 'array', required: true, description: 'Performance issues' },
+          ],
+        }),
+      }),
+      specialist('n5', 'web-copywriter', 'Web Copywriter', '#f59e0b', 'pen-tool', S1 + GAP * 2, 200, {
+        systemPrompt: 'Compile all audit findings into a prioritized remediation plan with estimated effort per fix',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'remediation_plan', type: 'string', required: true, description: 'Prioritized fix plan' }],
+        }),
+      }),
+    ],
+    edges: [
+      edge('t1', 'n1'),
+      edge('n1', 'n2'),
+      edge('n1', 'n3'),
+      edge('n1', 'n4'),
+      edge('n2', 'n5'),
+      edge('n3', 'n5'),
+      edge('n4', 'n5'),
+    ],
+  },
+}
+
+const componentLibraryGenerator: WorkflowTemplate = {
+  id: 'component-library-generator',
+  name: 'Component Library Generator',
+  description: 'Design system to tested component library — design, build, test, deploy',
+  triggerType: 'chat',
+  pluginIds: ['design-director', 'component-architect', 'test-strategist', 'accessibility-auditor', 'github'],
+  canvas: {
+    nodes: [
+      trigger('t1', 'chat', TX, Y),
+      specialist('n1', 'design-director', 'Design Director', '#a855f7', 'palette', S1, Y, {
+        logicConfig: logic('cot', {
+          outputs: [
+            { name: 'palette', type: 'array', required: true, description: 'Design tokens — colors' },
+            { name: 'typography', type: 'object', required: true, description: 'Type scale' },
+            { name: 'components', type: 'array', required: true, description: 'Component inventory' },
+          ],
+        }),
+      }),
+      specialist('n2', 'component-architect', 'Component Architect', '#ec4899', 'blocks', S1 + GAP, Y, {
+        logicConfig: logic('plan-execute', {
+          outputs: [
+            { name: 'components', type: 'array', required: true, description: 'Component specs with props and dependencies' },
+            { name: 'fileStructure', type: 'object', required: true, description: 'File tree' },
+          ],
+          gates: [{ name: 'has-components', check: '{{ output.components.length > 0 }}', severity: 'error', on_fail: 'retry' }],
+        }),
+      }),
+      specialist('n3', 'test-strategist', 'Test Strategist', '#8b5cf6', 'flask-conical', S1 + GAP * 2, Y, {
+        logicConfig: logic('plan-execute', {
+          outputs: [
+            { name: 'tests', type: 'array', required: true, description: 'Playwright test specs' },
+            { name: 'fixtures', type: 'array', required: true, description: 'Test fixtures' },
+          ],
+          gates: [{ name: 'coverage', check: '{{ output.tests.length >= output.fixtures.length }}', severity: 'warning', on_fail: 'retry' }],
+        }),
+      }),
+      specialist('n4', 'accessibility-auditor', 'Accessibility Auditor', '#ef4444', 'eye', S1 + GAP * 3, Y, {
+        logicConfig: logic('cot', {
+          outputs: [
+            { name: 'violations', type: 'array', required: true, description: 'WCAG violations in component specs' },
+            { name: 'wcagLevel', type: 'string', required: true, description: 'Target WCAG level' },
+          ],
+        }),
+      }),
+      specialist('n5', 'github', 'GitHub', '#24292e', 'github', S1 + GAP * 4, Y, {
+        systemPrompt: 'Create PR with component library specs, test plan, and accessibility report',
+      }),
+    ],
+    edges: [
+      edge('t1', 'n1'),
+      edge('n1', 'n2'),
+      edge('n2', 'n3'),
+      edge('n3', 'n4'),
+      edge('n4', 'n5'),
+    ],
+  },
+}
+
+// ---------------------------------------------------------------------------
 // Registry
 // ---------------------------------------------------------------------------
 
@@ -1116,4 +1293,7 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
   apiDesignAndShip,
   cloudInfraReview,
   seoContentMachine,
+  personalBrandSite,
+  seoRescue,
+  componentLibraryGenerator,
 ]
