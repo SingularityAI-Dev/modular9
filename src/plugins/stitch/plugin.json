@@ -1,0 +1,10 @@
+{
+  "id": "stitch",
+  "name": "Stitch",
+  "version": "1.0.0",
+  "description": "Generate, render, and export web designs via Google Stitch SDK",
+  "icon": "scissors",
+  "color": "#7C3AED",
+  "category": "integrations",
+  "skills": ["connector"]
+}

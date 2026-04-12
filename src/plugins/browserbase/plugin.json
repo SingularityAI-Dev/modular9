@@ -1,0 +1,10 @@
+{
+  "id": "browserbase",
+  "name": "Browserbase",
+  "version": "1.0.0",
+  "description": "Capture screenshots and performance traces via Browserbase cloud browsers",
+  "icon": "monitor",
+  "color": "#1E40AF",
+  "category": "integrations",
+  "skills": ["connector"]
+}

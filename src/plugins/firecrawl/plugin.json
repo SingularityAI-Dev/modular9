@@ -1,0 +1,10 @@
+{
+  "id": "firecrawl",
+  "name": "Firecrawl",
+  "version": "1.0.0",
+  "description": "Scrape, crawl, and extract structured data from websites via Firecrawl API",
+  "icon": "flame",
+  "color": "#FF6B35",
+  "category": "integrations",
+  "skills": ["connector"]
+}

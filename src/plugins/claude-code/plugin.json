@@ -1,0 +1,10 @@
+{
+  "id": "claude-code",
+  "name": "Claude Code",
+  "version": "1.0.0",
+  "description": "Delegate code generation tasks to Claude Code via MCP",
+  "icon": "terminal",
+  "color": "#D4A574",
+  "category": "integrations",
+  "skills": ["connector"]
+}

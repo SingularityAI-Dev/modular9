@@ -1,0 +1,10 @@
+{
+  "id": "vercel-connector",
+  "name": "Vercel",
+  "version": "1.0.0",
+  "description": "Deploy projects and manage deployments via Vercel REST API",
+  "icon": "triangle",
+  "color": "#000000",
+  "category": "integrations",
+  "skills": ["connector"]
+}

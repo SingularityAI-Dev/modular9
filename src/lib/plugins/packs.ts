@@ -213,6 +213,22 @@ export const PLUGIN_PACKS: PluginPack[] = [
       'dataset-curator',
     ],
   },
+  {
+    id: 'web-dev-pack',
+    label: 'WebDevPack',
+    icon: 'globe',
+    color: '#06b6d4',
+    pluginIds: [
+      'site-researcher',
+      'design-director',
+      'component-architect',
+      'web-copywriter',
+      'seo-strategist-web',
+      'accessibility-auditor',
+      'performance-auditor',
+      'test-strategist',
+    ],
+  },
 ]
 
 /**
@@ -241,6 +257,11 @@ export const CONNECTOR_IDS: string[] = [
   'facebook-pages',
   'supabase',
   'storyforge-renderer',
+  'firecrawl',
+  'stitch',
+  'claude-code',
+  'browserbase',
+  'vercel-connector',
 ]
 
 /** Ordered pack IDs — controls render order in sidebar and dropdowns */
