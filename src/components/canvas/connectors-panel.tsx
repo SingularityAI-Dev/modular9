@@ -9,6 +9,7 @@ import {
   Folder, Database, Search, Plus, Mail, Send, Webhook,
   ChevronDown, ChevronRight, Share2, Twitter, Linkedin,
   Instagram, Youtube, Facebook, Video,
+  Flame, Scissors, Terminal, Monitor, Triangle,
   type LucideProps,
 } from 'lucide-react'
 import type { FC } from 'react'
@@ -32,6 +33,11 @@ const ICON_MAP: Record<string, FC<LucideProps>> = {
   youtube: Youtube,
   facebook: Facebook,
   'share-2': Share2,
+  flame: Flame,
+  scissors: Scissors,
+  terminal: Terminal,
+  monitor: Monitor,
+  triangle: Triangle,
 }
 
 // Category groupings for connectors
@@ -46,6 +52,7 @@ const CONNECTOR_CATEGORIES = [
   { id: 'knowledge', label: 'Knowledge', icon: Database, ids: ['knowledge-base'] },
   { id: 'database', label: 'Database', icon: Database, ids: ['supabase'] },
   { id: 'media', label: 'Media & Video', icon: Headphones, ids: ['storyforge-renderer'] },
+  { id: 'web-dev', label: 'Web Development', icon: Monitor, ids: ['firecrawl', 'stitch', 'claude-code', 'browserbase', 'vercel-connector'] },
 ] as const
 
 interface ConnectorsPanelProps {

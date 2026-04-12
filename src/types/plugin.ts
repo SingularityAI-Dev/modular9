@@ -25,6 +25,7 @@ export const PLUGIN_CATEGORIES = [
   "creator",
   "security",
   "data",
+  "web-development",
 ] as const
 
 export type PluginCategory = (typeof PLUGIN_CATEGORIES)[number]
@@ -43,6 +44,7 @@ export const CATEGORY_LABELS: Record<PluginCategory, string> = {
   "creator": "Creator",
   "security": "Security",
   "data": "Data",
+  "web-development": "Web Development",
 }
 
 /** Modular9-specific extensions (lives in modular9.json) */

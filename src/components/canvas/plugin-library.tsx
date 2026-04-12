@@ -33,6 +33,8 @@ import {
   Type, Image, SpellCheck, Mic, Zap, Shirt,
   // Social platform icons (fallback — platform icons use letter fallback)
   Instagram, Linkedin, Twitter, Youtube,
+  // WebDevPack icons
+  PenTool, Flame, Scissors, Terminal, Triangle, Eye,
   type LucideProps,
 } from 'lucide-react'
 import type { FC } from 'react'
@@ -122,6 +124,13 @@ const ICON_MAP: Record<string, FC<LucideProps>> = {
   linkedin: Linkedin,
   twitter: Twitter,
   youtube: Youtube,
+  // WebDevPack
+  'pen-tool': PenTool,
+  flame: Flame,
+  scissors: Scissors,
+  terminal: Terminal,
+  triangle: Triangle,
+  eye: Eye,
 }
 
 // Module-level cache shared with specialist-node.tsx to avoid redundant fetches
