@@ -29,6 +29,11 @@ export const CONNECTOR_PLUGIN_IDS = [
   'facebook-pages',
   'supabase',
   'storyforge-renderer',
+  'firecrawl',
+  'stitch',
+  'claude-code',
+  'browserbase',
+  'vercel-connector',
 ] as const
 
 export type ConnectorPluginId = (typeof CONNECTOR_PLUGIN_IDS)[number]
@@ -98,6 +103,16 @@ export async function executeConnector(
       return executeSupabase(config, upstreamContent, signal, timeout)
     case 'storyforge-renderer':
       return executeStoryForgeRenderer(config, upstreamContent, signal)
+    case 'firecrawl':
+      return executeFirecrawl(config, upstreamContent, signal, timeout)
+    case 'stitch':
+      return executeStitch(config, upstreamContent, signal, timeout)
+    case 'claude-code':
+      return executeClaudeCode(config, upstreamContent, signal, timeout)
+    case 'browserbase':
+      return executeBrowserbase(config, upstreamContent, signal, timeout)
+    case 'vercel-connector':
+      return executeVercelConnector(config, upstreamContent, signal, timeout)
     default:
       return { success: false, data: null, raw: `Unknown connector: ${pluginId}` }
   }
@@ -2374,5 +2389,338 @@ async function executeStoryForgeRenderer(
     success: false,
     data: { job_id: jobId, status: 'timeout' },
     raw: `Render job ${jobId} did not complete within 10 minutes`,
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Firecrawl
+// ---------------------------------------------------------------------------
+
+async function executeFirecrawl(
+  config: ConnectorConfig,
+  upstream: string,
+  signal?: AbortSignal,
+  timeout?: number
+): Promise<ConnectorResult> {
+  const apiKey = config.auth.api_key
+  if (!apiKey) return { success: false, data: null, raw: 'Firecrawl API key is required' }
+
+  const baseUrl = 'https://api.firecrawl.dev/v1'
+  const headers: Record<string, string> = {
+    'Authorization': `Bearer ${apiKey}`,
+    'Content-Type': 'application/json',
+  }
+  const sig = mergedSignal(signal, timeout)
+
+  switch (config.action) {
+    case 'scrape': {
+      const url = config.params.url || upstream
+      if (!url) return { success: false, data: null, raw: 'URL is required for scrape action' }
+      const res = await fetch(`${baseUrl}/scrape`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ url, formats: ['markdown', 'html'] }),
+        signal: sig,
+      })
+      const text = await res.text()
+      let data: unknown = {}
+      try { data = JSON.parse(text) } catch { /* keep empty */ }
+      return { success: res.ok, data, raw: text }
+    }
+    case 'crawl': {
+      const url = config.params.url || upstream
+      if (!url) return { success: false, data: null, raw: 'URL is required for crawl action' }
+      const res = await fetch(`${baseUrl}/crawl`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ url, limit: parseInt(config.params.limit || '10') }),
+        signal: sig,
+      })
+      const text = await res.text()
+      let data: unknown = {}
+      try { data = JSON.parse(text) } catch { /* keep empty */ }
+      return { success: res.ok, data, raw: text }
+    }
+    case 'extract': {
+      const url = config.params.url || upstream
+      if (!url) return { success: false, data: null, raw: 'URL is required for extract action' }
+      const res = await fetch(`${baseUrl}/extract`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ urls: [url], prompt: config.params.prompt || upstream }),
+        signal: sig,
+      })
+      const text = await res.text()
+      let data: unknown = {}
+      try { data = JSON.parse(text) } catch { /* keep empty */ }
+      return { success: res.ok, data, raw: text }
+    }
+    default:
+      return { success: false, data: null, raw: `Unknown Firecrawl action: ${config.action}` }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Stitch
+// ---------------------------------------------------------------------------
+
+async function executeStitch(
+  config: ConnectorConfig,
+  upstream: string,
+  signal?: AbortSignal,
+  timeout?: number
+): Promise<ConnectorResult> {
+  const apiKey = config.auth.api_key
+  if (!apiKey) return { success: false, data: null, raw: 'Stitch API key is required' }
+
+  const baseUrl = 'https://stitch.googleapis.com/v1'
+  const headers: Record<string, string> = {
+    'Authorization': `Bearer ${apiKey}`,
+    'Content-Type': 'application/json',
+  }
+  const sig = mergedSignal(signal, timeout)
+
+  switch (config.action) {
+    case 'generate': {
+      const res = await fetch(`${baseUrl}/generate`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ prompt: upstream, style: config.params.style || 'modern' }),
+        signal: sig,
+      })
+      const text = await res.text()
+      let data: unknown = {}
+      try { data = JSON.parse(text) } catch { /* keep empty */ }
+      return { success: res.ok, data, raw: text }
+    }
+    case 'get_html': {
+      const designId = config.params.design_id
+      if (!designId) return { success: false, data: null, raw: 'design_id is required for get_html action' }
+      const res = await fetch(`${baseUrl}/export/html`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ design_id: designId, prompt: upstream }),
+        signal: sig,
+      })
+      const text = await res.text()
+      let data: unknown = {}
+      try { data = JSON.parse(text) } catch { /* keep empty */ }
+      return { success: res.ok, data, raw: text }
+    }
+    case 'get_image': {
+      const designId = config.params.design_id
+      if (!designId) return { success: false, data: null, raw: 'design_id is required for get_image action' }
+      const res = await fetch(`${baseUrl}/export/image`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ design_id: designId, format: config.params.format || 'png' }),
+        signal: sig,
+      })
+      const text = await res.text()
+      let data: unknown = {}
+      try { data = JSON.parse(text) } catch { /* keep empty */ }
+      return { success: res.ok, data, raw: text }
+    }
+    default:
+      return { success: false, data: null, raw: `Unknown Stitch action: ${config.action}` }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Claude Code
+// ---------------------------------------------------------------------------
+
+async function executeClaudeCode(
+  config: ConnectorConfig,
+  upstream: string,
+  signal?: AbortSignal,
+  timeout?: number
+): Promise<ConnectorResult> {
+  const baseUrl = (config.params.endpoint || 'http://localhost:3100').replace(/\/$/, '')
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  }
+  if (config.auth.api_key) {
+    headers['X-API-Key'] = config.auth.api_key
+  }
+  const sig = mergedSignal(signal, timeout)
+
+  switch (config.action) {
+    case 'generate_code': {
+      const res = await fetch(`${baseUrl}/generate`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          prompt: upstream,
+          language: config.params.language || 'typescript',
+          context: config.params.context || '',
+        }),
+        signal: sig,
+      })
+      const text = await res.text()
+      let data: unknown = {}
+      try { data = JSON.parse(text) } catch { /* keep empty */ }
+      return { success: res.ok, data, raw: text }
+    }
+    default:
+      return { success: false, data: null, raw: `Unknown Claude Code action: ${config.action}` }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Browserbase
+// ---------------------------------------------------------------------------
+
+async function executeBrowserbase(
+  config: ConnectorConfig,
+  upstream: string,
+  signal?: AbortSignal,
+  timeout?: number
+): Promise<ConnectorResult> {
+  const apiKey = config.auth.api_key
+  if (!apiKey) return { success: false, data: null, raw: 'Browserbase API key is required' }
+  const projectId = config.auth.project_id
+  if (!projectId) return { success: false, data: null, raw: 'Browserbase project_id is required' }
+
+  const baseUrl = 'https://www.browserbase.com/v1'
+  const headers: Record<string, string> = {
+    'X-BB-API-Key': apiKey,
+    'Content-Type': 'application/json',
+  }
+  const sig = mergedSignal(signal, timeout)
+
+  switch (config.action) {
+    case 'screenshot': {
+      const url = config.params.url || upstream
+      if (!url) return { success: false, data: null, raw: 'URL is required for screenshot action' }
+      // Create session
+      const sessionRes = await fetch(`${baseUrl}/sessions`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ projectId, url }),
+        signal: sig,
+      })
+      const sessionText = await sessionRes.text()
+      let sessionData: Record<string, unknown> = {}
+      try { sessionData = JSON.parse(sessionText) } catch { /* keep empty */ }
+      if (!sessionRes.ok) return { success: false, data: sessionData, raw: `Session creation failed: ${sessionText.slice(0, 500)}` }
+
+      const sessionId = (sessionData.id || sessionData.sessionId) as string | undefined
+      if (!sessionId) return { success: false, data: sessionData, raw: 'No session ID returned from Browserbase' }
+
+      // Get screenshots
+      const screenshotRes = await fetch(`${baseUrl}/sessions/${sessionId}/screenshots`, {
+        method: 'GET',
+        headers: { 'X-BB-API-Key': apiKey },
+        signal: mergedSignal(signal, timeout),
+      })
+      const screenshotText = await screenshotRes.text()
+      let screenshotData: unknown = {}
+      try { screenshotData = JSON.parse(screenshotText) } catch { /* keep empty */ }
+      return { success: screenshotRes.ok, data: screenshotData, raw: screenshotText }
+    }
+    case 'trace': {
+      const url = config.params.url || upstream
+      if (!url) return { success: false, data: null, raw: 'URL is required for trace action' }
+      // Create session with trace enabled
+      const sessionRes = await fetch(`${baseUrl}/sessions`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ projectId, url, trace: true }),
+        signal: sig,
+      })
+      const sessionText = await sessionRes.text()
+      let sessionData: Record<string, unknown> = {}
+      try { sessionData = JSON.parse(sessionText) } catch { /* keep empty */ }
+      if (!sessionRes.ok) return { success: false, data: sessionData, raw: `Session creation failed: ${sessionText.slice(0, 500)}` }
+
+      const sessionId = (sessionData.id || sessionData.sessionId) as string | undefined
+      if (!sessionId) return { success: false, data: sessionData, raw: 'No session ID returned from Browserbase' }
+
+      // Get traces
+      const traceRes = await fetch(`${baseUrl}/sessions/${sessionId}/traces`, {
+        method: 'GET',
+        headers: { 'X-BB-API-Key': apiKey },
+        signal: mergedSignal(signal, timeout),
+      })
+      const traceText = await traceRes.text()
+      let traceData: unknown = {}
+      try { traceData = JSON.parse(traceText) } catch { /* keep empty */ }
+      return { success: traceRes.ok, data: traceData, raw: traceText }
+    }
+    default:
+      return { success: false, data: null, raw: `Unknown Browserbase action: ${config.action}` }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Vercel Connector
+// ---------------------------------------------------------------------------
+
+async function executeVercelConnector(
+  config: ConnectorConfig,
+  upstream: string,
+  signal?: AbortSignal,
+  timeout?: number
+): Promise<ConnectorResult> {
+  const token = config.auth.token
+  if (!token) return { success: false, data: null, raw: 'Vercel API token is required' }
+
+  const baseUrl = 'https://api.vercel.com'
+  const headers: Record<string, string> = {
+    'Authorization': `Bearer ${token}`,
+    'Content-Type': 'application/json',
+  }
+  const sig = mergedSignal(signal, timeout)
+
+  switch (config.action) {
+    case 'deploy': {
+      const res = await fetch(`${baseUrl}/v13/deployments`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          name: config.params.project || 'deployment',
+          target: config.params.target || 'preview',
+          gitSource: {
+            type: 'github',
+            repo: config.params.repo,
+            ref: config.params.ref || 'main',
+          },
+        }),
+        signal: sig,
+      })
+      const text = await res.text()
+      let data: unknown = {}
+      try { data = JSON.parse(text) } catch { /* keep empty */ }
+      return { success: res.ok, data, raw: text }
+    }
+    case 'get_deployment': {
+      const deploymentId = config.params.deployment_id
+      if (!deploymentId) return { success: false, data: null, raw: 'deployment_id is required for get_deployment action' }
+      const res = await fetch(`${baseUrl}/v13/deployments/${deploymentId}`, {
+        method: 'GET',
+        headers,
+        signal: sig,
+      })
+      const text = await res.text()
+      let data: unknown = {}
+      try { data = JSON.parse(text) } catch { /* keep empty */ }
+      return { success: res.ok, data, raw: text }
+    }
+    case 'get_logs': {
+      const deploymentId = config.params.deployment_id
+      if (!deploymentId) return { success: false, data: null, raw: 'deployment_id is required for get_logs action' }
+      const res = await fetch(`${baseUrl}/v2/deployments/${deploymentId}/events`, {
+        method: 'GET',
+        headers,
+        signal: sig,
+      })
+      const text = await res.text()
+      let data: unknown = {}
+      try { data = JSON.parse(text) } catch { /* keep empty */ }
+      return { success: res.ok, data, raw: text }
+    }
+    default:
+      return { success: false, data: null, raw: `Unknown Vercel action: ${config.action}` }
   }
 }

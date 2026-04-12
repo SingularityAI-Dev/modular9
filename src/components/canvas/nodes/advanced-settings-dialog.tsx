@@ -451,6 +451,96 @@ export const CONNECTOR_META: Record<string, ConnectorMeta> = {
       ]},
     ],
   },
+  firecrawl: {
+    label: 'Firecrawl',
+    color: '#FF6B35',
+    authFields: [
+      { key: 'api_key', label: 'API Key', type: 'password', placeholder: 'fc-...' },
+    ],
+    actions: [
+      { value: 'scrape', label: 'Scrape Page', params: [
+        { key: 'url', label: 'URL', placeholder: 'https://example.com' },
+      ]},
+      { value: 'crawl', label: 'Crawl Site', params: [
+        { key: 'url', label: 'Start URL', placeholder: 'https://example.com' },
+        { key: 'limit', label: 'Page Limit', placeholder: '10' },
+      ]},
+      { value: 'extract', label: 'Extract Data', params: [
+        { key: 'url', label: 'URL', placeholder: 'https://example.com' },
+        { key: 'prompt', label: 'Extraction Prompt', placeholder: 'Extract pricing data...' },
+      ]},
+    ],
+  },
+  stitch: {
+    label: 'Stitch',
+    color: '#7C3AED',
+    authFields: [
+      { key: 'api_key', label: 'API Key', type: 'password', placeholder: 'stitch_...' },
+    ],
+    actions: [
+      { value: 'generate', label: 'Generate Design', params: [
+        { key: 'style', label: 'Style', placeholder: 'modern | minimal | bold' },
+      ]},
+      { value: 'get_html', label: 'Export HTML', params: [
+        { key: 'design_id', label: 'Design ID', placeholder: 'des_...' },
+      ]},
+      { value: 'get_image', label: 'Export Image', params: [
+        { key: 'design_id', label: 'Design ID', placeholder: 'des_...' },
+        { key: 'format', label: 'Format', placeholder: 'png | jpg | svg' },
+      ]},
+    ],
+  },
+  'claude-code': {
+    label: 'Claude Code',
+    color: '#D4A574',
+    authFields: [
+      { key: 'api_key', label: 'API Key (optional)', type: 'password', placeholder: 'sk-...' },
+    ],
+    actions: [
+      { value: 'generate_code', label: 'Generate Code', params: [
+        { key: 'language', label: 'Language', placeholder: 'typescript' },
+        { key: 'context', label: 'Context (optional)', placeholder: 'React component for...' },
+        { key: 'endpoint', label: 'MCP Endpoint (optional)', placeholder: 'http://localhost:3100' },
+      ]},
+    ],
+  },
+  browserbase: {
+    label: 'Browserbase',
+    color: '#1E40AF',
+    authFields: [
+      { key: 'api_key', label: 'API Key', type: 'password', placeholder: 'bb_...' },
+      { key: 'project_id', label: 'Project ID', type: 'text', placeholder: 'proj_...' },
+    ],
+    actions: [
+      { value: 'screenshot', label: 'Take Screenshot', params: [
+        { key: 'url', label: 'URL', placeholder: 'https://example.com' },
+      ]},
+      { value: 'trace', label: 'Performance Trace', params: [
+        { key: 'url', label: 'URL', placeholder: 'https://example.com' },
+      ]},
+    ],
+  },
+  'vercel-connector': {
+    label: 'Vercel',
+    color: '#000000',
+    authFields: [
+      { key: 'token', label: 'API Token', type: 'password', placeholder: 'vercel_...' },
+    ],
+    actions: [
+      { value: 'deploy', label: 'Deploy', params: [
+        { key: 'project', label: 'Project Name', placeholder: 'my-app' },
+        { key: 'repo', label: 'GitHub Repo', placeholder: 'owner/repo' },
+        { key: 'ref', label: 'Git Ref', placeholder: 'main' },
+        { key: 'target', label: 'Target', placeholder: 'preview | production' },
+      ]},
+      { value: 'get_deployment', label: 'Get Deployment', params: [
+        { key: 'deployment_id', label: 'Deployment ID', placeholder: 'dpl_...' },
+      ]},
+      { value: 'get_logs', label: 'Get Logs', params: [
+        { key: 'deployment_id', label: 'Deployment ID', placeholder: 'dpl_...' },
+      ]},
+    ],
+  },
 }
 
 // ---- Props ----
