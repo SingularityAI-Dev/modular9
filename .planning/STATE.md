@@ -1,37 +1,37 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.3
-milestone_name: MCP Server
-status: completed
-stopped_at: Completed 19-03-PLAN.md
-last_updated: "2026-04-14T21:27:14.305Z"
+milestone: v1.4
+milestone_name: Connector Hardening
+status: defining_requirements
+stopped_at: —
+last_updated: "2026-04-14T22:30:00Z"
 last_activity: 2026-04-14
 progress:
-  total_phases: 5
-  completed_phases: 4
-  total_plans: 13
-  completed_plans: 13
-  percent: 100
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-04-04)
+See: .planning/PROJECT.md (updated 2026-04-14)
 
 **Core value:** Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
-**Current focus:** v1.3 MCP Server — Phase 19 (Compile Pipeline and Init Tool)
+**Current focus:** v1.4 Connector Hardening — defining requirements
 
 ## Current Position
 
-Milestone: v1.3 MCP Server
-Phase: 21 of 20 (Compile Pipeline and Init Tool)
-Plan: Not started
-Status: Milestone complete
-Last activity: 2026-04-14
+Milestone: v1.4 Connector Hardening
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-04-14 — Milestone v1.4 started
 
-Progress: [████░░░░░░] 40% (v1.3)
+Progress: [░░░░░░░░░░] 0% (v1.4)
 
 ## Performance Metrics
 

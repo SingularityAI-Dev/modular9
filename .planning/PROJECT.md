@@ -8,6 +8,21 @@ An agentic visual scripting SaaS platform where each node is a full AI specialis
 
 Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
 
+## Current Milestone: v1.4 Connector Hardening
+
+**Goal:** Clear the production bug backlog before shipping new surface area — apply deferred migration, fix known connector/attribution/data-integrity bugs, close Phase 21 UAT, verify UI fixes hold.
+
+**Target features:**
+- Apply migration 0004 (api_keys table) to prod DB
+- Fix StoryForge connector auth (401 on outbound call)
+- Fix error attribution (connectors must blame themselves, not predecessor nodes)
+- Investigate and fix sentinel userId (`00000000-...`) appearing in runs
+- Reap orphan `running` rows in execution_history
+- Close 5 Phase 21 HUMAN-UAT items
+- Verify carryover UI fixes (orphaned selectedModel auto-clear, Composer bar z-index) still hold
+
+**Explicitly out of scope for v1.4:** Phase 20 npm publish (deferred to v1.5); new MCP tools; new plugins; new features of any kind.
+
 ## Current State
 
 **Latest shipped:** v1.3 MCP Server (2026-04-14)
@@ -15,7 +30,7 @@ Users can build sophisticated multi-agent AI workflows by wiring together specia
 - Two MCP servers shipped: `@logic-md/mcp` (7 tools, local-only) and `@modular9/mcp` (8 tools, live in Claude Code via `.claude/settings.json`)
 - API-key auth system with `apiKeys` table, `/settings/api-keys` UI, dual Bearer+session auth on API routes
 - 5 slash commands (`/modular9:*`) and natural-language skill for Claude Code
-- **Known gap:** Phase 20 (`@logic-md/mcp` npm publish) deferred to v1.4
+- **Known gap:** Phase 20 (`@logic-md/mcp` npm publish) deferred to v1.5
 
 **What's live:**
 - Full visual canvas with 120+ specialist plugins across 11 packs
@@ -161,4 +176,4 @@ A plugin = Skills (auto-activated domain knowledge) + Commands (explicit actions
 | Bundle @logic-md/core via tsup noExternal | Private workspace package not on npm registry | ✓ Good — standalone global install works |
 
 ---
-*Last updated: 2026-04-14 after v1.3 MCP Server milestone shipped (Phase 20 deferred)*
+*Last updated: 2026-04-14 after v1.4 Connector Hardening milestone started*
