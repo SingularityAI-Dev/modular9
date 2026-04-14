@@ -7,7 +7,20 @@
   "mcpServers": {
     "logic-md": {
       "command": "npx",
-      "args": ["-y", "logic-md-mcp"]
+      "args": [
+        "-y",
+        "logic-md-mcp"
+      ]
+    },
+    "modular9": {
+      "command": "node",
+      "args": [
+        "./packages/modular9-mcp/dist/index.js"
+      ],
+      "env": {
+        "MODULAR9_BASE_URL": "https://vulpin-modular-nine.vercel.app",
+        "MODULAR9_API_KEY": ""
+      }
     }
   }
 }
