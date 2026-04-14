@@ -1,0 +1,23 @@
+/**
+ * GET /api/templates — List available workflow templates
+ *
+ * Returns lightweight summary (no canvas data — it's large and not useful over API).
+ * No auth required — templates are static content like plugins.
+ */
+import { NextResponse } from "next/server"
+import { WORKFLOW_TEMPLATES } from "@/lib/templates"
+
+export const dynamic = "force-dynamic"
+
+export async function GET() {
+  const templates = WORKFLOW_TEMPLATES.map(
+    ({ id, name, description, triggerType, pluginIds }) => ({
+      id,
+      name,
+      description,
+      triggerType,
+      pluginIds,
+    })
+  )
+  return NextResponse.json(templates)
+}
