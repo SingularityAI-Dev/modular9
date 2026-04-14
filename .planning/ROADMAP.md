@@ -125,21 +125,21 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 →
 | 18. Security, Read-Only Tools, and Resources | 3/3 | Complete    | 2026-04-04 | — |
 | 19. Compile Pipeline and Init Tool | 3/3 | Complete    | 2026-04-05 | — |
 | 20. Packaging and Publishing | v1.3 | 0/? | Planned | — |
-| 21. Build Modular9 MCP server + Claude Code plugin | — | 0/5 | Planned | — |
+| 21. Build Modular9 MCP server + Claude Code plugin | — | 5/5 | Complete    | 2026-04-14 |
 
 ### Phase 21: Build Modular9 MCP server + Claude Code plugin
 Modular9 MCP server package, API key auth system, missing API routes, 8 MCP tools, Claude Code slash commands + skill
 **Goal:** Expose Modular9's workflow engine to Claude Code via a thin MCP server that proxies API routes with Bearer token auth, plus 5 slash commands and a natural language skill
 **Requirements:** M9-AUTH-01..05, M9-API-01..04, M9-PKG-01..02, M9-TOOL-01..08, M9-CC-01..03
 **Depends on:** Phase 20
-**Plans:** 5 plans
+**Plans:** 5/5 plans complete
 
 Plans:
-- [ ] 21-01-PLAN.md — API key system: Drizzle schema, migration, auth utility, CRUD route
-- [ ] 21-02-PLAN.md — MCP package scaffold: package.json, tsup, server, transports
-- [ ] 21-03-PLAN.md — API routes + dual auth: workflows, templates, existing route modifications, Settings UI
-- [ ] 21-04-PLAN.md — MCP tools: 8 fetch-wrapper tools registered in server
-- [ ] 21-05-PLAN.md — Claude Code plugin: 5 slash commands, SKILL.md, settings.json registration
+- [x] 21-01-PLAN.md — API key system: Drizzle schema, migration, auth utility, CRUD route
+- [x] 21-02-PLAN.md — MCP package scaffold: package.json, tsup, server, transports
+- [x] 21-03-PLAN.md — API routes + dual auth: workflows, templates, existing route modifications, Settings UI
+- [x] 21-04-PLAN.md — MCP tools: 8 fetch-wrapper tools registered in server
+- [x] 21-05-PLAN.md — Claude Code plugin: 5 slash commands, SKILL.md, settings.json registration
 
 ---
 *Roadmap created: 2026-02-24*
