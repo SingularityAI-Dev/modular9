@@ -1,25 +1,23 @@
 # Progress
 
-> Last updated: 2026-04-10
+> Last updated: 2026-04-14
 
 ## Current Status
 
-Modular9 is live at modular9.vercel.app with a Render BullMQ worker. The NVIDIA model debugging saga is fully resolved with a single source of truth (`default-model.ts`), status-based error classification, and typed credential errors. CLAUDE.md and project memory updated to reflect current architecture. Agent chat JSON parsing hardened against malformed LLM output.
+Phase 21 implementation complete: Modular9 now exposes its workflow engine to Claude Code via an MCP server. 8 HTTP-wrapper tools, API-key auth system, `/settings/api-keys` UI, dual Bearer+session auth across API routes, 5 slash commands, and a natural-language skill. Verifier passed 22/22 must-haves; 5 items pending live human UAT (MCP CLI call, DB migration, UI flow, dual-auth regression, clean-room build).
 
 ## Recently Completed
 
-- **Single source of truth for default model** — `default-model.ts` exports all default model constants; 8 hardcoded references eliminated
-- **Error normalizer rewrite** — classifies by HTTP status per provider; typed `MissingCredentialError` / `CredentialDecryptionError`
-- **Phantom fix revert** — deleted all model validation/migration logic (KNOWN_VALID_MODELS, OUTDATED_DB_DEFAULTS, etc.)
-- **Look-ahead filter fix** — was hardcoding dead nvidia/nemotron-70b for edge LLM calls
-- **Orphaned selectedModel auto-clear** — self-healing via `VALID_MODEL_VALUES` derived from dropdown
-- **Composer bar z-index fix** — hidden when node settings panel is open
-- **Agent chat JSON repair** — strips comments, fixes single quotes, removes trailing commas before parse; shows raw output on failure
-- **CLAUDE.md overhaul** — fixed stale key paths, added SSOT/error rules, diagnose-first workflow rule
-- **Removed 33 duplicate skill files** from `.claude/skills/` (-9,736 lines)
+- **Phase 21 — Modular9 MCP server + Claude Code plugin** — `@modular9/mcp` package, stdio + StreamableHTTP transports, 8 tools (list/get/run workflows, execution status, templates, load, packs, plugins)
+- **API key auth system** — `apiKeys` table (migration 0004), SHA-256 hashed, `resolveApiKeyUserId` utility, `/api/api-keys` CRUD route
+- **Dual-auth on API routes** — Bearer token OR session cookie across `/api/workflows`, `/api/executions`, `/api/templates`, `/api/plugins`
+- **`/settings/api-keys` UI** — one-time key display, copy-to-clipboard, revoke
+- **Claude Code plugin** — 5 slash commands (`/modular9:list|run|templates|load|packs`), `modular9` skill, settings.json MCP registration
 
 ## Up Next
 
-- **StoryForge connector auth** — 401 from connector outbound call; find where API key is stored/sent
+- **Apply migration 0004_elite_xorn.sql** to prod Postgres (creates `api_keys` table)
+- **Human UAT items** — see `.planning/phases/21-.../21-HUMAN-UAT.md` (5 live-env tests)
+- **StoryForge connector auth** — 401 on outbound call; find where API key is stored/sent
 - **Error attribution** — connector failures should blame the connector, not the previous node
 - **Phase 20: `@logic-md/mcp` npm publish**
