@@ -12,15 +12,17 @@
 
 import { NextResponse } from "next/server"
 import { eq, and } from "drizzle-orm"
+import { resolveApiKeyUserId } from "@/lib/api-key-auth"
 import { getSessionUserId } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { executionHistory } from "@/lib/db/schema"
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ runId: string }> }
 ) {
-  const userId = await getSessionUserId()
+  const userId =
+    (await resolveApiKeyUserId(request)) ?? (await getSessionUserId())
   const { runId } = await params
 
   // Step 2: Load execution scoped to userId — IDOR protection

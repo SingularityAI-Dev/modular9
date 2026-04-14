@@ -16,6 +16,7 @@
 import { NextResponse, after } from "next/server"
 import { z } from "zod"
 import { eq, and } from "drizzle-orm"
+import { resolveApiKeyUserId } from "@/lib/api-key-auth"
 import { getSessionUserId } from "@/lib/auth"
 import { db } from "@/lib/db"
 import { workflows, executionHistory } from "@/lib/db/schema"
@@ -56,7 +57,8 @@ const enqueueSchema = z.object({
 // ---------------------------------------------------------------------------
 
 export async function POST(request: Request) {
-  const userId = await getSessionUserId()
+  const userId =
+    (await resolveApiKeyUserId(request)) ?? (await getSessionUserId())
 
   // Step 2: Parse and validate request body
   let body: unknown

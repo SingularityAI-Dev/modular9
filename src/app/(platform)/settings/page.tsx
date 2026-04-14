@@ -96,6 +96,23 @@ export default async function SettingsPage() {
         </div>
         <JurisdictionSelector currentJurisdiction={jurisdiction} />
       </section>
+
+      <Separator />
+
+      <section className="space-y-4">
+        <div>
+          <h2 className="text-sm font-medium text-foreground">API Keys</h2>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Generate keys for headless API access via MCP tools or HTTP.
+          </p>
+        </div>
+        <Link
+          href="/settings/api-keys"
+          className="inline-flex items-center gap-2 text-sm text-primary hover:underline"
+        >
+          Manage API Keys →
+        </Link>
+      </section>
     </div>
   )
 }
