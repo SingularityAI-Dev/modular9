@@ -8,21 +8,14 @@ An agentic visual scripting SaaS platform where each node is a full AI specialis
 
 Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
 
-## Current Milestone: v1.3 MCP Server
-
-**Goal:** Build an MCP server (`@logic-md/mcp`) that exposes logic-md's core capabilities as tools — enabling any MCP-compatible host to parse, validate, compile, and lint LOGIC.md files.
-
-**Target features:**
-- MCP server with stdio (default) and SSE transports
-- 7 tools: parse, validate, lint, compile_step, compile_workflow, init, list_templates
-- 2 resources: JSON Schema, spec summary
-- Environment variable configuration (templates dir, max file size)
-- Integration tests via MCP protocol
-- Published as @logic-md/mcp on npm
-
 ## Current State
 
-**Latest shipped:** v1.2 CLI Extension (2026-04-04)
+**Latest shipped:** v1.3 MCP Server (2026-04-14)
+
+- Two MCP servers shipped: `@logic-md/mcp` (7 tools, local-only) and `@modular9/mcp` (8 tools, live in Claude Code via `.claude/settings.json`)
+- API-key auth system with `apiKeys` table, `/settings/api-keys` UI, dual Bearer+session auth on API routes
+- 5 slash commands (`/modular9:*`) and natural-language skill for Claude Code
+- **Known gap:** Phase 20 (`@logic-md/mcp` npm publish) deferred to v1.4
 
 **What's live:**
 - Full visual canvas with 120+ specialist plugins across 11 packs
@@ -63,16 +56,22 @@ Users can build sophisticated multi-agent AI workflows by wiring together specia
 - ✓ Semantic structural diff across 11 LOGIC.md sections — v1.2
 - ✓ Shell tab completion for bash/zsh/fish — v1.2
 - ✓ Standalone global install via `npm install -g logic-md` — v1.2
+- ✓ @logic-md/mcp server: McpServer factory + stdio/StreamableHTTP transports + 7 tools + 2 resources + 12 integration tests — v1.3 (Phases 17-19)
+- ✓ Path traversal hardening (two-step resolve + realpath guard) — v1.3 Phase 18
+- ✓ @modular9/mcp server: 8 HTTP-wrapper tools exposing workflow engine to Claude Code — v1.3 Phase 21
+- ✓ API key auth system: apiKeys table, SHA-256 hashed storage, /api/api-keys CRUD, /settings/api-keys UI — v1.3 Phase 21
+- ✓ Dual Bearer+session auth on /api/workflows, /api/executions, /api/templates, /api/plugins — v1.3 Phase 21
+- ✓ Claude Code plugin: 5 slash commands + natural-language skill + settings.json MCP registration — v1.3 Phase 21
 
-### Active
+### Active (v1.4 candidates)
 
-- MCP server with stdio and SSE transports via @modelcontextprotocol/sdk
-- 7 MCP tools wrapping @logic-md/core (parse, validate, lint, compile_step, compile_workflow, init, list_templates)
-- 2 MCP resources (JSON Schema, spec summary)
-- Environment configuration (LOGIC_MD_TEMPLATES_DIR, LOGIC_MD_MAX_FILE_SIZE)
-- File access scoped to working directory (security)
-- Integration tests: each tool via MCP protocol
-- Published as @logic-md/mcp on npm
+- Phase 20 carryover: publish @logic-md/mcp on npm with bin entry + Claude Desktop/Cursor/Windsurf config examples (PUB-01..04)
+- StoryForge connector auth — 401 on outbound call; find where API key is stored and fix header
+- Error attribution — connector failures should blame the connector node, not the previous specialist
+- Apply migration 0004_elite_xorn.sql to prod DB (creates api_keys table)
+- Phase 21 human UAT follow-through (5 live-env tests)
+- Investigate sentinel userId `00000000-0000-0000-0000-000000000000` in recent runs
+- Reap orphan `running` rows in execution_history
 
 ### Out of Scope
 
@@ -88,13 +87,16 @@ Users can build sophisticated multi-agent AI workflows by wiring together specia
 ## Context
 
 ### What's Live
-- Full visual canvas with 120+ specialist plugins across 11 packs
+- Full visual canvas with 120+ specialist plugins across 12 packs (WebDevPack added post-v1.2)
 - Hybrid execution engine (AI reasoning + deterministic code) with BullMQ worker + Vercel inline executor
 - @logic-md/core reasoning middleware: scaffold injection, contract validation, quality gates, circuit breaker
 - Visual LOGIC.md editor in node config: strategy selector, contracts, gates, raw YAML, import/export
 - Real-time execution trace with TraceInspector in run inspector
 - `logic-md` CLI (v1.2): 9 commands, 12 templates, DAG simulation, watch mode, semantic diff, shell completion
 - Standalone npm package: `npm install -g logic-md`
+- `@logic-md/mcp` MCP server: 7 tools + 2 resources, local-only (npm publish pending)
+- `@modular9/mcp` MCP server: 8 tools live in Claude Code via `.claude/settings.json`; 5 `/modular9:*` slash commands + skill
+- API key auth: hashed `api_keys` table, `/settings/api-keys` UI, dual Bearer+session auth across API routes
 
 ### Competitive Landscape
 - **n8n**: Closest competitor — TypeScript/Vue.js, 400+ integrations, LangChain AI. But nodes are simple operations, not specialists. Requires JSON expressions, complex for target audience. Has security vulnerabilities (sandbox escape CVEs).
@@ -159,4 +161,4 @@ A plugin = Skills (auto-activated domain knowledge) + Commands (explicit actions
 | Bundle @logic-md/core via tsup noExternal | Private workspace package not on npm registry | ✓ Good — standalone global install works |
 
 ---
-*Last updated: 2026-04-04 after v1.3 MCP Server milestone started*
+*Last updated: 2026-04-14 after v1.3 MCP Server milestone shipped (Phase 20 deferred)*
