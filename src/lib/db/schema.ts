@@ -200,3 +200,22 @@ export const workflowTriggers = pgTable("workflow_triggers", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 })
+
+// API Keys — hashed Bearer tokens for headless API access (Phase 21)
+// M9-AUTH-01..04: SHA-256 hashed, scoped to userId, IDOR-protected, one-time plaintext return.
+export const apiKeys = pgTable(
+  "api_keys",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    hashedKey: text("hashed_key").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    lastUsedAt: timestamp("last_used_at"),
+  },
+  (table) => ({
+    hashedKeyIdx: index("api_keys_hashed_key_idx").on(table.hashedKey),
+  })
+)
