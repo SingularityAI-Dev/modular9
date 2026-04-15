@@ -69,7 +69,7 @@
 
 **Milestone Goal:** Clear the production bug backlog before shipping new surface area — apply the deferred migration, fix known connector/attribution/data-integrity bugs, close Phase 21 UAT debt, verify carryover UI fixes still hold. No new features.
 
-- [ ] **Phase 22: Operational Foundation** — Apply migration 0004 to prod, reap orphan `running` rows, eliminate sentinel userId
+- [x] **Phase 22: Operational Foundation** — Apply migration 0004 to prod, reap orphan `running` rows, eliminate sentinel userId (completed 2026-04-15)
 - [ ] **Phase 23: Connector Fixes + Carryover Verification** — StoryForge auth, error attribution, clean-room MCP build, UI regression re-verification
 - [ ] **Phase 24: Live Verification (Human UAT)** — Close Phase 21 HUMAN-UAT items against live prod
 
@@ -85,9 +85,9 @@
   3. New `execution_history` and `workflows` rows written after this phase never contain `userId = 00000000-0000-0000-0000-000000000000` — root cause is patched at the insert site, not masked downstream (OPS-03)
   4. The sentinel-userId diagnosis is captured as a short writeup in the phase summary so the fix is auditable
 **Plans**: 3 plans
-- [ ] 22-01-PLAN.md — Apply migration 0004 to production Postgres (OPS-01, autonomous:false)
-- [ ] 22-02-PLAN.md — Stale-run reaper: migration 0005 + /api/cron/reap-stale + vercel cron (OPS-02)
-- [ ] 22-03-PLAN.md — Harden getSessionUserId + fix three insert sites + diagnosis writeup (OPS-03)
+- [x] 22-01-PLAN.md — Apply migration 0004 to production Postgres (OPS-01, autonomous:false)
+- [x] 22-02-PLAN.md — Stale-run reaper: migration 0005 + /api/cron/reap-stale + vercel cron (OPS-02)
+- [x] 22-03-PLAN.md — Harden getSessionUserId + fix three insert sites + diagnosis writeup (OPS-03)
 **Autonomous**: Partial — OPS-01 (applying migration to prod) requires human execution against production Postgres. OPS-02 and OPS-03 are autonomous code/diagnostic work.
 
 ### Phase 23: Connector Fixes + Carryover Verification
@@ -133,7 +133,7 @@ Phases execute in numeric order: 22 → 23 → 24. Phase 24 is blocked on Phase 
 | 19 | v1.3 | 3/3 | Complete | 2026-04-05 |
 | 20 | v1.3 | 0/0 | Deferred (→ v1.5) | — |
 | 21 | v1.3 | 5/5 | Complete | 2026-04-14 |
-| 22 | v1.4 | 0/3 | Plans created | — |
+| 22 | v1.4 | 3/3 | Complete   | 2026-04-15 |
 | 23 | v1.4 | 0/TBD | Not started | — |
 | 24 | v1.4 | 0/TBD | Not started | — |
 
