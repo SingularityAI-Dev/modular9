@@ -15,22 +15,54 @@ async function getUserByEmail(email: string) {
   return result[0] ?? null
 }
 
-/** Deterministic guest user ID — used when auth is bypassed for demo access */
+/** Deterministic guest user ID — used when auth is bypassed for local demo access only */
 export const GUEST_USER_ID = "00000000-0000-0000-0000-000000000000"
 
 /**
- * Get the session user ID, falling back to GUEST_USER_ID when no session exists.
- * Use this instead of `auth()` + manual null check in server actions and API routes.
+ * Thrown by getSessionUserId() in production when no authenticated session exists.
+ * Callers MUST catch this and return HTTP 401 — never let it propagate as a 500
+ * (would mask the auth failure) and never insert rows under the caught state
+ * (would leak the sentinel userId per OPS-03).
+ */
+export class UnauthenticatedError extends Error {
+  constructor(message = "No authenticated session") {
+    super(message)
+    this.name = "UnauthenticatedError"
+  }
+}
+
+/**
+ * Production-only guard: reject the sentinel userId at insert time.
+ * In dev this is a no-op so local demo flows continue to work (D-07).
+ * In production this fails closed — caller MUST handle the throw.
+ */
+export function assertNonSentinelUserId(userId: string): void {
+  if (process.env.NODE_ENV === "production" && userId === GUEST_USER_ID) {
+    throw new UnauthenticatedError(
+      "Refusing to write row with sentinel userId in production (OPS-03)"
+    )
+  }
+}
+
+/**
+ * Get the session user ID.
  *
- * When falling back to guest, ensures the guest user row exists in the DB
- * (required by foreign key constraints on workflows, credentials, etc.).
+ * Production (D-07): throws UnauthenticatedError if no session — callers MUST
+ * convert to HTTP 401. Never falls back to GUEST_USER_ID.
+ *
+ * Non-production: falls back to GUEST_USER_ID for local demo access, ensuring
+ * the guest user row exists (FK requirement on workflows/credentials).
  */
 let guestEnsured = false
 export async function getSessionUserId(): Promise<string> {
   const session = await auth()
   if (session?.user?.id) return session.user.id
 
-  // Ensure guest user row exists (once per process lifetime)
+  if (process.env.NODE_ENV === "production") {
+    throw new UnauthenticatedError()
+  }
+
+  // Non-production guest fallback — ensure guest user row exists (once per process lifetime)
   if (!guestEnsured) {
     await db
       .insert(users)
