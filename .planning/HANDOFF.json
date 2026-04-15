@@ -1,0 +1,51 @@
+{
+  "version": "1.0",
+  "timestamp": "2026-04-15T09:05:34.478Z",
+  "phase": null,
+  "phase_name": null,
+  "phase_dir": null,
+  "plan": null,
+  "task": null,
+  "total_tasks": null,
+  "status": "paused",
+  "context": "milestone_initialized",
+  "milestone": "v1.4",
+  "milestone_name": "Connector Hardening",
+  "completed_tasks": [
+    {"name": "v1.3 MCP Server milestone archived", "status": "done", "commit": "7a76b2a"},
+    {"name": "v1.4 milestone initialized — PROJECT.md + STATE.md updated", "status": "done", "commit": "bd70f65"},
+    {"name": "v1.4 REQUIREMENTS.md defined (11 reqs across OPS/CONN/UAT/UI)", "status": "done", "commit": "3d79c7d"},
+    {"name": "v1.4 ROADMAP.md created (3 phases: 22, 23, 24)", "status": "done", "commit": "deabb7f"}
+  ],
+  "remaining_tasks": [
+    {"name": "Phase 22: Operational Foundation (OPS-01, OPS-02, OPS-03)", "status": "not_started"},
+    {"name": "Phase 23: Connector Fixes + Carryover Verification (CONN-01/02, UAT-04, UI-01/02)", "status": "not_started"},
+    {"name": "Phase 24: Live Verification Human UAT (UAT-01/02/03)", "status": "not_started"}
+  ],
+  "blockers": [],
+  "human_actions_pending": [
+    {
+      "action": "Apply migration 0004_elite_xorn.sql to prod Postgres",
+      "context": "OPS-01 is a blocking human action for Phase 22 — the migration file is committed but never applied. UAT-01/02/03 in Phase 24 all depend on the api_keys table being live.",
+      "blocking": true
+    },
+    {
+      "action": "Push v1.3 git tag when ready",
+      "context": "Tag v1.3 was created locally (7a76b2a) but not pushed to origin. Run: git push origin v1.3",
+      "blocking": false
+    }
+  ],
+  "decisions": [
+    {"decision": "v1.4 scoped as stability-only (no new features)", "rationale": "Production bug backlog was bleeding — StoryForge 401, error attribution lying, sentinel userId, orphan rows, Phase 21 UAT debt. Shipping anything on top would compound the mess.", "milestone": "v1.4"},
+    {"decision": "Phase 20 (@logic-md/mcp npm publish) deferred to v1.5", "rationale": "Phase 20 was never planned/executed in v1.3; PUB-01..04 remain unchecked. Prioritize stability before publishing.", "milestone": "v1.4"},
+    {"decision": "3-phase roadmap (OPS → CONN+UI+UAT-04 → human UAT)", "rationale": "OPS-01 unblocks UAT-01/02/03 so must go first. CONN + dev-machine UAT + UI bundled since all are autonomous. Live UAT isolated because it needs real prod + real API key + real Claude Code session.", "milestone": "v1.4"}
+  ],
+  "uncommitted_files": [
+    ".claude/settings.json (modified)",
+    "package-lock.json, package.json, scripts/audit-node-models.ts (pre-existing unrelated edits)",
+    ".planning/phases/.gitkeep (untracked)",
+    "GEMINI.md, spike-screenshot.png (untracked)"
+  ],
+  "next_action": "Run /gsd-discuss-phase 22 to gather context for Phase 22 (Operational Foundation), then /gsd-plan-phase 22",
+  "context_notes": "v1.4 is a hardening milestone. Retrospective lessons from v1.3 apply: start phases from clean working tree (stash pre-existing edits first), avoid worktree cwd leak after parallel agents (cd back to main repo explicitly), don't install deps in executor worktrees unless plan requires a build. Phase 22 Plan 01 is the human-action gate (apply migration); consider marking that plan autonomous:false and providing the psql command inline so the user can execute it."
+}
