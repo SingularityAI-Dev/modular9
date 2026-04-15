@@ -2,14 +2,14 @@
 gsd_state_version: 1.0
 milestone: v1.4
 milestone_name: Connector Hardening
-status: Defining requirements
+status: executing
 stopped_at: Phase 22 context gathered
-last_updated: "2026-04-15T17:42:09.947Z"
-last_activity: 2026-04-14 — Milestone v1.4 started
+last_updated: "2026-04-15T18:05:16.737Z"
+last_activity: 2026-04-15 -- Phase 22 planning complete
 progress:
   total_phases: 3
   completed_phases: 0
-  total_plans: 0
+  total_plans: 3
   completed_plans: 0
   percent: 0
 ---
@@ -28,8 +28,8 @@ See: .planning/PROJECT.md (updated 2026-04-14)
 Milestone: v1.4 Connector Hardening
 Phase: Not started (defining requirements)
 Plan: —
-Status: Defining requirements
-Last activity: 2026-04-14 — Milestone v1.4 started
+Status: Ready to execute
+Last activity: 2026-04-15 -- Phase 22 planning complete
 
 Progress: [░░░░░░░░░░] 0% (v1.4)
 

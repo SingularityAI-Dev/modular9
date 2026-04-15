@@ -84,7 +84,10 @@
   2. A reaper job transitions `execution_history` rows stuck in `running` past a configurable staleness threshold into `failed` with `reason: stale` — no manual SQL required to unblock (OPS-02)
   3. New `execution_history` and `workflows` rows written after this phase never contain `userId = 00000000-0000-0000-0000-000000000000` — root cause is patched at the insert site, not masked downstream (OPS-03)
   4. The sentinel-userId diagnosis is captured as a short writeup in the phase summary so the fix is auditable
-**Plans**: TBD (planner's call — likely 2-3: migration apply, reaper implementation, sentinel diagnosis+fix)
+**Plans**: 3 plans
+- [ ] 22-01-PLAN.md — Apply migration 0004 to production Postgres (OPS-01, autonomous:false)
+- [ ] 22-02-PLAN.md — Stale-run reaper: migration 0005 + /api/cron/reap-stale + vercel cron (OPS-02)
+- [ ] 22-03-PLAN.md — Harden getSessionUserId + fix three insert sites + diagnosis writeup (OPS-03)
 **Autonomous**: Partial — OPS-01 (applying migration to prod) requires human execution against production Postgres. OPS-02 and OPS-03 are autonomous code/diagnostic work.
 
 ### Phase 23: Connector Fixes + Carryover Verification
@@ -130,7 +133,7 @@ Phases execute in numeric order: 22 → 23 → 24. Phase 24 is blocked on Phase 
 | 19 | v1.3 | 3/3 | Complete | 2026-04-05 |
 | 20 | v1.3 | 0/0 | Deferred (→ v1.5) | — |
 | 21 | v1.3 | 5/5 | Complete | 2026-04-14 |
-| 22 | v1.4 | 0/TBD | Not started | — |
+| 22 | v1.4 | 0/3 | Plans created | — |
 | 23 | v1.4 | 0/TBD | Not started | — |
 | 24 | v1.4 | 0/TBD | Not started | — |
 
