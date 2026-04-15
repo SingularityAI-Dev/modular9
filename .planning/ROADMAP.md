@@ -6,8 +6,8 @@
 - ✅ **M2 AI Orchestration & UI** — Phase 7 + ad-hoc (shipped 2026-03-31)
 - ✅ **v1.1 Logic-MD Reasoning Middleware** — Phases 8-11 (shipped 2026-04-03)
 - ✅ **v1.2 CLI Extension — Developer Experience** — Phases 12-16 (shipped 2026-04-04)
-- ✅ **v1.3 MCP Server** — Phases 17, 18, 19, 21 (shipped 2026-04-14; Phase 20 deferred)
-- 📋 **v1.4** — Planning next
+- ✅ **v1.3 MCP Server** — Phases 17, 18, 19, 21 (shipped 2026-04-14; Phase 20 deferred to v1.5)
+- 🚧 **v1.4 Connector Hardening** — Phases 22-24 (in progress)
 
 ## Phases
 
@@ -58,18 +58,66 @@
 - [x] **Phase 17: @logic-md/mcp Scaffold + Server Skeleton** (2026-04-04)
 - [x] **Phase 18: Path Security + Read-Only Tools + Resources** (2026-04-04)
 - [x] **Phase 19: Compile Pipeline + Init Tool** (2026-04-05)
-- [ ] **Phase 20: @logic-md/mcp npm publish** — DEFERRED to v1.4 (PUB-01..04)
+- [ ] **Phase 20: @logic-md/mcp npm publish** — DEFERRED to v1.5 (PUB-01..04)
 - [x] **Phase 21: Modular9 MCP + Claude Code Plugin** (2026-04-14)
 
 **Known gap:** Phase 20 npm publish pending. `@logic-md/mcp` works locally but is not on npm.
 
 </details>
 
-### 🚧 v1.4 (Planning)
+### 🚧 v1.4 Connector Hardening (Phases 22-24)
 
-Next milestone — run `/gsd-new-milestone` when ready. Likely scope: Phase 20 carryover (`@logic-md/mcp` npm publish), StoryForge connector auth, error attribution, plus whatever surfaces from the Phase 21 HUMAN-UAT items.
+**Milestone Goal:** Clear the production bug backlog before shipping new surface area — apply the deferred migration, fix known connector/attribution/data-integrity bugs, close Phase 21 UAT debt, verify carryover UI fixes still hold. No new features.
+
+- [ ] **Phase 22: Operational Foundation** — Apply migration 0004 to prod, reap orphan `running` rows, eliminate sentinel userId
+- [ ] **Phase 23: Connector Fixes + Carryover Verification** — StoryForge auth, error attribution, clean-room MCP build, UI regression re-verification
+- [ ] **Phase 24: Live Verification (Human UAT)** — Close Phase 21 HUMAN-UAT items against live prod
+
+## Phase Details
+
+### Phase 22: Operational Foundation
+**Goal**: Production database and execution_history are in a known-good state — the deferred migration is applied, stuck runs get reaped, and sentinel userIds stop leaking into new rows.
+**Depends on**: Phase 21 (v1.3 shipped the migration file but never applied it)
+**Requirements**: OPS-01, OPS-02, OPS-03
+**Success Criteria** (what must be TRUE):
+  1. `api_keys` table with `api_keys_hashed_key_idx` exists in production Postgres (OPS-01) — verifiable via `\d api_keys` in prod psql or a one-shot diagnostic route
+  2. A reaper job transitions `execution_history` rows stuck in `running` past a configurable staleness threshold into `failed` with `reason: stale` — no manual SQL required to unblock (OPS-02)
+  3. New `execution_history` and `workflows` rows written after this phase never contain `userId = 00000000-0000-0000-0000-000000000000` — root cause is patched at the insert site, not masked downstream (OPS-03)
+  4. The sentinel-userId diagnosis is captured as a short writeup in the phase summary so the fix is auditable
+**Plans**: TBD (planner's call — likely 2-3: migration apply, reaper implementation, sentinel diagnosis+fix)
+**Autonomous**: Partial — OPS-01 (applying migration to prod) requires human execution against production Postgres. OPS-02 and OPS-03 are autonomous code/diagnostic work.
+
+### Phase 23: Connector Fixes + Carryover Verification
+**Goal**: The known connector bugs are fixed, error attribution points at the right node, and the carryover UI/build verifications from v1.3 pass against the current codebase.
+**Depends on**: Phase 22 (error-attribution work is easier to verify once reaper and sentinel userId are clean; UAT-04 clean-room build does not strictly depend on Phase 22 but is grouped for milestone coherence)
+**Requirements**: CONN-01, CONN-02, UAT-04, UI-01, UI-02
+**Success Criteria** (what must be TRUE):
+  1. A test StoryForge connector invocation with a valid API key returns 2xx — the credential is read from the correct source and sent in the correct header (CONN-01)
+  2. When a connector node fails (auth, network, 5xx), `execution_history.failedNodeId` (or equivalent attribution field) points at the connector node, not the specialist that fed into it — verified with a deliberately broken connector run (CONN-02)
+  3. A fresh clone of `packages/modular9-mcp/` runs `npm install && npm run build` cleanly and produces `dist/index.js` with a shebang and 8 `modular9_*` tool registrations (UAT-04)
+  4. A node whose `selectedModel` is absent from `VALID_MODEL_VALUES` falls back to the user default on mount without manual intervention — verified in current codebase state (UI-01)
+  5. Opening a node settings panel hides the composer bar; deselecting restores it — no regression (UI-02)
+**Plans**: TBD (planner's call — likely 2-3: connector fixes bundle, attribution fix, clean-room + UI verify bundle)
+**Autonomous**: Yes — all items are code-level fixes or developer-machine verifications; no prod access required.
+**UI hint**: yes
+
+### Phase 24: Live Verification (Human UAT)
+**Goal**: The three Phase 21 HUMAN-UAT items that require live prod and a real API key are closed end-to-end — the MCP-to-prod round trip, the settings UI flow, and dual-auth regression all pass against the deployed environment.
+**Depends on**: Phase 22 (OPS-01 must be applied — UAT-01/02/03 all require the `api_keys` table to exist in prod) and Phase 23 (if Phase 23 shifts auth-related code, UAT-03 validates it still works)
+**Requirements**: UAT-01, UAT-02, UAT-03
+**Success Criteria** (what must be TRUE):
+  1. From a fresh Claude Code session, `/modular9:list` returns a real workflow list from the deployed `MODULAR9_BASE_URL` authenticated by a real API key — no mocks, no local overrides (UAT-01)
+  2. `/settings/api-keys` UI flow is verified end-to-end on the deployed app: sign in → create key → one-time plaintext display → copy → refresh (key no longer shown plaintext) → revoke (UAT-02)
+  3. Dual-auth regression is verified on `/api/workflows`, `/api/executions`, `/api/plugins` — session cookie works, Bearer token works, they do not break each other, invalid Bearer fails closed on strict routes (UAT-03)
+  4. Each verification is recorded with a timestamp and the verifier's observations in `.planning/phases/24-.../24-HUMAN-UAT.md` (or equivalent) so the evidence outlives the session
+**Plans**: TBD (planner's call — likely 1 plan containing three UAT checklists, since each item is small but must be human-executed)
+**Autonomous**: No — all three require a live browser session, a real deployed app, and a real API key. Planner should structure this as a HUMAN-UAT document, not an executor-runnable plan.
+**UI hint**: yes
 
 ## Progress
+
+**Execution Order:**
+Phases execute in numeric order: 22 → 23 → 24. Phase 24 is blocked on Phase 22 (OPS-01 must be applied to prod before UAT-01/02/03 can succeed).
 
 | Phase | Milestone | Plans | Status | Completed |
 |-------|-----------|-------|--------|-----------|
@@ -80,8 +128,11 @@ Next milestone — run `/gsd-new-milestone` when ready. Likely scope: Phase 20 c
 | 17 | v1.3 | 2/2 | Complete | 2026-04-04 |
 | 18 | v1.3 | 3/3 | Complete | 2026-04-04 |
 | 19 | v1.3 | 3/3 | Complete | 2026-04-05 |
-| 20 | v1.3 | 0/0 | Deferred | — |
+| 20 | v1.3 | 0/0 | Deferred (→ v1.5) | — |
 | 21 | v1.3 | 5/5 | Complete | 2026-04-14 |
+| 22 | v1.4 | 0/TBD | Not started | — |
+| 23 | v1.4 | 0/TBD | Not started | — |
+| 24 | v1.4 | 0/TBD | Not started | — |
 
 ---
-*Last updated: 2026-04-14 after v1.3 milestone completion*
+*Last updated: 2026-04-14 after v1.4 Connector Hardening roadmap defined*

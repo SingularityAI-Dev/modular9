@@ -55,27 +55,32 @@
 
 ## Traceability
 
-Which phases cover which requirements. Populated by roadmapper.
+Which phases cover which requirements.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| OPS-01 | Phase ? | Pending |
-| OPS-02 | Phase ? | Pending |
-| OPS-03 | Phase ? | Pending |
-| CONN-01 | Phase ? | Pending |
-| CONN-02 | Phase ? | Pending |
-| UAT-01 | Phase ? | Pending |
-| UAT-02 | Phase ? | Pending |
-| UAT-03 | Phase ? | Pending |
-| UAT-04 | Phase ? | Pending |
-| UI-01 | Phase ? | Pending |
-| UI-02 | Phase ? | Pending |
+| OPS-01 | Phase 22 | Pending |
+| OPS-02 | Phase 22 | Pending |
+| OPS-03 | Phase 22 | Pending |
+| CONN-01 | Phase 23 | Pending |
+| CONN-02 | Phase 23 | Pending |
+| UAT-04 | Phase 23 | Pending |
+| UI-01 | Phase 23 | Pending |
+| UI-02 | Phase 23 | Pending |
+| UAT-01 | Phase 24 | Pending |
+| UAT-02 | Phase 24 | Pending |
+| UAT-03 | Phase 24 | Pending |
 
 **Coverage:**
 - v1.4 requirements: 11 total
-- Mapped to phases: 0 (pending roadmap)
-- Unmapped: 11 ⚠️
+- Mapped to phases: 11 ✓
+- Unmapped: 0
+
+**Phase grouping rationale:**
+- **Phase 22 (OPS)** sequences first because OPS-01 (migration apply) unblocks UAT-01/02/03 which need the `api_keys` table live in prod. OPS-02 (reaper) and OPS-03 (sentinel diagnosis) are grouped in the same operational-debt bucket.
+- **Phase 23 (CONN + UI + UAT-04)** bundles autonomous code-level fixes and developer-machine verifications. CONN-02 (error attribution) sequenced here because it makes UAT debugging easier in Phase 24 and because it is adjacent to CONN-01 (connector work). UAT-04 (clean-room build) is grouped here since it is a developer-machine verification, not a live-env one.
+- **Phase 24 (UAT-01/02/03)** isolates the three HUMAN-UAT items that require the live deployed app + a real API key + a real Claude Code session. Cannot start until Phase 22 OPS-01 is applied to prod.
 
 ---
 *Requirements defined: 2026-04-14*
-*Last updated: 2026-04-14 after initial definition*
+*Last updated: 2026-04-14 after v1.4 roadmap defined — traceability populated*
