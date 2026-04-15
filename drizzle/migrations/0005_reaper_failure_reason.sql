@@ -1,0 +1,1 @@
+ALTER TABLE "execution_history" ADD COLUMN "failure_reason" text;
