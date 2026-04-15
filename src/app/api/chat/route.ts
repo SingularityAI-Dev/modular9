@@ -17,7 +17,11 @@
 
 import { NextResponse, after } from "next/server"
 import { eq } from "drizzle-orm"
-import { getSessionUserId } from "@/lib/auth"
+import {
+  getSessionUserId,
+  UnauthenticatedError,
+  assertNonSentinelUserId,
+} from "@/lib/auth"
 import { db } from "@/lib/db"
 import { workflows, executionHistory } from "@/lib/db/schema"
 import { matchWorkflow } from "@/lib/triggers/chat-matcher"
@@ -38,8 +42,29 @@ function shouldRunInline(): boolean {
 // ---------------------------------------------------------------------------
 
 export async function POST(request: Request) {
-  // Step 1: Auth gate — chat requires an authenticated user (falls back to guest)
-  const userId = await getSessionUserId()
+  // Step 1: Auth gate — chat requires an authenticated user in production.
+  // In dev/test, getSessionUserId() falls back to GUEST_USER_ID; in prod it
+  // throws UnauthenticatedError which we surface as HTTP 401 rather than ever
+  // inserting a row with the sentinel userId (OPS-03 / D-07 / D-08).
+  let userId: string
+  try {
+    userId = await getSessionUserId()
+  } catch (err) {
+    if (err instanceof UnauthenticatedError) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+    throw err
+  }
+  // Defense-in-depth: runtime assertion before any DB write touches the
+  // sentinel userId in production (D-10). No-op in dev/test.
+  try {
+    assertNonSentinelUserId(userId)
+  } catch (err) {
+    if (err instanceof UnauthenticatedError) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+    throw err
+  }
 
   // Step 2: Parse and validate request body
   let body: unknown
