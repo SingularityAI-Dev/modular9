@@ -24,6 +24,7 @@ import { eq, and } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { workflowTriggers, workflows, executionHistory } from "@/lib/db/schema"
 import { verifyHmacSignature } from "@/lib/triggers/webhook"
+import { UnauthenticatedError, assertNonSentinelUserId } from "@/lib/auth"
 
 export const runtime = "nodejs" // crypto module needed for HMAC verification
 export const maxDuration = 300 // 5 minutes max for inline execution on Vercel
@@ -96,6 +97,19 @@ export async function POST(
       // Non-JSON body — pass raw string as payload
       parsedPayload = { rawBody: body }
     }
+  }
+
+  // OPS-03: reject runs owned by the guest sentinel in production —
+  // the trigger was created under an unauthenticated session and must
+  // not be allowed to emit new executionHistory rows (D-08 / D-10).
+  // In dev/test this assertion is a no-op, preserving local demo flows.
+  try {
+    assertNonSentinelUserId(trigger.userId)
+  } catch (err) {
+    if (err instanceof UnauthenticatedError) {
+      return new Response("Forbidden", { status: 403 })
+    }
+    throw err
   }
 
   // Step 6: Create executionHistory record with status='pending'
