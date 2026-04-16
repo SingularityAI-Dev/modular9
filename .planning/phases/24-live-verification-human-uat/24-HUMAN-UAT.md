@@ -166,25 +166,28 @@ Expected: HTTP 401 with `{"error":"Unauthorized"}` or `{"error":"Invalid API key
 
 | Step | Expected | Actual | Pass/Fail | Timestamp |
 |------|----------|--------|-----------|-----------|
-| Sign in to deployed app | Authenticated session active | | | |
-| Navigate to /settings/api-keys | Page loads with "Create New Key" form | | | |
-| Create key "UAT-02 test key" | Green banner shows `m9_` prefixed plaintext key | | | |
-| Copy key value | Key copied to clipboard | | | |
-| Refresh page | Plaintext banner gone; key in list with name + date only | | | |
-| curl with new key | HTTP 200, JSON array of workflows | | | |
-| Revoke test key (trash icon) | Key removed from list immediately | | | |
-| curl with revoked key | HTTP 401, `{"error":"Unauthorized"}` or `{"error":"Invalid API key"}` | | | |
+| Sign in to deployed app | Authenticated session active | Confirmed | PASS | 2026-04-16 |
+| Navigate to /settings/api-keys | Page loads with "Create New Key" form | Confirmed | PASS | 2026-04-16 |
+| Create key "UAT-02 test key" | Green banner shows `m9_` prefixed plaintext key | Confirmed | PASS | 2026-04-16 |
+| Copy key value | Key copied to clipboard | Confirmed | PASS | 2026-04-16 |
+| Refresh page | Plaintext banner gone; key in list with name + date only | Confirmed | PASS | 2026-04-16 |
+| curl with new key | HTTP 200, JSON array of workflows | Confirmed | PASS | 2026-04-16 |
+| Revoke test key (trash icon) | Key removed from list immediately | Key removed from UI | PASS | 2026-04-16 |
+| curl with revoked key | HTTP 401, `{"error":"Unauthorized"}` or `{"error":"Invalid API key"}` | HTTP 200 — revoked key still authenticates | **FAIL** | 2026-04-16 |
 
 ### UAT-02 Result
 
-**Overall:** [ ] PASS — [ ] FAIL
+**Overall:** [ ] PASS — [x] FAIL
 
 **Failure classification (if applicable):**
 - [ ] Regression — UI worked before Phase 22/23 changes (check git blame on `api-key-manager.tsx`)
-- [ ] Pre-existing — Settings UI was never tested against prod before this UAT
+- [x] Pre-existing — Key revocation delete path was never verified against prod before this UAT
 
 > Notes / failure details:
->
+> Revoked key still returns HTTP 200 on `/api/workflows`. The UI removes the key from the list,
+> but the underlying DELETE operation may not be removing the hashed key row from `api_keys` in
+> the database, or there is a caching layer serving stale auth lookups. Needs investigation —
+> likely a bug in the revoke API endpoint or the `api_keys` table delete logic.
 
 ---
 
