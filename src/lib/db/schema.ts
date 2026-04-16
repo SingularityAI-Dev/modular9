@@ -149,6 +149,7 @@ export const executionHistory = pgTable("execution_history", {
   nodeLogs: jsonb("node_logs"), // MNTR-03: array of per-node results { nodeId, status, input, output, tokens, durationMs }
   errorMessage: text("error_message"), // MNTR-05: human-readable error if failed (from error normalizer)
   failureReason: text("failure_reason"), // OPS-02: reaper writes 'stale'; null for healthy runs
+  failedNodeId: text("failed_node_id"), // CONN-02: connector node that caused the failure; null for healthy runs or non-connector errors
   startedAt: timestamp("started_at"),
   completedAt: timestamp("completed_at"),
   logs: jsonb("logs"),

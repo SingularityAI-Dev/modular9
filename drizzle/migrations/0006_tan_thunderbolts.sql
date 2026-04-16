@@ -1,0 +1,1 @@
+ALTER TABLE "execution_history" ADD COLUMN "failed_node_id" text;

@@ -43,6 +43,13 @@
       "when": 1776285129865,
       "tag": "0005_reaper_failure_reason",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1776348046491,
+      "tag": "0006_tan_thunderbolts",
+      "breakpoints": true
     }
   ]
 }
