@@ -1,7 +1,7 @@
 # Phase 24: Human UAT — Live Verification
 
 **Milestone:** v1.4 Connector Hardening
-**Prod URL:** https://vulpin-modular-nine.vercel.app
+**Prod URL:** https://modular9.vercel.app
 **Document version:** 1.0 (created 2026-04-16)
 
 This document is the authoritative evidence record for Phase 24 UAT. All three items
@@ -17,7 +17,7 @@ prerequisite first (see the linked phase for remediation steps).
 
 - [ ] **Migration 0004 applied to prod** — `api_keys` table exists with `hashed_key` column:
   ```bash
-  curl -s https://vulpin-modular-nine.vercel.app/api/api-keys \
+  curl -s https://modular9.vercel.app/api/api-keys \
     -H "Cookie: <your-session-cookie>" | head -c 200
   ```
   Expected: HTTP 200 with `[]` (empty array) or a JSON array of key records.
@@ -25,7 +25,7 @@ prerequisite first (see the linked phase for remediation steps).
 
 - [ ] **Phase 22 + 23 code deployed to prod** — Vercel is serving the latest commit:
   ```bash
-  curl -sI https://vulpin-modular-nine.vercel.app/ | grep -i x-vercel-id
+  curl -sI https://modular9.vercel.app/ | grep -i x-vercel-id
   ```
   Expected: `x-vercel-id:` header present. Cross-check: Vercel dashboard shows the
   latest main-branch commit is deployed (commit 64630f4 or later).
@@ -33,7 +33,7 @@ prerequisite first (see the linked phase for remediation steps).
 - [ ] **Real API key exists** — The key in `.claude/settings.json` is valid:
   ```bash
   curl -s -w "\nHTTP %{http_code}" \
-    https://vulpin-modular-nine.vercel.app/api/workflows \
+    https://modular9.vercel.app/api/workflows \
     -H "Authorization: Bearer m9_b0b54e065f480cf605c26efdc27ef1f8e5b250665f7ed2a7cad5b986a8ef4b27"
   ```
   Expected: HTTP 200 with JSON array (may be empty `[]`).
@@ -53,7 +53,7 @@ prerequisite first (see the linked phase for remediation steps).
 ## UAT-01: MCP-to-Prod Round Trip
 
 **Feature under test:** `/modular9:list` slash command invokes `modular9_list_workflows`
-which calls `GET https://vulpin-modular-nine.vercel.app/api/workflows` authenticated via
+which calls `GET https://modular9.vercel.app/api/workflows` authenticated via
 Bearer token from `.claude/settings.json`.
 
 **Requires:** Fresh Claude Code session (not the same session as this document).
@@ -72,7 +72,7 @@ A new terminal session ensures the MCP server initializes cleanly (not a reloade
 ```
 This invokes `modular9_list_workflows`, which sends:
 ```
-GET https://vulpin-modular-nine.vercel.app/api/workflows
+GET https://modular9.vercel.app/api/workflows
 Authorization: Bearer m9_b0b54e065f480cf605c26efdc27ef1f8e5b250665f7ed2a7cad5b986a8ef4b27
 ```
 
@@ -118,12 +118,12 @@ Authorization: Bearer m9_b0b54e065f480cf605c26efdc27ef1f8e5b250665f7ed2a7cad5b98
 
 **Step 1** — Sign in to the deployed app:
 
-Navigate to `https://vulpin-modular-nine.vercel.app` and sign in with your account.
+Navigate to `https://modular9.vercel.app` and sign in with your account.
 Confirm the authenticated dashboard loads.
 
 **Step 2** — Navigate to API Keys page:
 
-Go to `https://vulpin-modular-nine.vercel.app/settings/api-keys`
+Go to `https://modular9.vercel.app/settings/api-keys`
 (or: Settings in sidebar → "API Keys").
 
 **Step 3** — Create a new API key:
@@ -141,7 +141,7 @@ Go to `https://vulpin-modular-nine.vercel.app/settings/api-keys`
 **Step 5** — Verify the created key authenticates (optional but recommended):
 ```bash
 curl -s -w "\nHTTP %{http_code}" \
-  https://vulpin-modular-nine.vercel.app/api/workflows \
+  https://modular9.vercel.app/api/workflows \
   -H "Authorization: Bearer <paste-the-m9-key-from-step-3>"
 ```
 Expected: HTTP 200, JSON array of workflows.
@@ -153,7 +153,7 @@ Expected: HTTP 200, JSON array of workflows.
 **Step 7** — Verify revoked key fails:
 ```bash
 curl -s -w "\nHTTP %{http_code}" \
-  https://vulpin-modular-nine.vercel.app/api/workflows \
+  https://modular9.vercel.app/api/workflows \
   -H "Authorization: Bearer <paste-the-revoked-key>"
 ```
 Expected: HTTP 401 with `{"error":"Unauthorized"}` or `{"error":"Invalid API key"}`.
@@ -197,7 +197,7 @@ API routes, verified with three auth states each (9 checks total).
 - A valid API key. Use: `m9_b0b54e065f480cf605c26efdc27ef1f8e5b250665f7ed2a7cad5b986a8ef4b27`
   (or the key created in UAT-02 if it was not revoked).
 - A session cookie. Sign in to the app in the browser, then extract from DevTools:
-  Application → Cookies → `https://vulpin-modular-nine.vercel.app` →
+  Application → Cookies → `https://modular9.vercel.app` →
   look for `__Secure-authjs.session-token` (production HTTPS) or `authjs.session-token`.
 
 **Invalid test key used for "fail closed" checks:**
@@ -212,7 +212,7 @@ API routes, verified with three auth states each (9 checks total).
 ```bash
 # Check 1: Session cookie only
 curl -s -w "\nHTTP %{http_code}" \
-  https://vulpin-modular-nine.vercel.app/api/workflows \
+  https://modular9.vercel.app/api/workflows \
   -H "Cookie: __Secure-authjs.session-token=<SESSION_COOKIE>"
 ```
 Expected: **HTTP 200**, JSON array of workflows.
@@ -220,7 +220,7 @@ Expected: **HTTP 200**, JSON array of workflows.
 ```bash
 # Check 2: Valid Bearer only
 curl -s -w "\nHTTP %{http_code}" \
-  https://vulpin-modular-nine.vercel.app/api/workflows \
+  https://modular9.vercel.app/api/workflows \
   -H "Authorization: Bearer <API_KEY>"
 ```
 Expected: **HTTP 200**, JSON array of workflows.
@@ -228,7 +228,7 @@ Expected: **HTTP 200**, JSON array of workflows.
 ```bash
 # Check 3: Invalid Bearer only
 curl -s -w "\nHTTP %{http_code}" \
-  https://vulpin-modular-nine.vercel.app/api/workflows \
+  https://modular9.vercel.app/api/workflows \
   -H "Authorization: Bearer m9_0000000000000000000000000000000000000000000000000000000000000000"
 ```
 Expected: **HTTP 401** (invalid Bearer must NOT fall through to anonymous access).
@@ -245,7 +245,7 @@ Expected: **HTTP 401** (invalid Bearer must NOT fall through to anonymous access
 ```bash
 # Check 4: Session cookie only
 curl -s -w "\nHTTP %{http_code}" \
-  https://vulpin-modular-nine.vercel.app/api/executions \
+  https://modular9.vercel.app/api/executions \
   -H "Cookie: __Secure-authjs.session-token=<SESSION_COOKIE>" \
   -H "Content-Type: application/json" \
   -d '{"workflowId":"00000000-0000-0000-0000-000000000001","source":"manual"}'
@@ -255,7 +255,7 @@ Expected: **HTTP 404** (auth succeeds; workflow not found).
 ```bash
 # Check 5: Valid Bearer only
 curl -s -w "\nHTTP %{http_code}" \
-  https://vulpin-modular-nine.vercel.app/api/executions \
+  https://modular9.vercel.app/api/executions \
   -H "Authorization: Bearer <API_KEY>" \
   -H "Content-Type: application/json" \
   -d '{"workflowId":"00000000-0000-0000-0000-000000000001","source":"manual"}'
@@ -265,7 +265,7 @@ Expected: **HTTP 404** (auth succeeds via Bearer; workflow not found).
 ```bash
 # Check 6: Invalid Bearer only
 curl -s -w "\nHTTP %{http_code}" \
-  https://vulpin-modular-nine.vercel.app/api/executions \
+  https://modular9.vercel.app/api/executions \
   -H "Authorization: Bearer m9_0000000000000000000000000000000000000000000000000000000000000000" \
   -H "Content-Type: application/json" \
   -d '{"workflowId":"00000000-0000-0000-0000-000000000001","source":"manual"}'
@@ -283,7 +283,7 @@ Expected: **HTTP 401** (invalid Bearer fails closed before body processing).
 ```bash
 # Check 7: Session cookie only
 curl -s -w "\nHTTP %{http_code}" \
-  https://vulpin-modular-nine.vercel.app/api/plugins \
+  https://modular9.vercel.app/api/plugins \
   -H "Cookie: __Secure-authjs.session-token=<SESSION_COOKIE>"
 ```
 Expected: **HTTP 200**, JSON array of plugin manifests.
@@ -291,7 +291,7 @@ Expected: **HTTP 200**, JSON array of plugin manifests.
 ```bash
 # Check 8: Valid Bearer only
 curl -s -w "\nHTTP %{http_code}" \
-  https://vulpin-modular-nine.vercel.app/api/plugins \
+  https://modular9.vercel.app/api/plugins \
   -H "Authorization: Bearer <API_KEY>"
 ```
 Expected: **HTTP 200**, JSON array of plugin manifests.
@@ -299,7 +299,7 @@ Expected: **HTTP 200**, JSON array of plugin manifests.
 ```bash
 # Check 9: Invalid Bearer only
 curl -s -w "\nHTTP %{http_code}" \
-  https://vulpin-modular-nine.vercel.app/api/plugins \
+  https://modular9.vercel.app/api/plugins \
   -H "Authorization: Bearer m9_0000000000000000000000000000000000000000000000000000000000000000"
 ```
 Expected: **HTTP 401**, `{"error":"Invalid API key"}` (invalid Bearer fails closed per D-06).
