@@ -116,7 +116,9 @@
   2. `/settings/api-keys` UI flow is verified end-to-end on the deployed app: sign in → create key → one-time plaintext display → copy → refresh (key no longer shown plaintext) → revoke (UAT-02)
   3. Dual-auth regression is verified on `/api/workflows`, `/api/executions`, `/api/plugins` — session cookie works, Bearer token works, they do not break each other, invalid Bearer fails closed on strict routes (UAT-03)
   4. Each verification is recorded with a timestamp and the verifier's observations in `.planning/phases/24-.../24-HUMAN-UAT.md` (or equivalent) so the evidence outlives the session
-**Plans**: TBD (planner's call — likely 1 plan containing three UAT checklists, since each item is small but must be human-executed)
+**Plans**: 1 plan
+Plans:
+- [ ] 24-01-PLAN.md — Human UAT: MCP round trip (UAT-01), API keys UI flow (UAT-02), dual-auth regression (UAT-03)
 **Autonomous**: No — all three require a live browser session, a real deployed app, and a real API key. Planner should structure this as a HUMAN-UAT document, not an executor-runnable plan.
 **UI hint**: yes
 
@@ -138,7 +140,7 @@ Phases execute in numeric order: 22 → 23 → 24. Phase 24 is blocked on Phase 
 | 21 | v1.3 | 5/5 | Complete | 2026-04-14 |
 | 22 | v1.4 | 3/3 | Complete    | 2026-04-16 |
 | 23 | v1.4 | 3/3 | Complete    | 2026-04-16 |
-| 24 | v1.4 | 0/TBD | Not started | -- |
+| 24 | v1.4 | 0/1 | Planned | -- |
 
 ---
-*Last updated: 2026-04-16 after Phase 23 plans created*
+*Last updated: 2026-04-16 after Phase 24 plan created*
