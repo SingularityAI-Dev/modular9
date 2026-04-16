@@ -144,3 +144,13 @@ Phases execute in numeric order: 22 → 23 → 24. Phase 24 is blocked on Phase 
 
 ---
 *Last updated: 2026-04-16 after Phase 24 plan created*
+
+### Phase 24.1: Fix API Route Auth Enforcement (INSERTED)
+
+**Goal:** [Urgent work - to be planned]
+**Requirements**: TBD
+**Depends on:** Phase 24
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 24.1 to break down)

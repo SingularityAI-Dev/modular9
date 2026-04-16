@@ -26,17 +26,10 @@ See: .planning/PROJECT.md (updated 2026-04-14)
 ## Current Position
 
 Milestone: v1.4 Connector Hardening
-<<<<<<< Updated upstream
-Phase: 24
+Phase: 24.1 (Fix API Route Auth Enforcement) — NOT PLANNED
 Plan: Not started
-Status: Ready to execute
-Last activity: 2026-04-16 -- Phase 24 planning complete
-=======
-Phase: 22 (Operational Foundation) — EXECUTING
-Plan: 1 of 3
-Status: Executing Phase 22
-Last activity: 2026-04-15 -- Phase 22 execution started
->>>>>>> Stashed changes
+Status: Phase 24 UAT complete (1 PASS, 2 FAIL); Phase 24.1 inserted for auth fix
+Last activity: 2026-04-16 -- Phase 24.1 inserted after UAT failures
 
 Progress: [░░░░░░░░░░] 0% (v1.4)
 
@@ -101,6 +94,10 @@ Progress: [░░░░░░░░░░] 0% (v1.4)
 - [Phase 19-01]: validate() takes raw source string (not LogicSpec) — both compile tools pass source string to validate, then parseResult.data to compile functions
 - [Phase 19-01]: WorkflowContext totalSteps defaults to computed step count from parsed spec when caller omits context
 - [Phase 19-03]: z.record(z.string(), z.unknown()) required in Zod v4 — z.record(schema) sets the KEY type (breaking change from v3 where it set value type)
+
+### Roadmap Evolution
+
+- Phase 24.1 inserted after Phase 24: Fix API Route Auth Enforcement (URGENT) — discovered during Phase 24 UAT that auth middleware is not enforcing token validation on prod routes
 
 ### Pending Todos
 
