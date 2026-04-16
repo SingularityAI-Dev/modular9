@@ -19,7 +19,7 @@
       ],
       "env": {
         "MODULAR9_BASE_URL": "https://vulpin-modular-nine.vercel.app",
-        "MODULAR9_API_KEY": ""
+        "MODULAR9_API_KEY": "m9_b0b54e065f480cf605c26efdc27ef1f8e5b250665f7ed2a7cad5b986a8ef4b27"
       }
     }
   }
