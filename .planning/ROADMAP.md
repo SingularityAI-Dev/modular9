@@ -133,7 +133,7 @@ Phases execute in numeric order: 22 → 23 → 24. Phase 24 is blocked on Phase 
 | 19 | v1.3 | 3/3 | Complete | 2026-04-05 |
 | 20 | v1.3 | 0/0 | Deferred (→ v1.5) | — |
 | 21 | v1.3 | 5/5 | Complete | 2026-04-14 |
-| 22 | v1.4 | 3/3 | Complete   | 2026-04-15 |
+| 22 | v1.4 | 3/3 | Complete    | 2026-04-16 |
 | 23 | v1.4 | 0/TBD | Not started | — |
 | 24 | v1.4 | 0/TBD | Not started | — |
 
