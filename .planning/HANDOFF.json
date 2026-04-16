@@ -1,51 +1,57 @@
 {
   "version": "1.0",
-  "timestamp": "2026-04-15T09:05:34.478Z",
-  "phase": null,
-  "phase_name": null,
+  "timestamp": "2026-04-16T15:04:30.582Z",
+  "phase": "24",
+  "phase_name": "Live Verification (Human UAT)",
   "phase_dir": null,
   "plan": null,
   "task": null,
   "total_tasks": null,
   "status": "paused",
-  "context": "milestone_initialized",
+  "context": "between_phases",
   "milestone": "v1.4",
   "milestone_name": "Connector Hardening",
   "completed_tasks": [
-    {"name": "v1.3 MCP Server milestone archived", "status": "done", "commit": "7a76b2a"},
-    {"name": "v1.4 milestone initialized — PROJECT.md + STATE.md updated", "status": "done", "commit": "bd70f65"},
-    {"name": "v1.4 REQUIREMENTS.md defined (11 reqs across OPS/CONN/UAT/UI)", "status": "done", "commit": "3d79c7d"},
-    {"name": "v1.4 ROADMAP.md created (3 phases: 22, 23, 24)", "status": "done", "commit": "deabb7f"}
+    {"name": "Phase 22: Operational Foundation — 3/3 plans complete", "status": "done", "commit": "9bc1457"},
+    {"name": "Phase 23: Connector Fixes + Carryover Verification — 3/3 plans complete", "status": "done", "commit": "25507c5"},
+    {"name": "Migration 0004 applied to prod (api_keys table live)", "status": "done"},
+    {"name": "Migration 0005 applied to prod (failure_reason column live)", "status": "done"},
+    {"name": "Supabase leads table cleanup (4298 rows deleted)", "status": "done"}
   ],
   "remaining_tasks": [
-    {"name": "Phase 22: Operational Foundation (OPS-01, OPS-02, OPS-03)", "status": "not_started"},
-    {"name": "Phase 23: Connector Fixes + Carryover Verification (CONN-01/02, UAT-04, UI-01/02)", "status": "not_started"},
-    {"name": "Phase 24: Live Verification Human UAT (UAT-01/02/03)", "status": "not_started"}
+    {"name": "Phase 24: Live Verification Human UAT (UAT-01, UAT-02, UAT-03)", "status": "not_started"}
   ],
   "blockers": [],
   "human_actions_pending": [
     {
-      "action": "Apply migration 0004_elite_xorn.sql to prod Postgres",
-      "context": "OPS-01 is a blocking human action for Phase 22 — the migration file is committed but never applied. UAT-01/02/03 in Phase 24 all depend on the api_keys table being live.",
+      "action": "Deploy Phase 22+23 code to production via Vercel",
+      "context": "Main branch pushed to origin. Vercel should auto-deploy. Confirm deployment landed before starting Phase 24.",
       "blocking": true
     },
     {
-      "action": "Push v1.3 git tag when ready",
-      "context": "Tag v1.3 was created locally (7a76b2a) but not pushed to origin. Run: git push origin v1.3",
+      "action": "Set CRON_SECRET env var in Vercel project (production)",
+      "context": "Reaper cron route /api/cron/reap-stale needs CRON_SECRET. Without it, returns 503. Use: vercel env add CRON_SECRET production",
+      "blocking": true
+    },
+    {
+      "action": "Apply migration 0006 to prod (failed_node_id column)",
+      "context": "Same pattern: vercel env pull + drizzle-kit migrate + rm .env.local",
+      "blocking": false
+    },
+    {
+      "action": "Post-deploy sentinel SQL check (Phase 22 UAT item #2)",
+      "context": "SELECT count(*) FROM execution_history WHERE user_id='00000000-...' AND created_at > DEPLOY_TS. Expected: 0. Baseline: 46.",
       "blocking": false
     }
   ],
   "decisions": [
-    {"decision": "v1.4 scoped as stability-only (no new features)", "rationale": "Production bug backlog was bleeding — StoryForge 401, error attribution lying, sentinel userId, orphan rows, Phase 21 UAT debt. Shipping anything on top would compound the mess.", "milestone": "v1.4"},
-    {"decision": "Phase 20 (@logic-md/mcp npm publish) deferred to v1.5", "rationale": "Phase 20 was never planned/executed in v1.3; PUB-01..04 remain unchecked. Prioritize stability before publishing.", "milestone": "v1.4"},
-    {"decision": "3-phase roadmap (OPS → CONN+UI+UAT-04 → human UAT)", "rationale": "OPS-01 unblocks UAT-01/02/03 so must go first. CONN + dev-machine UAT + UI bundled since all are autonomous. Live UAT isolated because it needs real prod + real API key + real Claude Code session.", "milestone": "v1.4"}
+    {"decision": "v1.4 is stability-only", "rationale": "Clear production bug backlog before new surface area", "milestone": "v1.4"},
+    {"decision": "Phase 24 is fully human-executed UAT", "rationale": "All 3 items require live browser + deployed app + real API key", "phase": "24"}
   ],
   "uncommitted_files": [
-    ".claude/settings.json (modified)",
-    "package-lock.json, package.json, scripts/audit-node-models.ts (pre-existing unrelated edits)",
-    ".planning/phases/.gitkeep (untracked)",
-    "GEMINI.md, spike-screenshot.png (untracked)"
+    "GEMINI.md (untracked, pre-existing)",
+    "spike-screenshot.png (untracked, pre-existing)"
   ],
-  "next_action": "Run /gsd-discuss-phase 22 to gather context for Phase 22 (Operational Foundation), then /gsd-plan-phase 22",
-  "context_notes": "v1.4 is a hardening milestone. Retrospective lessons from v1.3 apply: start phases from clean working tree (stash pre-existing edits first), avoid worktree cwd leak after parallel agents (cd back to main repo explicitly), don't install deps in executor worktrees unless plan requires a build. Phase 22 Plan 01 is the human-action gate (apply migration); consider marking that plan autonomous:false and providing the psql command inline so the user can execute it."
+  "next_action": "Deploy to prod, set CRON_SECRET, apply migration 0006, then /gsd-discuss-phase 24",
+  "context_notes": "Phases 22+23 completed in a single session. Phase 22 HUMAN-UAT has 2 pending operator items. Phase 24 cannot start until code is deployed to prod and api_keys + CRON_SECRET are live."
 }
