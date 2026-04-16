@@ -90,13 +90,13 @@ Authorization: Bearer m9_b0b54e065f480cf605c26efdc27ef1f8e5b250665f7ed2a7cad5b98
 
 | Step | Expected | Actual | Pass/Fail | Timestamp |
 |------|----------|--------|-----------|-----------|
-| Open fresh Claude Code session | MCP servers initialize; `modular9` listed in available servers | | | |
-| Run `/modular9:list` | Returns JSON array of workflows (or `[]` if none exist) | | | |
-| Response is from prod | Contains workflow objects with id/name fields, or empty array; no mock/local data | | | |
+| Open fresh Claude Code session | MCP servers initialize; `modular9` listed in available servers | Confirmed | PASS | 2026-04-16 |
+| Run `/modular9:list` | Returns JSON array of workflows (or `[]` if none exist) | Returned workflow data from prod | PASS | 2026-04-16 |
+| Response is from prod | Contains workflow objects with id/name fields, or empty array; no mock/local data | Real prod data confirmed | PASS | 2026-04-16 |
 
 ### UAT-01 Result
 
-**Overall:** [ ] PASS — [ ] FAIL
+**Overall:** [x] PASS — [ ] FAIL
 
 **Failure classification (if applicable):**
 - [ ] Regression — Phase 22/23 changes broke the auth path (check git blame on `api-key-auth.ts`)
