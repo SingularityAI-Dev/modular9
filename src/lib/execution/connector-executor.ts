@@ -2277,9 +2277,9 @@ async function executeStoryForgeRenderer(
   const apiKey = config.auth.api_key
   if (!apiKey) return { success: false, data: null, raw: 'StoryForge API key is required' }
 
-  // Base URL from config.params.render_url — maps to STORYFORGE_RENDER_URL env var
-  // Falls back to a sensible default
-  const baseUrl = (config.params.render_url || 'https://storyforge-vfm5.onrender.com').replace(/\/$/, '')
+  // Base URL from config.auth.render_url (canonical, matches testConnectorAuth)
+  // Falls back to config.params.render_url for backward compatibility, then default
+  const baseUrl = (config.auth.render_url || config.params.render_url || 'https://storyforge-vfm5.onrender.com').replace(/\/$/, '')
 
   const headers: Record<string, string> = {
     'X-API-Key': apiKey,
