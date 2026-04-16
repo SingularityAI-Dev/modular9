@@ -128,7 +128,8 @@ async function updateRunComplete(
 async function updateRunError(
   runId: string,
   errorMessage: string,
-  nodeLogs: NodeLog[]
+  nodeLogs: NodeLog[],
+  failedNodeId?: string | null
 ): Promise<void> {
   await db
     .update(executionHistory)
@@ -137,6 +138,7 @@ async function updateRunError(
       completedAt: new Date(),
       errorMessage,
       nodeLogs: nodeLogs as unknown as typeof executionHistory.$inferInsert["nodeLogs"],
+      ...(failedNodeId ? { failedNodeId } : {}),
     })
     .where(eq(executionHistory.id, runId))
 }
@@ -421,6 +423,12 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
           })
 
           await publish({ event: "node:error", nodeId: node.id, error: errMsg })
+
+          // CONN-02: attribute failure to the connector node
+          await db
+            .update(executionHistory)
+            .set({ failedNodeId: node.id })
+            .where(eq(executionHistory.id, runId))
 
           if (controller.signal.aborted) break
           continue
