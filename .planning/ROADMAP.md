@@ -65,7 +65,7 @@
 
 </details>
 
-### 🚧 v1.4 Connector Hardening (Phases 22-24)
+### v1.4 Connector Hardening (Phases 22-24)
 
 **Milestone Goal:** Clear the production bug backlog before shipping new surface area — apply the deferred migration, fix known connector/attribution/data-integrity bugs, close Phase 21 UAT debt, verify carryover UI fixes still hold. No new features.
 
@@ -100,7 +100,10 @@
   3. A fresh clone of `packages/modular9-mcp/` runs `npm install && npm run build` cleanly and produces `dist/index.js` with a shebang and 8 `modular9_*` tool registrations (UAT-04)
   4. A node whose `selectedModel` is absent from `VALID_MODEL_VALUES` falls back to the user default on mount without manual intervention — verified in current codebase state (UI-01)
   5. Opening a node settings panel hides the composer bar; deselecting restores it — no regression (UI-02)
-**Plans**: TBD (planner's call — likely 2-3: connector fixes bundle, attribution fix, clean-room + UI verify bundle)
+**Plans**: 3 plans
+- [ ] 23-01-PLAN.md — StoryForge connector auth diagnosis + fix (CONN-01)
+- [ ] 23-02-PLAN.md — Error attribution: migration 0006 + failed_node_id in both executors (CONN-02)
+- [ ] 23-03-PLAN.md — Clean-room MCP build + orphan model auto-clear + composer bar verification (UAT-04, UI-01, UI-02)
 **Autonomous**: Yes — all items are code-level fixes or developer-machine verifications; no prod access required.
 **UI hint**: yes
 
@@ -131,11 +134,11 @@ Phases execute in numeric order: 22 → 23 → 24. Phase 24 is blocked on Phase 
 | 17 | v1.3 | 2/2 | Complete | 2026-04-04 |
 | 18 | v1.3 | 3/3 | Complete | 2026-04-04 |
 | 19 | v1.3 | 3/3 | Complete | 2026-04-05 |
-| 20 | v1.3 | 0/0 | Deferred (→ v1.5) | — |
+| 20 | v1.3 | 0/0 | Deferred (-> v1.5) | -- |
 | 21 | v1.3 | 5/5 | Complete | 2026-04-14 |
 | 22 | v1.4 | 3/3 | Complete    | 2026-04-16 |
-| 23 | v1.4 | 0/TBD | Not started | — |
-| 24 | v1.4 | 0/TBD | Not started | — |
+| 23 | v1.4 | 0/3 | Not started | -- |
+| 24 | v1.4 | 0/TBD | Not started | -- |
 
 ---
-*Last updated: 2026-04-14 after v1.4 Connector Hardening roadmap defined*
+*Last updated: 2026-04-16 after Phase 23 plans created*
