@@ -8,20 +8,17 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
 import { eq } from "drizzle-orm"
-import { resolveApiKeyUserId } from "@/lib/api-key-auth"
-import { getSessionUserId } from "@/lib/auth"
+import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
 import { db } from "@/lib/db"
 import { workflows } from "@/lib/db/schema"
 import { WORKFLOW_TEMPLATES } from "@/lib/templates"
 
 export const dynamic = "force-dynamic"
 
-async function resolveUserId(request: Request): Promise<string> {
-  return (await resolveApiKeyUserId(request)) ?? (await getSessionUserId())
-}
-
 export async function GET(request: Request) {
-  const userId = await resolveUserId(request)
+  const auth = await resolveAuthenticatedUserId(request)
+  if ('response' in auth) return auth.response
+  const userId = auth.userId
   const rows = await db
     .select({
       id: workflows.id,
@@ -41,7 +38,9 @@ const createFromTemplateSchema = z.object({
 })
 
 export async function POST(request: Request) {
-  const userId = await resolveUserId(request)
+  const auth = await resolveAuthenticatedUserId(request)
+  if ('response' in auth) return auth.response
+  const userId = auth.userId
 
   let body: unknown
   try {
