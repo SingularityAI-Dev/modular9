@@ -122,17 +122,35 @@ Plans:
 **Autonomous**: No — all three require a live browser session, a real deployed app, and a real API key. Planner should structure this as a HUMAN-UAT document, not an executor-runnable plan.
 **UI hint**: yes
 
+### Phase 24.1: Fix API Route Auth Enforcement (INSERTED)
+**Goal**: All API routes under `src/app/api/` reject unauthenticated and invalid-Bearer requests in production, returning HTTP 401. The `/api/workflows` route's missing `UnauthenticatedError` catch is fixed, all routes are audited for the same gap, and the auth pattern is consolidated into shared helpers.
+**Depends on:** Phase 24 (UAT failures discovered the bug)
+**Requirements**: D-01 through D-09 (captured in CONTEXT.md — inserted phase, no formal requirement IDs)
+**Success Criteria** (what must be TRUE):
+  1. Shared `resolveAuthenticatedUserId()` and `resolveSessionUserId()` helpers exist in `src/lib/api-key-auth.ts`
+  2. All auth-required routes use the shared helpers — no inline `resolveApiKeyUserId ?? getSessionUserId` without try/catch remains
+  3. `/api/workflows` returns 401 for unauthenticated requests on Vercel prod
+  4. `/api/plugins` returns 401 for invalid Bearer on Vercel prod, 200 for no-auth (public)
+  5. `/api/connectors/test` is auth-gated (was completely unprotected)
+  6. Human verifier confirms UAT-03 checks pass on live deployment
+**Plans**: 3 plans
+Plans:
+- [ ] 24.1-01-PLAN.md — Diagnose deployment status + create shared auth helpers (D-01..D-07)
+- [ ] 24.1-02-PLAN.md — Apply shared helpers to all 14 buggy route files (D-04, D-05, D-07, D-08)
+- [ ] 24.1-03-PLAN.md — Deploy to Vercel prod + human verification checkpoint (D-09)
+**Autonomous**: Partial — Plans 01 and 02 are autonomous; Plan 03 has a human-verify checkpoint.
+
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 22 → 23 → 24. Phase 24 is blocked on Phase 22 (OPS-01 must be applied to prod before UAT-01/02/03 can succeed).
+Phases execute in numeric order: 22 -> 23 -> 24. Phase 24 is blocked on Phase 22 (OPS-01 must be applied to prod before UAT-01/02/03 can succeed). Phase 24.1 inserted after Phase 24 UAT failures.
 
 | Phase | Milestone | Plans | Status | Completed |
 |-------|-----------|-------|--------|-----------|
-| 1-6 | v1.0 | 31/31 | Complete | 2026-02-26 → 2026-03-01 |
+| 1-6 | v1.0 | 31/31 | Complete | 2026-02-26 -> 2026-03-01 |
 | 7 | M2 | 1/1 | Complete | 2026-03-04 |
-| 8-11 | v1.1 | 9/9 | Complete | 2026-04-02 → 2026-04-03 |
-| 12-16 | v1.2 | 13/13 | Complete | 2026-04-03 → 2026-04-04 |
+| 8-11 | v1.1 | 9/9 | Complete | 2026-04-02 -> 2026-04-03 |
+| 12-16 | v1.2 | 13/13 | Complete | 2026-04-03 -> 2026-04-04 |
 | 17 | v1.3 | 2/2 | Complete | 2026-04-04 |
 | 18 | v1.3 | 3/3 | Complete | 2026-04-04 |
 | 19 | v1.3 | 3/3 | Complete | 2026-04-05 |
@@ -141,16 +159,7 @@ Phases execute in numeric order: 22 → 23 → 24. Phase 24 is blocked on Phase 
 | 22 | v1.4 | 3/3 | Complete    | 2026-04-16 |
 | 23 | v1.4 | 3/3 | Complete    | 2026-04-16 |
 | 24 | v1.4 | 0/1 | Planned | -- |
+| 24.1 | v1.4 | 0/3 | Planned | -- |
 
 ---
-*Last updated: 2026-04-16 after Phase 24 plan created*
-
-### Phase 24.1: Fix API Route Auth Enforcement (INSERTED)
-
-**Goal:** [Urgent work - to be planned]
-**Requirements**: TBD
-**Depends on:** Phase 24
-**Plans:** 0 plans
-
-Plans:
-- [ ] TBD (run /gsd-plan-phase 24.1 to break down)
+*Last updated: 2026-04-17 after Phase 24.1 plans created*
