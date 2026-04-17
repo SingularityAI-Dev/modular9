@@ -1,4 +1,6 @@
 import { getApiKeys, getDefaultModel, getJurisdiction } from "@/actions/credentials"
+import { auth } from "@/lib/auth"
+import { redirect } from "next/navigation"
 import { ApiKeyRow } from "@/components/settings/api-key-row"
 import { ApiKeyForm } from "@/components/settings/api-key-form"
 import { DefaultModelSelector } from "@/components/settings/default-model-selector"
@@ -16,6 +18,9 @@ const PROVIDERS = [
 ]
 
 export default async function SettingsPage() {
+  const session = await auth()
+  if (!session?.user?.id) redirect("/auth/signin")
+
   const [savedKeys, defaultModel, jurisdiction] = await Promise.all([
     getApiKeys(),
     getDefaultModel(),
