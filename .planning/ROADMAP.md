@@ -137,7 +137,7 @@ Plans:
 Plans:
 - [x] 24.1-01-PLAN.md — Diagnose deployment status + create shared auth helpers (D-01..D-07)
 - [x] 24.1-02-PLAN.md — Apply shared helpers to all 14 buggy route files (D-04, D-05, D-07, D-08)
-- [ ] 24.1-03-PLAN.md — Deploy to Vercel prod + human verification checkpoint (D-09)
+- [x] 24.1-03-PLAN.md — Deploy to Vercel prod + human verification checkpoint (D-09)
 **Autonomous**: Partial — Plans 01 and 02 are autonomous; Plan 03 has a human-verify checkpoint.
 
 ## Progress
@@ -159,7 +159,7 @@ Phases execute in numeric order: 22 -> 23 -> 24. Phase 24 is blocked on Phase 22
 | 22 | v1.4 | 3/3 | Complete    | 2026-04-16 |
 | 23 | v1.4 | 3/3 | Complete    | 2026-04-16 |
 | 24 | v1.4 | 0/1 | Planned | -- |
-| 24.1 | v1.4 | 2/3 | In Progress|  |
+| 24.1 | v1.4 | 3/3 | Complete    | 2026-04-17 |
 
 ---
 *Last updated: 2026-04-17 after Phase 24.1 plans created*
