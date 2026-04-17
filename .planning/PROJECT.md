@@ -8,24 +8,25 @@ An agentic visual scripting SaaS platform where each node is a full AI specialis
 
 Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
 
-## Current Milestone: v1.4 Connector Hardening
+## Current Milestone: v1.4 Connector Hardening — COMPLETE
 
 **Goal:** Clear the production bug backlog before shipping new surface area — apply deferred migration, fix known connector/attribution/data-integrity bugs, close Phase 21 UAT, verify UI fixes hold.
 
-**Target features:**
-- Apply migration 0004 (api_keys table) to prod DB
-- Fix StoryForge connector auth (401 on outbound call)
-- Fix error attribution (connectors must blame themselves, not predecessor nodes)
-- Investigate and fix sentinel userId (`00000000-...`) appearing in runs
-- Reap orphan `running` rows in execution_history
-- Close 5 Phase 21 HUMAN-UAT items
-- Verify carryover UI fixes (orphaned selectedModel auto-clear, Composer bar z-index) still hold
+**Completed 2026-04-17.** All 11 requirements verified. Phase 24.1 was inserted mid-milestone to fix auth enforcement discovered during UAT.
 
-**Explicitly out of scope for v1.4:** Phase 20 npm publish (deferred to v1.5); new MCP tools; new plugins; new features of any kind.
+**Delivered:**
+- Migration 0004 (api_keys table) applied to prod DB
+- StoryForge connector auth diagnosed + fixed
+- Error attribution (connectors blame themselves, not predecessor nodes)
+- Sentinel userId fail-closed in production (OPS-03)
+- Orphan `running` rows reaped by daily cron
+- All 5 Phase 21 HUMAN-UAT items closed (UAT-01/02/03/04 + UI-01/UI-02)
+- Shared auth helpers (resolveAuthenticatedUserId/resolveSessionUserId) enforcing on all 14 API routes
+- Settings page auth guard added
 
 ## Current State
 
-**Latest shipped:** v1.3 MCP Server (2026-04-14)
+**Latest shipped:** v1.4 Connector Hardening (2026-04-17)
 
 - Two MCP servers shipped: `@logic-md/mcp` (7 tools, local-only) and `@modular9/mcp` (8 tools, live in Claude Code via `.claude/settings.json`)
 - API-key auth system with `apiKeys` table, `/settings/api-keys` UI, dual Bearer+session auth on API routes
@@ -77,6 +78,13 @@ Users can build sophisticated multi-agent AI workflows by wiring together specia
 - ✓ API key auth system: apiKeys table, SHA-256 hashed storage, /api/api-keys CRUD, /settings/api-keys UI — v1.3 Phase 21
 - ✓ Dual Bearer+session auth on /api/workflows, /api/executions, /api/templates, /api/plugins — v1.3 Phase 21
 - ✓ Claude Code plugin: 5 slash commands + natural-language skill + settings.json MCP registration — v1.3 Phase 21
+- ✓ Migration 0004 applied to prod, api_keys table live — v1.4 Phase 22
+- ✓ Orphan execution reaper (daily cron, CRON_SECRET gated) — v1.4 Phase 22
+- ✓ Sentinel userId fail-closed in production — v1.4 Phase 22
+- ✓ StoryForge connector auth fix + error attribution (failed_node_id) — v1.4 Phase 23
+- ✓ MCP clean-room build verified, UI carryover fixes confirmed — v1.4 Phase 23
+- ✓ Shared auth helpers (resolveAuthenticatedUserId/resolveSessionUserId) on all API routes — v1.4 Phase 24.1
+- ✓ All Phase 21 HUMAN-UAT items closed (MCP round trip, API keys UI, dual-auth regression) — v1.4 Phase 24
 
 ### Active (v1.4 candidates)
 
