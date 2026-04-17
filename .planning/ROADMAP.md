@@ -71,7 +71,7 @@
 
 - [x] **Phase 22: Operational Foundation** — Apply migration 0004 to prod, reap orphan `running` rows, eliminate sentinel userId (completed 2026-04-15)
 - [x] **Phase 23: Connector Fixes + Carryover Verification** — StoryForge auth, error attribution, clean-room MCP build, UI regression re-verification (completed 2026-04-16)
-- [ ] **Phase 24: Live Verification (Human UAT)** — Close Phase 21 HUMAN-UAT items against live prod
+- [x] **Phase 24: Live Verification (Human UAT)** — Close Phase 21 HUMAN-UAT items against live prod (completed 2026-04-17)
 
 ## Phase Details
 
@@ -118,7 +118,7 @@
   4. Each verification is recorded with a timestamp and the verifier's observations in `.planning/phases/24-.../24-HUMAN-UAT.md` (or equivalent) so the evidence outlives the session
 **Plans**: 1 plan
 Plans:
-- [ ] 24-01-PLAN.md — Human UAT: MCP round trip (UAT-01), API keys UI flow (UAT-02), dual-auth regression (UAT-03)
+- [x] 24-01-PLAN.md — Human UAT: MCP round trip (UAT-01), API keys UI flow (UAT-02), dual-auth regression (UAT-03)
 **Autonomous**: No — all three require a live browser session, a real deployed app, and a real API key. Planner should structure this as a HUMAN-UAT document, not an executor-runnable plan.
 **UI hint**: yes
 
@@ -158,7 +158,7 @@ Phases execute in numeric order: 22 -> 23 -> 24. Phase 24 is blocked on Phase 22
 | 21 | v1.3 | 5/5 | Complete | 2026-04-14 |
 | 22 | v1.4 | 3/3 | Complete    | 2026-04-16 |
 | 23 | v1.4 | 3/3 | Complete    | 2026-04-16 |
-| 24 | v1.4 | 0/1 | Planned | -- |
+| 24 | v1.4 | 1/1 | Complete    | 2026-04-17 |
 | 24.1 | v1.4 | 3/3 | Complete    | 2026-04-17 |
 
 ---
