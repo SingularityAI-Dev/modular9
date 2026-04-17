@@ -9,14 +9,16 @@ import { NextResponse } from "next/server"
 import { eq, and } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { knowledgeBases } from "@/lib/db/schema"
-import { getSessionUserId } from "@/lib/auth"
+import { resolveSessionUserId } from "@/lib/api-key-auth"
 
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const auth = await resolveSessionUserId()
+  if ('response' in auth) return auth.response
+  const { userId } = auth
   try {
-    const userId = await getSessionUserId()
     const { id } = await params
 
     const kb = await db.query.knowledgeBases.findFirst({
@@ -44,8 +46,9 @@ export async function DELETE(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const authDel = await resolveSessionUserId()
+  if ('response' in authDel) return authDel.response
   try {
-    const userId = await getSessionUserId()
     const { id } = await params
 
     const deleted = await db
@@ -53,7 +56,7 @@ export async function DELETE(
       .where(
         and(
           eq(knowledgeBases.id, id),
-          eq(knowledgeBases.userId, userId),
+          eq(knowledgeBases.userId, authDel.userId),
         ),
       )
       .returning()

@@ -20,7 +20,7 @@ export const dynamic = "force-dynamic"
 
 import { NextResponse } from "next/server"
 import { eq, and } from "drizzle-orm"
-import { getSessionUserId } from "@/lib/auth"
+import { resolveSessionUserId } from "@/lib/api-key-auth"
 import { db } from "@/lib/db"
 import { executionHistory } from "@/lib/db/schema"
 import type { ExecutionEvent } from "@/types/execution"
@@ -60,7 +60,9 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ runId: string }> }
 ) {
-  const userId = await getSessionUserId()
+  const auth = await resolveSessionUserId()
+  if ('response' in auth) return auth.response
+  const { userId } = auth
   const { runId } = await params
 
   // IDOR check

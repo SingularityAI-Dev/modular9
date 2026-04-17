@@ -16,12 +16,7 @@
 import { NextResponse, after } from "next/server"
 import { z } from "zod"
 import { eq, and } from "drizzle-orm"
-import { resolveApiKeyUserId } from "@/lib/api-key-auth"
-import {
-  getSessionUserId,
-  UnauthenticatedError,
-  assertNonSentinelUserId,
-} from "@/lib/auth"
+import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
 import { db } from "@/lib/db"
 import { workflows, executionHistory } from "@/lib/db/schema"
 import { getJurisdiction } from "@/actions/credentials"
@@ -62,29 +57,10 @@ const enqueueSchema = z.object({
 
 export async function POST(request: Request) {
   // Step 1: Resolve userId from API key header OR session cookie.
-  // In production, getSessionUserId() throws UnauthenticatedError when no
-  // session exists — we surface that as HTTP 401 rather than ever inserting
-  // a row with the GUEST_USER_ID sentinel (OPS-03 / D-07 / D-08).
-  let userId: string
-  try {
-    userId =
-      (await resolveApiKeyUserId(request)) ?? (await getSessionUserId())
-  } catch (err) {
-    if (err instanceof UnauthenticatedError) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
-    throw err
-  }
-  // Defense-in-depth: runtime assertion before any DB write touches the
-  // sentinel userId in production (D-10). No-op in dev/test.
-  try {
-    assertNonSentinelUserId(userId)
-  } catch (err) {
-    if (err instanceof UnauthenticatedError) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
-    throw err
-  }
+  // resolveAuthenticatedUserId handles UnauthenticatedError + sentinel guard.
+  const auth = await resolveAuthenticatedUserId(request)
+  if ('response' in auth) return auth.response
+  const { userId } = auth
 
   // Step 2: Parse and validate request body
   let body: unknown

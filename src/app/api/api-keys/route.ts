@@ -18,7 +18,7 @@ import { NextResponse } from "next/server"
 import { createHash, randomBytes } from "node:crypto"
 import { z } from "zod"
 import { eq, and } from "drizzle-orm"
-import { getSessionUserId } from "@/lib/auth"
+import { resolveSessionUserId } from "@/lib/api-key-auth"
 import { db } from "@/lib/db"
 import { apiKeys } from "@/lib/db/schema"
 
@@ -30,7 +30,9 @@ export const dynamic = "force-dynamic"
 // ---------------------------------------------------------------------------
 
 export async function GET() {
-  const userId = await getSessionUserId()
+  const auth = await resolveSessionUserId()
+  if ('response' in auth) return auth.response
+  const { userId } = auth
   const keys = await db
     .select({
       id: apiKeys.id,
@@ -52,7 +54,9 @@ const createSchema = z.object({
 })
 
 export async function POST(request: Request) {
-  const userId = await getSessionUserId()
+  const auth = await resolveSessionUserId()
+  if ('response' in auth) return auth.response
+  const { userId } = auth
 
   let body: unknown
   try {
@@ -105,7 +109,9 @@ const deleteSchema = z.object({
 })
 
 export async function DELETE(request: Request) {
-  const userId = await getSessionUserId()
+  const auth = await resolveSessionUserId()
+  if ('response' in auth) return auth.response
+  const { userId } = auth
 
   let body: unknown
   try {

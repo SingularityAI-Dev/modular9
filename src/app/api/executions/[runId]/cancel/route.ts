@@ -21,7 +21,7 @@ import { Redis } from "ioredis"
 
 export const runtime = "nodejs" // ioredis requires Node.js TCP
 import { eq, and } from "drizzle-orm"
-import { getSessionUserId } from "@/lib/auth"
+import { resolveSessionUserId } from "@/lib/api-key-auth"
 import { db } from "@/lib/db"
 import { executionHistory } from "@/lib/db/schema"
 
@@ -33,7 +33,9 @@ export async function POST(
   _request: Request,
   { params }: { params: Promise<{ runId: string }> }
 ) {
-  const userId = await getSessionUserId()
+  const auth = await resolveSessionUserId()
+  if ('response' in auth) return auth.response
+  const { userId } = auth
   const { runId } = await params
 
   // Step 2: Verify run ownership — IDOR protection

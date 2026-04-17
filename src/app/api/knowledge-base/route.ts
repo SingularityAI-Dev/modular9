@@ -9,11 +9,13 @@ import { NextResponse } from "next/server"
 import { eq } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { knowledgeBases } from "@/lib/db/schema"
-import { getSessionUserId } from "@/lib/auth"
+import { resolveSessionUserId } from "@/lib/api-key-auth"
 
 export async function GET() {
+  const auth = await resolveSessionUserId()
+  if ('response' in auth) return auth.response
+  const { userId } = auth
   try {
-    const userId = await getSessionUserId()
 
     const bases = await db
       .select()
@@ -32,8 +34,10 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const authPost = await resolveSessionUserId()
+  if ('response' in authPost) return authPost.response
+  const { userId } = authPost
   try {
-    const userId = await getSessionUserId()
     const { name, description, workflowId } = await request.json()
 
     if (!name || typeof name !== "string") {

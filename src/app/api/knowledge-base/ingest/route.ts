@@ -14,15 +14,16 @@ import { NextResponse } from "next/server"
 import { eq, and, sql } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { knowledgeBases, knowledgeChunks, encryptedCredentials } from "@/lib/db/schema"
-import { getSessionUserId } from "@/lib/auth"
+import { resolveSessionUserId } from "@/lib/api-key-auth"
 import { decryptApiKey } from "@/lib/crypto"
 import { chunkText, extractTextFromFile } from "@/lib/knowledge-base/chunker"
 import { embedTexts } from "@/lib/knowledge-base/embeddings"
 
 export async function POST(request: Request) {
+  const auth = await resolveSessionUserId()
+  if ('response' in auth) return auth.response
+  const { userId } = auth
   try {
-    const userId = await getSessionUserId()
-
     // Parse multipart form
     const formData = await request.formData()
     const knowledgeBaseId = formData.get("knowledgeBaseId") as string | null

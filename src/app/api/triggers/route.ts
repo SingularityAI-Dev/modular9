@@ -12,7 +12,7 @@
  */
 
 import { NextResponse } from "next/server"
-import { getSessionUserId } from "@/lib/auth"
+import { resolveSessionUserId } from "@/lib/api-key-auth"
 import {
   getTriggers,
   createTrigger,
@@ -26,7 +26,8 @@ import {
 // ---------------------------------------------------------------------------
 
 export async function GET(request: Request) {
-  await getSessionUserId()
+  const auth = await resolveSessionUserId()
+  if ('response' in auth) return auth.response
 
   const { searchParams } = new URL(request.url)
   const workflowId = searchParams.get("workflowId")
@@ -52,7 +53,8 @@ export async function GET(request: Request) {
 // ---------------------------------------------------------------------------
 
 export async function POST(request: Request) {
-  await getSessionUserId()
+  const auth = await resolveSessionUserId()
+  if ('response' in auth) return auth.response
 
   let body: unknown
   try {
@@ -96,7 +98,8 @@ export async function POST(request: Request) {
 // ---------------------------------------------------------------------------
 
 export async function PATCH(request: Request) {
-  await getSessionUserId()
+  const auth = await resolveSessionUserId()
+  if ('response' in auth) return auth.response
 
   let body: unknown
   try {
@@ -132,7 +135,8 @@ export async function PATCH(request: Request) {
 // ---------------------------------------------------------------------------
 
 export async function DELETE(request: Request) {
-  await getSessionUserId()
+  const auth = await resolveSessionUserId()
+  if ('response' in auth) return auth.response
 
   let body: unknown
   try {
