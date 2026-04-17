@@ -1,5 +1,22 @@
 # Milestones: Modular9
 
+## v1.4 Connector Hardening (Shipped: 2026-04-17)
+
+**Phases completed:** 4 phases, 10 plans, 17 tasks
+
+**Key accomplishments:**
+
+- File:
+- Hardened `getSessionUserId()` to throw `UnauthenticatedError` in production instead of silently returning the `GUEST_USER_ID` sentinel, updated three insert-site routes to return HTTP 401/403 on unauth, and added a runtime assertion guard plus unit tests (9 cases passing).
+- Fixed render_url source mismatch between testConnectorAuth and executeStoryForgeRenderer -- execution path now reads auth.render_url (canonical) with params fallback
+- Clean-room MCP build confirmed (shebang + 8/8 tools), orphan model auto-clear intact, composer bar toggle intact -- zero regressions found
+- Standalone UAT runbook created for v1.4 close — covers MCP-to-prod round trip, API key settings UI lifecycle, and 9-check dual-auth matrix across three API routes
+- Findings:
+- Duration:
+- Duration:
+
+---
+
 ## v1.3 MCP Server (Shipped: 2026-04-14)
 
 **Phases completed:** 4 phases (17, 18, 19, 21), 13 plans, 15 tasks
