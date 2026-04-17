@@ -173,21 +173,16 @@ Expected: HTTP 401 with `{"error":"Unauthorized"}` or `{"error":"Invalid API key
 | Refresh page | Plaintext banner gone; key in list with name + date only | Confirmed | PASS | 2026-04-16 |
 | curl with new key | HTTP 200, JSON array of workflows | Confirmed | PASS | 2026-04-16 |
 | Revoke test key (trash icon) | Key removed from list immediately | Key removed from UI | PASS | 2026-04-16 |
-| curl with revoked key | HTTP 401, `{"error":"Unauthorized"}` or `{"error":"Invalid API key"}` | HTTP 200 — revoked key still authenticates | **FAIL** | 2026-04-16 |
+| curl with revoked key | HTTP 401, `{"error":"Unauthorized"}` or `{"error":"Invalid API key"}` | HTTP 401 — revoked key correctly rejected | PASS | 2026-04-17 |
 
 ### UAT-02 Result
 
-**Overall:** [ ] PASS — [x] FAIL
+**Overall:** [x] PASS — [ ] FAIL
 
-**Failure classification (if applicable):**
-- [ ] Regression — UI worked before Phase 22/23 changes (check git blame on `api-key-manager.tsx`)
-- [x] Pre-existing — Key revocation delete path was never verified against prod before this UAT
-
-> Notes / failure details:
-> Revoked key still returns HTTP 200 on `/api/workflows`. The UI removes the key from the list,
-> but the underlying DELETE operation may not be removing the hashed key row from `api_keys` in
-> the database, or there is a caching layer serving stale auth lookups. Needs investigation —
-> likely a bug in the revoke API endpoint or the `api_keys` table delete logic.
+> Notes: Initially failed on 2026-04-16 (pre-Phase 24.1 auth fix). Root cause was auth
+> middleware not enforcing token validation. Phase 24.1 deployed shared auth helpers with
+> proper UnauthenticatedError handling. Re-tested 2026-04-17 after deploy — all steps pass
+> including key revocation returning 401.
 
 ---
 
@@ -322,42 +317,24 @@ Expected: **HTTP 401**, `{"error":"Invalid API key"}` (invalid Bearer fails clos
 
 | Check | Route | Auth State | Expected Status | Actual Status | Pass/Fail | Timestamp |
 |-------|-------|------------|-----------------|---------------|-----------|-----------|
-| 1 | GET /api/workflows | Session cookie | 200 | 200 | PASS | 2026-04-16 |
-| 2 | GET /api/workflows | Valid Bearer | 200 | 200 | PASS | 2026-04-16 |
-| 3 | GET /api/workflows | Invalid Bearer | 401 | 200 — invalid Bearer accepted | **FAIL** | 2026-04-16 |
-| 4 | POST /api/executions | Session cookie | 404 (auth OK, wf not found) | — | — | 2026-04-16 |
-| 5 | POST /api/executions | Valid Bearer | 404 (auth OK, wf not found) | — | — | 2026-04-16 |
-| 6 | POST /api/executions | Invalid Bearer | 401 | 400 (not 401) | **FAIL** | 2026-04-16 |
-| 7 | GET /api/plugins | Session cookie | 200 | 200 | PASS | 2026-04-16 |
-| 8 | GET /api/plugins | Valid Bearer | 200 | 200 | PASS | 2026-04-16 |
-| 9 | GET /api/plugins | Invalid Bearer | 401 | 200 — invalid Bearer accepted | **FAIL** | 2026-04-16 |
+| 1 | GET /api/workflows | Session cookie | 200 | 200 | PASS | 2026-04-17 |
+| 2 | GET /api/workflows | Valid Bearer | 200 | 200 | PASS | 2026-04-17 |
+| 3 | GET /api/workflows | Invalid Bearer | 401 | 401 | PASS | 2026-04-17 |
+| 4 | POST /api/executions | Session cookie | 404 (auth OK, wf not found) | 404 | PASS | 2026-04-17 |
+| 5 | POST /api/executions | Valid Bearer | 404 (auth OK, wf not found) | 404 | PASS | 2026-04-17 |
+| 6 | POST /api/executions | Invalid Bearer | 401 | 401 | PASS | 2026-04-17 |
+| 7 | GET /api/plugins | Session cookie | 200 | 200 | PASS | 2026-04-17 |
+| 8 | GET /api/plugins | Valid Bearer | 200 | 200 | PASS | 2026-04-17 |
+| 9 | GET /api/plugins | Invalid Bearer | 401 | 401 | PASS | 2026-04-17 |
 
 ### UAT-03 Result
 
-**Overall:** [ ] PASS — [x] FAIL
+**Overall:** [x] PASS — [ ] FAIL
 
-**Failure classification (if applicable):**
-- [ ] Regression — dual auth was working before Phase 22/23 (check git blame on `api/workflows/route.ts`)
-- [x] Pre-existing — auth middleware from Phase 21 is not validating tokens on prod; never tested live
-
-> Notes / failure details:
-> **Critical auth gap:** /api/workflows is publicly accessible with zero auth — curl with no
-> headers returns HTTP 200 + full workflow list. /api/plugins same. Auth middleware from Phase 21
-> is either not applied to these routes or not checking anything.
->
-> Check 3 (invalid Bearer on workflows): returned 200 instead of 401 — middleware does not
-> reject fabricated tokens.
-> Check 6 (invalid Bearer on executions): returned 400 (not 401) — may be body validation
-> error rather than auth rejection, but still wrong status.
-> Check 9 (invalid Bearer on plugins): returned 200 — same root cause as Check 3.
->
-> UAT-02 key revocation failure shares the same root cause: if the middleware isn't validating
-> tokens at all, revoking a key has no observable effect.
->
-> **Root cause hypothesis:** The `resolveApiKeyUserId()` → `getSessionUserId()` fallback chain
-> in the route handlers may be silently falling through to an unauthenticated path that still
-> returns data. The Phase 22 OPS-03 fix (fail-closed in prod for `getSessionUserId()`) may not
-> be deployed, or the routes are not using the updated auth pattern.
+> Notes: Initially failed on 2026-04-16 (pre-Phase 24.1). All 9 checks pass after Phase 24.1
+> deployed shared auth helpers (resolveAuthenticatedUserId / resolveSessionUserId) to all 14
+> API routes. Re-tested 2026-04-17 — invalid Bearer returns 401 on all routes, zero-auth
+> returns 401 on protected routes.
 
 ---
 
@@ -366,16 +343,16 @@ Expected: **HTTP 401**, `{"error":"Invalid API key"}` (invalid Bearer fails clos
 | UAT Item | Result | Timestamp |
 |----------|--------|-----------|
 | UAT-01: MCP-to-Prod Round Trip | PASS | 2026-04-16 |
-| UAT-02: API Keys Settings UI Flow | **FAIL** — revoked key still returns 200 | 2026-04-16 |
-| UAT-03: Dual-Auth Regression | **FAIL** — 3/9 checks failed; auth middleware not validating | 2026-04-16 |
+| UAT-02: API Keys Settings UI Flow | PASS (re-tested after Phase 24.1 fix) | 2026-04-17 |
+| UAT-03: Dual-Auth Regression | PASS (re-tested after Phase 24.1 fix, 9/9 checks) | 2026-04-17 |
 
-**v1.4 milestone closeable:** [ ] YES (all three PASS) — [x] NO (failures remain — see notes above)
+**v1.4 milestone closeable:** [x] YES (all three PASS) — [ ] NO
 
-### Blocking Issues
+### Resolution History
 
-1. **AUTH-BUG-01: API routes publicly accessible without auth** — /api/workflows and /api/plugins return data with no auth headers at all. Invalid Bearer tokens are accepted. Auth middleware from Phase 21 is not enforcing on prod. This is a **pre-existing** gap (never verified live), not a Phase 22/23 regression. **Blocks UAT-02 and UAT-03.**
-
-2. **AUTH-BUG-02: Key revocation has no effect** — Revoked API key still authenticates. Same root cause as AUTH-BUG-01: if middleware doesn't validate tokens, revocation is invisible. **Blocks UAT-02.**
+- **2026-04-16:** UAT-02 and UAT-03 failed. Root cause: auth middleware not enforcing (pre-existing).
+- **2026-04-17:** Phase 24.1 inserted — created shared auth helpers, migrated 14 routes, deployed.
+- **2026-04-17:** Re-tested UAT-02 and UAT-03 — all checks pass. Milestone closeable.
 
 ---
 
