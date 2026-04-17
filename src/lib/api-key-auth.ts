@@ -11,9 +11,15 @@
  */
 
 import { createHash, timingSafeEqual } from "node:crypto"
+import { NextResponse } from "next/server"
 import { eq } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { apiKeys } from "@/lib/db/schema"
+import {
+  getSessionUserId,
+  UnauthenticatedError,
+  assertNonSentinelUserId,
+} from "@/lib/auth"
 
 /**
  * Resolve userId from a Bearer API key in the Authorization header.
@@ -67,4 +73,72 @@ export async function resolveApiKeyUserId(request: Request): Promise<string | nu
     .where(eq(apiKeys.id, record.id))
 
   return record.userId
+}
+
+/**
+ * Resolve userId from Bearer API key OR session cookie, returning HTTP 401 on failure.
+ *
+ * Encapsulates the dual-auth pattern (resolveApiKeyUserId ?? getSessionUserId) with
+ * proper UnauthenticatedError handling AND assertNonSentinelUserId defense-in-depth.
+ * Callers get either a valid userId string or a ready-to-return 401 NextResponse.
+ *
+ * Use this for ALL routes that accept both Bearer and session auth.
+ * Do NOT use for /api/plugins (optional auth) or /api/api-keys (session-only by policy).
+ *
+ * @returns { userId: string } on success, { response: NextResponse } on auth failure
+ */
+export async function resolveAuthenticatedUserId(
+  request: Request
+): Promise<{ userId: string } | { response: NextResponse }> {
+  let userId: string
+  try {
+    userId =
+      (await resolveApiKeyUserId(request)) ?? (await getSessionUserId())
+  } catch (err) {
+    if (err instanceof UnauthenticatedError) {
+      return { response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) }
+    }
+    throw err
+  }
+  // Defense-in-depth: reject sentinel userId in production (OPS-03 / D-10)
+  try {
+    assertNonSentinelUserId(userId)
+  } catch (err) {
+    if (err instanceof UnauthenticatedError) {
+      return { response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) }
+    }
+    throw err
+  }
+  return { userId }
+}
+
+/**
+ * Resolve userId from session cookie ONLY, returning HTTP 401 on failure.
+ *
+ * For routes that MUST NOT accept Bearer tokens (e.g., /api/api-keys where
+ * key escalation prevention requires session-only access per T-21-05).
+ *
+ * @returns { userId: string } on success, { response: NextResponse } on auth failure
+ */
+export async function resolveSessionUserId(): Promise<
+  { userId: string } | { response: NextResponse }
+> {
+  let userId: string
+  try {
+    userId = await getSessionUserId()
+  } catch (err) {
+    if (err instanceof UnauthenticatedError) {
+      return { response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) }
+    }
+    throw err
+  }
+  try {
+    assertNonSentinelUserId(userId)
+  } catch (err) {
+    if (err instanceof UnauthenticatedError) {
+      return { response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) }
+    }
+    throw err
+  }
+  return { userId }
 }
