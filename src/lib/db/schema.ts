@@ -12,10 +12,10 @@ import {
   customType,
 } from "drizzle-orm/pg-core"
 
-// pgvector column type — stores float[] as vector(1536)
+// pgvector column type — stores float[] as vector(1024)
 const vector = customType<{ data: number[]; driverData: string }>({
   dataType() {
-    return "vector(1536)"
+    return "vector(1024)"
   },
   toDriver(value: number[]): string {
     return `[${value.join(",")}]`
@@ -166,6 +166,8 @@ export const knowledgeBases = pgTable("knowledge_bases", {
   name: text("name").notNull(),
   description: text("description").default(""),
   chunkCount: integer("chunk_count").default(0).notNull(),
+  documentCount: integer("document_count").default(0).notNull(),
+  lastIngestedAt: timestamp("last_ingested_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 })
