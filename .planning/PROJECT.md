@@ -21,7 +21,7 @@ Users can build sophisticated multi-agent AI workflows by wiring together specia
 
 **Key context:**
 - Starts at **Phase 25** (continues numbering from v1.4)
-- Migrations: `0008_kb_dim_1024.sql` (schema fix + existing-row wipe), `0009_kb_documents.sql` (new table)
+- Migrations: `0007_kb_dim_1024.sql` (schema fix + existing-row wipe), `0008_kb_documents.sql` (new table)
 - NO OpenAI embedding rewrite — keeps NVIDIA NIM
 - Vercel Hobby 4.5MB body cap → 4MB upload limit documented, streaming >4MB deferred to v1.6
 - **Phase 20** (`@logic-md/mcp` npm publish) carries over from v1.3 as **parallel track** — NOT blocking v1.5 closure
@@ -90,8 +90,8 @@ Users can build sophisticated multi-agent AI workflows by wiring together specia
 
 ### Active (v1.5 candidates)
 
-- Ingest engine alignment — schema migrate `vector(1536)` → `vector(1024)` with existing-row wipe (`0008_kb_dim_1024.sql`); keep NVIDIA NIM embedder; add PDF/DOCX/MD/TXT extractors; transactional `ingestDocument()`
-- Document ingestion queue + worker — new `kb-ingest` BullMQ queue, `kb_documents` table with status tracking (`0009_kb_documents.sql`), SSE progress channel
+- Ingest engine alignment — schema migrate `vector(1536)` → `vector(1024)` with existing-row wipe (`0007_kb_dim_1024.sql`); keep NVIDIA NIM embedder; add PDF/DOCX/MD/TXT extractors; transactional `ingestDocument()`
+- Document ingestion queue + worker — new `kb-ingest` BullMQ queue, `kb_documents` table with status tracking (`0008_kb_documents.sql`), SSE progress channel
 - REST API — full CRUD on `/api/knowledge-bases`, multipart upload (4MB cap), URL ingest via Firecrawl, status + SSE streams, MCP read-only tools, `/modular9:knowledge-bases` slash command
 - Canvas + settings UI — KB canvas node component, `src/app/settings/knowledge-bases/` pages (list + detail + upload + chunk viewer), node config panel (KB selector, topK, threshold)
 - Launch hardening — "Knowledge Q&A Assistant" + "Research with Memory" templates, rate limits (20 uploads/hour, 100/day), observability, feature flag `ENABLE_KNOWLEDGE_BASE`, docs

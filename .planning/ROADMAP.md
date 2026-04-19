@@ -81,7 +81,7 @@
 **Milestone Goal:** Complete the half-built KB feature so users can upload documents, persist them as vector-searchable memory, and use KB nodes on canvas to ground specialist outputs in their own content. The retriever, worker branch, and `knowledge_bases` schema already exist — this milestone builds the ingestion pipeline, API, UI, and launch hardening on top.
 
 **Non-negotiables (locked before planning):**
-- Schema migrates `vector(1536)` → `vector(1024)` (`0008_kb_dim_1024.sql`) — wipes existing rows, acceptable because no real ingests yet
+- Schema migrates `vector(1536)` → `vector(1024)` (`0007_kb_dim_1024.sql`) — wipes existing rows, acceptable because no real ingests yet
 - NVIDIA NIM `nv-embedqa-e5-v5` stays as the embedder (1024-dim) — no OpenAI rewrite
 - Existing chunker (`chunkText()` @ 2048 chars, 200 overlap) stays as single source of truth
 - Vercel Hobby 4MB upload cap; streaming >4MB deferred to v1.6
@@ -168,7 +168,7 @@ Plans:
 **Depends on**: Nothing (first v1.5 phase)
 **Requirements**: KB-INGEST-01, KB-INGEST-02, KB-INGEST-03, KB-INGEST-04, KB-INGEST-05, KB-INGEST-06, KB-INGEST-07
 **Success Criteria** (what must be TRUE):
-  1. Migration `0008_kb_dim_1024.sql` is applied and `knowledge_chunks.embedding` is `vector(1024)` in the target DB — verifiable via `\d knowledge_chunks` showing the new dimension and zero rows remaining (KB-INGEST-01)
+  1. Migration `0007_kb_dim_1024.sql` is applied and `knowledge_chunks.embedding` is `vector(1024)` in the target DB — verifiable via `\d knowledge_chunks` showing the new dimension and zero rows remaining (KB-INGEST-01)
   2. `knowledge_bases` table shows `documentCount int default 0` and `lastIngestedAt timestamp` columns in the schema (KB-INGEST-02)
   3. Calling `embed([text], userId)` with a valid NVIDIA key returns a `number[][]` where each inner array has exactly 1024 elements; calling it without a NVIDIA key throws `MissingCredentialError` — verified by integration test (KB-INGEST-03)
   4. `ingestDocument({kbId, userId, sourceRef, buffer, mimeType})` called on a fixture PDF, DOCX, MD, and TXT each produces chunks persisted with 1024-dim embeddings and increments `chunkCount` + `documentCount` + `lastIngestedAt`; failures roll back the whole transaction (KB-INGEST-06, KB-INGEST-05)
@@ -181,7 +181,7 @@ Plans:
 **Requirements**: KB-QUEUE-01, KB-QUEUE-02, KB-QUEUE-03, KB-QUEUE-04, KB-QUEUE-05
 **Success Criteria** (what must be TRUE):
   1. A `kb-ingest` BullMQ queue exists on the same Redis as `workflow-executions`, and the worker process starts two `Worker` instances (one per queue) sharing the HTTP health server (KB-QUEUE-01)
-  2. Migration `0009_kb_documents.sql` creates `kb_documents` with id, kbId (FK cascade), userId, sourceRef, sourceType, status (queued|processing|indexed|failed), chunkCount, errorMessage, createdAt, indexedAt — verifiable in prod schema (KB-QUEUE-03)
+  2. Migration `0008_kb_documents.sql` creates `kb_documents` with id, kbId (FK cascade), userId, sourceRef, sourceType, status (queued|processing|indexed|failed), chunkCount, errorMessage, createdAt, indexedAt — verifiable in prod schema (KB-QUEUE-03)
   3. Calling `enqueueIngest({kbId, userId, sourceRef, buffer, mimeType})` inserts a `kb_documents` row with `status=queued`, enqueues a BullMQ job, and returns `jobId`; the worker transitions the row to `processing` then `indexed` (or `failed`) with progress events published to `kb:<kbId>:progress` Redis channel (KB-QUEUE-02, KB-QUEUE-04)
   4. A deliberately failing ingest (e.g., malformed PDF buffer) retries up to 3 times with exponential backoff, then the `kb_documents` row lands at `status=failed` with a human-readable `errorMessage` — verified via integration test; no BullMQ DLQ is created (KB-QUEUE-05)
   5. Deleting a `knowledge_bases` row cascades to delete all associated `kb_documents` rows (FK CASCADE verified)

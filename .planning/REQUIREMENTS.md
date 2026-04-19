@@ -10,7 +10,7 @@ Requirements for the Knowledge Base milestone. Each maps to roadmap phases.
 
 ### Ingest Engine (KB-INGEST)
 
-- [ ] **KB-INGEST-01**: Migration `0008_kb_dim_1024.sql` alters `knowledge_chunks.embedding` from `vector(1536)` to `vector(1024)` and wipes all existing rows (acceptable — no real ingests yet)
+- [ ] **KB-INGEST-01**: Migration `0007_kb_dim_1024.sql` alters `knowledge_chunks.embedding` from `vector(1536)` to `vector(1024)` and wipes all existing rows (acceptable — no real ingests yet)
 - [ ] **KB-INGEST-02**: Migration adds `documentCount int default 0` and `lastIngestedAt timestamp` columns to `knowledge_bases`
 - [ ] **KB-INGEST-03**: `embed(texts[], userId) → number[][]` produces 1024-dim vectors via NVIDIA NIM `nv-embedqa-e5-v5`, batched (50 per call), with exponential backoff retry on 429; throws `MissingCredentialError` if no NVIDIA key
 - [ ] **KB-INGEST-04**: Existing chunker (`chunkText()` @ 2048 chars, 200 overlap, paragraph-aware) remains the single source of truth — no rewrite
@@ -22,7 +22,7 @@ Requirements for the Knowledge Base milestone. Each maps to roadmap phases.
 
 - [ ] **KB-QUEUE-01**: New BullMQ queue `kb-ingest` sits alongside `workflow-executions` on the same Redis; new `Worker` instance sharing the worker process and HTTP health server
 - [ ] **KB-QUEUE-02**: Producer `enqueueIngest({kbId, userId, sourceRef, buffer, mimeType}) → jobId` queues a single-document ingest job
-- [ ] **KB-QUEUE-03**: Migration `0009_kb_documents.sql` creates `kb_documents` table tracking `id`, `kbId` (FK cascade), `userId`, `sourceRef`, `sourceType` (upload|url), `status` (queued|processing|indexed|failed), `chunkCount`, `errorMessage`, `createdAt`, `indexedAt`
+- [ ] **KB-QUEUE-03**: Migration `0008_kb_documents.sql` creates `kb_documents` table tracking `id`, `kbId` (FK cascade), `userId`, `sourceRef`, `sourceType` (upload|url), `status` (queued|processing|indexed|failed), `chunkCount`, `errorMessage`, `createdAt`, `indexedAt`
 - [ ] **KB-QUEUE-04**: Worker handler transitions document status (queued → processing → indexed | failed) and publishes progress events on `kb:<kbId>:progress` Redis pub/sub channel
 - [ ] **KB-QUEUE-05**: Worker retries transient failures up to 3 times with exponential backoff; persistent failures mark `kb_documents.status = failed` with the error message (no BullMQ DLQ)
 
