@@ -50,6 +50,13 @@
       "when": 1776348046491,
       "tag": "0006_tan_thunderbolts",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1776593945046,
+      "tag": "0007_kb_dim_1024",
+      "breakpoints": true
     }
   ]
 }
