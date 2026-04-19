@@ -7,7 +7,8 @@
 - ✅ **v1.1 Logic-MD Reasoning Middleware** — Phases 8-11 (shipped 2026-04-03)
 - ✅ **v1.2 CLI Extension — Developer Experience** — Phases 12-16 (shipped 2026-04-04)
 - ✅ **v1.3 MCP Server** — Phases 17, 18, 19, 21 (shipped 2026-04-14; Phase 20 deferred to v1.5)
-- 🚧 **v1.4 Connector Hardening** — Phases 22-24 (in progress)
+- ✅ **v1.4 Connector Hardening** — Phases 22-24, 24.1 (shipped 2026-04-17)
+- 🚧 **v1.5 Knowledge Base** — Phases 25-29 + parallel Phase 30 (in progress)
 
 ## Phases
 
@@ -58,20 +59,42 @@
 - [x] **Phase 17: @logic-md/mcp Scaffold + Server Skeleton** (2026-04-04)
 - [x] **Phase 18: Path Security + Read-Only Tools + Resources** (2026-04-04)
 - [x] **Phase 19: Compile Pipeline + Init Tool** (2026-04-05)
-- [ ] **Phase 20: @logic-md/mcp npm publish** — DEFERRED to v1.5 (PUB-01..04)
+- [ ] **Phase 20: @logic-md/mcp npm publish** — DEFERRED to v1.5 (now Phase 30 parallel track, PUB-01..04)
 - [x] **Phase 21: Modular9 MCP + Claude Code Plugin** (2026-04-14)
 
-**Known gap:** Phase 20 npm publish pending. `@logic-md/mcp` works locally but is not on npm.
+**Known gap:** Phase 20 npm publish pending. `@logic-md/mcp` works locally but is not on npm. Absorbed into v1.5 as parallel Phase 30.
 
 </details>
 
-### v1.4 Connector Hardening (Phases 22-24)
+<details>
+<summary>✅ v1.4 Connector Hardening (Phases 22-24, 24.1) — SHIPPED 2026-04-17</summary>
 
-**Milestone Goal:** Clear the production bug backlog before shipping new surface area — apply the deferred migration, fix known connector/attribution/data-integrity bugs, close Phase 21 UAT debt, verify carryover UI fixes still hold. No new features.
+- [x] **Phase 22: Operational Foundation** — Apply migration 0004 to prod, reap orphan running rows, eliminate sentinel userId (2026-04-15)
+- [x] **Phase 23: Connector Fixes + Carryover Verification** — StoryForge auth, error attribution, clean-room MCP build, UI regression re-verification (2026-04-16)
+- [x] **Phase 24: Live Verification (Human UAT)** — Close Phase 21 HUMAN-UAT items against live prod (2026-04-17)
+- [x] **Phase 24.1: Fix API Route Auth Enforcement** (inserted) — Shared auth helpers, 14 route files patched, live prod verification (2026-04-17)
 
-- [x] **Phase 22: Operational Foundation** — Apply migration 0004 to prod, reap orphan `running` rows, eliminate sentinel userId (completed 2026-04-15)
-- [x] **Phase 23: Connector Fixes + Carryover Verification** — StoryForge auth, error attribution, clean-room MCP build, UI regression re-verification (completed 2026-04-16)
-- [x] **Phase 24: Live Verification (Human UAT)** — Close Phase 21 HUMAN-UAT items against live prod (completed 2026-04-17)
+</details>
+
+### v1.5 Knowledge Base (Phases 25-29 + Phase 30 parallel)
+
+**Milestone Goal:** Complete the half-built KB feature so users can upload documents, persist them as vector-searchable memory, and use KB nodes on canvas to ground specialist outputs in their own content. The retriever, worker branch, and `knowledge_bases` schema already exist — this milestone builds the ingestion pipeline, API, UI, and launch hardening on top.
+
+**Non-negotiables (locked before planning):**
+- Schema migrates `vector(1536)` → `vector(1024)` (`0008_kb_dim_1024.sql`) — wipes existing rows, acceptable because no real ingests yet
+- NVIDIA NIM `nv-embedqa-e5-v5` stays as the embedder (1024-dim) — no OpenAI rewrite
+- Existing chunker (`chunkText()` @ 2048 chars, 200 overlap) stays as single source of truth
+- Vercel Hobby 4MB upload cap; streaming >4MB deferred to v1.6
+- Feature flag `ENABLE_KNOWLEDGE_BASE` staged rollout: own account → 48h dogfood → global flip
+
+**Execution order:** 25 → 26 → 27 → 28 → 29 (strict linear dependency). Phase 30 (npm publish of `@logic-md/mcp`) runs in parallel — not a dependency of any v1.5 core phase, not blocking v1.5 closure.
+
+- [ ] **Phase 25: Embedding + Ingestion Engine Alignment** — Migrate schema to 1024-dim, align embedder/chunker/extractors, transactional `ingestDocument()` with unit tests
+- [ ] **Phase 26: Document Ingestion Queue + Worker Handler** — New `kb-ingest` BullMQ queue, `kb_documents` table with status tracking, worker handler, SSE progress channel
+- [ ] **Phase 27: REST API + MCP + Slash Command** — Full CRUD on `/api/knowledge-bases`, multipart upload (4MB cap), URL ingest via Firecrawl, status + SSE endpoints, MCP read-only tools, slash command
+- [ ] **Phase 28: Canvas Integration + Settings UI** — KB canvas node component, `/settings/knowledge-bases/` pages, node config panel, SSE status badges
+- [ ] **Phase 29: Template + Hardening + Launch** — Two templates, rate limits, observability, feature flag staged rollout, docs
+- [ ] **Phase 30 (parallel): @logic-md/mcp npm publish** — Carryover from v1.3 Phase 20; publish to npm with bin entry + Claude Desktop/Cursor/Windsurf config examples
 
 ## Phase Details
 
@@ -140,10 +163,84 @@ Plans:
 - [x] 24.1-03-PLAN.md — Deploy to Vercel prod + human verification checkpoint (D-09)
 **Autonomous**: Partial — Plans 01 and 02 are autonomous; Plan 03 has a human-verify checkpoint.
 
+### Phase 25: Embedding + Ingestion Engine Alignment
+**Goal**: The ingestion engine is a set of pure, tested functions that take a document buffer, extract text, chunk it, embed via NVIDIA NIM into 1024-dim vectors, and persist transactionally. The 1536→1024 schema mismatch is resolved, `knowledge_bases` tracks document and ingest timestamps, and every primitive is unit-tested against fixtures. No HTTP, no UI, no queue — just the core engine.
+**Depends on**: Nothing (first v1.5 phase)
+**Requirements**: KB-INGEST-01, KB-INGEST-02, KB-INGEST-03, KB-INGEST-04, KB-INGEST-05, KB-INGEST-06, KB-INGEST-07
+**Success Criteria** (what must be TRUE):
+  1. Migration `0008_kb_dim_1024.sql` is applied and `knowledge_chunks.embedding` is `vector(1024)` in the target DB — verifiable via `\d knowledge_chunks` showing the new dimension and zero rows remaining (KB-INGEST-01)
+  2. `knowledge_bases` table shows `documentCount int default 0` and `lastIngestedAt timestamp` columns in the schema (KB-INGEST-02)
+  3. Calling `embed([text], userId)` with a valid NVIDIA key returns a `number[][]` where each inner array has exactly 1024 elements; calling it without a NVIDIA key throws `MissingCredentialError` — verified by integration test (KB-INGEST-03)
+  4. `ingestDocument({kbId, userId, sourceRef, buffer, mimeType})` called on a fixture PDF, DOCX, MD, and TXT each produces chunks persisted with 1024-dim embeddings and increments `chunkCount` + `documentCount` + `lastIngestedAt`; failures roll back the whole transaction (KB-INGEST-06, KB-INGEST-05)
+  5. `pnpm test src/lib/knowledge-base` passes — covers embed (mocked NIM), chunk (pure), and each extractor against `tests/fixtures/` — and the existing `chunkText()` implementation is unchanged (KB-INGEST-07, KB-INGEST-04)
+**Plans**: TBD
+
+### Phase 26: Document Ingestion Queue + Worker Handler
+**Goal**: A document enqueued via a producer function moves through `queued → processing → indexed | failed` in `kb_documents`, with progress events published to Redis pub/sub so downstream SSE consumers (added in Phase 27) can stream status to users. The `kb-ingest` queue runs alongside `workflow-executions` on the same Redis and shares the worker process, with transient-failure retries but no BullMQ DLQ.
+**Depends on**: Phase 25 (the worker handler calls `ingestDocument()` from the engine built in Phase 25)
+**Requirements**: KB-QUEUE-01, KB-QUEUE-02, KB-QUEUE-03, KB-QUEUE-04, KB-QUEUE-05
+**Success Criteria** (what must be TRUE):
+  1. A `kb-ingest` BullMQ queue exists on the same Redis as `workflow-executions`, and the worker process starts two `Worker` instances (one per queue) sharing the HTTP health server (KB-QUEUE-01)
+  2. Migration `0009_kb_documents.sql` creates `kb_documents` with id, kbId (FK cascade), userId, sourceRef, sourceType, status (queued|processing|indexed|failed), chunkCount, errorMessage, createdAt, indexedAt — verifiable in prod schema (KB-QUEUE-03)
+  3. Calling `enqueueIngest({kbId, userId, sourceRef, buffer, mimeType})` inserts a `kb_documents` row with `status=queued`, enqueues a BullMQ job, and returns `jobId`; the worker transitions the row to `processing` then `indexed` (or `failed`) with progress events published to `kb:<kbId>:progress` Redis channel (KB-QUEUE-02, KB-QUEUE-04)
+  4. A deliberately failing ingest (e.g., malformed PDF buffer) retries up to 3 times with exponential backoff, then the `kb_documents` row lands at `status=failed` with a human-readable `errorMessage` — verified via integration test; no BullMQ DLQ is created (KB-QUEUE-05)
+  5. Deleting a `knowledge_bases` row cascades to delete all associated `kb_documents` rows (FK CASCADE verified)
+**Plans**: TBD
+
+### Phase 27: REST API + MCP + Slash Command
+**Goal**: Every KB operation — list, create, read, update, delete, file upload, URL ingest, document delete, reindex, status poll, SSE progress — is available via authenticated HTTP. Multipart uploads cap at 4MB (Vercel Hobby limit, documented). Read-only KB visibility is also exposed via the Modular9 MCP server and a new `/modular9:knowledge-bases` slash command. All routes use the shared auth helpers from Phase 24.1 and reject the sentinel userId.
+**Depends on**: Phase 26 (the upload endpoint calls `enqueueIngest()` from the Phase 26 queue; the SSE endpoint proxies the `kb:<kbId>:progress` channel)
+**Requirements**: KB-API-01, KB-API-02, KB-API-03, KB-API-04, KB-API-05, KB-API-06, KB-API-07, KB-API-08, KB-API-09, KB-API-10, KB-API-11, KB-API-12, KB-API-13, KB-API-14
+**Success Criteria** (what must be TRUE):
+  1. A user can complete a full KB lifecycle via `curl` against the deployed app: `POST /api/knowledge-bases` to create, `POST /api/knowledge-bases/[id]/documents` to upload a PDF (returns `{documentId, status: "queued"}`), `GET /api/knowledge-bases/[id]/documents/[docId]/status` to poll until `indexed`, `GET /api/knowledge-bases/[id]/events` (SSE) to stream progress, `DELETE /api/knowledge-bases/[id]?confirm=true` to cascade-delete — every step returns 2xx and the cascade leaves zero orphan chunks (KB-API-01..06, KB-API-08, KB-API-10, KB-API-11)
+  2. URL ingest via `POST /api/knowledge-bases/[id]/documents/url` using the existing Firecrawl connector pattern produces an indexed document; calling `/reindex` on a URL source re-fetches and re-embeds without requiring re-upload (KB-API-07, KB-API-09)
+  3. Every KB API route returns 401 for unauthenticated requests and rejects the sentinel userId before any write, using `resolveSessionUserId()` from the Phase 24.1 shared helpers (KB-API-12) — verified with a prod smoke test
+  4. The Modular9 MCP server registers `list_knowledge_bases` and `get_knowledge_base` read-only tools discoverable via MCP `tools/list`, and `/modular9:knowledge-bases` slash command in Claude Code returns the caller's knowledge bases from the deployed app (KB-API-13, KB-API-14)
+  5. Uploads larger than 4MB are rejected with a clear error message citing the Vercel Hobby body limit, and mime types outside the whitelist (pdf/docx/md/txt) are rejected before enqueueing (KB-API-06)
+**Plans**: TBD
+
+### Phase 28: Canvas Integration + Settings UI
+**Goal**: Users can manage knowledge bases end-to-end through the UI — create/rename/delete KBs, upload files (drag-drop or picker), ingest URLs, watch live status badges update via SSE, inspect chunks, and drop a KB node onto the canvas wired to a specialist. All UI pages are bootstrapped fresh under `src/app/settings/knowledge-bases/`; the canvas node persists `kbConfig` matching the shape the worker already reads, so no worker changes ship in this phase.
+**Depends on**: Phase 27 (every page and component consumes the REST API + SSE endpoints built in Phase 27)
+**Requirements**: KB-UI-01, KB-UI-02, KB-UI-03, KB-UI-04, KB-UI-05, KB-UI-06, KB-UI-07, KB-UI-08
+**Success Criteria** (what must be TRUE):
+  1. A user navigating to `/settings/knowledge-bases` sees their KBs with counts, can create one via modal, and can delete one via a per-row button; navigating to `/settings/knowledge-bases/[id]` shows the document list, an upload area (drag-drop + file picker), a URL input, and a read-only chunk viewer drawer (KB-UI-04, KB-UI-05)
+  2. Dragging a `knowledge-base` plugin onto the canvas renders the dedicated KB node component with the connector-style neutral grey badge; the node config panel exposes a KB dropdown (sourced from `/api/knowledge-bases`), `topK` (default 5), `similarityThreshold` (default 0.7), and an optional query-override field; selections persist as `kbConfig: KBRetrievalConfig` on node data (KB-UI-01, KB-UI-02, KB-UI-03)
+  3. During an active ingest, the document status badge transitions from `queued` → `processing` → `indexed` (or `failed`) in real time via SSE without a manual refresh (KB-UI-06)
+  4. Empty states render correctly for: no KBs on the list page, no documents on the detail page, no chunks in the viewer, no retrieval results when the node is run against an empty KB (KB-UI-07)
+  5. The Composer surfaces a new example prompt "Build me a Q&A workflow that answers from my uploaded PDF" (KB-UI-08)
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 29: Template + Hardening + Launch
+**Goal**: The KB feature ships behind a staged feature flag with two discoverable templates that sell the capability, documented rate limits that protect Neon + NIM spend, retrieval observability for tuning, a regression check confirming existing templates are untouched, and a setup guide. Rollout sequence is own-account → 48h dogfood → global flip.
+**Depends on**: Phase 28 (templates reference the KB canvas node and settings UI shipped in Phase 28)
+**Requirements**: KB-LAUNCH-01, KB-LAUNCH-02, KB-LAUNCH-03, KB-LAUNCH-04, KB-LAUNCH-05, KB-LAUNCH-06, KB-LAUNCH-07
+**Success Criteria** (what must be TRUE):
+  1. A fresh user can load the "Knowledge Q&A Assistant" template, upload a document, run the workflow, and receive a grounded answer citing content from the uploaded file without reading any docs; the "Research with Memory" template (chat → Firecrawl → KB → Specialist) completes end-to-end (KB-LAUNCH-01, KB-LAUNCH-02)
+  2. A user exceeding 20 uploads in a rolling hour or 100 ingests in a rolling day is rejected with HTTP 429 and a clear rate-limit message; counters are per-user (KB-LAUNCH-03)
+  3. Every `retrieveKnowledgeContext()` call writes a log line with `kbId, topK, chunksReturned, durationMs` — verifiable in the worker logs and usable for threshold tuning (KB-LAUNCH-04)
+  4. A regression run of every pre-existing template completes unchanged — the KB branch in `execution.worker.ts` fires only when `pluginId === "knowledge-base"`, confirmed by log inspection and per-template UAT (KB-LAUNCH-05)
+  5. With `ENABLE_KNOWLEDGE_BASE=false`, the `/settings/knowledge-bases` pages return 404, the `/api/knowledge-bases*` routes return 404, and the `knowledge-base` plugin is hidden from the sidebar; flipping the flag to `true` surfaces the full experience — staged rollout sequence (own account → 48h dogfood → global) is documented in `docs/knowledge-base.md` with the README "Knowledge Base" section published (KB-LAUNCH-06, KB-LAUNCH-07)
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 30: @logic-md/mcp npm Publish (PARALLEL TRACK)
+**Goal**: `@logic-md/mcp` is installable as a first-class npm package, invokable via `npx @logic-md/mcp`, with documented setup examples for the three target MCP hosts (Claude Desktop, Cursor, Windsurf). This is the deferred Phase 20 from v1.3; it carries no runtime dependency on v1.5 core work, runs in parallel, and does NOT block v1.5 closure.
+**Depends on**: Nothing (parallel to Phases 25-29)
+**Requirements**: PUB-01, PUB-02, PUB-03, PUB-04
+**Success Criteria** (what must be TRUE):
+  1. `npm view @logic-md/mcp` returns a published version with a `bin` entry, and `npx @logic-md/mcp` launches the MCP server successfully against a test LOGIC.md file in a clean directory outside the monorepo (PUB-01)
+  2. `packages/logic-md-mcp/README.md` contains a copy-pasteable Claude Desktop `mcpServers` config example that a user can drop into `claude_desktop_config.json` and have it work on first launch (PUB-02)
+  3. `packages/logic-md-mcp/README.md` contains a copy-pasteable Cursor config example using `npx @logic-md/mcp` (PUB-03)
+  4. `packages/logic-md-mcp/README.md` contains a copy-pasteable Windsurf config example using `npx @logic-md/mcp` (PUB-04)
+**Plans**: TBD
+**Parallel**: Yes — runs in parallel with any of Phases 25-29; not a dependency of any v1.5 core phase. May be executed at any point during the milestone.
+
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 22 -> 23 -> 24. Phase 24 is blocked on Phase 22 (OPS-01 must be applied to prod before UAT-01/02/03 can succeed). Phase 24.1 inserted after Phase 24 UAT failures.
+Phases 25 → 26 → 27 → 28 → 29 execute in strict linear order. Phase 30 (parallel) may run at any time; it is not a dependency of any v1.5 core phase and does not block v1.5 closure.
 
 | Phase | Milestone | Plans | Status | Completed |
 |-------|-----------|-------|--------|-----------|
@@ -154,12 +251,18 @@ Phases execute in numeric order: 22 -> 23 -> 24. Phase 24 is blocked on Phase 22
 | 17 | v1.3 | 2/2 | Complete | 2026-04-04 |
 | 18 | v1.3 | 3/3 | Complete | 2026-04-04 |
 | 19 | v1.3 | 3/3 | Complete | 2026-04-05 |
-| 20 | v1.3 | 0/0 | Deferred (-> v1.5) | -- |
+| 20 | v1.3 | 0/0 | Absorbed into v1.5 Phase 30 | -- |
 | 21 | v1.3 | 5/5 | Complete | 2026-04-14 |
-| 22 | v1.4 | 3/3 | Complete    | 2026-04-16 |
-| 23 | v1.4 | 3/3 | Complete    | 2026-04-16 |
-| 24 | v1.4 | 1/1 | Complete    | 2026-04-17 |
-| 24.1 | v1.4 | 3/3 | Complete    | 2026-04-17 |
+| 22 | v1.4 | 3/3 | Complete | 2026-04-16 |
+| 23 | v1.4 | 3/3 | Complete | 2026-04-16 |
+| 24 | v1.4 | 1/1 | Complete | 2026-04-17 |
+| 24.1 | v1.4 | 3/3 | Complete | 2026-04-17 |
+| 25 | v1.5 | 0/TBD | Not started | -- |
+| 26 | v1.5 | 0/TBD | Not started | -- |
+| 27 | v1.5 | 0/TBD | Not started | -- |
+| 28 | v1.5 | 0/TBD | Not started | -- |
+| 29 | v1.5 | 0/TBD | Not started | -- |
+| 30 (parallel) | v1.5 | 0/TBD | Not started | -- |
 
 ---
-*Last updated: 2026-04-17 after Phase 24.1 plans created*
+*Last updated: 2026-04-19 after v1.5 Knowledge Base roadmap created*

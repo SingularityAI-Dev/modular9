@@ -2,12 +2,12 @@
 gsd_state_version: 1.0
 milestone: v1.5
 milestone_name: Knowledge Base
-status: defining_requirements
-stopped_at: Milestone started
+status: roadmap_created
+stopped_at: Roadmap created — awaiting Phase 25 planning
 last_updated: "2026-04-19T00:00:00.000Z"
 last_activity: 2026-04-19
 progress:
-  total_phases: 0
+  total_phases: 6
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -21,89 +21,95 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-19)
 
 **Core value:** Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
-**Current focus:** v1.5 Knowledge Base — defining requirements
+**Current focus:** v1.5 Knowledge Base — roadmap created, ready to plan Phase 25
 
 ## Current Position
 
 Milestone: v1.5 Knowledge Base
-Phase: Not started (defining requirements)
+Phase: Not started (roadmap complete)
 Plan: —
-Status: Defining requirements
-Last activity: 2026-04-19 — Milestone v1.5 started
+Status: Roadmap created — awaiting Phase 25 planning
+Last activity: 2026-04-19 — v1.5 roadmap created with Phases 25-29 + parallel Phase 30
 
-Progress: [░░░░░░░░░░] 0% (v1.5)
+Progress: [░░░░░░░░░░] 0% (v1.5, 0 of 6 phases complete)
+
+## v1.5 Phase Structure
+
+**Core phases (strict linear order 25 → 29):**
+
+| Phase | Name | Requirements | Success Criteria |
+|-------|------|--------------|------------------|
+| 25 | Embedding + Ingestion Engine Alignment | KB-INGEST-01..07 (7) | 5 |
+| 26 | Document Ingestion Queue + Worker Handler | KB-QUEUE-01..05 (5) | 5 |
+| 27 | REST API + MCP + Slash Command | KB-API-01..14 (14) | 5 |
+| 28 | Canvas Integration + Settings UI | KB-UI-01..08 (8) | 5 |
+| 29 | Template + Hardening + Launch | KB-LAUNCH-01..07 (7) | 5 |
+
+**Parallel track:**
+
+| Phase | Name | Requirements | Dependency |
+|-------|------|--------------|------------|
+| 30 | @logic-md/mcp npm publish | PUB-01..04 (4) | None — parallel to 25-29 |
+
+**Coverage:** 45/45 requirements mapped (41 core + 4 parallel). No orphans.
 
 ## Performance Metrics
 
 **Velocity:**
 
-- Total plans completed: 69 (v1.0: 31, M2: 1, v1.1: 9, v1.2: 13)
-- Average duration: ~5.5 minutes
-- Total execution time: ~5 hours
+- Total plans completed: 82 (v1.0: 31, M2: 1, v1.1: 9, v1.2: 13, v1.3: 13, v1.4: 10, v1.5: 0)
+- Average duration: ~5.5 minutes per plan
+- Total execution time: ~7 hours
 
-**By Phase:**
+**By Milestone:**
 
-| Phase | Plans | Total | Avg/Plan |
-|-------|-------|-------|----------|
+| Milestone | Plans | Total | Avg/Plan |
+|-----------|-------|-------|----------|
 | v1.0 (1-6) | 31 | ~2.8h | ~5.5 min |
 | M2 (7) | 1 | ~5 min | ~5 min |
 | v1.1 (8-11) | 9 | ~50 min | ~5.5 min |
 | v1.2 (12-16) | 13 | ~1.2h | ~5.5 min |
-| 21 | 5 | - | - |
-| 22 | 3 | - | - |
-| 23 | 3 | - | - |
-| 24.1 | 3 | - | - |
-| 24 | 1 | - | - |
+| v1.3 (17-21) | 13 | - | - |
+| v1.4 (22-24.1) | 10 | - | - |
+| v1.5 (25-30) | 0 | - | - |
 
 **Recent Trend:**
 
-- Last 5 plans: v1.2 Phase 16 (shell completion, packaging) — stable
+- Last 10 plans: v1.4 Phases 22-24.1 (auth hardening, connector fixes, UAT) — stable
 - Trend: Stable
-
-| Phase 17-package-scaffold-and-server-skeleton P01 | 3 | 2 tasks | 10 files |
-| Phase 17 P02 | 8min | 3 tasks | 4 files |
-| Phase 18-security-read-only-tools-and-resources P01 | 8 | 2 tasks | 15 files |
-| Phase 18-security-read-only-tools-and-resources P02 | 3 | 2 tasks | 8 files |
-| Phase 18-security-read-only-tools-and-resources P03 | 4 | 2 tasks | 3 files |
-| Phase 19 P02 | 5 | 1 tasks | 2 files |
-| Phase 19 P01 | 3min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
 ### Decisions
 
+- [v1.5 Roadmap]: Schema migrates vector(1536) → vector(1024) — wipes existing rows; acceptable because no real ingests yet; rules out OpenAI 1536-dim embedders until v1.6
+- [v1.5 Roadmap]: NVIDIA NIM nv-embedqa-e5-v5 stays as the embedder — no OpenAI rewrite; reversed from earlier plan that proposed OpenAI text-embedding-3-small
+- [v1.5 Roadmap]: Existing chunker (2048 chars, 200 overlap, paragraph-aware) is single source of truth — no rewrite
+- [v1.5 Roadmap]: Separate kb-ingest BullMQ queue on same Redis — cleaner concurrency and observability than a discriminator on workflow-executions
+- [v1.5 Roadmap]: Vercel Hobby 4MB upload cap locked for v1.5 — streaming >4MB deferred to v1.6
+- [v1.5 Roadmap]: No BullMQ DLQ — failed ingests stay in kb_documents with errorMessage for UI surfacing
+- [v1.5 Roadmap]: KB remains a first-class node in the DAG (not modifier-stack overlay); revisit modifier-stack approach only in v1.7+ if users request it
+- [v1.5 Roadmap]: Feature flag ENABLE_KNOWLEDGE_BASE staged rollout — own account → 48h dogfood → global
+- [v1.5 Roadmap]: Phase 30 (@logic-md/mcp npm publish) absorbed from v1.3 Phase 20 as parallel track — not blocking v1.5 closure
 - [Phase 16]: Bundle @logic-md/core via tsup noExternal — private workspace package not on npm registry
 - [Phase 16]: Static completion scripts over omelette — simpler, no ESM interop risk
-- [Phase 16]: gray-matter and ajv-formats as explicit runtime dependencies — CJS createRequire interop
 - [v1.3 Roadmap]: ESM-only format locked — SDK must NOT be in noExternal (causes duplicate Zod, w._parse errors)
 - [v1.3 Roadmap]: StreamableHTTP transport selected over deprecated SSE — SSEServerTransport has confirmed SDK bug #1405
-- [v1.3 Roadmap]: Content-processing tools accept content string (not file_path) — eliminates path traversal from 5 of 7 tools
-- [v1.3 Roadmap]: Two-step path security (path.resolve + fs.realpath) required for init tool — string-only normalization is bypassable via symlink (CVE-2025-53109/53110)
-- [v1.3 Roadmap]: Lint rules strategy unresolved — copy runAllRules() from CLI or move to core; decide before Phase 18
-- [Phase 18-01]: Copy runAllRules from CLI into MCP src/rules/lint-rules.ts — acceptable for v1.3, avoids premature extraction to @logic-md/core
-- [Phase 18-01]: LintIssue inlined into packages/mcp/src/types.ts — keeps MCP self-contained without cross-package runtime dep
-- [Phase 17]: Use '*' instead of 'workspace:*' for @logic-md/core dep — npm workspace:* protocol unsupported; '*' is the monorepo's existing pattern
-- [Phase 17]: Transport stubs (stdio.ts, http.ts) created in plan 17-01 alongside index.ts entry point — build cannot succeed without them
-- [Phase Phase 17]: Eager handler initialization via McpServer private method cast — setToolRequestHandlers/setResourceRequestHandlers called in createServer() so empty server responds to tools/list and resources/list
-- [Phase 18-02]: Lint tool parses first then returns isError on parse failure — prevents running rules on invalid AST
-- [Phase 18-02]: list_templates returns empty list (not isError) on missing templates dir — graceful fallback
-- [Phase 18-02]: schema.ts calls getSchema() at module load time — schema is static, no per-request recomputation needed
-- [Phase 18-03]: Externalize gray-matter and yaml in tsup — CJS packages using require('process') fail in __require shim; externalizing preserves native Node.js module resolution
-- [Phase 18-03]: Copy schema.json in postbuild — getSchema() uses import.meta.url relative path that resolves to mcp/dist after bundling, not core/dist
-- [Phase 18-03]: Set LOGIC_MD_TEMPLATES_DIR in test file — hermetic template path resolution regardless of invocation cwd
-- [Phase 19]: Template names validated against readdirSync listing — no guardPath needed since template dir is server-controlled config
-- [Phase 19]: registerInitTool added to tools/index.ts inline with task — required for tool to be discoverable via MCP tools/list
-- [Phase 19-01]: validate() takes raw source string (not LogicSpec) — both compile tools pass source string to validate, then parseResult.data to compile functions
-- [Phase 19-01]: WorkflowContext totalSteps defaults to computed step count from parsed spec when caller omits context
-- [Phase 19-03]: z.record(z.string(), z.unknown()) required in Zod v4 — z.record(schema) sets the KEY type (breaking change from v3 where it set value type)
+- [v1.3 Roadmap]: Two-step path security (path.resolve + fs.realpath) required for init tool
+- [Phase 18-01]: Copy runAllRules from CLI into MCP src/rules/lint-rules.ts — acceptable for v1.3
+- [Phase 18-03]: Externalize gray-matter and yaml in tsup — CJS packages using require('process') fail in __require shim
+- [Phase 19-03]: z.record(z.string(), z.unknown()) required in Zod v4 — breaking change from v3
+- [v1.4]: Shared resolveAuthenticatedUserId/resolveSessionUserId helpers in src/lib/api-key-auth.ts — all API routes use these
 
 ### Roadmap Evolution
 
-- Phase 24.1 inserted after Phase 24: Fix API Route Auth Enforcement (URGENT) — discovered during Phase 24 UAT that auth middleware is not enforcing token validation on prod routes
+- Phase 24.1 inserted after Phase 24: Fix API Route Auth Enforcement (URGENT) — discovered during Phase 24 UAT that auth middleware was not enforcing token validation on prod routes
+- Phase 20 (v1.3 carryover) absorbed into v1.5 as Phase 30 parallel track — @logic-md/mcp npm publish
 
 ### Pending Todos
 
-None.
+- Plan Phase 25 (KB-INGEST-01..07) — first v1.5 phase, no blockers
+- Plan Phase 30 (PUB-01..04) — parallel track, can be scheduled independently
 
 ### Quick Tasks Completed
 
@@ -118,10 +124,15 @@ None.
 
 ### Blockers/Concerns
 
-- [Phase 18 pre-work]: WorkflowContext minimum required fields for compile tools — inspect packages/logic-md-core/dist/index.d.ts before Phase 19
+- [Phase 25 pre-flight]: Confirm pgvector extension is enabled on Neon prod (`SELECT * FROM pg_extension WHERE extname = 'vector';`) before applying 0008
+- [Phase 25 pre-flight]: Confirm next available migration number is actually 0008 (audit `drizzle/migrations/`)
+- [Phase 25 pre-flight]: Confirm `src/lib/knowledge-base/retriever.ts` exists (referenced by worker in execution.worker.ts)
+- [Phase 26 risk]: Render free tier worker RAM — pdf-parse + mammoth can spike memory on large files; 4MB upload cap mitigates but monitor
+- [Phase 27 risk]: Vercel Hobby 4.5MB body limit is close to 4MB cap — test edge case with a 3.9MB file
 
 ## Session Continuity
 
 Last session: 2026-04-19T00:00:00.000Z
-Stopped at: v1.5 milestone started — defining requirements
-Resume file: .planning/REQUIREMENTS.md
+Stopped at: v1.5 roadmap created — ready to plan Phase 25
+Resume file: .planning/ROADMAP.md
+Next command: `/gsd-plan-phase 25`

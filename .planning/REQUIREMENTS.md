@@ -108,62 +108,62 @@ Explicitly excluded. Documented to prevent scope creep.
 
 ## Traceability
 
-Populated during roadmap creation. Each v1.5 requirement maps to exactly one phase.
+Each v1.5 requirement maps to exactly one phase. Parallel-track requirements are not on the critical path.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| KB-INGEST-01 | TBD | Pending |
-| KB-INGEST-02 | TBD | Pending |
-| KB-INGEST-03 | TBD | Pending |
-| KB-INGEST-04 | TBD | Pending |
-| KB-INGEST-05 | TBD | Pending |
-| KB-INGEST-06 | TBD | Pending |
-| KB-INGEST-07 | TBD | Pending |
-| KB-QUEUE-01 | TBD | Pending |
-| KB-QUEUE-02 | TBD | Pending |
-| KB-QUEUE-03 | TBD | Pending |
-| KB-QUEUE-04 | TBD | Pending |
-| KB-QUEUE-05 | TBD | Pending |
-| KB-API-01 | TBD | Pending |
-| KB-API-02 | TBD | Pending |
-| KB-API-03 | TBD | Pending |
-| KB-API-04 | TBD | Pending |
-| KB-API-05 | TBD | Pending |
-| KB-API-06 | TBD | Pending |
-| KB-API-07 | TBD | Pending |
-| KB-API-08 | TBD | Pending |
-| KB-API-09 | TBD | Pending |
-| KB-API-10 | TBD | Pending |
-| KB-API-11 | TBD | Pending |
-| KB-API-12 | TBD | Pending |
-| KB-API-13 | TBD | Pending |
-| KB-API-14 | TBD | Pending |
-| KB-UI-01 | TBD | Pending |
-| KB-UI-02 | TBD | Pending |
-| KB-UI-03 | TBD | Pending |
-| KB-UI-04 | TBD | Pending |
-| KB-UI-05 | TBD | Pending |
-| KB-UI-06 | TBD | Pending |
-| KB-UI-07 | TBD | Pending |
-| KB-UI-08 | TBD | Pending |
-| KB-LAUNCH-01 | TBD | Pending |
-| KB-LAUNCH-02 | TBD | Pending |
-| KB-LAUNCH-03 | TBD | Pending |
-| KB-LAUNCH-04 | TBD | Pending |
-| KB-LAUNCH-05 | TBD | Pending |
-| KB-LAUNCH-06 | TBD | Pending |
-| KB-LAUNCH-07 | TBD | Pending |
-| PUB-01 | TBD (parallel) | Pending |
-| PUB-02 | TBD (parallel) | Pending |
-| PUB-03 | TBD (parallel) | Pending |
-| PUB-04 | TBD (parallel) | Pending |
+| KB-INGEST-01 | Phase 25 | Pending |
+| KB-INGEST-02 | Phase 25 | Pending |
+| KB-INGEST-03 | Phase 25 | Pending |
+| KB-INGEST-04 | Phase 25 | Pending |
+| KB-INGEST-05 | Phase 25 | Pending |
+| KB-INGEST-06 | Phase 25 | Pending |
+| KB-INGEST-07 | Phase 25 | Pending |
+| KB-QUEUE-01 | Phase 26 | Pending |
+| KB-QUEUE-02 | Phase 26 | Pending |
+| KB-QUEUE-03 | Phase 26 | Pending |
+| KB-QUEUE-04 | Phase 26 | Pending |
+| KB-QUEUE-05 | Phase 26 | Pending |
+| KB-API-01 | Phase 27 | Pending |
+| KB-API-02 | Phase 27 | Pending |
+| KB-API-03 | Phase 27 | Pending |
+| KB-API-04 | Phase 27 | Pending |
+| KB-API-05 | Phase 27 | Pending |
+| KB-API-06 | Phase 27 | Pending |
+| KB-API-07 | Phase 27 | Pending |
+| KB-API-08 | Phase 27 | Pending |
+| KB-API-09 | Phase 27 | Pending |
+| KB-API-10 | Phase 27 | Pending |
+| KB-API-11 | Phase 27 | Pending |
+| KB-API-12 | Phase 27 | Pending |
+| KB-API-13 | Phase 27 | Pending |
+| KB-API-14 | Phase 27 | Pending |
+| KB-UI-01 | Phase 28 | Pending |
+| KB-UI-02 | Phase 28 | Pending |
+| KB-UI-03 | Phase 28 | Pending |
+| KB-UI-04 | Phase 28 | Pending |
+| KB-UI-05 | Phase 28 | Pending |
+| KB-UI-06 | Phase 28 | Pending |
+| KB-UI-07 | Phase 28 | Pending |
+| KB-UI-08 | Phase 28 | Pending |
+| KB-LAUNCH-01 | Phase 29 | Pending |
+| KB-LAUNCH-02 | Phase 29 | Pending |
+| KB-LAUNCH-03 | Phase 29 | Pending |
+| KB-LAUNCH-04 | Phase 29 | Pending |
+| KB-LAUNCH-05 | Phase 29 | Pending |
+| KB-LAUNCH-06 | Phase 29 | Pending |
+| KB-LAUNCH-07 | Phase 29 | Pending |
+| PUB-01 | Phase 30 (parallel) | Pending |
+| PUB-02 | Phase 30 (parallel) | Pending |
+| PUB-03 | Phase 30 (parallel) | Pending |
+| PUB-04 | Phase 30 (parallel) | Pending |
 
 **Coverage:**
 - v1.5 core requirements: 41 total (KB-INGEST: 7, KB-QUEUE: 5, KB-API: 14, KB-UI: 8, KB-LAUNCH: 7)
 - Parallel track: 4 (PUB-01..04)
-- Mapped to phases: 0 (pending roadmap)
-- Unmapped: 45 ⚠️
+- Mapped to phases: 45/45 ✓
+- Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-04-19*
-*Last updated: 2026-04-19 after v1.5 milestone kickoff*
+*Last updated: 2026-04-19 after v1.5 roadmap created — traceability populated*
