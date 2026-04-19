@@ -10,6 +10,8 @@
  *   3. Hard character split (last resort)
  */
 
+import { extractByMime, DocumentExtractionError } from "./extract"
+
 const CHUNK_SIZE_CHARS = 2048; // ~512 tokens at 4 chars/token
 const OVERLAP_CHARS = 200; // ~50 tokens
 
@@ -67,11 +69,20 @@ export function chunkText(text: string): string[] {
 /**
  * Extract readable text from a file buffer.
  *
- * Supported formats:
- *   - `.txt` / `.md` / `.mdx` / `.csv` / `.json` / `.log` — direct UTF-8 decode
- *   - `.pdf` — best-effort heuristic extraction (no heavy deps)
+ * SHIM — wired to `extract/index.ts::extractByMime`. Kept for backwards compat
+ * with `src/app/api/knowledge-base/ingest/route.ts` which imports this symbol.
+ * Phase 27 rewrites that route to call `ingestDocument()` directly and this
+ * shim is removed.
  *
- * For unsupported formats the raw buffer is decoded as UTF-8.
+ * Supported formats (mapped to canonical mime types):
+ *   - `.pdf`                               → application/pdf
+ *   - `.docx`                              → application/vnd.openxmlformats-officedocument.wordprocessingml.document
+ *   - `.md`, `.mdx`                        → text/markdown
+ *   - `.txt`, `.log`                       → text/plain
+ *   - anything else                        → UTF-8 passthrough (legacy behaviour)
+ *
+ * On extractor failure, logs a warning and returns "" (the existing route
+ * translates empty string into a 400 "Could not extract text from file").
  */
 export async function extractTextFromFile(
   buffer: Buffer,
@@ -79,30 +90,34 @@ export async function extractTextFromFile(
 ): Promise<string> {
   const ext = extname(filename);
 
-  switch (ext) {
-    case ".txt":
-    case ".md":
-    case ".mdx":
-    case ".csv":
-    case ".json":
-    case ".log":
-    case ".yml":
-    case ".yaml":
-    case ".xml":
-    case ".html":
-    case ".htm":
-    case ".ts":
-    case ".tsx":
-    case ".js":
-    case ".jsx":
-      return buffer.toString("utf-8");
+  const mime =
+    ext === ".pdf"
+      ? "application/pdf"
+      : ext === ".docx"
+        ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        : ext === ".md" || ext === ".mdx"
+          ? "text/markdown"
+          : ext === ".txt" || ext === ".log"
+            ? "text/plain"
+            : null;
 
-    case ".pdf":
-      return extractTextFromPdf(buffer);
+  if (mime === null) {
+    // Legacy behaviour: treat unknown as utf-8 text (.csv, .json, .html, source files, etc.)
+    return buffer.toString("utf-8");
+  }
 
-    default:
-      // Best effort — treat as text.
-      return buffer.toString("utf-8");
+  try {
+    return await extractByMime(mime, buffer);
+  } catch (err) {
+    if (err instanceof DocumentExtractionError) {
+      // Preserve pre-Phase-25 behaviour: return "" so the existing
+      // /api/knowledge-base/ingest/route.ts surfaces "Could not extract text
+      // from file" (HTTP 400) instead of 500. Phase 27 removes this fallback
+      // when it rewrites the route to use ingestDocument().
+      console.warn("[chunker/shim] extraction failed:", err.message);
+      return "";
+    }
+    throw err;
   }
 }
 
@@ -160,84 +175,4 @@ function findBestSplit(window: string): number {
 
   // 4. Hard split at full window length.
   return len;
-}
-
-/**
- * Best-effort PDF text extraction without external dependencies.
- *
- * Strategy:
- *   - Find all `stream` / `endstream` pairs.
- *   - Decode the bytes between them, stripping non-printable characters.
- *   - Extract text from `BT`/`ET` text blocks when Tj/TJ operators are found.
- *   - Fall back to a regex that pulls printable ASCII runs from the raw buffer.
- */
-function extractTextFromPdf(buffer: Buffer): string {
-  const raw = buffer.toString("latin1"); // preserve byte values
-
-  const textParts: string[] = [];
-
-  // --- Strategy 1: extract text operators (Tj / TJ / ' / ") from the raw PDF ---
-  // This catches both compressed and uncompressed text objects.
-  // We look for string operands in parentheses before Tj/' /" operators.
-  const tjRegex = /\(([^)]*)\)\s*Tj/g;
-  let match: RegExpExecArray | null;
-  while ((match = tjRegex.exec(raw)) !== null) {
-    const decoded = decodePdfString(match[1]);
-    if (decoded.length > 0) {
-      textParts.push(decoded);
-    }
-  }
-
-  // TJ arrays: [ (text) 123 (more text) ] TJ
-  const tjArrayRegex = /\[([^\]]*)\]\s*TJ/g;
-  while ((match = tjArrayRegex.exec(raw)) !== null) {
-    const inner = match[1];
-    const stringParts: string[] = [];
-    const partRegex = /\(([^)]*)\)/g;
-    let partMatch: RegExpExecArray | null;
-    while ((partMatch = partRegex.exec(inner)) !== null) {
-      stringParts.push(decodePdfString(partMatch[1]));
-    }
-    if (stringParts.length > 0) {
-      textParts.push(stringParts.join(""));
-    }
-  }
-
-  if (textParts.length > 0) {
-    return cleanExtractedText(textParts.join(" "));
-  }
-
-  // --- Strategy 2: pull printable ASCII runs from the raw buffer ---
-  const fallbackParts: string[] = [];
-  const printableRegex = /[\x20-\x7E]{4,}/g;
-  const utf8 = buffer.toString("utf-8");
-  while ((match = printableRegex.exec(utf8)) !== null) {
-    fallbackParts.push(match[0]);
-  }
-
-  return cleanExtractedText(fallbackParts.join(" "));
-}
-
-/**
- * Decode a PDF parenthesised string, handling common escape sequences.
- */
-function decodePdfString(s: string): string {
-  return s
-    .replace(/\\n/g, "\n")
-    .replace(/\\r/g, "\r")
-    .replace(/\\t/g, "\t")
-    .replace(/\\\(/g, "(")
-    .replace(/\\\)/g, ")")
-    .replace(/\\\\/g, "\\");
-}
-
-/**
- * Clean up extracted text: collapse whitespace, trim.
- */
-function cleanExtractedText(text: string): string {
-  return text
-    .replace(/\r\n/g, "\n")
-    .replace(/[ \t]+/g, " ")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
 }
