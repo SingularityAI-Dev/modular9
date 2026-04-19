@@ -173,7 +173,14 @@ Plans:
   3. Calling `embed([text], userId)` with a valid NVIDIA key returns a `number[][]` where each inner array has exactly 1024 elements; calling it without a NVIDIA key throws `MissingCredentialError` — verified by integration test (KB-INGEST-03)
   4. `ingestDocument({kbId, userId, sourceRef, buffer, mimeType})` called on a fixture PDF, DOCX, MD, and TXT each produces chunks persisted with 1024-dim embeddings and increments `chunkCount` + `documentCount` + `lastIngestedAt`; failures roll back the whole transaction (KB-INGEST-06, KB-INGEST-05)
   5. `pnpm test src/lib/knowledge-base` passes — covers embed (mocked NIM), chunk (pure), and each extractor against `tests/fixtures/` — and the existing `chunkText()` implementation is unchanged (KB-INGEST-07, KB-INGEST-04)
-**Plans**: TBD
+**Plans**: 6 plans
+Plans:
+- [ ] 25-01-PLAN.md — Schema vector(1024) + migration 0007 + counter columns (KB-INGEST-01, KB-INGEST-02, autonomous:false)
+- [ ] 25-02-PLAN.md — Install pdf-parse/mammoth + rewrite embed()/embedQuery() + retriever refactor + embed test (KB-INGEST-03)
+- [ ] 25-03-PLAN.md — Chunker regression guard (KB-INGEST-04, no production code edits)
+- [ ] 25-04-PLAN.md — Extractors (pdf/docx/md/txt) + fixtures + chunker shim + extract tests (KB-INGEST-05)
+- [ ] 25-05-PLAN.md — ingestDocument composer + integration tests (KB-INGEST-06, T-25-03 IDOR)
+- [ ] 25-06-PLAN.md — Phase gate: full test suite green + shim integrity + SUMMARY (KB-INGEST-07)
 
 ### Phase 26: Document Ingestion Queue + Worker Handler
 **Goal**: A document enqueued via a producer function moves through `queued → processing → indexed | failed` in `kb_documents`, with progress events published to Redis pub/sub so downstream SSE consumers (added in Phase 27) can stream status to users. The `kb-ingest` queue runs alongside `workflow-executions` on the same Redis and shares the worker process, with transient-failure retries but no BullMQ DLQ.
