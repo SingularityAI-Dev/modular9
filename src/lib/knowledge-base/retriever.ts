@@ -8,11 +8,8 @@
  * SERVER-SIDE ONLY.
  */
 
-import { eq, and } from "drizzle-orm"
 import { sql } from "drizzle-orm"
 import { db } from "@/lib/db"
-import { encryptedCredentials, knowledgeChunks } from "@/lib/db/schema"
-import { decryptApiKey } from "@/lib/crypto"
 import { embedQuery } from "./embeddings"
 
 // ---------------------------------------------------------------------------
@@ -42,39 +39,25 @@ export interface RetrievalResult {
 /**
  * Retrieve relevant chunks from a knowledge base for the given query.
  *
- * 1. Gets the user's NVIDIA API key from encrypted_credentials.
- * 2. Embeds the query string.
- * 3. Runs pgvector cosine similarity search.
- * 4. Returns chunks + assembled context block.
+ * 1. Embeds the query string via embedQuery(query, userId) — resolves NVIDIA
+ *    credential internally and throws MissingCredentialError if none stored.
+ *    That error propagates to the caller (worker/route) — no silent empty.
+ * 2. Runs pgvector cosine similarity search.
+ * 3. Returns chunks + assembled context block.
  */
 export async function retrieveKnowledgeContext(
   userId: string,
   query: string,
   config: KBRetrievalConfig,
 ): Promise<RetrievalResult> {
-  // 1. Get NVIDIA API key
-  const credential = await db.query.encryptedCredentials.findFirst({
-    where: and(
-      eq(encryptedCredentials.userId, userId),
-      eq(encryptedCredentials.provider, "nvidia"),
-    ),
-  })
-
-  if (!credential) {
-    console.warn("[kb-retriever] No NVIDIA API key found for user", userId)
-    return { chunks: [], contextBlock: "" }
-  }
-
-  const apiKey = decryptApiKey(credential.encryptedKey)
-
-  // 2. Embed the query
-  const queryEmbedding = await embedQuery(query, apiKey)
+  // Throws MissingCredentialError if user has no NVIDIA key — propagates to worker/route caller.
+  const queryEmbedding = await embedQuery(query, userId)
   if (queryEmbedding.length === 0) {
-    console.warn("[kb-retriever] Query embedding failed")
+    // Only reachable if NIM returned an empty vector; treat as no-match.
     return { chunks: [], contextBlock: "" }
   }
 
-  // 3. pgvector cosine similarity search using raw SQL
+  // pgvector cosine similarity search using raw SQL.
   // The <=> operator computes cosine distance (lower = more similar).
   // We convert to similarity score: 1 - distance.
   const embeddingStr = `[${queryEmbedding.join(",")}]`
@@ -99,7 +82,7 @@ export async function retrieveKnowledgeContext(
     metadata: (row.metadata as Record<string, unknown>) ?? null,
   }))
 
-  // 4. Assemble context block
+  // Assemble context block
   const contextBlock =
     chunks.length > 0
       ? [
