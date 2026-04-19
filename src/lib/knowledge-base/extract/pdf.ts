@@ -12,7 +12,10 @@ export async function extractPdf(buffer: Buffer): Promise<string> {
   let parser: PDFParse | null = null
   try {
     parser = new PDFParse({ data: buffer })
-    const result = await parser.getText()
+    // pageJoiner: "" suppresses pdf-parse's default `-- N of M --` page marker
+    // which would otherwise leak library metadata into the extracted text
+    // (and cause empty PDFs to return that marker instead of "").
+    const result = await parser.getText({ pageJoiner: "" })
     return result.text ?? ""
   } catch (cause) {
     throw new DocumentExtractionError("application/pdf", cause)
