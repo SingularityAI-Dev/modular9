@@ -1,160 +1,114 @@
 /**
  * NVIDIA NIM embedding utility for knowledge base vectors.
  *
- * Model: nvidia/nv-embedqa-e5-v5
+ * Model: nvidia/nv-embedqa-e5-v5 (1024-dim)
  * Endpoint: https://integrate.api.nvidia.com/v1/embeddings
  *
- * Server-side only — uses global `fetch` (Node 18+).
- */
-
-const NIM_ENDPOINT = "https://integrate.api.nvidia.com/v1/embeddings";
-const NIM_MODEL = "nvidia/nv-embedqa-e5-v5";
-const BATCH_LIMIT = 50;
-
-// ---------------------------------------------------------------------------
-// Public API
-// ---------------------------------------------------------------------------
-
-/**
- * Embed multiple texts (passages / document chunks) in batches.
+ * Server-side only.
  *
- * Returns an array of float arrays, one per input text.
- * If an individual batch fails the corresponding embeddings are returned as
- * empty arrays and a warning is logged — the call never hard-fails.
- *
- * @param texts  - Array of text strings to embed.
- * @param apiKey - NVIDIA NIM API key.
+ * Public API (D-01..D-05):
+ *   embed(texts, userId)        — resolves NVIDIA key internally; throws on failure
+ *   embedQuery(text, userId)    — same; single-text variant
+ *   embedTexts(texts, apiKey)   — legacy shim for /api/knowledge-base/ingest/route.ts; throws on failure (Phase 27 rewrites the caller)
  */
-export async function embedTexts(
-  texts: string[],
-  apiKey: string,
-): Promise<number[][]> {
-  if (texts.length === 0) return [];
+import "server-only"
+import { and, eq } from "drizzle-orm"
+import { db } from "@/lib/db"
+import { encryptedCredentials } from "@/lib/db/schema"
+import { decryptApiKey } from "@/lib/crypto"
+import { MissingCredentialError } from "@/lib/execution/errors"
 
-  const results: number[][] = new Array(texts.length).fill(null) as number[][];
+const NIM_ENDPOINT = "https://integrate.api.nvidia.com/v1/embeddings"
+const NIM_MODEL = "nvidia/nv-embedqa-e5-v5"
+const BATCH_LIMIT = 50
+const RETRY_DELAYS_MS = [1000, 2000, 4000]
 
-  // Split into batches of BATCH_LIMIT.
-  const batches = createBatches(texts, BATCH_LIMIT);
-
-  let globalIndex = 0;
-
-  for (const batch of batches) {
-    try {
-      const embeddings = await callNimApi(batch, "passage", apiKey);
-
-      for (let i = 0; i < batch.length; i++) {
-        results[globalIndex + i] = embeddings[i] ?? [];
-      }
-    } catch (error) {
-      console.warn(
-        `[embeddings] Batch starting at index ${globalIndex} failed:`,
-        error instanceof Error ? error.message : error,
-      );
-
-      // Fill failed batch entries with empty arrays.
-      for (let i = 0; i < batch.length; i++) {
-        results[globalIndex + i] = [];
-      }
-    }
-
-    globalIndex += batch.length;
-  }
-
-  return results;
+async function getNvidiaApiKey(userId: string): Promise<string> {
+  const cred = await db.query.encryptedCredentials.findFirst({
+    where: and(
+      eq(encryptedCredentials.userId, userId),
+      eq(encryptedCredentials.provider, "nvidia"),
+    ),
+  })
+  if (!cred) throw new MissingCredentialError("nvidia", userId)
+  return decryptApiKey(cred.encryptedKey)
 }
 
-/**
- * Embed a single query text for similarity search.
- *
- * Returns the embedding vector, or an empty array on failure.
- *
- * @param text   - The query string.
- * @param apiKey - NVIDIA NIM API key.
- */
-export async function embedQuery(
-  text: string,
-  apiKey: string,
-): Promise<number[]> {
-  try {
-    const embeddings = await callNimApi([text], "query", apiKey);
-    return embeddings[0] ?? [];
-  } catch (error) {
-    console.warn(
-      "[embeddings] Query embedding failed:",
-      error instanceof Error ? error.message : error,
-    );
-    return [];
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Internal helpers
-// ---------------------------------------------------------------------------
-
-interface NimEmbeddingResponse {
-  data: Array<{
-    embedding: number[];
-    index: number;
-  }>;
-}
-
-/**
- * Call the NVIDIA NIM embeddings API for a single batch.
- *
- * @param texts     - Array of texts (max BATCH_LIMIT).
- * @param inputType - `"passage"` for documents, `"query"` for queries.
- * @param apiKey    - NVIDIA NIM API key.
- * @returns Array of embedding vectors in the same order as the input texts.
- */
-async function callNimApi(
+async function callNimBatch(
   texts: string[],
   inputType: "passage" | "query",
   apiKey: string,
 ): Promise<number[][]> {
-  const body = {
-    model: NIM_MODEL,
-    input: texts,
-    input_type: inputType,
-    encoding_format: "float",
-  };
+  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
+    const res = await fetch(NIM_ENDPOINT, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model: NIM_MODEL,
+        input: texts,
+        input_type: inputType,
+        encoding_format: "float",
+      }),
+    })
 
-  const response = await fetch(NIM_ENDPOINT, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify(body),
-  });
+    if (res.status === 429 && attempt < RETRY_DELAYS_MS.length) {
+      // eslint-disable-next-line security/detect-object-injection -- attempt is a numeric loop index bounded by RETRY_DELAYS_MS.length, not user input
+      const delay = RETRY_DELAYS_MS[attempt]
+      await new Promise((r) => setTimeout(r, delay))
+      continue
+    }
 
-  if (!response.ok) {
-    const errorBody = await response.text().catch(() => "");
-    throw new Error(
-      `NIM API error ${response.status} ${response.statusText}: ${errorBody}`,
-    );
+    if (!res.ok) {
+      const body = await res.text().catch(() => "")
+      throw new Error(`NIM API error ${res.status}: ${body}`)
+    }
+
+    const json = (await res.json()) as {
+      data: Array<{ embedding: number[]; index: number }>
+    }
+    if (!json.data || !Array.isArray(json.data)) {
+      throw new Error("NIM API returned unexpected response shape — missing data array")
+    }
+    return [...json.data]
+      .sort((a, b) => a.index - b.index)
+      .map((entry) => entry.embedding)
   }
+  throw new Error("unreachable") // retry loop exited unexpectedly
+}
 
-  const json = (await response.json()) as NimEmbeddingResponse;
-
-  if (!json.data || !Array.isArray(json.data)) {
-    throw new Error(
-      "NIM API returned unexpected response shape — missing data array",
-    );
+export async function embed(texts: string[], userId: string): Promise<number[][]> {
+  if (texts.length === 0) return []
+  const apiKey = await getNvidiaApiKey(userId)
+  const results: number[][] = []
+  for (let i = 0; i < texts.length; i += BATCH_LIMIT) {
+    const batch = texts.slice(i, i + BATCH_LIMIT)
+    const vectors = await callNimBatch(batch, "passage", apiKey)
+    results.push(...vectors)
   }
+  return results
+}
 
-  // The API may return results out of order; sort by `index` to align with input.
-  const sorted = [...json.data].sort((a, b) => a.index - b.index);
-
-  return sorted.map((entry) => entry.embedding);
+export async function embedQuery(text: string, userId: string): Promise<number[]> {
+  const apiKey = await getNvidiaApiKey(userId)
+  const [vector] = await callNimBatch([text], "query", apiKey)
+  return vector ?? []
 }
 
 /**
- * Split an array into sub-arrays of at most `size` elements.
+ * LEGACY SHIM — used by src/app/api/knowledge-base/ingest/route.ts until Phase 27.
+ * Unlike the pre-Phase-25 version, this throws on failure (D-03).
+ * New code should call embed(texts, userId) which resolves the credential itself.
  */
-function createBatches<T>(items: T[], size: number): T[][] {
-  const batches: T[][] = [];
-  for (let i = 0; i < items.length; i += size) {
-    batches.push(items.slice(i, i + size));
+export async function embedTexts(texts: string[], apiKey: string): Promise<number[][]> {
+  if (texts.length === 0) return []
+  const results: number[][] = []
+  for (let i = 0; i < texts.length; i += BATCH_LIMIT) {
+    const batch = texts.slice(i, i + BATCH_LIMIT)
+    const vectors = await callNimBatch(batch, "passage", apiKey)
+    results.push(...vectors)
   }
-  return batches;
+  return results
 }
