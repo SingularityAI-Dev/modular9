@@ -89,7 +89,7 @@
 
 **Execution order:** 25 → 26 → 27 → 28 → 29 (strict linear dependency). Phase 30 (npm publish of `@logic-md/mcp`) runs in parallel — not a dependency of any v1.5 core phase, not blocking v1.5 closure.
 
-- [ ] **Phase 25: Embedding + Ingestion Engine Alignment** — Migrate schema to 1024-dim, align embedder/chunker/extractors, transactional `ingestDocument()` with unit tests
+- [x] **Phase 25: Embedding + Ingestion Engine Alignment** — Migrate schema to 1024-dim, align embedder/chunker/extractors, transactional `ingestDocument()` with unit tests (completed 2026-04-19)
 - [ ] **Phase 26: Document Ingestion Queue + Worker Handler** — New `kb-ingest` BullMQ queue, `kb_documents` table with status tracking, worker handler, SSE progress channel
 - [ ] **Phase 27: REST API + MCP + Slash Command** — Full CRUD on `/api/knowledge-bases`, multipart upload (4MB cap), URL ingest via Firecrawl, status + SSE endpoints, MCP read-only tools, slash command
 - [ ] **Phase 28: Canvas Integration + Settings UI** — KB canvas node component, `/settings/knowledge-bases/` pages, node config panel, SSE status badges
@@ -175,12 +175,12 @@ Plans:
   5. `pnpm test src/lib/knowledge-base` passes — covers embed (mocked NIM), chunk (pure), and each extractor against `tests/fixtures/` — and the existing `chunkText()` implementation is unchanged (KB-INGEST-07, KB-INGEST-04)
 **Plans**: 6 plans
 Plans:
-- [ ] 25-01-PLAN.md — Schema vector(1024) + migration 0007 + counter columns (KB-INGEST-01, KB-INGEST-02, autonomous:false)
-- [ ] 25-02-PLAN.md — Install pdf-parse/mammoth + rewrite embed()/embedQuery() + retriever refactor + embed test (KB-INGEST-03)
-- [ ] 25-03-PLAN.md — Chunker regression guard (KB-INGEST-04, no production code edits)
-- [ ] 25-04-PLAN.md — Extractors (pdf/docx/md/txt) + fixtures + chunker shim + extract tests (KB-INGEST-05)
-- [ ] 25-05-PLAN.md — ingestDocument composer + integration tests (KB-INGEST-06, T-25-03 IDOR)
-- [ ] 25-06-PLAN.md — Phase gate: full test suite green + shim integrity + SUMMARY (KB-INGEST-07)
+- [x] 25-01-PLAN.md — Schema vector(1024) + migration 0007 + counter columns (KB-INGEST-01, KB-INGEST-02, autonomous:false)
+- [x] 25-02-PLAN.md — Install pdf-parse/mammoth + rewrite embed()/embedQuery() + retriever refactor + embed test (KB-INGEST-03)
+- [x] 25-03-PLAN.md — Chunker regression guard (KB-INGEST-04, no production code edits)
+- [x] 25-04-PLAN.md — Extractors (pdf/docx/md/txt) + fixtures + chunker shim + extract tests (KB-INGEST-05)
+- [x] 25-05-PLAN.md — ingestDocument composer + integration tests (KB-INGEST-06, T-25-03 IDOR)
+- [x] 25-06-PLAN.md — Phase gate: full test suite green + shim integrity + SUMMARY (KB-INGEST-07)
 
 ### Phase 26: Document Ingestion Queue + Worker Handler
 **Goal**: A document enqueued via a producer function moves through `queued → processing → indexed | failed` in `kb_documents`, with progress events published to Redis pub/sub so downstream SSE consumers (added in Phase 27) can stream status to users. The `kb-ingest` queue runs alongside `workflow-executions` on the same Redis and shares the worker process, with transient-failure retries but no BullMQ DLQ.
@@ -264,7 +264,7 @@ Phases 25 → 26 → 27 → 28 → 29 execute in strict linear order. Phase 30 (
 | 23 | v1.4 | 3/3 | Complete | 2026-04-16 |
 | 24 | v1.4 | 1/1 | Complete | 2026-04-17 |
 | 24.1 | v1.4 | 3/3 | Complete | 2026-04-17 |
-| 25 | v1.5 | 0/TBD | Not started | -- |
+| 25 | v1.5 | 6/6 | Complete   | 2026-04-19 |
 | 26 | v1.5 | 0/TBD | Not started | -- |
 | 27 | v1.5 | 0/TBD | Not started | -- |
 | 28 | v1.5 | 0/TBD | Not started | -- |
