@@ -1,86 +1,169 @@
-# Requirements: Modular9 v1.4 Connector Hardening
+# Requirements: Modular9 v1.5 Knowledge Base
 
-**Defined:** 2026-04-14
+**Defined:** 2026-04-19
+**Milestone:** v1.5 Knowledge Base
 **Core Value:** Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
 
-**Milestone intent:** Clear the production bug backlog before shipping new surface area. No new features. All requirements are bleeding issues or deferred verification from v1.3.
+## v1.5 Requirements
 
-## v1.4 Requirements
+Requirements for the Knowledge Base milestone. Each maps to roadmap phases.
 
-### OPS — Operational Debt
+### Ingest Engine (KB-INGEST)
 
-- [ ] **OPS-01**: Migration `0004_elite_xorn.sql` is applied to production Postgres and the `api_keys` table with `api_keys_hashed_key_idx` exists in prod
-- [ ] **OPS-02**: Orphan `running` rows in `execution_history` are reapable — a reaper transitions rows stuck in `running` past a configurable threshold into a terminal state (`failed` with reason `stale`)
-- [ ] **OPS-03**: Sentinel userId `00000000-0000-0000-0000-000000000000` no longer appears in new `execution_history` or `workflows` rows; root cause is diagnosed and fixed at the insert site
+- [ ] **KB-INGEST-01**: Migration `0008_kb_dim_1024.sql` alters `knowledge_chunks.embedding` from `vector(1536)` to `vector(1024)` and wipes all existing rows (acceptable — no real ingests yet)
+- [ ] **KB-INGEST-02**: Migration adds `documentCount int default 0` and `lastIngestedAt timestamp` columns to `knowledge_bases`
+- [ ] **KB-INGEST-03**: `embed(texts[], userId) → number[][]` produces 1024-dim vectors via NVIDIA NIM `nv-embedqa-e5-v5`, batched (50 per call), with exponential backoff retry on 429; throws `MissingCredentialError` if no NVIDIA key
+- [ ] **KB-INGEST-04**: Existing chunker (`chunkText()` @ 2048 chars, 200 overlap, paragraph-aware) remains the single source of truth — no rewrite
+- [ ] **KB-INGEST-05**: Text extractors exist with `extractText(buffer: Buffer) → Promise<string>` signature for PDF (`pdf-parse`), DOCX (`mammoth`), markdown (passthrough), text (passthrough)
+- [ ] **KB-INGEST-06**: `ingestDocument({kbId, userId, sourceRef, buffer, mimeType})` routes to the correct extractor by mime type, chunks, embeds, persists chunks, and updates `chunkCount` + `documentCount` + `lastIngestedAt` — transactional (all-or-nothing per doc)
+- [ ] **KB-INGEST-07**: Unit tests cover embed (mocked NIM), chunk (pure), and each extractor against a fixture file in `tests/fixtures/`
 
-### CONN — Connector & Error Attribution
+### Queue + Worker (KB-QUEUE)
 
-- [ ] **CONN-01**: StoryForge connector outbound call returns 2xx for a valid request — the API key is read from the correct credential source and sent in the correct request header
-- [ ] **CONN-02**: When a connector node fails (any reason: auth, network, 5xx), the execution error names the connector node, not the specialist node that fed into it — the `failedNodeId` / error attribution field in `execution_history` points at the connector
+- [ ] **KB-QUEUE-01**: New BullMQ queue `kb-ingest` sits alongside `workflow-executions` on the same Redis; new `Worker` instance sharing the worker process and HTTP health server
+- [ ] **KB-QUEUE-02**: Producer `enqueueIngest({kbId, userId, sourceRef, buffer, mimeType}) → jobId` queues a single-document ingest job
+- [ ] **KB-QUEUE-03**: Migration `0009_kb_documents.sql` creates `kb_documents` table tracking `id`, `kbId` (FK cascade), `userId`, `sourceRef`, `sourceType` (upload|url), `status` (queued|processing|indexed|failed), `chunkCount`, `errorMessage`, `createdAt`, `indexedAt`
+- [ ] **KB-QUEUE-04**: Worker handler transitions document status (queued → processing → indexed | failed) and publishes progress events on `kb:<kbId>:progress` Redis pub/sub channel
+- [ ] **KB-QUEUE-05**: Worker retries transient failures up to 3 times with exponential backoff; persistent failures mark `kb_documents.status = failed` with the error message (no BullMQ DLQ)
 
-### UAT — Phase 21 Verification Debt
+### REST API (KB-API)
 
-- [ ] **UAT-01**: `/modular9:list` end-to-end from a fresh Claude Code session returns a real workflow list from the deployed `MODULAR9_BASE_URL`, authenticated by a real API key
-- [ ] **UAT-02**: `/settings/api-keys` UI flow verified — sign in, create key, confirm one-time plaintext display, copy, refresh (key not re-shown), revoke
-- [ ] **UAT-03**: Dual-auth regression verified on `/api/workflows`, `/api/executions`, `/api/plugins` — session cookie works, Bearer token works, neither breaks the other, invalid Bearer fails closed on strict routes
-- [ ] **UAT-04**: `packages/modular9-mcp/` builds cleanly in a fresh clone via `npm install && npm run build`, producing `dist/index.js` with shebang and 8 `modular9_*` tool registrations
+- [ ] **KB-API-01**: User can list their own knowledge bases via `GET /api/knowledge-bases` (returns KBs with `documentCount` and `chunkCount`)
+- [ ] **KB-API-02**: User can create a knowledge base via `POST /api/knowledge-bases` with `{name, description?}`
+- [ ] **KB-API-03**: User can fetch a knowledge base's detail and document list via `GET /api/knowledge-bases/[id]`
+- [ ] **KB-API-04**: User can rename or update description via `PATCH /api/knowledge-bases/[id]`
+- [ ] **KB-API-05**: User can delete a knowledge base via `DELETE /api/knowledge-bases/[id]` with an explicit confirm parameter; cascade deletes all chunks and documents
+- [ ] **KB-API-06**: User can upload a file (multipart, max 4MB, mime-type whitelist: pdf/docx/md/txt) via `POST /api/knowledge-bases/[id]/documents` — enqueues `kb-ingest` job, returns `{documentId, status: "queued"}`
+- [ ] **KB-API-07**: User can ingest a URL via `POST /api/knowledge-bases/[id]/documents/url` using the existing Firecrawl connector pattern
+- [ ] **KB-API-08**: User can delete a document via `DELETE /api/knowledge-bases/[id]/documents/[docId]` — cascade deletes its chunks
+- [ ] **KB-API-09**: User can reindex a document via `POST /api/knowledge-bases/[id]/documents/[docId]/reindex` (URL sources re-fetch + re-embed; file sources require re-upload)
+- [ ] **KB-API-10**: User can poll document status via `GET /api/knowledge-bases/[id]/documents/[docId]/status`
+- [ ] **KB-API-11**: User can subscribe to ingest progress via `GET /api/knowledge-bases/[id]/events` (SSE proxying `kb:<kbId>:progress` from Redis)
+- [ ] **KB-API-12**: All knowledge-base API routes use `resolveSessionUserId()` (OPS-03 pattern); unauthenticated requests return 401; sentinel userId is rejected before any write
+- [ ] **KB-API-13**: Modular9 MCP server exposes read-only tools `list_knowledge_bases` and `get_knowledge_base`
+- [ ] **KB-API-14**: New `/modular9:knowledge-bases` Claude Code slash command lists the caller's knowledge bases
 
-### UI — Carryover Verification
+### Canvas + Settings UI (KB-UI)
 
-- [ ] **UI-01**: Orphaned `selectedModel` auto-clear is verified — a node whose `selectedModel` is absent from `VALID_MODEL_VALUES` falls back to the user default on mount without manual intervention, in current codebase state
-- [ ] **UI-02**: Composer bar z-index fix is verified — when a node settings panel is open, the composer bar is hidden; when deselected, it returns; no regression
+- [ ] **KB-UI-01**: Canvas renders a dedicated KB node component for `pluginId: 'knowledge-base'` with the existing connector-style visual treatment (neutral grey badge)
+- [ ] **KB-UI-02**: KB node config panel exposes KB selector (dropdown sourced from `/api/knowledge-bases`), `topK` (default 5), `similarityThreshold` (default 0.7), and an optional query-override field
+- [ ] **KB-UI-03**: Node data persists `kbConfig: KBRetrievalConfig` matching the shape the worker already reads — no worker changes
+- [ ] **KB-UI-04**: `/settings/knowledge-bases` page lists user's KBs with a create-modal and per-row delete button
+- [ ] **KB-UI-05**: `/settings/knowledge-bases/[id]` page shows the document list, an upload area (drag-drop + file picker), a URL input, and a read-only chunk viewer drawer (top-N chunks with metadata)
+- [ ] **KB-UI-06**: Status badges (queued | processing | indexed | failed) update live via SSE
+- [ ] **KB-UI-07**: Empty states render for: no KBs, no documents, no chunks, no retrieval results
+- [ ] **KB-UI-08**: Composer gains the example prompt "Build me a Q&A workflow that answers from my uploaded PDF"
 
-## v1.5 (Deferred)
+### Launch + Hardening (KB-LAUNCH)
 
-### PUB — @logic-md/mcp npm Publish (carryover from v1.3)
+- [ ] **KB-LAUNCH-01**: New template "Knowledge Q&A Assistant" (chat trigger → KB node → Specialist) registered in `src/lib/templates/index.ts`
+- [ ] **KB-LAUNCH-02**: New template "Research with Memory" (chat trigger → Firecrawl → KB node → Specialist) registered in `src/lib/templates/index.ts`
+- [ ] **KB-LAUNCH-03**: Rate limits enforced: 20 document uploads/hour/user and 100 ingests/day/user
+- [ ] **KB-LAUNCH-04**: Every `retrieveKnowledgeContext()` call logs `kbId, topK, chunksReturned, durationMs` for retrieval-quality tuning
+- [ ] **KB-LAUNCH-05**: Regression check — all pre-existing templates execute unchanged; the KB branch in `execution.worker.ts` fires only for `pluginId === "knowledge-base"`
+- [ ] **KB-LAUNCH-06**: Feature flag `ENABLE_KNOWLEDGE_BASE` gates the full KB surface (API routes, settings UI, canvas node) with staged rollout (own account → 48h dogfood → global flip)
+- [ ] **KB-LAUNCH-07**: `docs/knowledge-base.md` setup guide and README "Knowledge Base" section published
 
-- **PUB-01**: Package published as `@logic-md/mcp` on npm with bin entry for npx execution
-- **PUB-02**: README includes Claude Desktop mcpServers config example
-- **PUB-03**: README includes Cursor and Windsurf config examples
-- **PUB-04**: Templates copied from `packages/cli/templates/` via prepack script
+### Parallel Track: NPM Publish (PUB)
+
+Phase 20 carryover from v1.3 — runs in parallel, not blocking v1.5 closure.
+
+- [ ] **PUB-01**: `@logic-md/mcp` publishes to npm with `bin` entry so `npx @logic-md/mcp` works end-to-end
+- [ ] **PUB-02**: Claude Desktop config example documented in `packages/logic-md-mcp/README.md`
+- [ ] **PUB-03**: Cursor config example documented
+- [ ] **PUB-04**: Windsurf config example documented
+
+## v2 Requirements
+
+Deferred to future releases. Tracked but not in current roadmap.
+
+### Knowledge Base — v1.6 candidates
+
+- **KB-V16-01**: Multi-dimension embedding support (OpenAI 1536, Voyage, Cohere) with per-KB `dim` column and provider lock
+- **KB-V16-02**: Hybrid search (BM25 + vector) for higher recall
+- **KB-V16-03**: Re-ranking (NV-RerankQA, Cohere Rerank) as a post-retrieval step
+- **KB-V16-04**: Streaming upload > 4MB (moves off Vercel Hobby body cap)
+- **KB-V16-05**: Token-aware chunking via tiktoken when retrieval quality demands it
+- **KB-V16-06**: Citation highlighting in specialist outputs
+
+### Knowledge Base — v2 candidates
+
+- **KB-V2-01**: OCR for scanned PDFs
+- **KB-V2-02**: KB sharing between users
+- **KB-V2-03**: KB versioning / snapshots
+- **KB-V2-04**: Image / audio / video embeddings
+- **KB-V2-05**: KB as modifier-stack overlay on specialists (revisit only if users request it)
 
 ## Out of Scope
 
+Explicitly excluded. Documented to prevent scope creep.
+
 | Feature | Reason |
 |---------|--------|
-| New MCP tools (Modular9 or logic-md) | v1.4 is a stability milestone — no new surface area |
-| New plugins or plugin packs | Same — no new surface area |
-| Workflow settings UI (`timeoutMinutes` per workflow) | Deferred, not blocking |
-| Look-ahead filter model selection UI | Deferred, auto-picks cheapest BYOK works |
-| Per-node timeout / global wall-clock timeout | Deferred |
-| Content Editor example coverage expansion | Deferred, not blocking |
-| Formal M9-* requirement definitions in REQUIREMENTS.md | Doc hygiene, deferred |
-| npm publish of @modular9/mcp | Validate dogfooding in Claude Code first |
-| Remote StreamableHTTP deployment of @modular9/mcp | stdio is sufficient |
+| OpenAI embedder rewrite | Reversed from original plan — schema moves to 1024 instead to match existing NVIDIA NIM embedder; avoids unnecessary BYOK surface and dependency churn |
+| OCR for scanned PDFs | Out of scope for v1.5 — users can pre-OCR outside the platform; adds heavy dep + ambiguous quality floor |
+| Community plugin marketplace | Defer until platform has traction |
+| Real-time collaboration | v2 |
+| Billing / subscription | Pre-revenue stage |
 
 ## Traceability
 
-Which phases cover which requirements.
+Populated during roadmap creation. Each v1.5 requirement maps to exactly one phase.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| OPS-01 | Phase 22 | Pending |
-| OPS-02 | Phase 22 | Pending |
-| OPS-03 | Phase 22 | Pending |
-| CONN-01 | Phase 23 | Pending |
-| CONN-02 | Phase 23 | Pending |
-| UAT-04 | Phase 23 | Pending |
-| UI-01 | Phase 23 | Pending |
-| UI-02 | Phase 23 | Pending |
-| UAT-01 | Phase 24 | Pending |
-| UAT-02 | Phase 24 | Pending |
-| UAT-03 | Phase 24 | Pending |
+| KB-INGEST-01 | TBD | Pending |
+| KB-INGEST-02 | TBD | Pending |
+| KB-INGEST-03 | TBD | Pending |
+| KB-INGEST-04 | TBD | Pending |
+| KB-INGEST-05 | TBD | Pending |
+| KB-INGEST-06 | TBD | Pending |
+| KB-INGEST-07 | TBD | Pending |
+| KB-QUEUE-01 | TBD | Pending |
+| KB-QUEUE-02 | TBD | Pending |
+| KB-QUEUE-03 | TBD | Pending |
+| KB-QUEUE-04 | TBD | Pending |
+| KB-QUEUE-05 | TBD | Pending |
+| KB-API-01 | TBD | Pending |
+| KB-API-02 | TBD | Pending |
+| KB-API-03 | TBD | Pending |
+| KB-API-04 | TBD | Pending |
+| KB-API-05 | TBD | Pending |
+| KB-API-06 | TBD | Pending |
+| KB-API-07 | TBD | Pending |
+| KB-API-08 | TBD | Pending |
+| KB-API-09 | TBD | Pending |
+| KB-API-10 | TBD | Pending |
+| KB-API-11 | TBD | Pending |
+| KB-API-12 | TBD | Pending |
+| KB-API-13 | TBD | Pending |
+| KB-API-14 | TBD | Pending |
+| KB-UI-01 | TBD | Pending |
+| KB-UI-02 | TBD | Pending |
+| KB-UI-03 | TBD | Pending |
+| KB-UI-04 | TBD | Pending |
+| KB-UI-05 | TBD | Pending |
+| KB-UI-06 | TBD | Pending |
+| KB-UI-07 | TBD | Pending |
+| KB-UI-08 | TBD | Pending |
+| KB-LAUNCH-01 | TBD | Pending |
+| KB-LAUNCH-02 | TBD | Pending |
+| KB-LAUNCH-03 | TBD | Pending |
+| KB-LAUNCH-04 | TBD | Pending |
+| KB-LAUNCH-05 | TBD | Pending |
+| KB-LAUNCH-06 | TBD | Pending |
+| KB-LAUNCH-07 | TBD | Pending |
+| PUB-01 | TBD (parallel) | Pending |
+| PUB-02 | TBD (parallel) | Pending |
+| PUB-03 | TBD (parallel) | Pending |
+| PUB-04 | TBD (parallel) | Pending |
 
 **Coverage:**
-- v1.4 requirements: 11 total
-- Mapped to phases: 11 ✓
-- Unmapped: 0
-
-**Phase grouping rationale:**
-- **Phase 22 (OPS)** sequences first because OPS-01 (migration apply) unblocks UAT-01/02/03 which need the `api_keys` table live in prod. OPS-02 (reaper) and OPS-03 (sentinel diagnosis) are grouped in the same operational-debt bucket.
-- **Phase 23 (CONN + UI + UAT-04)** bundles autonomous code-level fixes and developer-machine verifications. CONN-02 (error attribution) sequenced here because it makes UAT debugging easier in Phase 24 and because it is adjacent to CONN-01 (connector work). UAT-04 (clean-room build) is grouped here since it is a developer-machine verification, not a live-env one.
-- **Phase 24 (UAT-01/02/03)** isolates the three HUMAN-UAT items that require the live deployed app + a real API key + a real Claude Code session. Cannot start until Phase 22 OPS-01 is applied to prod.
+- v1.5 core requirements: 41 total (KB-INGEST: 7, KB-QUEUE: 5, KB-API: 14, KB-UI: 8, KB-LAUNCH: 7)
+- Parallel track: 4 (PUB-01..04)
+- Mapped to phases: 0 (pending roadmap)
+- Unmapped: 45 ⚠️
 
 ---
-*Requirements defined: 2026-04-14*
-*Last updated: 2026-04-14 after v1.4 roadmap defined — traceability populated*
+*Requirements defined: 2026-04-19*
+*Last updated: 2026-04-19 after v1.5 milestone kickoff*
