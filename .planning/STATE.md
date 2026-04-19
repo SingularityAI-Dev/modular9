@@ -2,12 +2,12 @@
 gsd_state_version: 1.0
 milestone: v1.5
 milestone_name: Knowledge Base
-status: roadmap_created
-stopped_at: Roadmap created — awaiting Phase 25 planning
-last_updated: "2026-04-19T00:00:00.000Z"
-last_activity: 2026-04-19
+status: planning
+stopped_at: Phase 25 context gathered
+last_updated: "2026-04-19T09:05:29.435Z"
+last_activity: 2026-04-19 — v1.5 roadmap created with Phases 25-29 + parallel Phase 30
 progress:
-  total_phases: 6
+  total_phases: 10
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -132,7 +132,7 @@ Progress: [░░░░░░░░░░] 0% (v1.5, 0 of 6 phases complete)
 
 ## Session Continuity
 
-Last session: 2026-04-19T00:00:00.000Z
-Stopped at: v1.5 roadmap created — ready to plan Phase 25
-Resume file: .planning/ROADMAP.md
+Last session: 2026-04-19T09:05:29.431Z
+Stopped at: Phase 25 context gathered
+Resume file: .planning/phases/25-embedding-ingestion-engine-alignment/25-CONTEXT.md
 Next command: `/gsd-plan-phase 25`
