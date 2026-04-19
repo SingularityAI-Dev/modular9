@@ -8,21 +8,23 @@ An agentic visual scripting SaaS platform where each node is a full AI specialis
 
 Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
 
-## Current Milestone: v1.4 Connector Hardening — COMPLETE
+## Current Milestone: v1.5 Knowledge Base
 
-**Goal:** Clear the production bug backlog before shipping new surface area — apply deferred migration, fix known connector/attribution/data-integrity bugs, close Phase 21 UAT, verify UI fixes hold.
+**Goal:** Complete the half-built Knowledge Base feature so users can upload documents, persist them as vector-searchable memory, and use KB nodes on canvas to ground specialist outputs in their own content.
 
-**Completed 2026-04-17.** All 11 requirements verified. Phase 24.1 was inserted mid-milestone to fix auth enforcement discovered during UAT.
+**Target features:**
+- Ingest engine alignment — schema migrates `vector(1536)` → `vector(1024)` to match existing NVIDIA NIM `nv-embedqa-e5-v5` embedder; keep existing chunker (2048/200); add extractors for PDF/DOCX/MD/TXT; transactional `ingestDocument()`
+- Queue + worker — new `kb-ingest` BullMQ queue, new `kb_documents` table with status tracking, worker ingestion handler, SSE progress channel
+- REST API — CRUD on `/api/knowledge-bases`, multipart upload (4MB cap per Vercel Hobby), URL ingest via Firecrawl, status + SSE endpoints, MCP read-only tools + slash command
+- Canvas + UI — KB canvas node component, `src/app/settings/knowledge-bases/` pages (bootstrapped from scratch), node config (KB selector, topK, threshold), SSE status badges
+- Templates + hardening — "Knowledge Q&A Assistant" + "Research with Memory" templates, rate limits, feature flag `ENABLE_KNOWLEDGE_BASE`, observability, docs
 
-**Delivered:**
-- Migration 0004 (api_keys table) applied to prod DB
-- StoryForge connector auth diagnosed + fixed
-- Error attribution (connectors blame themselves, not predecessor nodes)
-- Sentinel userId fail-closed in production (OPS-03)
-- Orphan `running` rows reaped by daily cron
-- All 5 Phase 21 HUMAN-UAT items closed (UAT-01/02/03/04 + UI-01/UI-02)
-- Shared auth helpers (resolveAuthenticatedUserId/resolveSessionUserId) enforcing on all 14 API routes
-- Settings page auth guard added
+**Key context:**
+- Starts at **Phase 25** (continues numbering from v1.4)
+- Migrations: `0008_kb_dim_1024.sql` (schema fix + existing-row wipe), `0009_kb_documents.sql` (new table)
+- NO OpenAI embedding rewrite — keeps NVIDIA NIM
+- Vercel Hobby 4.5MB body cap → 4MB upload limit documented, streaming >4MB deferred to v1.6
+- **Phase 20** (`@logic-md/mcp` npm publish) carries over from v1.3 as **parallel track** — NOT blocking v1.5 closure
 
 ## Current State
 
@@ -86,15 +88,14 @@ Users can build sophisticated multi-agent AI workflows by wiring together specia
 - ✓ Shared auth helpers (resolveAuthenticatedUserId/resolveSessionUserId) on all API routes — v1.4 Phase 24.1
 - ✓ All Phase 21 HUMAN-UAT items closed (MCP round trip, API keys UI, dual-auth regression) — v1.4 Phase 24
 
-### Active (v1.4 candidates)
+### Active (v1.5 candidates)
 
-- Phase 20 carryover: publish @logic-md/mcp on npm with bin entry + Claude Desktop/Cursor/Windsurf config examples (PUB-01..04)
-- StoryForge connector auth — 401 on outbound call; find where API key is stored and fix header
-- Error attribution — connector failures should blame the connector node, not the previous specialist
-- Apply migration 0004_elite_xorn.sql to prod DB (creates api_keys table)
-- Phase 21 human UAT follow-through (5 live-env tests)
-- Investigate sentinel userId `00000000-0000-0000-0000-000000000000` in recent runs
-- Reap orphan `running` rows in execution_history
+- Ingest engine alignment — schema migrate `vector(1536)` → `vector(1024)` with existing-row wipe (`0008_kb_dim_1024.sql`); keep NVIDIA NIM embedder; add PDF/DOCX/MD/TXT extractors; transactional `ingestDocument()`
+- Document ingestion queue + worker — new `kb-ingest` BullMQ queue, `kb_documents` table with status tracking (`0009_kb_documents.sql`), SSE progress channel
+- REST API — full CRUD on `/api/knowledge-bases`, multipart upload (4MB cap), URL ingest via Firecrawl, status + SSE streams, MCP read-only tools, `/modular9:knowledge-bases` slash command
+- Canvas + settings UI — KB canvas node component, `src/app/settings/knowledge-bases/` pages (list + detail + upload + chunk viewer), node config panel (KB selector, topK, threshold)
+- Launch hardening — "Knowledge Q&A Assistant" + "Research with Memory" templates, rate limits (20 uploads/hour, 100/day), observability, feature flag `ENABLE_KNOWLEDGE_BASE`, docs
+- Parallel track: Phase 20 — publish `@logic-md/mcp` on npm with bin entry + Claude Desktop/Cursor/Windsurf config examples (PUB-01..04) — NOT blocking v1.5 closure
 
 ### Out of Scope
 
@@ -106,6 +107,13 @@ Users can build sophisticated multi-agent AI workflows by wiring together specia
 - New reasoning strategies beyond @logic-md/core — extend in core, not Modular9
 - LLM-based contract validation — must be < 50ms, pure schema comparison only
 - Cross-node reasoning context sharing — v2 (AR-02)
+- KB: multi-dim embedding support (OpenAI 1536, Voyage, Cohere) — deferred v1.6 (schema locks to 1024 for v1.5)
+- KB: hybrid search (BM25 + vector) — deferred v1.6
+- KB: re-ranking (NV-RerankQA, Cohere Rerank) — deferred v1.6
+- KB: OCR for scanned PDFs — out of scope for v1.5
+- KB: streaming upload > 4MB — deferred v1.6 (Vercel Hobby body cap)
+- KB: sharing between users, versioning, citation highlighting — v2
+- KB: modifier-stack-on-specialist overlay — revisit in v1.7+ only if users request it
 
 ## Context
 
@@ -183,5 +191,22 @@ A plugin = Skills (auto-activated domain knowledge) + Commands (explicit actions
 | Static shell completion scripts (not omelette) | Zero deps, avoids abandoned CoffeeScript CJS package | ✓ Good — reliable across shells |
 | Bundle @logic-md/core via tsup noExternal | Private workspace package not on npm registry | ✓ Good — standalone global install works |
 
+## Evolution
+
+This document evolves at phase transitions and milestone boundaries.
+
+**After each phase transition** (via `/gsd-transition`):
+1. Requirements invalidated? → Move to Out of Scope with reason
+2. Requirements validated? → Move to Validated with phase reference
+3. New requirements emerged? → Add to Active
+4. Decisions to log? → Add to Key Decisions
+5. "What This Is" still accurate? → Update if drifted
+
+**After each milestone** (via `/gsd-complete-milestone`):
+1. Full review of all sections
+2. Core Value check — still the right priority?
+3. Audit Out of Scope — reasons still valid?
+4. Update Context with current state
+
 ---
-*Last updated: 2026-04-14 after v1.4 Connector Hardening milestone started*
+*Last updated: 2026-04-19 after v1.5 Knowledge Base milestone started*
