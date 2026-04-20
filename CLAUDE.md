@@ -2,14 +2,20 @@
 
 ## Workflow Rules
 
-**ALWAYS commit and push immediately after completing any code change** (fix, feature, edit) — do not wait for the user to ask. Exception: user has said "don't commit yet", or the change is mid-implementation (partial work in progress).
+**ALWAYS commit AND push immediately after every code change** (fix, feature, edit) — do not wait for the user to ask. In GSD orchestrator flows, `git push` after each wave's worktree merge — do not defer pushes until phase completion. Exception: user has said "don't commit yet", or the change is mid-implementation (partial work in progress).
 
 **When the user describes a problem or idea, DIAGNOSE first** — do not start coding until the user confirms the approach or explicitly asks for a fix. Present analysis, then wait. Feature suggestions embedded in bug reports ("it would be great if...") are NOT requests to implement — acknowledge and move on.
+
+## Verification Protocol
+
+**NEVER declare a phase PASS based on green unit tests alone.** Before marking any phase verified, run the same curl/browser checks the user would against the deployed URL — include the exact commands + status codes in SUMMARY.md's verification section. Why: on 2026-04-17 three UAT failures (auth middleware not applied, key revocation broken, /settings 500 after migration) passed unit tests but broke in deployed envs — the user caught all three, not me.
 
 ## Tools
 
 **Prefer the jcodemunch MCP** for broad codebase exploration and symbol search.
 Use Grep/Read/Glob for targeted lookups when exact paths are already known.
+
+**GSD slash commands use colon form** — `/gsd:plan-phase`, `/gsd:execute-phase`, `/gsd:discuss-phase`, etc. Never `/gsd-plan-phase` (hyphen form) — that returns `Unknown command`. Auto-correct any `/gsd-X` typing to `/gsd:X` before invoking.
 
 ## Project
 
