@@ -1,22 +1,28 @@
 # Progress
 
-> Last updated: 2026-04-17
+> Last updated: 2026-04-20
 
 ## Current Status
 
-v1.4 Connector Hardening shipped. All 11 requirements verified, 4 phases complete (including Phase 24.1 inserted mid-milestone for auth enforcement fix). Production is stable with auth enforcing on all API routes. Ready to start v1.5.
+v1.5 Knowledge Base milestone in progress. Phase 25 (Embedding + Ingestion Engine Alignment) just finished — all 7 KB-INGEST requirements met, 31/31 KB tests green, migration 0007 applied to Neon dev + prod. Awaiting close-out on 2 deferred UAT items (live NIM smoke + live-DB ingest E2E — both scoped to Phase 26/27 by design).
 
 ## Recently Completed
 
-- **v1.4 milestone shipped** (2026-04-17) — 4 phases, 10 plans, 17 tasks
-- **Phase 24.1: Auth enforcement fix** — shared `resolveAuthenticatedUserId`/`resolveSessionUserId` helpers migrated to 14 API routes; all return 401 for unauthenticated/invalid requests
-- **Phase 24: Human UAT** — MCP round trip (PASS), API keys UI lifecycle (PASS), 9-cell dual-auth matrix (PASS)
-- **Phase 23: Connector fixes** — StoryForge auth fix (render_url mismatch), error attribution (`failed_node_id`), MCP clean-room build + UI carryover verified
-- **Phase 22: Operational foundation** — migration 0004 applied to prod, orphan execution reaper (daily cron), sentinel userId fail-closed in production
-- **Settings page auth guard** — redirect to signin for unauthenticated SSR access
+- **Phase 25: Embedding + Ingestion Engine Alignment** — 6 plans, 5 waves, 31/31 tests green
+  - Migration 0007: `knowledge_chunks.embedding` → `vector(1024)`, adds `documentCount`/`lastIngestedAt` to `knowledge_bases` (applied to Neon dev + prod)
+  - `embed(texts, userId)` / `embedQuery(text, userId)` rewrite — internal credential resolution, throws `MissingCredentialError`, 429 retry 1s/2s/4s × 3
+  - 4 Buffer→string extractors (`pdf-parse@^2`, `mammoth@^1.12`) with typed `DocumentExtractionError`; 10 real fixtures (64KB) covering plain/unicode/empty/corrupt
+  - `ingestDocument()` — first `db.transaction` call site in codebase, narrow tx with IDOR guard, network I/O outside tx
+  - Code review: 0 critical, 3 warning (defense-in-depth), 6 info
+- **v1.5 milestone initialized** — PROJECT.md, 45 REQ-IDs in REQUIREMENTS.md, 6-phase roadmap (25→29 linear + 30 parallel)
+
+## In Progress
+
+- **Phase 25 close-out** — awaiting human sign-off on 2 deferred UAT items (`25-HUMAN-UAT.md`)
 
 ## Up Next
 
-- **v1.5 milestone planning** — `/gsd:new-milestone` to define scope
-- **Phase 20: `@logic-md/mcp` npm publish** — deferred from v1.3, carried to v1.5
-- **Delete orphaned Render env vars** — `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `STORYFORGE_API_KEY`
+- **Phase 26: Worker** — BullMQ `kb-ingest` queue, wiring `ingestDocument()` behind worker job
+- **Phase 27: HTTP route** — rewrite `/api/knowledge-base/ingest/route.ts` to call `ingestDocument()` directly; delete `embedTexts`/`extractTextFromFile` shims
+- **Phase 28 → 29** — continue linear v1.5 track
+- **Phase 30: `@logic-md/mcp` npm publish** — parallel track, non-blocking

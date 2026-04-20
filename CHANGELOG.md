@@ -2,29 +2,41 @@
 
 > Rolling log of last 20 notable changes. Full history in git.
 
+## [Unreleased] — Phase 25 (v1.5)
+
+### Added
+- **Migration 0007** — `knowledge_chunks.embedding` `vector(1536)` → `vector(1024)` via DELETE+DROP+ADD (pgvector cross-dim cast unsupported); applied to Neon dev + prod
+- **`knowledge_bases.documentCount` + `lastIngestedAt`** — counter columns via same migration 0007
+- **`embed(texts, userId)` + `embedQuery(text, userId)`** — new embedder API that resolves NVIDIA credentials internally and throws `MissingCredentialError` on missing key
+- **`ingestDocument({kbId, userId, sourceRef, buffer, mimeType})`** — transactional composer in `src/lib/knowledge-base/ingest.ts`; first `db.transaction` call site in codebase
+- **`extract/{pdf,docx,markdown,text,index,errors}.ts`** — Buffer→string extractors with `DocumentExtractionError` (`pdf-parse@^2`, `mammoth@^1.12`)
+- **IDOR guard** — `ingestDocument` verifies `kbId` ownership by `userId` inside the transaction (T-25-03 mitigation)
+- **KB test suite** — 31 tests under `src/__tests__/knowledge-base/` covering embed, chunk, 4 extractors, and ingest
+- **10 real fixtures** — `tests/fixtures/kb/{plain,unicode,empty,corrupt}.{pdf,docx}` + `plain.{md,txt}`, 64KB total
+
+### Changed
+- **429 retry policy** — 3 attempts, 1s/2s/4s exponential backoff, then throw (was: swallow + return `[]`)
+- **`retriever.ts`** — now calls `embedQuery(query, userId)`; dropped its own credential lookup
+- **`chunker.ts::extractTextFromFile`** — thin shim over new `extractByMime` dispatch (legacy regex-based PDF extractor removed; `chunkText()` unchanged per freeze)
+
+### Fixed
+- **Silent credential failure (T-25-01)** — `embed()` now throws instead of returning empty array, so ingest tx rolls back cleanly
+
 ## [v1.4] - 2026-04-17
 
 ### Added
-- **Shared auth helpers** — `resolveAuthenticatedUserId` (dual Bearer+session) and `resolveSessionUserId` (session-only) in `api-key-auth.ts` with discriminated union return type
-- **Error attribution** — `failed_node_id` nullable column on `execution_history` via migration 0006; connector failures now blame the connector node
+- **Shared auth helpers** — `resolveAuthenticatedUserId` (dual Bearer+session) and `resolveSessionUserId` (session-only) in `api-key-auth.ts`
+- **Error attribution** — `failed_node_id` nullable column on `execution_history` via migration 0006
 - **Orphan execution reaper** — `/api/cron/reap-stale` route with daily Vercel cron, `CRON_SECRET` gated, 15-minute staleness threshold
-- **`failureReason` column** — nullable text on `execution_history` via migration 0005; reaper writes `'stale'`
+- **`failureReason` column** — nullable text on `execution_history` via migration 0005
 - **Settings page auth guard** — redirect to `/auth/signin` for unauthenticated access
 
 ### Fixed
-- **Auth enforcement on all API routes** — 14 routes migrated to shared helpers; invalid Bearer returns 401 on all routes including `/api/plugins`
-- **StoryForge connector auth** — `render_url` source mismatch between `testConnectorAuth` and `executeStoryForgeRenderer`; now reads `auth.render_url` with params fallback
-- **Sentinel userId fail-closed** — `getSessionUserId()` throws `UnauthenticatedError` in production instead of returning `GUEST_USER_ID`
-- **Prod URL** — corrected `MODULAR9_BASE_URL` from `vulpin-modular-nine.vercel.app` to `modular9.vercel.app`
-- **Vercel cron** — changed reaper schedule from `*/5 * * * *` to daily (`0 0 * * *`) for Hobby plan compatibility
-
-### Verified
-- MCP-to-prod round trip (`/modular9:list` returns real workflow data via Bearer auth)
-- API keys UI lifecycle (create, one-time display, refresh hides, revoke returns 401)
-- Dual-auth regression (9/9 checks pass: 3 routes x 3 auth states)
-- MCP clean-room build (shebang + 8/8 tool registrations)
-- Orphaned `selectedModel` auto-clear still works
-- Composer bar z-index toggle still works
+- **Auth enforcement on all API routes** — 14 routes migrated to shared helpers; invalid Bearer returns 401
+- **StoryForge connector auth** — `render_url` source mismatch fix
+- **Sentinel userId fail-closed** — `getSessionUserId()` throws `UnauthenticatedError` in production
+- **Prod URL** — corrected `MODULAR9_BASE_URL` to `modular9.vercel.app`
+- **Vercel cron** — reaper schedule changed to daily (`0 0 * * *`) for Hobby plan compatibility
 
 ## [v1.3] - 2026-04-14
 
@@ -33,8 +45,3 @@
 - `@modular9/mcp` — 8 HTTP-wrapper tools for Claude Code, dual Bearer+session auth
 - API key auth system — `apiKeys` table, SHA-256 hashed, `/api/api-keys` CRUD
 - Claude Code plugin — 5 slash commands, natural-language skill
-
-## [v1.2] - 2026-04-04
-
-### Added
-- `logic-md` CLI — validate, lint, compile, fmt, init, test, watch, diff, completion
