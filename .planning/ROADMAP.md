@@ -182,6 +182,28 @@ Plans:
 - [x] 25-05-PLAN.md — ingestDocument composer + integration tests (KB-INGEST-06, T-25-03 IDOR)
 - [x] 25-06-PLAN.md — Phase gate: full test suite green + shim integrity + SUMMARY (KB-INGEST-07)
 
+### Phase 25.1: Hotfix — Redis Command Burn Rate (INSERTED)
+
+**Goal:** Cut Upstash Redis command burn ~99% so the suspended Render worker can be safely unsuspended after the Tuesday quota reset. Five config-only layers on `src/workers/execution.worker.ts` plus one additive line on the cancel API route — no architectural changes, no functional regression. Known remaining burn sources (inline-executor.ts, stream/route.ts) are documented, not fixed.
+**Requirements**: TBD — inserted hotfix; CONTEXT.md acceptance criteria (5 Layers + Tasks A/B/C) act as the requirement set. See `.planning/phases/25.1-hotfix-redis-command-burn-rate/25.1-CONTEXT.md`.
+**Depends on:** Phase 25
+**Success Criteria** (what must be TRUE):
+  1. BullMQ Worker options include `stalledInterval: 300000`, `maxStalledCount: 1`, `drainDelay: 60` (SECONDS, not ms), `lockDuration: 120000` — `concurrency: 5` unchanged (Layer 1)
+  2. Both `getRedisConnectionConfig()` and `createRedisClient()` include `enableOfflineQueue: false` + `retryStrategy` exponential-backoff capped at 60s (Layer 2 — grep shows 4 matches each)
+  3. Cancel polling is gone (`setInterval(…, 2000)` and inline `cancelCheckClient.get()` both removed); replaced with pub/sub — worker `subscribe`s on run start and `unsubscribe`s in finally; cancel route adds `redis.publish` alongside existing `redis.set` (Layer 3)
+  4. `grep -rn "QueueEvents" src/` returns zero matches (Layer 4 verification)
+  5. Heartbeat interval is 60_000 ms (was 30_000); dev-only Redis command counter present and guarded by `process.env.NODE_ENV !== 'production'` (Layer 5 + Task B)
+  6. Regression test at `src/__tests__/workers/execution.worker.redis-budget.test.ts` asserts <100 Redis commands in 60s idle against Docker Redis on port 6380 (Task C)
+  7. `src/lib/execution/inline-executor.ts` and `src/app/api/executions/[runId]/stream/route.ts` are untouched (scope fence); KNOWN-BURN-SOURCES.md documents why
+  8. Human approval gate captured in Plan 04 SUMMARY before any merge to main or Render unsuspend
+**Plans:** 4 plans
+
+Plans:
+- [ ] 25.1-01-PLAN.md — Worker config hardening: Layers 1, 2, 5 + Task B dev counter (wave 1)
+- [ ] 25.1-02-PLAN.md — Cancel polling → pub/sub migration, worker side (Layer 3 half 1, wave 2, depends on 25.1-01)
+- [ ] 25.1-03-PLAN.md — Cancel route adds `redis.publish` alongside existing `redis.set` (Layer 3 half 2, wave 1 — parallel with 25.1-01)
+- [ ] 25.1-04-PLAN.md — Regression test (Task C), Layer 4 + Task A verification, KNOWN-BURN-SOURCES.md doc, human approval gate (wave 3, depends on 25.1-01, 25.1-02, 25.1-03)
+
 ### Phase 26: Document Ingestion Queue + Worker Handler
 **Goal**: A document enqueued via a producer function moves through `queued → processing → indexed | failed` in `kb_documents`, with progress events published to Redis pub/sub so downstream SSE consumers (added in Phase 27) can stream status to users. The `kb-ingest` queue runs alongside `workflow-executions` on the same Redis and shares the worker process, with transient-failure retries but no BullMQ DLQ.
 **Depends on**: Phase 25 (the worker handler calls `ingestDocument()` from the engine built in Phase 25)
