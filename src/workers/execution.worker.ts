@@ -800,12 +800,12 @@ worker.on("failed", (job, err) => {
 })
 
 // ---------------------------------------------------------------------------
-// Worker heartbeat — written to Redis every 30 seconds
+// Worker heartbeat — written to Redis every 60 seconds
 // The /api/health endpoint reads this key to determine if the worker is alive.
 // ---------------------------------------------------------------------------
 
 const HEARTBEAT_KEY = "modular9:worker:heartbeat"
-const HEARTBEAT_INTERVAL = 30_000
+const HEARTBEAT_INTERVAL = 60_000  // Phase 25.1 Layer 5 — halve heartbeat command cost
 
 // Create a dedicated Redis client for heartbeat (not the BullMQ internal one)
 const heartbeatClient = createRedisClient()
@@ -813,7 +813,25 @@ const heartbeatClient = createRedisClient()
 // Set heartbeat immediately on startup so /api/health passes from the first request
 heartbeatClient.hset(HEARTBEAT_KEY, "last_seen", String(Date.now())).catch(() => {})
 
-// Update heartbeat every 30 seconds to signal the worker is still alive
+// Phase 25.1 Task B — dev-only Redis command counter.
+// Instruments the heartbeat client's `call` method to count every Redis command.
+// MUST NOT run in production — the NODE_ENV guard is mandatory.
+if (process.env.NODE_ENV !== 'production') {
+  let cmdCount = 0
+  const origCall = (heartbeatClient as any).call.bind(heartbeatClient)
+  ;(heartbeatClient as any).call = (...args: any[]) => {
+    cmdCount++
+    return origCall(...args)
+  }
+  setInterval(() => {
+    if (cmdCount > 0) {
+      console.log(`[worker] Redis commands in last 60s: ${cmdCount}`)
+      cmdCount = 0
+    }
+  }, 60000)
+}
+
+// Update heartbeat every 60 seconds to signal the worker is still alive
 const heartbeatTimer = setInterval(() => {
   heartbeatClient.hset(HEARTBEAT_KEY, "last_seen", String(Date.now())).catch(() => {})
 }, HEARTBEAT_INTERVAL)
