@@ -58,11 +58,14 @@ export async function POST(
     )
   }
 
-  // Step 4: Set the cancel key in Redis
-  // Worker polls this key before each node iteration via cancelCheckClient.get()
+  // Step 4: Signal cancellation via BOTH pub/sub (primary, <10ms worker propagation)
+  // AND a keyed SET with TTL (fallback — preserved per Phase 25.1 CONTEXT.md;
+  // kept for future consumers that do a one-shot GET on run start).
+  // Worker subscribes to `cancel:${runId}` and aborts on message.
   const redis = new Redis(process.env.REDIS_URL ?? "redis://localhost:6379")
   try {
     await redis.set(`cancel:${runId}`, "1", "EX", CANCEL_KEY_TTL_SECONDS)
+    await redis.publish(`cancel:${runId}`, "1")
   } finally {
     await redis.disconnect()
   }
