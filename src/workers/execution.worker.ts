@@ -59,6 +59,10 @@ type RedisConnectionConfig = {
   password?: string
   tls?: Record<string, never>
   family?: 0
+  // Phase 25.1 Layer 2 — reconnect hardening
+  enableOfflineQueue?: boolean
+  retryStrategy?: (times: number) => number
+  maxRetriesPerRequest?: number | null
 }
 
 function getRedisConnectionConfig(): RedisConnectionConfig {
@@ -74,6 +78,10 @@ function getRedisConnectionConfig(): RedisConnectionConfig {
         password: parsed.password ? decodeURIComponent(parsed.password) : undefined,
         ...(isTls ? { tls: {} as Record<string, never> } : {}),
         family: 0 as const,
+        // Phase 25.1 Layer 2 — reconnect hardening
+        maxRetriesPerRequest: null,
+        enableOfflineQueue: false,
+        retryStrategy: (times: number) => Math.min(times * 1000, 60000),
       }
     } catch {
       // Fall through to defaults if URL is malformed
@@ -82,6 +90,10 @@ function getRedisConnectionConfig(): RedisConnectionConfig {
   return {
     host: process.env.REDIS_HOST ?? "localhost",
     port: Number(process.env.REDIS_PORT ?? 6379),
+    // Phase 25.1 Layer 2 — reconnect hardening
+    maxRetriesPerRequest: null,
+    enableOfflineQueue: false,
+    retryStrategy: (times: number) => Math.min(times * 1000, 60000),
   }
 }
 
@@ -93,12 +105,21 @@ function getRedisConnectionConfig(): RedisConnectionConfig {
 function createRedisClient(): Redis {
   const url = process.env.REDIS_URL
   if (url) {
-    return new Redis(url, { maxRetriesPerRequest: null, family: 0 })
+    return new Redis(url, {
+      maxRetriesPerRequest: null,
+      family: 0,
+      // Phase 25.1 Layer 2 — reconnect hardening
+      enableOfflineQueue: false,
+      retryStrategy: (times: number) => Math.min(times * 1000, 60000),
+    })
   }
   return new Redis({
     host: process.env.REDIS_HOST ?? "localhost",
     port: Number(process.env.REDIS_PORT ?? 6379),
     maxRetriesPerRequest: null,
+    // Phase 25.1 Layer 2 — reconnect hardening
+    enableOfflineQueue: false,
+    retryStrategy: (times: number) => Math.min(times * 1000, 60000),
   })
 }
 
