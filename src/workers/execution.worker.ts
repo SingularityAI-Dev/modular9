@@ -277,19 +277,18 @@ const worker = new Worker<ExecutionJobData>(
       controller.abort(new Error(`Workflow timed out after ${timeoutMinutes} minutes`))
     }, timeoutMinutes * 60 * 1000)
 
-    // Poll Redis cancel key every 2s — aborts the controller mid-LLM-call
-    // so the user doesn't have to wait for a node to finish before stop takes effect
-    const cancelPollHandle = setInterval(async () => {
-      try {
-        const cancelled = await cancelCheckClient.get(`cancel:${runId}`)
-        if (cancelled && !controller.signal.aborted) {
-          console.log(`[worker] cancel key detected for run ${runId}, aborting`)
-          controller.abort(new Error("Execution cancelled by user"))
-        }
-      } catch {
-        // Redis read failure during polling is non-fatal
+    // Phase 25.1 Layer 3 — replace 2s cancel polling with Redis pub/sub.
+    // cancelCheckClient is a dedicated ioredis client (see createRedisClient() above),
+    // safe to put into subscriber mode. The cancel route PUBLISHes `cancel:${runId}`
+    // when the user hits stop; the SET key is still written as a late-join fallback
+    // but we no longer poll it.
+    await cancelCheckClient.subscribe(`cancel:${runId}`)
+    cancelCheckClient.on("message", (channel, _message) => {
+      if (channel === `cancel:${runId}` && !controller.signal.aborted) {
+        console.log(`[worker] cancel pubsub received for run ${runId}, aborting`)
+        controller.abort(new Error("Execution cancelled by user"))
       }
-    }, 2000)
+    })
 
     // Running totals (reset per run — no shared state)
     const totalTokens = { prompt: 0, completion: 0 }
@@ -325,16 +324,8 @@ const worker = new Worker<ExecutionJobData>(
       const filterModel = await resolveFilterModel(userId)
 
       for (const node of sortedNodes) {
-        // Bail out immediately if the run was already aborted (timeout hit)
+        // Bail out immediately if the run was already aborted (timeout hit or pub/sub cancel)
         if (controller.signal.aborted) break
-
-        // Poll Redis for user-initiated cancellation (EXEC-05)
-        // POST /api/executions/[runId]/cancel sets this key
-        const cancelled = await cancelCheckClient.get(`cancel:${runId}`)
-        if (cancelled) {
-          controller.abort(new Error("Execution cancelled by user"))
-          break
-        }
 
         // -----------------------------------------------------------------
         // Skip trigger nodes — they are entry-point metadata, not executable
@@ -761,7 +752,13 @@ const worker = new Worker<ExecutionJobData>(
       }
     } finally {
       clearTimeout(timeoutHandle)
-      clearInterval(cancelPollHandle)
+      // Phase 25.1 Layer 3 — clean up the pub/sub subscription before disconnecting.
+      // Wrapped so a failing unsubscribe (e.g. already-disconnected) does not prevent disconnect().
+      try {
+        await cancelCheckClient.unsubscribe(`cancel:${runId}`)
+      } catch (unsubErr) {
+        console.warn(`[worker] cancel unsubscribe failed for run ${runId}:`, unsubErr)
+      }
       await pubClient.disconnect()
       await cancelCheckClient.disconnect()
     }
