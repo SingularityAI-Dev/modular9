@@ -751,6 +751,11 @@ const worker = new Worker<ExecutionJobData>(
     connection: getRedisConnectionConfig(),
     // LLM calls are I/O-bound — high concurrency is safe
     concurrency: 5,
+    // Phase 25.1 Layer 1 — idle polling tune (Upstash command-burn hotfix)
+    stalledInterval: 300000,        // ms — was default 30000 (10x reduction)
+    maxStalledCount: 1,             // accept 1 stall before failing job
+    drainDelay: 60,                 // SECONDS, not ms — was default 5 (12x reduction)
+    lockDuration: 120000,           // ms — 2min, covers our longest-running nodes
     removeOnComplete: { count: 100 },
     removeOnFail: { count: 50 },
   }
