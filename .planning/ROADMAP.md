@@ -196,13 +196,13 @@ Plans:
   6. Regression test at `src/__tests__/workers/execution.worker.redis-budget.test.ts` asserts <100 Redis commands in 60s idle against Docker Redis on port 6380 (Task C)
   7. `src/lib/execution/inline-executor.ts` and `src/app/api/executions/[runId]/stream/route.ts` are untouched (scope fence); KNOWN-BURN-SOURCES.md documents why
   8. Human approval gate captured in Plan 04 SUMMARY before any merge to main or Render unsuspend
-**Plans:** 3/4 plans executed
+**Plans:** 4/4 plans complete
 
 Plans:
 - [x] 25.1-01-PLAN.md — Worker config hardening: Layers 1, 2, 5 + Task B dev counter (wave 1)
 - [x] 25.1-02-PLAN.md — Cancel polling → pub/sub migration, worker side (Layer 3 half 1, wave 2, depends on 25.1-01)
 - [x] 25.1-03-PLAN.md — Cancel route adds `redis.publish` alongside existing `redis.set` (Layer 3 half 2, wave 1 — parallel with 25.1-01)
-- [ ] 25.1-04-PLAN.md — Regression test (Task C), Layer 4 + Task A verification, KNOWN-BURN-SOURCES.md doc, human approval gate (wave 3, depends on 25.1-01, 25.1-02, 25.1-03)
+- [x] 25.1-04-PLAN.md — Regression test (Task C), Layer 4 + Task A verification, KNOWN-BURN-SOURCES.md doc, human approval gate (wave 3, depends on 25.1-01, 25.1-02, 25.1-03)
 
 ### Phase 26: Document Ingestion Queue + Worker Handler
 **Goal**: A document enqueued via a producer function moves through `queued → processing → indexed | failed` in `kb_documents`, with progress events published to Redis pub/sub so downstream SSE consumers (added in Phase 27) can stream status to users. The `kb-ingest` queue runs alongside `workflow-executions` on the same Redis and shares the worker process, with transient-failure retries but no BullMQ DLQ.
