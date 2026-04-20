@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.5
 milestone_name: Knowledge Base
-status: planning
+status: executing
 stopped_at: Phase 25 context gathered
-last_updated: "2026-04-19T09:05:29.435Z"
-last_activity: 2026-04-19 — v1.5 roadmap created with Phases 25-29 + parallel Phase 30
+last_updated: "2026-04-20T19:21:14.675Z"
+last_activity: 2026-04-20 -- Phase 25.1 execution started
 progress:
-  total_phases: 10
-  completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
-  percent: 0
+  total_phases: 11
+  completed_phases: 1
+  total_plans: 10
+  completed_plans: 6
+  percent: 60
 ---
 
 # Project State
@@ -21,15 +21,15 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-19)
 
 **Core value:** Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
-**Current focus:** v1.5 Knowledge Base — roadmap created, ready to plan Phase 25
+**Current focus:** Phase 25.1 — hotfix-redis-command-burn-rate
 
 ## Current Position
 
 Milestone: v1.5 Knowledge Base
-Phase: Not started (roadmap complete)
-Plan: —
-Status: Roadmap created — awaiting Phase 25 planning
-Last activity: 2026-04-19 — v1.5 roadmap created with Phases 25-29 + parallel Phase 30
+Phase: 25.1 (hotfix-redis-command-burn-rate) — EXECUTING
+Plan: 1 of 4
+Status: Executing Phase 25.1
+Last activity: 2026-04-20 -- Phase 25.1 execution started
 
 Progress: [░░░░░░░░░░] 0% (v1.5, 0 of 6 phases complete)
 
@@ -103,6 +103,7 @@ Progress: [░░░░░░░░░░] 0% (v1.5, 0 of 6 phases complete)
 
 ### Roadmap Evolution
 
+- Phase 25.1 inserted after Phase 25: Hotfix — Redis Command Burn Rate (URGENT) — Upstash free-tier quota exhausted Apr 18–19 by idle BullMQ worker polling ~140K cmd/hour; worker suspended pending hotfix
 - Phase 24.1 inserted after Phase 24: Fix API Route Auth Enforcement (URGENT) — discovered during Phase 24 UAT that auth middleware was not enforcing token validation on prod routes
 - Phase 20 (v1.3 carryover) absorbed into v1.5 as Phase 30 parallel track — @logic-md/mcp npm publish
 
