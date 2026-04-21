@@ -2,25 +2,23 @@
 
 > Rolling log of last 20 notable changes. Full history in git.
 
-## [Unreleased] — Phase 25 (v1.5)
-
-### Added
-- **Migration 0007** — `knowledge_chunks.embedding` `vector(1536)` → `vector(1024)` via DELETE+DROP+ADD (pgvector cross-dim cast unsupported); applied to Neon dev + prod
-- **`knowledge_bases.documentCount` + `lastIngestedAt`** — counter columns via same migration 0007
-- **`embed(texts, userId)` + `embedQuery(text, userId)`** — new embedder API that resolves NVIDIA credentials internally and throws `MissingCredentialError` on missing key
-- **`ingestDocument({kbId, userId, sourceRef, buffer, mimeType})`** — transactional composer in `src/lib/knowledge-base/ingest.ts`; first `db.transaction` call site in codebase
-- **`extract/{pdf,docx,markdown,text,index,errors}.ts`** — Buffer→string extractors with `DocumentExtractionError` (`pdf-parse@^2`, `mammoth@^1.12`)
-- **IDOR guard** — `ingestDocument` verifies `kbId` ownership by `userId` inside the transaction (T-25-03 mitigation)
-- **KB test suite** — 31 tests under `src/__tests__/knowledge-base/` covering embed, chunk, 4 extractors, and ingest
-- **10 real fixtures** — `tests/fixtures/kb/{plain,unicode,empty,corrupt}.{pdf,docx}` + `plain.{md,txt}`, 64KB total
-
-### Changed
-- **429 retry policy** — 3 attempts, 1s/2s/4s exponential backoff, then throw (was: swallow + return `[]`)
-- **`retriever.ts`** — now calls `embedQuery(query, userId)`; dropped its own credential lookup
-- **`chunker.ts::extractTextFromFile`** — thin shim over new `extractByMime` dispatch (legacy regex-based PDF extractor removed; `chunkText()` unchanged per freeze)
+## [Unreleased] — v1.5 (Phases 25, 25.1 shipped)
 
 ### Fixed
-- **Silent credential failure (T-25-01)** — `embed()` now throws instead of returning empty array, so ingest tx rolls back cleanly
+- **Worker pub/sub client boot** — `createRedisClient()` no longer sets `enableOfflineQueue: false`; restores ioredis default so publishes buffer during transient reconnects (BullMQ keeps `false` for fast error surfacing) (`bcbd160`)
+- **Worker `server-only` throw at load** — removed `import "server-only"` from 7 files under `src/lib/knowledge-base/` (worker loads them directly via tsx, outside Next.js bundler); uninstalled `server-only` dep (`2454980`)
+- **Render build command** — switched from `npm ci` on stale `package-lock.json` to corepack-activated `pnpm install --frozen-lockfile`; deleted `package-lock.json`; pinned `packageManager: pnpm@10.33.0` (`1c503b3`, `184640e`, `0192691`)
+- **Next.js typecheck scope** — excluded `scripts/` and `packages/` so workspace-member TS files don't break the app build (`80dc8c1`, `d9699dc`)
+- **`ajv` dep** — added as direct dep; required by `contract-validator` on Render (`1237d51`)
+- **`@types/mdx` dep** — added; resolves MDX component type errors during Next build (`f798cc0`)
+
+### Added
+- **Phase 25.1 Redis burn hotfix** — replaced 2s cancel polling with Redis pub/sub; tuned BullMQ idle-polling knobs; reconnect hardening on `createRedisClient()` and `getRedisConnectionConfig()`; heartbeat 30s→60s; dev-only Redis command counter; regression test + `KNOWN-BURN-SOURCES.md`
+- **Migration 0007** — `knowledge_chunks.embedding` `vector(1536)` → `vector(1024)` via DELETE+DROP+ADD; adds `documentCount` + `lastIngestedAt` on `knowledge_bases` (Neon dev + prod)
+- **`embed(texts, userId)` + `embedQuery(text, userId)`** — embedder resolves NVIDIA credentials internally, throws `MissingCredentialError`, 429 retry 1s/2s/4s × 3
+- **`ingestDocument()`** — transactional composer in `src/lib/knowledge-base/ingest.ts`; first `db.transaction` call site in codebase; IDOR guard inside tx
+- **KB extractors** — `extract/{pdf,docx,markdown,text,index,errors}.ts` via `pdf-parse@^2` + `mammoth@^1.12` with typed `DocumentExtractionError`
+- **KB test suite** — 31 tests under `src/__tests__/knowledge-base/`; 10 real fixtures (64KB) covering plain/unicode/empty/corrupt
 
 ## [v1.4] - 2026-04-17
 
@@ -28,20 +26,8 @@
 - **Shared auth helpers** — `resolveAuthenticatedUserId` (dual Bearer+session) and `resolveSessionUserId` (session-only) in `api-key-auth.ts`
 - **Error attribution** — `failed_node_id` nullable column on `execution_history` via migration 0006
 - **Orphan execution reaper** — `/api/cron/reap-stale` route with daily Vercel cron, `CRON_SECRET` gated, 15-minute staleness threshold
-- **`failureReason` column** — nullable text on `execution_history` via migration 0005
-- **Settings page auth guard** — redirect to `/auth/signin` for unauthenticated access
 
 ### Fixed
 - **Auth enforcement on all API routes** — 14 routes migrated to shared helpers; invalid Bearer returns 401
-- **StoryForge connector auth** — `render_url` source mismatch fix
 - **Sentinel userId fail-closed** — `getSessionUserId()` throws `UnauthenticatedError` in production
-- **Prod URL** — corrected `MODULAR9_BASE_URL` to `modular9.vercel.app`
 - **Vercel cron** — reaper schedule changed to daily (`0 0 * * *`) for Hobby plan compatibility
-
-## [v1.3] - 2026-04-14
-
-### Added
-- `@logic-md/mcp` — 7 tools, 2 resources, stdio + StreamableHTTP transports, path-traversal hardened
-- `@modular9/mcp` — 8 HTTP-wrapper tools for Claude Code, dual Bearer+session auth
-- API key auth system — `apiKeys` table, SHA-256 hashed, `/api/api-keys` CRUD
-- Claude Code plugin — 5 slash commands, natural-language skill
