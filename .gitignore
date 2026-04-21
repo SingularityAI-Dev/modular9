@@ -1,6 +1,9 @@
 # dependencies
 node_modules/
 
+# Lockfile — this repo uses pnpm
+package-lock.json
+
 # temporary knowledge base export
 modular9-kb/
 
