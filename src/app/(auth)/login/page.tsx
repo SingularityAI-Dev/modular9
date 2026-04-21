@@ -1,7 +1,6 @@
 import { LoginForm } from "@/components/auth/login-form"
 import { signIn } from "@/lib/auth"
 import { Button } from "@/components/ui/button"
-import Link from "next/link"
 
 export default function LoginPage({
   searchParams: _searchParams,
@@ -54,15 +53,6 @@ export default function LoginPage({
           Sign up
         </a>
       </p>
-
-      {/* Quick bypass */}
-      <div className="border-t border-dashed border-border pt-4">
-        <Link href="/canvas">
-          <Button variant="ghost" className="w-full text-muted-foreground text-xs">
-            Skip to Dashboard
-          </Button>
-        </Link>
-      </div>
     </div>
   )
 }
