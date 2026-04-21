@@ -13,7 +13,6 @@
  * If any step throws, the tx auto-rolls back and no partial state persists.
  * First transactional write site in the codebase — see RESEARCH §Pattern 2 / §Pitfall 4.
  */
-import "server-only"
 import { and, eq, sql } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { knowledgeBases, knowledgeChunks } from "@/lib/db/schema"

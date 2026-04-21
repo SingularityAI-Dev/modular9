@@ -1,4 +1,3 @@
-import "server-only"
 import { extractPdf } from "./pdf"
 import { extractDocx } from "./docx"
 import { extractMarkdown } from "./markdown"

@@ -11,7 +11,6 @@
  *   embedQuery(text, userId)    — same; single-text variant
  *   embedTexts(texts, apiKey)   — legacy shim for /api/knowledge-base/ingest/route.ts; throws on failure (Phase 27 rewrites the caller)
  */
-import "server-only"
 import { and, eq } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { encryptedCredentials } from "@/lib/db/schema"

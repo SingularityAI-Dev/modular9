@@ -1,5 +1,3 @@
-import "server-only"
-
 /**
  * Plain text passthrough — UTF-8 decode.
  */

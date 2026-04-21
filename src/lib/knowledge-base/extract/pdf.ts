@@ -1,4 +1,3 @@
-import "server-only"
 import { PDFParse } from "pdf-parse"
 import { DocumentExtractionError } from "./errors"
 

@@ -1,4 +1,3 @@
-import "server-only"
 import mammoth from "mammoth"
 import { DocumentExtractionError } from "./errors"
 
