@@ -9,6 +9,7 @@
 - ✅ **v1.3 MCP Server** — Phases 17, 18, 19, 21 (shipped 2026-04-14; Phase 20 deferred to v1.5)
 - ✅ **v1.4 Connector Hardening** — Phases 22-24, 24.1 (shipped 2026-04-17)
 - 🚧 **v1.5 Knowledge Base** — Phases 25-29 + parallel Phase 30 (in progress)
+- 📋 **v1.6 Workflow Summary** — Phase 31 (planned)
 
 ## Phases
 
@@ -95,6 +96,25 @@
 - [ ] **Phase 28: Canvas Integration + Settings UI** — KB canvas node component, `/settings/knowledge-bases/` pages, node config panel, SSE status badges
 - [ ] **Phase 29: Template + Hardening + Launch** — Two templates, rate limits, observability, feature flag staged rollout, docs
 - [ ] **Phase 30 (parallel): @logic-md/mcp npm publish** — Carryover from v1.3 Phase 20; publish to npm with bin entry + Claude Desktop/Cursor/Windsurf config examples
+
+### v1.6 Workflow Summary (Phase 31)
+
+**Milestone Goal:** After every workflow run completes, users see a plain-English summary of what the workflow did and what it produced at the top of the Output tab. Always present when generation succeeds, zero per-workflow config, non-blocking on failure.
+
+**Non-negotiables (locked before planning):**
+- Summarizer model: `meta/llama-3.3-70b-instruct` via NVIDIA NIM — exported as `DEFAULT_SUMMARIZER_MODEL` constant in `src/lib/execution/default-model.ts` (NOT hardcoded elsewhere, NOT nemotron)
+- Max tokens: 400 on summarizer call; truncate each node output to 4000 chars
+- Summary generation is non-blocking — if it fails, workflow still shows as `complete` (status value is `"complete"` in this codebase, not `"completed"`), UI hides the card silently
+- Do NOT overwrite `execution_history.summary` on re-run (executions are immutable once terminal)
+- BYOK credential path — user's NVIDIA key, not server-side
+
+**Elicitation answers (2026-04-22):**
+- Inputs: all nodes (truncated to 4000 chars each)
+- Length: 3-5 sentences
+- Placement: top card, hidden when NULL
+- Failure UX: silent (log server-side, hide card)
+
+- [ ] **Phase 31: Workflow-Level Summary** — Migration 0008 (nullable `summary`, `summary_generated_at`, `summary_tokens` on `execution_history`) + worker summarizer + API payload + Output tab top card + E2E verification
 
 ## Phase Details
 
@@ -254,6 +274,28 @@ Plans:
 **Plans**: TBD
 **UI hint**: yes
 
+### Phase 31: Workflow-Level Summary (v1.6)
+**Goal**: After every workflow DAG reaches `complete`, a 3-5 sentence plain-English summary is generated from all node outputs and persisted to `execution_history.summary`. The Output tab in the Execution Monitor renders it as a top card (hidden when NULL). Summary generation is non-blocking — failures leave `summary=NULL`, workflow status stays `complete`, UI hides the card silently.
+**Depends on**: Nothing (v1.6 standalone; unrelated to v1.5 KB work)
+**Requirements**: WFS-01, WFS-02, WFS-03, WFS-04, WFS-05 (captured in CONTEXT.md as locked decisions — this phase uses PRD-style requirements from the user's spec)
+**Success Criteria** (what must be TRUE):
+  1. Migration `0008_execution_summary.sql` adds `summary text`, `summary_generated_at timestamp`, `summary_tokens integer` columns (all nullable) to `execution_history` — verifiable via `\d execution_history` (WFS-01)
+  2. `DEFAULT_SUMMARIZER_MODEL = "meta/llama-3.3-70b-instruct"` is exported from `src/lib/execution/default-model.ts` and imported by the worker — no hardcoded model strings elsewhere (WFS-02)
+  3. After any workflow DAG flips to `complete`, the worker collects ALL node outputs from `node_logs` (truncated to 4000 chars each), calls NVIDIA summarizer with max_tokens=400 and 3-5 sentence system prompt, writes `summary`, `summary_generated_at`, `summary_tokens` to `execution_history`, and emits a `workflow:summary` SSE event — verified against a real workflow run (WFS-03)
+  4. Summary generation failure (LLM error, missing credential, timeout) does NOT fail the workflow: status stays `complete`, error is logged server-side, `summary` remains NULL, and no `workflow:summary` SSE event is emitted (WFS-04)
+  5. The Execution Monitor Output tab renders a "Workflow Summary" card at the TOP (before any node output card) when `summary` is non-NULL; when NULL, the card is completely absent (no "No summary available" placeholder). Card uses subtle accent border matching existing card style (WFS-05)
+  6. E2E verification on existing "Cathy — Medical Communications" workflow against the deployed app: trigger a run → poll `/api/executions/[runId]` until `status="complete"` → confirm `summary` populated → confirm top card visible in browser
+**Plans**: TBD (target: 4 plans)
+
+Plans:
+- [ ] 31-01-PLAN.md — Migration 0008 + `DEFAULT_SUMMARIZER_MODEL` constant export (WFS-01, WFS-02)
+- [ ] 31-02-PLAN.md — Worker summarizer (collection + LLM call + DB write + SSE emit + failure path) (WFS-03, WFS-04)
+- [ ] 31-03-PLAN.md — API payload + Execution Monitor top card (WFS-05)
+- [ ] 31-04-PLAN.md — E2E verification on deployed app (Cathy workflow round-trip)
+
+**Autonomous**: Partial — Plans 01-03 are autonomous code work; Plan 04 requires a deployed env + real workflow run (user triggers + verifies).
+**UI hint**: yes
+
 ### Phase 30: @logic-md/mcp npm Publish (PARALLEL TRACK)
 **Goal**: `@logic-md/mcp` is installable as a first-class npm package, invokable via `npx @logic-md/mcp`, with documented setup examples for the three target MCP hosts (Claude Desktop, Cursor, Windsurf). This is the deferred Phase 20 from v1.3; it carries no runtime dependency on v1.5 core work, runs in parallel, and does NOT block v1.5 closure.
 **Depends on**: Nothing (parallel to Phases 25-29)
@@ -292,6 +334,7 @@ Phases 25 → 26 → 27 → 28 → 29 execute in strict linear order. Phase 30 (
 | 28 | v1.5 | 0/TBD | Not started | -- |
 | 29 | v1.5 | 0/TBD | Not started | -- |
 | 30 (parallel) | v1.5 | 0/TBD | Not started | -- |
+| 31 | v1.6 | 0/4 | Planned | -- |
 
 ---
-*Last updated: 2026-04-19 after v1.5 Knowledge Base roadmap created*
+*Last updated: 2026-04-22 — v1.6 Workflow Summary milestone + Phase 31 added*
