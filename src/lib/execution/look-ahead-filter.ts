@@ -169,6 +169,29 @@ export async function runLookAheadFilter(params: LookAheadParams): Promise<LookA
       ? upstreamOutput.slice(0, maxChars) + "\n\n[TRUNCATED — input exceeded 8K token ceiling]"
       : upstreamOutput
 
+  // Fast path 3: empty upstream output — don't call the filter LLM with an empty
+  // user message (it responds with a templated "no input to transform" message
+  // that masks the real upstream failure). Passthrough with a warning event so
+  // the monitor surfaces that the upstream node produced nothing.
+  if (!truncatedInput.trim()) {
+    await onEvent({
+      event: "edge:filter:complete",
+      edgeId,
+      sourceNodeId,
+      targetNodeId,
+      rawInput: upstreamOutput,
+      filteredOutput: upstreamOutput,
+      tokens: { prompt: 0, completion: 0 },
+      fromCache: false,
+      warning: "upstream-empty",
+    })
+    return {
+      filteredOutput: upstreamOutput,
+      fromCache: false,
+      tokens: { prompt: 0, completion: 0 },
+    }
+  }
+
   // LOOK-03: Build content-hash cache key (userId-namespaced, no TTL)
   const cacheKey = buildCacheKey(userId, truncatedInput, filterInstruction, downstreamSchema)
 

@@ -127,6 +127,8 @@ export type ExecutionEvent =
       }
       /** true = Redis cache hit (no LLM call made), false = LLM was called */
       fromCache: boolean
+      /** Non-fatal diagnostic — e.g. "upstream-empty" when the upstream node produced no text and the filter short-circuited to passthrough. */
+      warning?: string
     }
   | {
       event: "node:quality-gate"

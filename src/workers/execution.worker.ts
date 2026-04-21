@@ -623,19 +623,24 @@ const worker = new Worker<ExecutionJobData>(
                   ? edgeData.filterInstruction
                   : null
 
+              // Gate schema normalization on filterEnabled so "disabled" truly
+              // means "edge passes raw" — previously schema loading bypassed
+              // the toggle and still invoked the filter LLM.
               let downstreamSchema: string | null = null
-              const targetNode = sortedNodes.find((n) => n.id === outEdge.target)
-              if (targetNode) {
-                const targetData = targetNode.data as { pluginId?: string; selectedSkill?: string }
-                if (targetData.pluginId && targetData.selectedSkill) {
-                  try {
-                    const skill = await loadSkillContent(
-                      targetData.pluginId,
-                      targetData.selectedSkill
-                    )
-                    downstreamSchema = skill.inputSchema ?? null
-                  } catch {
-                    downstreamSchema = null
+              if (edgeData?.filterEnabled) {
+                const targetNode = sortedNodes.find((n) => n.id === outEdge.target)
+                if (targetNode) {
+                  const targetData = targetNode.data as { pluginId?: string; selectedSkill?: string }
+                  if (targetData.pluginId && targetData.selectedSkill) {
+                    try {
+                      const skill = await loadSkillContent(
+                        targetData.pluginId,
+                        targetData.selectedSkill
+                      )
+                      downstreamSchema = skill.inputSchema ?? null
+                    } catch {
+                      downstreamSchema = null
+                    }
                   }
                 }
               }
