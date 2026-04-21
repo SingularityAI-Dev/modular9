@@ -29,7 +29,7 @@ Milestone: v1.5 Knowledge Base
 Phase: 26
 Plan: Not started
 Status: Executing Phase 25.1
-Last activity: 2026-04-21 - Completed quick task 260421-h12: Switch Render build from npm ci to pnpm --frozen-lockfile
+Last activity: 2026-04-21 - Completed quick task 260421-j4v: Remove server-only imports from BullMQ worker import chain
 
 Progress: [░░░░░░░░░░] 0% (v1.5, 0 of 6 phases complete)
 
@@ -123,6 +123,7 @@ Progress: [░░░░░░░░░░] 0% (v1.5, 0 of 6 phases complete)
 | 260412-kct | Scaffold WebDevPack v1 as the 5th Modular9 plugin pack | 2026-04-12 | 158e229 | [260412-kct-scaffold-webdevpack-v1-as-the-5th-modula](./quick/260412-kct-scaffold-webdevpack-v1-as-the-5th-modula/) |
 | 260412-m18 | Fix WebDevPack not rendering — add web-development category to Zod enum | 2026-04-12 | 2303c96 | — |
 | 260421-h12 | Switch Render build from npm ci to pnpm --frozen-lockfile | 2026-04-21 | 0192691 | [260421-h12-switch-render-build-from-npm-ci-to-pnpm-](./quick/260421-h12-switch-render-build-from-npm-ci-to-pnpm-/) |
+| 260421-j4v | Remove server-only imports from BullMQ worker import chain | 2026-04-21 | 2454980 | [260421-j4v-remove-server-only-imports-from-bullmq-w](./quick/260421-j4v-remove-server-only-imports-from-bullmq-w/) |
 
 ### Blockers/Concerns
 
