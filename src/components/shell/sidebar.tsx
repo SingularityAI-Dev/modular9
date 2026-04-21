@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
+import Image from "next/image"
 import Link from "next/link"
 import { Layers, GitBranch, Settings, ChevronsLeft, ChevronsRight, Sparkles, LayoutTemplate, BookOpen } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -85,11 +86,17 @@ export function Sidebar() {
         {/* Logo / brand area */}
         <div className={cn(
           "h-14 flex items-center border-b border-sidebar-border shrink-0",
-          collapsed ? "justify-center px-0" : "px-4"
+          collapsed ? "justify-center px-0" : "px-4 gap-2"
         )}>
-          {collapsed ? (
-            <span className="text-sm font-bold text-sidebar-foreground">V</span>
-          ) : (
+          <Image
+            src="/logo.png"
+            alt="Modular9"
+            width={24}
+            height={24}
+            className="shrink-0 rounded-sm"
+            priority
+          />
+          {!collapsed && (
             <span className="text-sm font-semibold text-sidebar-foreground tracking-tight truncate">
               Modular9
             </span>
