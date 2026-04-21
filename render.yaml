@@ -6,8 +6,8 @@ services:
     region: oregon
     branch: main
     autoDeploy: true
-    buildCommand: npm ci
-    startCommand: npm run worker:start
+    buildCommand: corepack enable && corepack prepare pnpm@latest --activate && pnpm install --frozen-lockfile
+    startCommand: pnpm run worker:start
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
