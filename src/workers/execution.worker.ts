@@ -108,8 +108,9 @@ function createRedisClient(): Redis {
     return new Redis(url, {
       maxRetriesPerRequest: null,
       family: 0,
-      // Phase 25.1 Layer 2 — reconnect hardening
-      enableOfflineQueue: false,
+      // Phase 25.1 Layer 2 — reconnect hardening (pub/sub client keeps offline
+      // queue enabled — ioredis default — so publishes buffer during transient
+      // disconnects instead of throwing "Stream isn't writeable")
       retryStrategy: (times: number) => Math.min(times * 1000, 60000),
     })
   }
@@ -117,8 +118,9 @@ function createRedisClient(): Redis {
     host: process.env.REDIS_HOST ?? "localhost",
     port: Number(process.env.REDIS_PORT ?? 6379),
     maxRetriesPerRequest: null,
-    // Phase 25.1 Layer 2 — reconnect hardening
-    enableOfflineQueue: false,
+    // Phase 25.1 Layer 2 — reconnect hardening (pub/sub client keeps offline
+    // queue enabled — ioredis default — so publishes buffer during transient
+    // disconnects instead of throwing "Stream isn't writeable")
     retryStrategy: (times: number) => Math.min(times * 1000, 60000),
   })
 }
