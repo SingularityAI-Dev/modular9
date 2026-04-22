@@ -1034,8 +1034,6 @@ interface AdvancedSettingsDialogProps {
   initialLogicConfig?: LogicSpec
 }
 
-}
-
 // ---- WhatsApp QR Component ----
 function WhatsAppQRAuth({ sessionId }: { sessionId: string }) {
   const [status, setStatus] = useState<'idle' | 'loading' | 'qr' | 'connected' | 'error'>('idle')

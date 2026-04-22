@@ -8,7 +8,7 @@
  */
 
 import { join } from 'path'
-import { mkdirSync, existsSync, readFileSync, writeFileSync, rmSync } from 'fs'
+import { mkdirSync, existsSync, rmSync, readdirSync } from 'fs'
 import { homedir } from 'os'
 
 // Session directory — stored in user's home to persist across restarts
@@ -254,10 +254,9 @@ export function listSessions(): { id: string; hasCredentials: boolean; active: b
 
   // Check stored sessions
   if (existsSync(SESSIONS_DIR)) {
-    const { readdirSync } = require('fs')
     const dirs = readdirSync(SESSIONS_DIR, { withFileTypes: true })
-      .filter((d: { isDirectory: () => boolean }) => d.isDirectory())
-      .map((d: { name: string }) => d.name)
+      .filter((d) => d.isDirectory())
+      .map((d) => d.name)
 
     for (const id of dirs) {
       const active = activeSessions.has(id)
