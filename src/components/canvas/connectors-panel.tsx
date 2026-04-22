@@ -10,6 +10,8 @@ import {
   ChevronDown, ChevronRight, Share2, Twitter, Linkedin,
   Instagram, Youtube, Facebook, Video,
   Flame, Scissors, Terminal, Monitor, Triangle,
+  Hash, CheckSquare, Radio, Zap, Cloud, AudioLines,
+  BookOpen, Brain, SearchCode, Shield, Globe,
   type LucideProps,
 } from 'lucide-react'
 import type { FC } from 'react'
@@ -17,6 +19,7 @@ import type { FC } from 'react'
 // Connector-specific icon map (subset of icons used by connector plugins)
 const ICON_MAP: Record<string, FC<LucideProps>> = {
   'message-square': MessageSquare,
+  'message-circle': MessageSquare,
   github: Github,
   'file-text': FileText,
   users: Users,
@@ -38,21 +41,36 @@ const ICON_MAP: Record<string, FC<LucideProps>> = {
   terminal: Terminal,
   monitor: Monitor,
   triangle: Triangle,
+  hash: Hash,
+  'check-square': CheckSquare,
+  radio: Radio,
+  zap: Zap,
+  cloud: Cloud,
+  'audio-lines': AudioLines,
+  'book-open': BookOpen,
+  brain: Brain,
+  'search-code': SearchCode,
+  shield: Shield,
+  globe: Globe,
 }
 
 // Category groupings for connectors
 const CONNECTOR_CATEGORIES = [
-  { id: 'communication', label: 'Communication', icon: MessageSquare, ids: ['slack'] },
-  { id: 'project-management', label: 'Project Management', icon: FileText, ids: ['github', 'notion'] },
+  { id: 'communication', label: 'Communication', icon: MessageSquare, ids: ['slack', 'whatsapp', 'telegram', 'discord'] },
+  { id: 'project-management', label: 'Project Management', icon: FileText, ids: ['github', 'notion', 'clickup'] },
   { id: 'crm-support', label: 'CRM & Support', icon: Users, ids: ['hubspot', 'zendesk'] },
   { id: 'storage', label: 'Storage', icon: Folder, ids: ['google-drive'] },
   { id: 'email', label: 'Email', icon: Mail, ids: ['gmail', 'outlook', 'mailchimp', 'sendgrid', 'mailerlite', 'klaviyo'] },
-  { id: 'social', label: 'Social Media', icon: Share2, ids: ['twitter', 'linkedin-connector', 'instagram', 'youtube-connector', 'facebook-pages'] },
+  { id: 'social', label: 'Social Media', icon: Share2, ids: ['twitter', 'linkedin-connector', 'instagram', 'youtube-connector', 'facebook-pages', 'noyz-machine'] },
   { id: 'webhooks', label: 'Webhooks', icon: Webhook, ids: ['webhook'] },
   { id: 'knowledge', label: 'Knowledge', icon: Database, ids: ['knowledge-base'] },
-  { id: 'database', label: 'Database', icon: Database, ids: ['supabase'] },
-  { id: 'media', label: 'Media & Video', icon: Headphones, ids: ['storyforge-renderer'] },
+  { id: 'database', label: 'Database', icon: Database, ids: ['supabase', 'neon', 'upstash'] },
+  { id: 'media', label: 'Media & Video', icon: Headphones, ids: ['storyforge-renderer', 'elevenlabs'] },
+  { id: 'ai-ml', label: 'AI & ML', icon: Brain, ids: ['vertex-ai', 'notebooklm'] },
   { id: 'web-dev', label: 'Web Development', icon: Monitor, ids: ['firecrawl', 'stitch', 'claude-code', 'browserbase', 'vercel-connector'] },
+  { id: 'devops', label: 'DevOps & Infra', icon: Cloud, ids: ['trigger-dev', 'render'] },
+  { id: 'seo', label: 'SEO & Analytics', icon: SearchCode, ids: ['google-search-console', 'google-pagespeed', 'google-indexing', 'google-knowledge-graph', 'google-safe-browsing', 'google-site-verification', 'ahrefs-connector', 'semrush-connector'] },
+  { id: 'other', label: 'Other', icon: Zap, ids: ['openclaw'] },
 ] as const
 
 interface ConnectorsPanelProps {
