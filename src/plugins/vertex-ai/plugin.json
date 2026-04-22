@@ -1,0 +1,10 @@
+{
+  "id": "vertex-ai",
+  "name": "Vertex AI",
+  "version": "1.0.0",
+  "description": "Access Gemini models, Imagen, and embeddings via Google Vertex AI / Gemini API",
+  "icon": "brain",
+  "color": "#4285F4",
+  "category": "integrations",
+  "skills": ["connector"]
+}

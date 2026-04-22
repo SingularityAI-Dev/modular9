@@ -46,6 +46,7 @@ export const CONNECTOR_PLUGIN_IDS = [
   'render',
   'openclaw',
   'notebooklm',
+  'vertex-ai',
 ] as const
 
 export type ConnectorPluginId = (typeof CONNECTOR_PLUGIN_IDS)[number]
@@ -149,6 +150,8 @@ export async function executeConnector(
       return executeOpenClaw(config, upstreamContent, signal, timeout)
     case 'notebooklm':
       return executeNotebookLM(config, upstreamContent, signal, timeout)
+    case 'vertex-ai':
+      return executeVertexAI(config, upstreamContent, signal, timeout)
     default:
       return { success: false, data: null, raw: `Unknown connector: ${pluginId}` }
   }
@@ -2496,6 +2499,20 @@ export async function testConnectorAuth(
         }
       }
 
+      case 'vertex-ai': {
+        const apiKey = auth.api_key
+        if (!apiKey) return { ok: false, message: 'Gemini API Key is required' }
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`, {
+          signal: AbortSignal.timeout(10_000),
+        })
+        if (res.ok) {
+          const data = await res.json() as { models?: { name: string }[] }
+          const count = data?.models?.length ?? 0
+          return { ok: true, message: `Connected to Gemini API (${count} models available)` }
+        }
+        return { ok: false, message: `${res.status} ${res.statusText} — check your API key` }
+      }
+
       default:
         return { ok: false, message: `Unknown connector: ${pluginId}` }
     }
@@ -3804,3 +3821,143 @@ async function executeNotebookLM(
       return { success: false, data: null, raw: `Unknown NotebookLM action: ${config.action}` }
   }
 }
+
+// ---------------------------------------------------------------------------
+// Vertex AI / Gemini API
+// ---------------------------------------------------------------------------
+
+async function executeVertexAI(
+  config: ConnectorConfig,
+  upstream: string,
+  signal?: AbortSignal,
+  timeout?: number
+): Promise<ConnectorResult> {
+  const apiKey = config.auth.api_key
+  if (!apiKey) return { success: false, data: null, raw: 'Gemini API key is required' }
+
+  const baseUrl = 'https://generativelanguage.googleapis.com/v1beta'
+  const sig = mergedSignal(signal, timeout)
+
+  switch (config.action) {
+    case 'generate_text': {
+      const model = config.params.model || 'gemini-2.5-flash'
+      const prompt = upstream || config.params.prompt || ''
+      if (!prompt) return { success: false, data: null, raw: 'Prompt is required' }
+
+      const systemInstruction = config.params.system_instruction || ''
+      const temperature = config.params.temperature ? parseFloat(config.params.temperature) : undefined
+      const maxTokens = config.params.max_tokens ? parseInt(config.params.max_tokens, 10) : undefined
+
+      const body: Record<string, unknown> = {
+        contents: [{ parts: [{ text: prompt }] }],
+      }
+      if (systemInstruction) {
+        body.systemInstruction = { parts: [{ text: systemInstruction }] }
+      }
+      const generationConfig: Record<string, unknown> = {}
+      if (temperature !== undefined) generationConfig.temperature = temperature
+      if (maxTokens !== undefined) generationConfig.maxOutputTokens = maxTokens
+      if (Object.keys(generationConfig).length > 0) body.generationConfig = generationConfig
+
+      const res = await fetch(`${baseUrl}/models/${model}:generateContent?key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: sig,
+      })
+      const text = await res.text()
+      let data: Record<string, unknown> = {}
+      try { data = JSON.parse(text) } catch { /* keep empty */ }
+
+      if (res.ok) {
+        // Extract the generated text from the response
+        const candidates = data.candidates as { content?: { parts?: { text?: string }[] } }[] | undefined
+        const generatedText = candidates?.[0]?.content?.parts?.[0]?.text || ''
+        return {
+          success: true,
+          data: { text: generatedText, model, usage: data.usageMetadata, full_response: data },
+          raw: generatedText || text,
+        }
+      }
+      return { success: false, data, raw: text }
+    }
+
+    case 'generate_image': {
+      const model = config.params.model || 'imagen-3.0-generate-002'
+      const prompt = upstream || config.params.prompt || ''
+      if (!prompt) return { success: false, data: null, raw: 'Prompt is required' }
+
+      const sampleCount = config.params.sample_count ? parseInt(config.params.sample_count, 10) : 1
+      const aspectRatio = config.params.aspect_ratio || '1:1'
+
+      const res = await fetch(`${baseUrl}/models/${model}:predict?key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          instances: [{ prompt }],
+          parameters: { sampleCount, aspectRatio },
+        }),
+        signal: sig,
+      })
+      const text = await res.text()
+      let data: Record<string, unknown> = {}
+      try { data = JSON.parse(text) } catch { /* keep empty */ }
+
+      if (res.ok) {
+        return { success: true, data, raw: text }
+      }
+      return { success: false, data, raw: text }
+    }
+
+    case 'embed_text': {
+      const model = config.params.model || 'text-embedding-005'
+      const content = upstream || config.params.text || ''
+      if (!content) return { success: false, data: null, raw: 'Text is required' }
+
+      const res = await fetch(`${baseUrl}/models/${model}:embedContent?key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: `models/${model}`,
+          content: { parts: [{ text: content }] },
+        }),
+        signal: sig,
+      })
+      const text = await res.text()
+      let data: Record<string, unknown> = {}
+      try { data = JSON.parse(text) } catch { /* keep empty */ }
+      return { success: res.ok, data, raw: text }
+    }
+
+    case 'list_models': {
+      const res = await fetch(`${baseUrl}/models?key=${apiKey}`, { signal: sig })
+      const text = await res.text()
+      let data: Record<string, unknown> = {}
+      try { data = JSON.parse(text) } catch { /* keep empty */ }
+      return { success: res.ok, data, raw: text }
+    }
+
+    case 'count_tokens': {
+      const model = config.params.model || 'gemini-2.5-flash'
+      const prompt = upstream || config.params.prompt || ''
+      if (!prompt) return { success: false, data: null, raw: 'Prompt is required' }
+
+      const res = await fetch(`${baseUrl}/models/${model}:countTokens?key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+        }),
+        signal: sig,
+      })
+      const text = await res.text()
+      let data: Record<string, unknown> = {}
+      try { data = JSON.parse(text) } catch { /* keep empty */ }
+      return { success: res.ok, data, raw: text }
+    }
+
+    default:
+      return { success: false, data: null, raw: `Unknown Vertex AI action: ${config.action}` }
+  }
+}
+

@@ -809,6 +809,33 @@ export const CONNECTOR_META: Record<string, ConnectorMeta> = {
       { value: 'list_notebooks', label: 'List Notebooks', params: []},
     ],
   },
+  'vertex-ai': {
+    label: 'Vertex AI',
+    color: '#4285F4',
+    authFields: [
+      { key: 'api_key', label: 'Gemini API Key (BYOK)', type: 'password', placeholder: 'AIza...' },
+    ],
+    actions: [
+      { value: 'generate_text', label: 'Generate Text', params: [
+        { key: 'model', label: 'Model', placeholder: 'gemini-2.5-flash' },
+        { key: 'system_instruction', label: 'System Instruction (optional)', placeholder: 'You are a helpful assistant' },
+        { key: 'temperature', label: 'Temperature (0-2)', placeholder: '1.0' },
+        { key: 'max_tokens', label: 'Max Tokens (optional)', placeholder: '8192' },
+      ]},
+      { value: 'generate_image', label: 'Generate Image (Imagen)', params: [
+        { key: 'model', label: 'Model', placeholder: 'imagen-3.0-generate-002' },
+        { key: 'sample_count', label: 'Sample Count', placeholder: '1' },
+        { key: 'aspect_ratio', label: 'Aspect Ratio', placeholder: '1:1 | 16:9 | 9:16' },
+      ]},
+      { value: 'embed_text', label: 'Embed Text', params: [
+        { key: 'model', label: 'Model', placeholder: 'text-embedding-005' },
+      ]},
+      { value: 'count_tokens', label: 'Count Tokens', params: [
+        { key: 'model', label: 'Model', placeholder: 'gemini-2.5-flash' },
+      ]},
+      { value: 'list_models', label: 'List Models', params: []},
+    ],
+  },
 }
 
 // ---- Props ----

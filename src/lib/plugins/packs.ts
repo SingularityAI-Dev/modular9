@@ -274,6 +274,7 @@ export const CONNECTOR_IDS: string[] = [
   'render',
   'openclaw',
   'notebooklm',
+  'vertex-ai',
 ]
 
 /** Ordered pack IDs — controls render order in sidebar and dropdowns */
