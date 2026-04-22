@@ -2345,18 +2345,40 @@ export async function testConnectorAuth(
       }
 
       case 'whatsapp': {
-        const token = auth.access_token
-        const phoneNumberId = auth.phone_number_id
-        if (!token) return { ok: false, message: 'Access Token is required' }
-        if (!phoneNumberId) return { ok: false, message: 'Phone Number ID is required' }
-        const res = await fetch(`https://graph.facebook.com/v19.0/${phoneNumberId}?access_token=${token}`, {
-          signal: AbortSignal.timeout(10_000),
-        })
-        if (res.ok) {
-          const data = await res.json() as { display_phone_number?: string }
-          return { ok: true, message: `Connected to ${data?.display_phone_number || 'WhatsApp'}` }
+        const mode = auth.auth_mode || 'business'
+        
+        if (mode === 'personal') {
+          const sessionId = auth.session_id
+          if (!sessionId) return { ok: false, message: 'Session ID is required for personal mode' }
+          
+          try {
+            const { getSessionStatus } = await import('../whatsapp/session-manager')
+            const status = getSessionStatus(sessionId)
+            
+            if (status.status === 'connected') {
+              return { ok: true, message: 'Connected to personal WhatsApp via Baileys' }
+            } else if (status.status === 'qr' || status.status === 'connecting') {
+              return { ok: false, message: 'Session exists but not fully connected. Link device first.' }
+            } else {
+              return { ok: false, message: 'No active session found. Link device first.' }
+            }
+          } catch (err: unknown) {
+            return { ok: false, message: `Failed to check session: ${err instanceof Error ? err.message : String(err)}` }
+          }
+        } else {
+          const token = auth.access_token
+          const phoneNumberId = auth.phone_number_id
+          if (!token) return { ok: false, message: 'Access Token is required for business mode' }
+          if (!phoneNumberId) return { ok: false, message: 'Phone Number ID is required for business mode' }
+          const res = await fetch(`https://graph.facebook.com/v19.0/${phoneNumberId}?access_token=${token}`, {
+            signal: AbortSignal.timeout(10_000),
+          })
+          if (res.ok) {
+            const data = await res.json() as { display_phone_number?: string }
+            return { ok: true, message: `Connected to ${data?.display_phone_number || 'WhatsApp Business'}` }
+          }
+          return { ok: false, message: `${res.status} ${res.statusText}` }
         }
-        return { ok: false, message: `${res.status} ${res.statusText}` }
       }
 
       case 'telegram': {
@@ -3016,6 +3038,43 @@ async function executeWhatsApp(
   signal?: AbortSignal,
   timeout?: number
 ): Promise<ConnectorResult> {
+  const mode = config.auth.auth_mode || 'business'
+
+  if (mode === 'personal') {
+    const sessionId = config.auth.session_id
+    if (!sessionId) return { success: false, data: null, raw: 'Session ID is required for personal mode' }
+    
+    try {
+      const { sendMessage, sendMedia } = await import('../whatsapp/session-manager')
+      
+      switch (config.action) {
+        case 'send_message': {
+          const to = config.params.to
+          if (!to) return { success: false, data: null, raw: 'Recipient phone number is required' }
+          const text = upstream || config.params.text || ''
+          const result = await sendMessage(sessionId, to, text)
+          return { success: result.success, data: result.data || null, raw: result.message }
+        }
+        case 'send_media': {
+          const to = config.params.to
+          const mediaUrl = config.params.media_url
+          if (!to) return { success: false, data: null, raw: 'Recipient phone number is required' }
+          if (!mediaUrl) return { success: false, data: null, raw: 'Media URL is required' }
+          const caption = upstream || config.params.caption || ''
+          const result = await sendMedia(sessionId, to, mediaUrl, caption)
+          return { success: result.success, data: result.data || null, raw: result.message }
+        }
+        case 'send_template':
+          return { success: false, data: null, raw: 'Templates are only supported in Business API mode' }
+        default:
+          return { success: false, data: null, raw: `Unknown action for personal mode: ${config.action}` }
+      }
+    } catch (err: unknown) {
+      return { success: false, data: null, raw: `Personal WhatsApp error: ${err instanceof Error ? err.message : String(err)}` }
+    }
+  }
+
+  // --- Business API Mode ---
   const accessToken = config.auth.access_token
   const phoneNumberId = config.auth.phone_number_id
   if (!accessToken) return { success: false, data: null, raw: 'WhatsApp access token is required' }
