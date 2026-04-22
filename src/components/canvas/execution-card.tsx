@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, RotateCcw } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { cn } from '@/lib/utils'
@@ -46,6 +46,8 @@ interface ExecutionCardProps {
   defaultExpanded?: boolean
   /** Reasoning trace data for this node (Phase 11) */
   trace?: TraceData
+  /** Phase 32: Retry callback for failed nodes */
+  onRetry?: (nodeId: string) => void
 }
 
 // ---------------------------------------------------------------------------
@@ -59,7 +61,7 @@ interface ExecutionCardProps {
  * Shows compact summary row by default; expands to reveal
  * input, streaming/final output, tokens, and errors.
  */
-export function ExecutionCard({ nodeLog, isActive, defaultExpanded = false, trace }: ExecutionCardProps) {
+export function ExecutionCard({ nodeLog, isActive, defaultExpanded = false, trace, onRetry }: ExecutionCardProps) {
   const [expanded, setExpanded] = useState(defaultExpanded || isActive)
   const [showRaw, setShowRaw] = useState(false)
   const [inputCollapsed, setInputCollapsed] = useState(false)
@@ -129,6 +131,22 @@ export function ExecutionCard({ nodeLog, isActive, defaultExpanded = false, trac
             expanded && 'rotate-180'
           )}
         />
+
+        {/* Phase 32: Retry button for failed nodes */}
+        {status === 'error' && onRetry && (
+          <button
+            type="button"
+            className="shrink-0 flex items-center gap-1 rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] font-medium text-red-300 hover:bg-red-500/30 hover:text-red-200 transition-colors"
+            onClick={(e) => {
+              e.stopPropagation()
+              onRetry(nodeId)
+            }}
+            title="Retry this node"
+          >
+            <RotateCcw className="size-2.5" />
+            Retry
+          </button>
+        )}
       </button>
 
       {/* Expanded body */}

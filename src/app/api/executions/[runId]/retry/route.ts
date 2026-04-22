@@ -1,0 +1,178 @@
+/**
+ * POST /api/executions/[runId]/retry — Retry execution from a failed node
+ *
+ * Creates a new execution run that re-uses cached outputs from successful
+ * upstream nodes in the original run, re-executing only from the failed
+ * node onward. This saves tokens by not re-running nodes that already
+ * succeeded.
+ *
+ * Auth-gated. IDOR-protected: original run is loaded scoped to session.user.id.
+ *
+ * Phase 32: Retry failed steps feature.
+ */
+
+import { NextResponse } from "next/server"
+import { z } from "zod"
+import { eq, and } from "drizzle-orm"
+import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
+import { db } from "@/lib/db"
+import { workflows, executionHistory } from "@/lib/db/schema"
+import { getJurisdiction } from "@/actions/credentials"
+import type { NodeLog } from "@/types/execution"
+
+export const runtime = "nodejs"
+
+// ---------------------------------------------------------------------------
+// Request validation
+// ---------------------------------------------------------------------------
+
+const retrySchema = z.object({
+  nodeId: z.string().min(1, "nodeId is required"),
+})
+
+// ---------------------------------------------------------------------------
+// POST handler
+// ---------------------------------------------------------------------------
+
+export async function POST(
+  request: Request,
+  { params }: { params: Promise<{ runId: string }> }
+) {
+  // Step 1: Auth
+  const auth = await resolveAuthenticatedUserId(request)
+  if ('response' in auth) return auth.response
+  const { userId } = auth
+  const { runId } = await params
+
+  // Step 2: Parse body
+  let body: unknown
+  try {
+    body = await request.json()
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 })
+  }
+
+  const parsed = retrySchema.safeParse(body)
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Validation error", issues: parsed.error.issues },
+      { status: 400 }
+    )
+  }
+
+  const { nodeId } = parsed.data
+
+  // Step 3: Load original run scoped to userId — IDOR protection
+  const originalRun = await db.query.executionHistory.findFirst({
+    where: and(
+      eq(executionHistory.id, runId),
+      eq(executionHistory.userId, userId)
+    ),
+  })
+
+  if (!originalRun) {
+    return NextResponse.json({ error: "Execution not found" }, { status: 404 })
+  }
+
+  // Step 4: Build cached outputs from the original run's node logs
+  const nodeLogs = (originalRun.nodeLogs ?? []) as NodeLog[]
+  const cachedOutputs: Record<string, string> = {}
+
+  for (const log of nodeLogs) {
+    // Only cache outputs from successfully completed nodes
+    if (log.status === "complete" && log.output != null) {
+      cachedOutputs[log.nodeId] = log.output
+    }
+  }
+
+  // Verify the retry node exists in the original run's logs
+  const retryNodeLog = nodeLogs.find((l) => l.nodeId === nodeId)
+  if (!retryNodeLog) {
+    return NextResponse.json(
+      { error: "Node not found in original run" },
+      { status: 400 }
+    )
+  }
+
+  // Step 5: Load the workflow to get current canvas
+  const workflow = await db.query.workflows.findFirst({
+    where: and(
+      eq(workflows.id, originalRun.workflowId),
+      eq(workflows.userId, userId)
+    ),
+  })
+
+  if (!workflow) {
+    return NextResponse.json({ error: "Workflow not found" }, { status: 404 })
+  }
+
+  const canvas = workflow.canvas as
+    | { nodes: unknown[]; edges: unknown[] }
+    | null
+
+  const nodes = canvas?.nodes ?? []
+  const edges = canvas?.edges ?? []
+
+  // Step 6: Create new execution record
+  const [record] = await db
+    .insert(executionHistory)
+    .values({
+      workflowId: originalRun.workflowId,
+      userId,
+      status: "pending",
+      source: "manual",
+      tokenCeiling: workflow.tokenCeiling ?? 100000,
+      tokenUsed: 0,
+    })
+    .returning({ id: executionHistory.id })
+
+  const newRunId = record.id
+
+  // Step 7: Load jurisdiction
+  const jurisdiction = await getJurisdiction().catch(() => null)
+
+  const jobData = {
+    runId: newRunId,
+    workflowId: originalRun.workflowId,
+    userId,
+    source: "manual" as const,
+    tokenCeiling: workflow.tokenCeiling ?? 100000,
+    timeoutMinutes: workflow.timeoutMinutes ?? 15,
+    nodes,
+    edges,
+    jurisdiction,
+    retryFromNodeId: nodeId,
+    cachedOutputs,
+    // Carry forward the original payload if it existed
+    ...(originalRun.nodeLogs
+      ? (() => {
+          // Find the trigger node log — its output is the original payload
+          const triggerLog = nodeLogs.find((l) =>
+            l.nodeName.startsWith("Trigger (")
+          )
+          return triggerLog?.output ? { payload: triggerLog.output } : {}
+        })()
+      : {}),
+  }
+
+  // Step 8: Enqueue job
+  const shouldRunInline = !!process.env.FORCE_INLINE_EXECUTION
+
+  if (shouldRunInline) {
+    const { after } = await import("next/server")
+    after(async () => {
+      const { executeInline } = await import(
+        "@/lib/execution/inline-executor"
+      )
+      await executeInline({
+        jobData,
+        send: () => {},
+      })
+    })
+  } else {
+    const { getExecutionQueue } = await import("@/lib/execution/queue")
+    await getExecutionQueue().add("workflow-execution", jobData)
+  }
+
+  return NextResponse.json({ runId: newRunId }, { status: 201 })
+}

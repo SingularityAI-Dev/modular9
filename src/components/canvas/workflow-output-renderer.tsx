@@ -11,6 +11,9 @@ import {
   Circle,
   Check,
   Trash2,
+  RotateCcw,
+  Pin,
+  PinOff,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import ReactMarkdown from 'react-markdown'
@@ -43,6 +46,8 @@ export interface WorkflowOutputData {
 interface WorkflowOutputRendererProps {
   data: WorkflowOutputData | null
   onClear: () => void
+  /** Phase 32: Called when the user clicks Retry on a failed node */
+  onRetryNode?: (nodeId: string) => void
 }
 
 // ---------------------------------------------------------------------------
@@ -209,11 +214,13 @@ function OutputAccordionItem({
   defaultExpanded,
   isTrigger,
   runStatus,
+  onRetryNode,
 }: {
   log: NodeLogWithStreaming
   defaultExpanded: boolean
   isTrigger: boolean
   runStatus: string
+  onRetryNode?: (nodeId: string) => void
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded)
   const [copied, setCopied] = useState(false)
@@ -224,6 +231,10 @@ function OutputAccordionItem({
   const hasOutput = displayOutput.length > 0
   const isStreaming = log.status === 'running' && runStatus === 'running'
   const isArtifacts = isArtifactsBuilderNode(log.nodeId)
+
+  // Phase 32: Pin state — read from canvas store
+  const node = useCanvasStore.getState().nodes.find((n) => n.id === log.nodeId)
+  const isPinned = !!(node?.data as { pinnedOutput?: string | null } | undefined)?.pinnedOutput
 
   const handleCopy = useCallback(async () => {
     if (!displayOutput) return
@@ -296,6 +307,22 @@ function OutputAccordionItem({
         {/* Status indicator */}
         <StatusIndicator status={log.status} />
 
+        {/* Phase 32: Retry button for failed nodes */}
+        {log.status === 'error' && onRetryNode && (
+          <button
+            type="button"
+            className="shrink-0 flex items-center gap-1 rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] font-medium text-red-300 hover:bg-red-500/30 hover:text-red-200 transition-colors"
+            onClick={(e) => {
+              e.stopPropagation()
+              onRetryNode(log.nodeId)
+            }}
+            title="Retry this node"
+          >
+            <RotateCcw className="size-2.5" />
+            Retry
+          </button>
+        )}
+
         {/* Chevron */}
         <ChevronDown
           className={cn(
@@ -323,15 +350,41 @@ function OutputAccordionItem({
             <div className="relative px-3 py-2">
               {/* Copy button — top-right */}
               {hasOutput && !isStreaming && (
-                <button
-                  type="button"
-                  onClick={handleCopy}
-                  className="absolute top-2 right-3 z-10 flex items-center gap-1 rounded bg-muted/80 px-1.5 py-0.5 text-[10px] text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                  title="Copy output"
-                >
-                  {copied ? <Check className="size-2.5" /> : <Copy className="size-2.5" />}
-                  {copied ? 'Copied' : 'Copy'}
-                </button>
+                <div className="absolute top-2 right-3 z-10 flex items-center gap-1">
+                  {/* Phase 32: Pin/Unpin toggle */}
+                  {log.status === 'complete' && !isTrigger && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const store = useCanvasStore.getState()
+                        if (isPinned) {
+                          store.updateNodeData(log.nodeId, { pinnedOutput: null })
+                        } else {
+                          store.updateNodeData(log.nodeId, { pinnedOutput: displayOutput })
+                        }
+                      }}
+                      className={cn(
+                        'flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] transition-colors',
+                        isPinned
+                          ? 'bg-primary/20 text-primary hover:bg-primary/30'
+                          : 'bg-muted/80 text-muted-foreground hover:text-foreground hover:bg-muted'
+                      )}
+                      title={isPinned ? 'Unpin output (will re-execute on next run)' : 'Pin output (skip execution on next run)'}
+                    >
+                      {isPinned ? <PinOff className="size-2.5" /> : <Pin className="size-2.5" />}
+                      {isPinned ? 'Unpin' : 'Pin'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleCopy}
+                    className="flex items-center gap-1 rounded bg-muted/80 px-1.5 py-0.5 text-[10px] text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                    title="Copy output"
+                  >
+                    {copied ? <Check className="size-2.5" /> : <Copy className="size-2.5" />}
+                    {copied ? 'Copied' : 'Copy'}
+                  </button>
+                </div>
               )}
 
               <div className="max-h-[400px] overflow-y-auto pr-14">
@@ -380,6 +433,7 @@ function OutputAccordionItem({
 export function WorkflowOutputRenderer({
   data,
   onClear,
+  onRetryNode,
 }: WorkflowOutputRendererProps) {
   // Resolve ordered logs
   const orderedLogs = useMemo(() => {
@@ -426,6 +480,7 @@ export function WorkflowOutputRenderer({
               defaultExpanded={log.nodeId === lastNodeId}
               isTrigger={isTrigger}
               runStatus={data.status}
+              onRetryNode={onRetryNode}
             />
           )
         })}

@@ -232,8 +232,8 @@ function getIncomingEdges(nodeId: string, edges: Edge[]): Edge[] {
 const worker = new Worker<ExecutionJobData>(
   "workflow-executions",
   async (job: Job<ExecutionJobData>) => {
-    const { runId, userId, nodes, edges, tokenCeiling, timeoutMinutes, payload, jurisdiction } = job.data
-    console.log(`[worker] processing job for run ${runId}`)
+    const { runId, userId, nodes, edges, tokenCeiling, timeoutMinutes, payload, jurisdiction, retryFromNodeId, cachedOutputs } = job.data
+    console.log(`[worker] processing job for run ${runId}${retryFromNodeId ? ` (retry from ${retryFromNodeId})` : ''}`)
 
     // Instantiate LogicMiddleware once per run. The middleware holds the workflow-level
     // LogicSpec as the base layer for the three-layer merge cascade. Currently workflow-level
@@ -377,6 +377,99 @@ const worker = new Worker<ExecutionJobData>(
         }
 
         const nodeName = (node.data as { pluginName?: string }).pluginName ?? "Unknown"
+
+        // -----------------------------------------------------------------
+        // Phase 32: Retry — skip nodes that already completed in the
+        // original run (their outputs are in cachedOutputs). We replay
+        // them as instant node:start + node:complete so the monitor shows
+        // them, but no LLM call is made.
+        // -----------------------------------------------------------------
+        if (retryFromNodeId && cachedOutputs && node.id !== retryFromNodeId) {
+          const cached = cachedOutputs[node.id]
+          if (cached !== undefined) {
+            nodeOutputs.set(node.id, cached)
+            await publish({ event: "node:start", nodeId: node.id, nodeName, input: null })
+            await publish({
+              event: "node:complete",
+              nodeId: node.id,
+              input: null,
+              output: cached,
+              tokens: { prompt: 0, completion: 0 },
+              durationMs: 0,
+            })
+            nodeLogs.push({
+              nodeId: node.id,
+              nodeName,
+              status: "complete",
+              input: null,
+              output: cached,
+              tokens: { prompt: 0, completion: 0 },
+              durationMs: 0,
+              error: null,
+            })
+            // Set downstream inputs from cached output
+            const cachedOutEdges = getOutgoingEdges(node.id, typedEdges)
+            for (const outEdge of cachedOutEdges) {
+              filteredInputs.set(outEdge.target, cached)
+            }
+            continue
+          }
+        }
+
+        // -----------------------------------------------------------------
+        // Phase 32: Pinned output — if the node has a pinnedOutput in its
+        // canvas data, skip LLM execution entirely and use the pinned value.
+        // The pin is stored in canvas node data via the UI.
+        // -----------------------------------------------------------------
+        const pinnedOutput = (node.data as { pinnedOutput?: string | null }).pinnedOutput
+        if (pinnedOutput != null && pinnedOutput.length > 0) {
+          console.log(`[worker] node ${node.id} has pinned output — skipping LLM`)
+          nodeOutputs.set(node.id, pinnedOutput)
+
+          const incomingEdges = getIncomingEdges(node.id, typedEdges)
+          let pinnedNodeInput: string | null = null
+          if (incomingEdges.length === 0) {
+            pinnedNodeInput = payload != null
+              ? (typeof payload === "string" ? payload : JSON.stringify(payload))
+              : null
+          } else if (incomingEdges.length === 1) {
+            pinnedNodeInput = filteredInputs.get(node.id) ?? nodeOutputs.get(incomingEdges[0]!.source) ?? null
+          } else {
+            const parts: string[] = []
+            for (const inEdge of incomingEdges) {
+              const fi = filteredInputs.get(node.id)
+              const ro = nodeOutputs.get(inEdge.source)
+              if (fi != null) parts.push(fi)
+              else if (ro != null) parts.push(ro)
+            }
+            pinnedNodeInput = parts.length > 0 ? parts.join("\n\n") : null
+          }
+
+          await publish({ event: "node:start", nodeId: node.id, nodeName, input: pinnedNodeInput })
+          await publish({
+            event: "node:complete",
+            nodeId: node.id,
+            input: pinnedNodeInput,
+            output: pinnedOutput,
+            tokens: { prompt: 0, completion: 0 },
+            durationMs: 0,
+          })
+          nodeLogs.push({
+            nodeId: node.id,
+            nodeName,
+            status: "complete",
+            input: pinnedNodeInput,
+            output: pinnedOutput,
+            tokens: { prompt: 0, completion: 0 },
+            durationMs: 0,
+            error: null,
+          })
+          const pinnedOutEdges = getOutgoingEdges(node.id, typedEdges)
+          for (const outEdge of pinnedOutEdges) {
+            filteredInputs.set(outEdge.target, pinnedOutput)
+          }
+          continue
+        }
 
         // Resolve this node's input:
         // - Root nodes (no incoming edges): use job payload (if any) or start prompt

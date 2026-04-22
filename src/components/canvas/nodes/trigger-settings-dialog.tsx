@@ -399,6 +399,31 @@ function ChatSettings({
   config: TriggerConfig
   onChange: (c: TriggerConfig) => void
 }) {
+  const [improving, setImproving] = useState(false)
+  const [improveError, setImproveError] = useState<string | null>(null)
+
+  async function handleImprovePrompt() {
+    const prompt = config.chatPrompt?.trim()
+    if (!prompt || improving) return
+
+    setImproving(true)
+    setImproveError(null)
+
+    try {
+      const { improvePrompt } = await import('@/actions/improve-prompt')
+      const result = await improvePrompt(prompt)
+      if (result.error) {
+        setImproveError(result.error)
+      } else {
+        onChange({ ...config, chatPrompt: result.improved })
+      }
+    } catch (err: any) {
+      setImproveError(err?.message ?? 'Failed to improve prompt')
+    } finally {
+      setImproving(false)
+    }
+  }
+
   return (
     <div className="space-y-2">
       <Label className="text-xs">Input Prompt</Label>
@@ -408,6 +433,29 @@ function ChatSettings({
         value={config.chatPrompt ?? ''}
         onChange={(e) => onChange({ ...config, chatPrompt: e.target.value })}
       />
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          disabled={!config.chatPrompt?.trim() || improving}
+          onClick={handleImprovePrompt}
+          className="flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+          title="Use AI to enhance and structure your prompt"
+        >
+          {improving ? (
+            <>
+              <span className="size-3 rounded-full border-2 border-current border-t-transparent animate-spin" />
+              Improving…
+            </>
+          ) : (
+            <>
+              ✨ Improve Prompt
+            </>
+          )}
+        </button>
+        {improveError && (
+          <span className="text-[10px] text-red-400">{improveError}</span>
+        )}
+      </div>
       <p className="text-[10px] text-muted-foreground">
         This text is sent as input to the first specialist node when you click Run.
       </p>

@@ -22,6 +22,8 @@ interface LivePreviewDrawerProps {
   runJustCompleted?: boolean
   /** Callback to add a plugin node to the canvas (used by Connectors tab) */
   onAddPlugin?: (plugin: PluginManifest) => void
+  /** Phase 32: retry callback for failed nodes */
+  onRetryNode?: (nodeId: string) => void
 }
 
 export function LivePreviewDrawer({
@@ -31,6 +33,7 @@ export function LivePreviewDrawer({
   executionOutput,
   runJustCompleted,
   onAddPlugin,
+  onRetryNode,
 }: LivePreviewDrawerProps) {
   const [activeTab, setActiveTab] = useState<'preview' | 'code' | 'summary' | 'connectors' | 'errors'>('preview')
   const [clearedOutput, setClearedOutput] = useState(false)
@@ -151,6 +154,7 @@ export function LivePreviewDrawer({
             <WorkflowOutputRenderer
               data={effectiveOutput ?? null}
               onClear={handleClear}
+              onRetryNode={onRetryNode}
             />
           )}
 

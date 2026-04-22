@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import { X } from 'lucide-react'
+import { X, RotateCcw } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { ExecutionStreamResult } from '@/hooks/use-execution-stream'
 import { ExecutionCard } from './execution-card'
@@ -61,6 +61,11 @@ interface ExecutionMonitorProps {
    * Used by CanvasShell to clear the executing state so the toolbar shows Run again.
    */
   onRunEnd?: () => void
+  /**
+   * Phase 32: Called when the user clicks Retry on a failed node.
+   * Used by CanvasShell to create a retry run.
+   */
+  onRetryNode?: (nodeId: string) => void
 }
 
 // ---------------------------------------------------------------------------
@@ -84,6 +89,7 @@ export function ExecutionMonitor({
   onCurrentNodeChange,
   onNodeStatusChange,
   onRunEnd,
+  onRetryNode,
 }: ExecutionMonitorProps) {
   const {
     status,
@@ -211,6 +217,7 @@ export function ExecutionMonitor({
                   nodeLog={log}
                   isActive={item.nodeId === currentNodeId}
                   trace={traceData.get(item.nodeId)}
+                  onRetry={onRetryNode}
                 />
               )
             }
@@ -236,9 +243,26 @@ export function ExecutionMonitor({
 
         {/* Run-level error */}
         {status === 'error' && error && (
-          <div className="rounded border border-red-800/40 bg-red-950/30 px-3 py-2 text-xs text-red-300">
-            <span className="font-semibold">Run failed: </span>
-            {error}
+          <div className="flex items-center gap-2 rounded border border-red-800/40 bg-red-950/30 px-3 py-2 text-xs text-red-300">
+            <div className="flex-1">
+              <span className="font-semibold">Run failed: </span>
+              {error}
+            </div>
+            {onRetryNode && (
+              <button
+                type="button"
+                className="shrink-0 flex items-center gap-1 rounded bg-red-500/20 px-2 py-1 text-[10px] font-medium text-red-300 hover:bg-red-500/30 hover:text-red-200 transition-colors"
+                onClick={() => {
+                  // Find the failed node from the logs
+                  const failedNode = nodeLogsArray.find((l) => l.status === 'error')
+                  if (failedNode) onRetryNode(failedNode.nodeId)
+                }}
+                title="Retry from the failed node"
+              >
+                <RotateCcw className="size-2.5" />
+                Retry
+              </button>
+            )}
           </div>
         )}
       </div>

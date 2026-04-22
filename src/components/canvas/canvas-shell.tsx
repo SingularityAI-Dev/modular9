@@ -48,6 +48,7 @@ function CanvasFlowArea({
   onLoadTemplate,
   executionOutput,
   runJustCompleted,
+  onRetryNode,
 }: {
   sidebarOpen: boolean
   onToggleSidebar: () => void
@@ -67,6 +68,8 @@ function CanvasFlowArea({
   executionOutput?: WorkflowOutputData | null
   /** Signal that a run just completed */
   runJustCompleted?: boolean
+  /** Phase 32: retry callback for failed nodes */
+  onRetryNode?: (nodeId: string) => void
 }) {
   const [previewOpen, setPreviewOpen] = useState(false)
   const [agentSummary, setAgentSummary] = useState<string | null>(null)
@@ -410,6 +413,7 @@ function CanvasFlowArea({
           executionOutput={executionOutput}
           runJustCompleted={runJustCompleted}
           onAddPlugin={handleAddPlugin}
+          onRetryNode={onRetryNode}
         />
       </div>
     </div>
@@ -576,6 +580,30 @@ export function CanvasShell({ initialShowComposer = false }: { initialShowCompos
     setRunJustCompleted(true)
   }, [])
 
+  // Phase 32: Retry a failed node — calls the retry API and starts a new run
+  const handleRetryNode = useCallback(async (nodeId: string) => {
+    if (!activeRunId) return
+    try {
+      const res = await fetch(`/api/executions/${activeRunId}/retry`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nodeId }),
+      })
+      if (!res.ok) {
+        console.error('[CanvasShell] Retry failed:', res.status)
+        return
+      }
+      const data = (await res.json()) as { runId: string }
+      // Start the new retry run
+      setActiveRunId(data.runId)
+      setRunActive(true)
+      setMonitorOpen(true)
+      setRunJustCompleted(false)
+    } catch (err) {
+      console.error('[CanvasShell] Retry request failed:', err)
+    }
+  }, [activeRunId])
+
   const handleMonitorClose = useCallback(() => {
     setMonitorOpen(false)
     setActiveRunId(null)
@@ -700,6 +728,7 @@ export function CanvasShell({ initialShowComposer = false }: { initialShowCompos
           onLoadTemplate={handleLoadTemplate}
           executionOutput={executionOutput}
           runJustCompleted={runJustCompleted}
+          onRetryNode={handleRetryNode}
         />
       </div>
 
@@ -714,6 +743,7 @@ export function CanvasShell({ initialShowComposer = false }: { initialShowCompos
               onCurrentNodeChange={handleCurrentNodeChange}
               onNodeStatusChange={handleNodeStatusChange}
               onRunEnd={handleRunEnd}
+              onRetryNode={handleRetryNode}
             />
           </div>
         </>

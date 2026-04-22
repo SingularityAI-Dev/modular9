@@ -3,7 +3,7 @@
 import type { LogicSpec } from '@logic-md/core'
 import { memo, useState, useEffect, useMemo, useCallback } from 'react'
 import { Handle, Position, type NodeProps } from '@xyflow/react'
-import { Code, Settings, Layers, Plug, CheckCircle2, AlertCircle } from 'lucide-react'
+import { Code, Settings, Layers, Plug, CheckCircle2, AlertCircle, Pin } from 'lucide-react'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import {
   Select,
@@ -52,6 +52,8 @@ export interface SpecialistNodeData {
   kbConfig?: KBRetrievalConfig
   /** Per-node LOGIC.md override — written by the visual editor (Phase 10), read by middleware (Phase 8 Plan 02) */
   logicConfig?: LogicSpec
+  /** Phase 32: Pinned output — when set, the worker skips LLM and uses this value */
+  pinnedOutput?: string | null
 }
 
 // ---- Constants ----
@@ -398,6 +400,15 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
               >
                 <Settings className="size-3" />
               </button>
+              {/* Phase 32: Pin indicator */}
+              {nodeData.pinnedOutput && (
+                <span
+                  className="flex items-center gap-0.5 rounded-full bg-primary/20 text-primary px-1 py-px text-[8px] font-bold leading-none"
+                  title="Output pinned — will skip execution on next run"
+                >
+                  <Pin className="size-2" />
+                </span>
+              )}
               {/* Status dot */}
               <div
                 /* eslint-disable-next-line security/detect-object-injection -- status is a typed string from server events, not user-controlled */

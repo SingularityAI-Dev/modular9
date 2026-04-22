@@ -241,4 +241,8 @@ export interface ExecutionJobData {
   payload?: unknown
   /** User's operating jurisdiction — used for silent compliance prefix injection */
   jurisdiction?: string | null
+  /** Phase 32: Node ID to retry from — nodes before this in topological order use cachedOutputs */
+  retryFromNodeId?: string
+  /** Phase 32: Map of nodeId → output text from a prior successful run, used during retry */
+  cachedOutputs?: Record<string, string>
 }
