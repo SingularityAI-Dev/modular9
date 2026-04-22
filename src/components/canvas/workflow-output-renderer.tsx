@@ -275,62 +275,61 @@ function OutputAccordionItem({
       )}
     >
       {/* Header row — always visible */}
-      <button
-        type="button"
-        className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-muted/30 transition-colors"
-        onClick={() => setExpanded((v) => !v)}
-        aria-expanded={expanded}
-      >
-        {/* Plugin color dot */}
-        <div
-          className="size-2 shrink-0 rounded-full"
-          style={{ backgroundColor: color }}
+      <div className="flex items-center gap-2 px-3 py-2 hover:bg-muted/30 transition-colors">
+        <button
+          type="button"
+          className="flex flex-1 items-center gap-2 text-left min-w-0"
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+        >
+          {/* Plugin color dot */}
+          <div
+            className="size-2 shrink-0 rounded-full"
+            style={{ backgroundColor: color }}
+          />
+
+          {/* Node name */}
+          <span className="flex-1 truncate text-xs font-medium">{log.nodeName}</span>
+
+          {/* Duration badge */}
+          {log.durationMs > 0 && (
+            <span className="shrink-0 rounded bg-muted/60 px-1.5 py-0.5 text-[10px] text-muted-foreground tabular-nums">
+              {formatDuration(log.durationMs)}
+            </span>
+          )}
+
+          {/* Token count badge */}
+          {totalTokens > 0 && (
+            <span className="shrink-0 rounded bg-muted/60 px-1.5 py-0.5 text-[10px] text-muted-foreground tabular-nums">
+              {formatTokens(totalTokens)} tok
+            </span>
+          )}
+
+          {/* Status indicator */}
+          <StatusIndicator status={log.status} />
+
+          {/* Chevron */}
+          <ChevronDown
+            className={cn(
+              'size-3.5 shrink-0 text-muted-foreground transition-transform duration-200',
+              expanded && 'rotate-180'
+          )}
         />
+      </button>
 
-        {/* Node name */}
-        <span className="flex-1 truncate text-xs font-medium">{log.nodeName}</span>
-
-        {/* Duration badge */}
-        {log.durationMs > 0 && (
-          <span className="shrink-0 rounded bg-muted/60 px-1.5 py-0.5 text-[10px] text-muted-foreground tabular-nums">
-            {formatDuration(log.durationMs)}
-          </span>
-        )}
-
-        {/* Token count badge */}
-        {totalTokens > 0 && (
-          <span className="shrink-0 rounded bg-muted/60 px-1.5 py-0.5 text-[10px] text-muted-foreground tabular-nums">
-            {formatTokens(totalTokens)} tok
-          </span>
-        )}
-
-        {/* Status indicator */}
-        <StatusIndicator status={log.status} />
-
-        {/* Phase 32: Retry button for failed nodes */}
+        {/* Phase 32: Retry button for failed nodes — sibling to avoid nested buttons */}
         {log.status === 'error' && onRetryNode && (
           <button
             type="button"
             className="shrink-0 flex items-center gap-1 rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] font-medium text-red-300 hover:bg-red-500/30 hover:text-red-200 transition-colors"
-            onClick={(e) => {
-              e.stopPropagation()
-              onRetryNode(log.nodeId)
-            }}
+            onClick={() => onRetryNode(log.nodeId)}
             title="Retry this node"
           >
             <RotateCcw className="size-2.5" />
             Retry
           </button>
         )}
-
-        {/* Chevron */}
-        <ChevronDown
-          className={cn(
-            'size-3.5 shrink-0 text-muted-foreground transition-transform duration-200',
-            expanded && 'rotate-180'
-          )}
-        />
-      </button>
+      </div>
 
       {/* Expanded content */}
       {expanded && (

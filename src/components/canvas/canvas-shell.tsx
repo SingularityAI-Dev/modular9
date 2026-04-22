@@ -582,18 +582,26 @@ export function CanvasShell({ initialShowComposer = false }: { initialShowCompos
 
   // Phase 32: Retry a failed node — calls the retry API and starts a new run
   const handleRetryNode = useCallback(async (nodeId: string) => {
-    if (!activeRunId) return
+    console.log('[CanvasShell] handleRetryNode called', { nodeId, activeRunId })
+    if (!activeRunId) {
+      console.error('[CanvasShell] Cannot retry — no activeRunId')
+      return
+    }
     try {
-      const res = await fetch(`/api/executions/${activeRunId}/retry`, {
+      const url = `/api/executions/${activeRunId}/retry`
+      console.log('[CanvasShell] Posting retry to', url)
+      const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ nodeId }),
       })
       if (!res.ok) {
-        console.error('[CanvasShell] Retry failed:', res.status)
+        const text = await res.text()
+        console.error('[CanvasShell] Retry failed:', res.status, text)
         return
       }
       const data = (await res.json()) as { runId: string }
+      console.log('[CanvasShell] Retry started new run:', data.runId)
       // Start the new retry run
       setActiveRunId(data.runId)
       setRunActive(true)

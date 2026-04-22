@@ -94,60 +94,59 @@ export function ExecutionCard({ nodeLog, isActive, defaultExpanded = false, trac
       )}
     >
       {/* Collapsed header row — always visible */}
-      <button
-        type="button"
-        className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-muted/30 transition-colors"
-        onClick={() => setExpanded((v) => !v)}
-        aria-expanded={expanded}
-        aria-controls={`exec-card-body-${nodeId}`}
-      >
-        {/* Status dot */}
-        <div
-          className={cn('size-2 shrink-0 rounded-full', statusDotClass(status))}
-          title={status}
-        />
+      <div className="flex items-center gap-2 px-3 py-1.5 hover:bg-muted/30 transition-colors">
+        <button
+          type="button"
+          className="flex flex-1 items-center gap-2 text-left min-w-0"
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          aria-controls={`exec-card-body-${nodeId}`}
+        >
+          {/* Status dot */}
+          <div
+            className={cn('size-2 shrink-0 rounded-full', statusDotClass(status))}
+            title={status}
+          />
 
-        {/* Node name */}
-        <span className="flex-1 truncate text-sm font-medium">{nodeName}</span>
+          {/* Node name */}
+          <span className="flex-1 truncate text-sm font-medium">{nodeName}</span>
 
-        {/* Duration */}
-        {durationMs > 0 && (
-          <span className="shrink-0 text-xs text-muted-foreground">
-            {formatDuration(durationMs)}
-          </span>
-        )}
-
-        {/* Token count */}
-        {(tokens.prompt + tokens.completion) > 0 && (
-          <span className="shrink-0 text-xs text-muted-foreground">
-            {formatTokens(tokens.prompt + tokens.completion)}
-          </span>
-        )}
-
-        {/* Chevron */}
-        <ChevronDown
-          className={cn(
-            'size-3.5 shrink-0 text-muted-foreground transition-transform',
-            expanded && 'rotate-180'
+          {/* Duration */}
+          {durationMs > 0 && (
+            <span className="shrink-0 text-xs text-muted-foreground">
+              {formatDuration(durationMs)}
+            </span>
           )}
-        />
 
-        {/* Phase 32: Retry button for failed nodes */}
+          {/* Token count */}
+          {(tokens.prompt + tokens.completion) > 0 && (
+            <span className="shrink-0 text-xs text-muted-foreground">
+              {formatTokens(tokens.prompt + tokens.completion)}
+            </span>
+          )}
+
+          {/* Chevron */}
+          <ChevronDown
+            className={cn(
+              'size-3.5 shrink-0 text-muted-foreground transition-transform',
+              expanded && 'rotate-180'
+            )}
+          />
+        </button>
+
+        {/* Phase 32: Retry button for failed nodes — sibling to avoid nested buttons */}
         {status === 'error' && onRetry && (
           <button
             type="button"
             className="shrink-0 flex items-center gap-1 rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] font-medium text-red-300 hover:bg-red-500/30 hover:text-red-200 transition-colors"
-            onClick={(e) => {
-              e.stopPropagation()
-              onRetry(nodeId)
-            }}
+            onClick={() => onRetry(nodeId)}
             title="Retry this node"
           >
             <RotateCcw className="size-2.5" />
             Retry
           </button>
         )}
-      </button>
+      </div>
 
       {/* Expanded body */}
       {expanded && (
