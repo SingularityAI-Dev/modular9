@@ -1,0 +1,10 @@
+{
+  "id": "upstash",
+  "name": "Upstash",
+  "version": "1.0.0",
+  "description": "Interact with Upstash Redis and QStash for caching and messaging",
+  "icon": "database",
+  "color": "#00C48D",
+  "category": "integrations",
+  "skills": ["connector"]
+}

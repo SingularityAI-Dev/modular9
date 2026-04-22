@@ -1,0 +1,10 @@
+{
+  "id": "render",
+  "name": "Render",
+  "version": "1.0.0",
+  "description": "Manage deployments and services on Render.com",
+  "icon": "cloud",
+  "color": "#46E3B7",
+  "category": "integrations",
+  "skills": ["connector"]
+}

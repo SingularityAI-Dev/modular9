@@ -1,0 +1,10 @@
+{
+  "id": "trigger-dev",
+  "name": "Trigger.dev",
+  "version": "1.0.0",
+  "description": "Trigger and manage background jobs via Trigger.dev API",
+  "icon": "zap",
+  "color": "#A8FF53",
+  "category": "integrations",
+  "skills": ["connector"]
+}

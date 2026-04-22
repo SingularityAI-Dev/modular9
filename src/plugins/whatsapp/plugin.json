@@ -1,0 +1,10 @@
+{
+  "id": "whatsapp",
+  "name": "WhatsApp",
+  "version": "1.0.0",
+  "description": "Send messages and templates via WhatsApp Business Cloud API",
+  "icon": "message-circle",
+  "color": "#25D366",
+  "category": "integrations",
+  "skills": ["connector"]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "noyz-machine",
+  "name": "Noyz Machine",
+  "version": "1.0.0",
+  "description": "Publish and manage content on Noyz Machine social platform",
+  "icon": "radio",
+  "color": "#FF2D55",
+  "category": "integrations",
+  "skills": ["connector"]
+}

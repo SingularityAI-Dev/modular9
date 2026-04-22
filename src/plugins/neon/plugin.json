@@ -1,0 +1,10 @@
+{
+  "id": "neon",
+  "name": "Neon",
+  "version": "1.0.0",
+  "description": "Query and manage Neon serverless Postgres databases",
+  "icon": "database",
+  "color": "#00E599",
+  "category": "integrations",
+  "skills": ["connector"]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "clickup",
+  "name": "ClickUp",
+  "version": "1.0.0",
+  "description": "Create tasks, update statuses, and manage projects via ClickUp API",
+  "icon": "check-square",
+  "color": "#7B68EE",
+  "category": "integrations",
+  "skills": ["connector"]
+}

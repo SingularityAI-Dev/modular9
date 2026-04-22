@@ -1,0 +1,10 @@
+{
+  "id": "elevenlabs",
+  "name": "ElevenLabs",
+  "version": "1.0.0",
+  "description": "Generate speech audio and manage voices via ElevenLabs API",
+  "icon": "audio-lines",
+  "color": "#000000",
+  "category": "integrations",
+  "skills": ["connector"]
+}

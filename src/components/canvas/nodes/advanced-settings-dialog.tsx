@@ -541,6 +541,239 @@ export const CONNECTOR_META: Record<string, ConnectorMeta> = {
       ]},
     ],
   },
+  whatsapp: {
+    label: 'WhatsApp',
+    color: '#25D366',
+    authFields: [
+      { key: 'access_token', label: 'Access Token', type: 'password', placeholder: 'EAA...' },
+      { key: 'phone_number_id', label: 'Phone Number ID', type: 'text', placeholder: '1234567890' },
+    ],
+    actions: [
+      { value: 'send_message', label: 'Send Message', params: [
+        { key: 'to', label: 'Recipient Phone', placeholder: '+27821234567' },
+      ]},
+      { value: 'send_template', label: 'Send Template', params: [
+        { key: 'to', label: 'Recipient Phone', placeholder: '+27821234567' },
+        { key: 'template_name', label: 'Template Name', placeholder: 'hello_world' },
+        { key: 'language', label: 'Language Code', placeholder: 'en_US' },
+      ]},
+      { value: 'send_media', label: 'Send Media', params: [
+        { key: 'to', label: 'Recipient Phone', placeholder: '+27821234567' },
+        { key: 'media_url', label: 'Media URL', placeholder: 'https://...' },
+        { key: 'media_type', label: 'Type', placeholder: 'image | video | document' },
+      ]},
+    ],
+  },
+  telegram: {
+    label: 'Telegram',
+    color: '#0088CC',
+    authFields: [
+      { key: 'bot_token', label: 'Bot Token', type: 'password', placeholder: '123456:ABC-DEF...' },
+    ],
+    actions: [
+      { value: 'send_message', label: 'Send Message', params: [
+        { key: 'chat_id', label: 'Chat ID', placeholder: '-100123456789' },
+        { key: 'parse_mode', label: 'Parse Mode', placeholder: 'HTML | Markdown' },
+      ]},
+      { value: 'send_photo', label: 'Send Photo', params: [
+        { key: 'chat_id', label: 'Chat ID', placeholder: '-100123456789' },
+        { key: 'photo_url', label: 'Photo URL', placeholder: 'https://...' },
+      ]},
+      { value: 'send_document', label: 'Send Document', params: [
+        { key: 'chat_id', label: 'Chat ID', placeholder: '-100123456789' },
+        { key: 'document_url', label: 'Document URL', placeholder: 'https://...' },
+      ]},
+    ],
+  },
+  discord: {
+    label: 'Discord',
+    color: '#5865F2',
+    authFields: [
+      { key: 'bot_token', label: 'Bot Token (optional)', type: 'password', placeholder: 'MTk...' },
+      { key: 'webhook_url', label: 'Webhook URL (optional)', type: 'text', placeholder: 'https://discord.com/api/webhooks/...' },
+    ],
+    actions: [
+      { value: 'send_message', label: 'Send Message (Bot)', params: [
+        { key: 'channel_id', label: 'Channel ID', placeholder: '1234567890' },
+      ]},
+      { value: 'send_webhook', label: 'Send via Webhook', params: [
+        { key: 'username', label: 'Username (optional)', placeholder: 'Modular9' },
+      ]},
+      { value: 'send_embed', label: 'Send Embed (Bot)', params: [
+        { key: 'channel_id', label: 'Channel ID', placeholder: '1234567890' },
+        { key: 'title', label: 'Embed Title', placeholder: 'Workflow Output' },
+        { key: 'color', label: 'Color Hex', placeholder: '5865F2' },
+      ]},
+    ],
+  },
+  clickup: {
+    label: 'ClickUp',
+    color: '#7B68EE',
+    authFields: [
+      { key: 'token', label: 'API Token', type: 'password', placeholder: 'pk_...' },
+    ],
+    actions: [
+      { value: 'create_task', label: 'Create Task', params: [
+        { key: 'list_id', label: 'List ID', placeholder: '123456789' },
+        { key: 'name', label: 'Task Name', placeholder: 'New task' },
+        { key: 'status', label: 'Status (optional)', placeholder: 'to do' },
+        { key: 'priority', label: 'Priority (1-4)', placeholder: '3' },
+        { key: 'tags', label: 'Tags (comma-sep)', placeholder: 'bug, urgent' },
+      ]},
+      { value: 'update_task', label: 'Update Task', params: [
+        { key: 'task_id', label: 'Task ID', placeholder: 'abc123' },
+        { key: 'status', label: 'Status', placeholder: 'in progress' },
+        { key: 'priority', label: 'Priority (1-4)', placeholder: '2' },
+      ]},
+      { value: 'add_comment', label: 'Add Comment', params: [
+        { key: 'task_id', label: 'Task ID', placeholder: 'abc123' },
+      ]},
+      { value: 'get_tasks', label: 'Get Tasks', params: [
+        { key: 'list_id', label: 'List ID', placeholder: '123456789' },
+      ]},
+    ],
+  },
+  'noyz-machine': {
+    label: 'Noyz Machine',
+    color: '#FF2D55',
+    authFields: [
+      { key: 'api_key', label: 'API Key', type: 'password', placeholder: 'nz_...' },
+      { key: 'base_url', label: 'API URL (optional)', type: 'text', placeholder: 'https://api.noyzmachine.com' },
+    ],
+    actions: [
+      { value: 'create_post', label: 'Create Post', params: [
+        { key: 'title', label: 'Title (optional)', placeholder: 'Post title' },
+        { key: 'tags', label: 'Tags (comma-sep)', placeholder: 'music, release' },
+        { key: 'workspace_id', label: 'Workspace ID (optional)', placeholder: 'ws_...' },
+      ]},
+      { value: 'update_post', label: 'Update Post', params: [
+        { key: 'post_id', label: 'Post ID', placeholder: 'post_...' },
+        { key: 'title', label: 'Title (optional)', placeholder: 'Updated title' },
+      ]},
+      { value: 'get_feed', label: 'Get Feed', params: [
+        { key: 'limit', label: 'Limit', placeholder: '20' },
+      ]},
+    ],
+  },
+  neon: {
+    label: 'Neon',
+    color: '#00E599',
+    authFields: [
+      { key: 'api_key', label: 'API Key', type: 'password', placeholder: 'neon_...' },
+      { key: 'connection_string', label: 'Connection String', type: 'password', placeholder: 'postgresql://user:pass@host/db' },
+    ],
+    actions: [
+      { value: 'sql_query', label: 'SQL Query', params: [
+        { key: 'query', label: 'SQL Query', placeholder: 'SELECT * FROM users LIMIT 10' },
+      ]},
+      { value: 'list_projects', label: 'List Projects', params: []},
+      { value: 'get_branches', label: 'Get Branches', params: [
+        { key: 'project_id', label: 'Project ID', placeholder: 'proj-...' },
+      ]},
+    ],
+  },
+  upstash: {
+    label: 'Upstash',
+    color: '#00C48D',
+    authFields: [
+      { key: 'redis_url', label: 'Redis REST URL', type: 'text', placeholder: 'https://xyz.upstash.io' },
+      { key: 'redis_token', label: 'Redis REST Token', type: 'password', placeholder: 'AXxx...' },
+      { key: 'qstash_token', label: 'QStash Token (optional)', type: 'password', placeholder: 'eyJ...' },
+    ],
+    actions: [
+      { value: 'redis_command', label: 'Redis Command', params: [
+        { key: 'command', label: 'Command', placeholder: 'GET mykey' },
+      ]},
+      { value: 'qstash_publish', label: 'QStash Publish', params: [
+        { key: 'destination', label: 'Destination URL', placeholder: 'https://myapp.com/api/webhook' },
+      ]},
+      { value: 'qstash_schedule', label: 'QStash Schedule', params: [
+        { key: 'destination', label: 'Destination URL', placeholder: 'https://myapp.com/api/cron' },
+        { key: 'cron', label: 'Cron Expression', placeholder: '0 * * * *' },
+      ]},
+    ],
+  },
+  elevenlabs: {
+    label: 'ElevenLabs',
+    color: '#000000',
+    authFields: [
+      { key: 'api_key', label: 'API Key', type: 'password', placeholder: 'sk_...' },
+    ],
+    actions: [
+      { value: 'text_to_speech', label: 'Text to Speech', params: [
+        { key: 'voice_id', label: 'Voice ID', placeholder: '21m00Tcm4TlvDq8ikWAM' },
+        { key: 'model_id', label: 'Model (optional)', placeholder: 'eleven_multilingual_v2' },
+        { key: 'stability', label: 'Stability (0-1)', placeholder: '0.5' },
+        { key: 'similarity_boost', label: 'Similarity Boost (0-1)', placeholder: '0.75' },
+      ]},
+      { value: 'list_voices', label: 'List Voices', params: []},
+      { value: 'get_voice', label: 'Get Voice Details', params: [
+        { key: 'voice_id', label: 'Voice ID', placeholder: '21m00Tcm4...' },
+      ]},
+    ],
+  },
+  'trigger-dev': {
+    label: 'Trigger.dev',
+    color: '#A8FF53',
+    authFields: [
+      { key: 'secret_key', label: 'Secret Key', type: 'password', placeholder: 'tr_dev_...' },
+      { key: 'api_url', label: 'API URL (optional)', type: 'text', placeholder: 'https://api.trigger.dev' },
+    ],
+    actions: [
+      { value: 'trigger_job', label: 'Trigger Job', params: [
+        { key: 'task_id', label: 'Task ID', placeholder: 'my-task' },
+        { key: 'payload', label: 'Payload JSON', placeholder: '{"key": "value"}' },
+      ]},
+      { value: 'get_run', label: 'Get Run Status', params: [
+        { key: 'run_id', label: 'Run ID', placeholder: 'run_...' },
+      ]},
+      { value: 'list_runs', label: 'List Runs', params: [
+        { key: 'task_id', label: 'Task ID (optional)', placeholder: 'my-task' },
+        { key: 'limit', label: 'Limit', placeholder: '10' },
+      ]},
+    ],
+  },
+  render: {
+    label: 'Render',
+    color: '#46E3B7',
+    authFields: [
+      { key: 'api_key', label: 'API Key', type: 'password', placeholder: 'rnd_...' },
+    ],
+    actions: [
+      { value: 'list_services', label: 'List Services', params: [
+        { key: 'limit', label: 'Limit', placeholder: '20' },
+      ]},
+      { value: 'trigger_deploy', label: 'Trigger Deploy', params: [
+        { key: 'service_id', label: 'Service ID', placeholder: 'srv-...' },
+        { key: 'clear_cache', label: 'Clear Cache', placeholder: 'do_not_clear | clear' },
+      ]},
+      { value: 'get_deploy', label: 'Get Deploy Status', params: [
+        { key: 'service_id', label: 'Service ID', placeholder: 'srv-...' },
+        { key: 'deploy_id', label: 'Deploy ID', placeholder: 'dep-...' },
+      ]},
+    ],
+  },
+  openclaw: {
+    label: 'OpenClaw',
+    color: '#6366F1',
+    authFields: [
+      { key: 'api_key', label: 'API Key', type: 'password', placeholder: 'oc_...' },
+      { key: 'base_url', label: 'API URL (optional)', type: 'text', placeholder: 'https://api.openclaw.io' },
+    ],
+    actions: [
+      { value: 'create_contract', label: 'Create Contract', params: [
+        { key: 'template_id', label: 'Template ID (optional)', placeholder: 'tmpl_...' },
+        { key: 'title', label: 'Title', placeholder: 'Service Agreement' },
+      ]},
+      { value: 'get_contract', label: 'Get Contract', params: [
+        { key: 'contract_id', label: 'Contract ID', placeholder: 'ctr_...' },
+      ]},
+      { value: 'send_for_signature', label: 'Send for Signature', params: [
+        { key: 'contract_id', label: 'Contract ID', placeholder: 'ctr_...' },
+        { key: 'signers', label: 'Signers JSON', placeholder: '[{"email":"user@example.com","name":"User"}]' },
+      ]},
+    ],
+  },
 }
 
 // ---- Props ----

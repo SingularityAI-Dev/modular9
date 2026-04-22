@@ -1,0 +1,10 @@
+{
+  "id": "telegram",
+  "name": "Telegram",
+  "version": "1.0.0",
+  "description": "Send messages and media via Telegram Bot API",
+  "icon": "send",
+  "color": "#0088CC",
+  "category": "integrations",
+  "skills": ["connector"]
+}

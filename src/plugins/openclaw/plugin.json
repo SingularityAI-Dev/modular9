@@ -1,0 +1,10 @@
+{
+  "id": "openclaw",
+  "name": "OpenClaw",
+  "version": "1.0.0",
+  "description": "Interact with OpenClaw API for contract and document management",
+  "icon": "file-text",
+  "color": "#6366F1",
+  "category": "integrations",
+  "skills": ["connector"]
+}

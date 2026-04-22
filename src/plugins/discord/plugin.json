@@ -1,0 +1,10 @@
+{
+  "id": "discord",
+  "name": "Discord",
+  "version": "1.0.0",
+  "description": "Send messages and embeds to Discord channels via webhook or bot token",
+  "icon": "hash",
+  "color": "#5865F2",
+  "category": "integrations",
+  "skills": ["connector"]
+}

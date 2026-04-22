@@ -262,6 +262,17 @@ export const CONNECTOR_IDS: string[] = [
   'claude-code',
   'browserbase',
   'vercel-connector',
+  'whatsapp',
+  'telegram',
+  'discord',
+  'clickup',
+  'noyz-machine',
+  'neon',
+  'upstash',
+  'elevenlabs',
+  'trigger-dev',
+  'render',
+  'openclaw',
 ]
 
 /** Ordered pack IDs — controls render order in sidebar and dropdowns */
