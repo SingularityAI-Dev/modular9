@@ -49,6 +49,8 @@ export async function GET(
     errorMessage: run.errorMessage,
     startedAt: run.startedAt,
     completedAt: run.completedAt,
+    summary: run.summary ?? null,
+    summaryGeneratedAt: run.summaryGeneratedAt ? run.summaryGeneratedAt.toISOString() : null,
     createdAt: run.createdAt,
   })
 }

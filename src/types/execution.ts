@@ -182,6 +182,13 @@ export type ExecutionEvent =
       durationMs: number
       timestamp: number
     }
+  | {
+      event: "workflow:summary"
+      runId: string
+      summary: string
+      /** ISO-8601 timestamp of when the summary was generated (DB summaryGeneratedAt field) */
+      generatedAt: string
+    }
 
 // ---------------------------------------------------------------------------
 // Per-edge filter log record (Phase 4 — look-ahead filter)

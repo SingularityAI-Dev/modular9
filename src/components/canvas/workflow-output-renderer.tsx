@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils'
 import { useCanvasStore } from '@/lib/canvas/store'
 import type { NodeLogWithStreaming } from '@/hooks/use-execution-stream'
 import { ShikiCodeBlock } from './shiki-code-block'
+import { WorkflowSummaryCard } from './workflow-summary-card'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -33,6 +34,10 @@ export interface WorkflowOutputData {
   status: 'idle' | 'connecting' | 'running' | 'complete' | 'error' | 'cancelled'
   /** Run-level error message, if the entire run failed */
   runError?: string | null
+  /** Workflow-level summary (Phase 31 / WFS-05). Null when not yet generated or generation failed. */
+  summary: string | null
+  /** ISO-8601 timestamp when summary was generated. Null when summary is null. */
+  summaryGeneratedAt: string | null
 }
 
 interface WorkflowOutputRendererProps {
@@ -407,6 +412,10 @@ export function WorkflowOutputRenderer({
     <div className="flex flex-col h-full gap-2">
       {/* Accordion list */}
       <div className="flex-1 overflow-y-auto min-h-0 space-y-1.5">
+        <WorkflowSummaryCard
+          summary={data.summary}
+          generatedAt={data.summaryGeneratedAt}
+        />
         {orderedLogs.map((log) => {
           const meta = getNodeMeta(log.nodeId)
           const isTrigger = meta.type === TRIGGER_NODE_TYPE

@@ -24,7 +24,7 @@
 import { createServer } from "node:http"
 import { Worker, type Job } from "bullmq"
 import { Redis } from "ioredis"
-import { eq } from "drizzle-orm"
+import { eq, and, isNull } from "drizzle-orm"
 import type { Node, Edge } from "@xyflow/react"
 
 import { db } from "@/lib/db"
@@ -40,6 +40,7 @@ import { normalizeError } from "@/lib/execution/error-normalizer"
 import type { ExecutionJobData, ExecutionEvent, NodeLog, EdgeFilterLog } from "@/types/execution"
 import { CONNECTOR_PLUGIN_IDS, executeConnector, type ConnectorConfig } from "@/lib/execution/connector-executor"
 import { retrieveKnowledgeContext, type KBRetrievalConfig } from "@/lib/knowledge-base/retriever"
+import { summarizeRun } from "@/lib/execution/summarizer"
 import type { LogicSpec } from "@logic-md/core"
 
 // ---------------------------------------------------------------------------
@@ -733,6 +734,37 @@ const worker = new Worker<ExecutionJobData>(
         },
       })
       await updateRunComplete(runId, totalTokens, nodeLogs)
+
+      // Phase 31 (WFS-03, WFS-04): Generate workflow-level summary.
+      // Runs AFTER updateRunComplete so the run is already persisted as "complete" —
+      // any failure here leaves summary=NULL but does NOT affect run status.
+      // summarizeRun() catches all errors internally and returns null on failure.
+      const summarizerResult = await summarizeRun({ runId, userId, nodeLogs })
+      if (summarizerResult) {
+        const generatedAt = new Date()
+        const updated = await db
+          .update(executionHistory)
+          .set({
+            summary: summarizerResult.summary,
+            summaryGeneratedAt: generatedAt,
+            summaryTokens: summarizerResult.tokens,
+          })
+          .where(and(eq(executionHistory.id, runId), isNull(executionHistory.summary)))
+          .returning({ id: executionHistory.id })
+
+        if (updated.length > 0) {
+          await publish({
+            event: "workflow:summary",
+            runId,
+            summary: summarizerResult.summary,
+            generatedAt: generatedAt.toISOString(),
+          })
+        } else {
+          console.log(`[worker] run ${runId} summary already present — skipped overwrite`)
+        }
+      }
+      // summarizerResult === null: silent failure path (WFS-04). Summary stays NULL.
+      // No publish, no DB write. The run is already "complete" — nothing else to do.
     } catch (err) {
       // Top-level error handler: timeout, cancellation, node failure, or unexpected error
       const errorMsg = normalizeError(err)

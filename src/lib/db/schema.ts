@@ -154,6 +154,10 @@ export const executionHistory = pgTable("execution_history", {
   completedAt: timestamp("completed_at"),
   logs: jsonb("logs"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
+  // Phase 31 (WFS-01): Workflow-level summary columns — nullable, no backfill
+  summary: text("summary"),
+  summaryGeneratedAt: timestamp("summary_generated_at"),
+  summaryTokens: integer("summary_tokens"),
 })
 
 // Knowledge Base tables — pgvector RAG for document retrieval

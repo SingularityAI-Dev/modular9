@@ -74,6 +74,10 @@ interface ExecutionStreamState {
   reconnecting: boolean
   /** Number of reconnect attempts made since last successful connection */
   reconnectAttempts: number
+  /** Workflow-level summary — populated by workflow:summary SSE event or /state snapshot */
+  summary: string | null
+  /** ISO-8601 string when the summary was generated */
+  summaryGeneratedAt: string | null
 }
 
 export interface ExecutionStreamResult extends ExecutionStreamState {
@@ -97,6 +101,8 @@ const INITIAL_STATE: ExecutionStreamState = {
   traceData: new Map(),
   reconnecting: false,
   reconnectAttempts: 0,
+  summary: null,
+  summaryGeneratedAt: null,
 }
 
 /**
@@ -219,6 +225,13 @@ function dispatchEvent(
     case 'run:cancelled': {
       return { ...prev, status: 'cancelled', currentNodeId: null }
     }
+    case 'workflow:summary': {
+      return {
+        ...prev,
+        summary: event.summary,
+        summaryGeneratedAt: event.generatedAt,
+      }
+    }
     default:
       return prev
   }
@@ -241,6 +254,8 @@ interface StateSnapshot {
   totalTokens: { prompt: number; completion: number }
   lookAheadTokens: { prompt: number; completion: number }
   errorMessage: string | null
+  summary: string | null
+  summaryGeneratedAt: string | null
 }
 
 function mergeSnapshot(
@@ -277,6 +292,8 @@ function mergeSnapshot(
     totalTokens: snapshot.totalTokens,
     lookAheadTokens: snapshot.lookAheadTokens,
     error: snapshot.errorMessage,
+    summary: snapshot.summary ?? prev.summary,
+    summaryGeneratedAt: snapshot.summaryGeneratedAt ?? prev.summaryGeneratedAt,
   }
 }
 
@@ -361,6 +378,7 @@ export function useExecutionStream(runId: string | null): ExecutionStreamResult 
       es.addEventListener('node:error', applyEvent)
       es.addEventListener('edge:filter:complete', applyEvent)
       es.addEventListener('node:trace', applyEvent)
+      es.addEventListener('workflow:summary', applyEvent)
 
       es.addEventListener('run:complete', (e: MessageEvent) => {
         applyEvent(e)

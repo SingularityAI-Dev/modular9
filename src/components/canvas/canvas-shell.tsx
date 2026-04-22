@@ -500,14 +500,17 @@ export function CanvasShell({ initialShowComposer = false }: { initialShowCompos
     const nodeIds = stream.timelineOrder
       .filter((item): item is { type: 'node'; nodeId: string } => item.type === 'node')
       .map((item) => item.nodeId)
-    if (nodeIds.length === 0) return null
+    // If we have neither nodes NOR a summary, there is nothing to show.
+    if (nodeIds.length === 0 && !stream.summary) return null
     return {
       nodeIds,
       nodeLogs: stream.nodeLogs,
       status: stream.status,
       runError: stream.error,
+      summary: stream.summary,
+      summaryGeneratedAt: stream.summaryGeneratedAt,
     }
-  }, [stream.status, stream.timelineOrder, stream.nodeLogs])
+  }, [stream.status, stream.timelineOrder, stream.nodeLogs, stream.summary, stream.summaryGeneratedAt])
 
   // Toggle composer-active class on <html> so the nav button twinkle pauses
   useEffect(() => {

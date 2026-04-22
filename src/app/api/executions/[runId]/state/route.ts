@@ -224,6 +224,8 @@ export async function GET(
       totalTokens: snapshot.totalTokens,
       lookAheadTokens: snapshot.lookAheadTokens,
       errorMessage: snapshot.errorMessage ?? run.errorMessage ?? null,
+      summary: run.summary ?? null,
+      summaryGeneratedAt: run.summaryGeneratedAt ? run.summaryGeneratedAt.toISOString() : null,
     })
   }
 
@@ -237,5 +239,7 @@ export async function GET(
     totalTokens: { prompt: 0, completion: run.tokenUsed ?? 0 },
     lookAheadTokens: { prompt: 0, completion: 0 },
     errorMessage: run.errorMessage ?? null,
+    summary: run.summary ?? null,
+    summaryGeneratedAt: run.summaryGeneratedAt ? run.summaryGeneratedAt.toISOString() : null,
   })
 }
