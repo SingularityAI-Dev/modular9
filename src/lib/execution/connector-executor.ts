@@ -45,6 +45,7 @@ export const CONNECTOR_PLUGIN_IDS = [
   'trigger-dev',
   'render',
   'openclaw',
+  'notebooklm',
 ] as const
 
 export type ConnectorPluginId = (typeof CONNECTOR_PLUGIN_IDS)[number]
@@ -146,6 +147,8 @@ export async function executeConnector(
       return executeRender(config, upstreamContent, signal, timeout)
     case 'openclaw':
       return executeOpenClaw(config, upstreamContent, signal, timeout)
+    case 'notebooklm':
+      return executeNotebookLM(config, upstreamContent, signal, timeout)
     default:
       return { success: false, data: null, raw: `Unknown connector: ${pluginId}` }
   }
@@ -2472,6 +2475,27 @@ export async function testConnectorAuth(
         return { ok: false, message: `${res.status} ${res.statusText}` }
       }
 
+      case 'notebooklm': {
+        // NotebookLM uses browser-cookie auth via the notebooklm-py CLI
+        // We verify by checking if the CLI is installed and authenticated
+        try {
+          const { exec } = await import('child_process')
+          const { promisify } = await import('util')
+          const execAsync = promisify(exec)
+          const { stdout } = await execAsync('notebooklm auth check --test', { timeout: 15_000 })
+          const output = stdout.trim()
+          if (output.includes('authenticated') || output.includes('valid') || output.includes('ok')) {
+            return { ok: true, message: 'Connected to NotebookLM (authenticated via browser cookies)' }
+          }
+          return { ok: false, message: `Auth check returned: ${output.slice(0, 200)}` }
+        } catch (cliErr: any) {
+          if (cliErr?.message?.includes('not found') || cliErr?.message?.includes('ENOENT')) {
+            return { ok: false, message: 'notebooklm CLI not found. Install with: pip install "notebooklm-py[browser]" && notebooklm login' }
+          }
+          return { ok: false, message: `CLI error: ${cliErr?.message?.slice(0, 200) || 'Unknown error'}` }
+        }
+      }
+
       default:
         return { ok: false, message: `Unknown connector: ${pluginId}` }
     }
@@ -3690,5 +3714,93 @@ async function executeOpenClaw(
 
     default:
       return { success: false, data: null, raw: `Unknown OpenClaw action: ${config.action}` }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// NotebookLM (via notebooklm-py CLI)
+// ---------------------------------------------------------------------------
+
+async function executeNotebookLM(
+  config: ConnectorConfig,
+  upstream: string,
+  signal?: AbortSignal,
+  timeout?: number
+): Promise<ConnectorResult> {
+  const { exec } = await import('child_process')
+  const { promisify } = await import('util')
+  const execAsync = promisify(exec)
+  const cliTimeout = timeout || 120_000
+
+  async function runCli(cmd: string): Promise<ConnectorResult> {
+    try {
+      if (signal?.aborted) return { success: false, data: null, raw: 'Aborted by caller' }
+      const { stdout, stderr } = await execAsync(cmd, { timeout: cliTimeout })
+      const output = stdout.trim()
+      let data: unknown = output
+      try { data = JSON.parse(output) } catch { /* keep as string */ }
+      return { success: true, data, raw: output || stderr || 'OK' }
+    } catch (err: any) {
+      return { success: false, data: null, raw: err?.message?.slice(0, 500) || 'CLI command failed' }
+    }
+  }
+
+  switch (config.action) {
+    case 'create_notebook': {
+      const title = config.params.title || upstream || 'Untitled'
+      return runCli(`notebooklm create ${JSON.stringify(title)}`)
+    }
+
+    case 'add_source': {
+      const notebookId = config.params.notebook_id
+      if (!notebookId) return { success: false, data: null, raw: 'notebook_id is required' }
+      const source = config.params.source_url || upstream
+      if (!source) return { success: false, data: null, raw: 'source_url or upstream content is required' }
+      return runCli(`notebooklm use ${notebookId} && notebooklm source add ${JSON.stringify(source)}`)
+    }
+
+    case 'ask': {
+      const notebookId = config.params.notebook_id
+      if (!notebookId) return { success: false, data: null, raw: 'notebook_id is required' }
+      const question = upstream || config.params.question || 'Summarize the sources'
+      return runCli(`notebooklm use ${notebookId} && notebooklm ask ${JSON.stringify(question)}`)
+    }
+
+    case 'generate_audio': {
+      const notebookId = config.params.notebook_id
+      if (!notebookId) return { success: false, data: null, raw: 'notebook_id is required' }
+      const instructions = upstream || config.params.instructions || ''
+      const cmd = instructions
+        ? `notebooklm use ${notebookId} && notebooklm generate audio ${JSON.stringify(instructions)} --wait`
+        : `notebooklm use ${notebookId} && notebooklm generate audio --wait`
+      return runCli(cmd)
+    }
+
+    case 'generate_video': {
+      const notebookId = config.params.notebook_id
+      if (!notebookId) return { success: false, data: null, raw: 'notebook_id is required' }
+      const style = config.params.style || 'whiteboard'
+      return runCli(`notebooklm use ${notebookId} && notebooklm generate video --style ${style} --wait`)
+    }
+
+    case 'generate_quiz': {
+      const notebookId = config.params.notebook_id
+      if (!notebookId) return { success: false, data: null, raw: 'notebook_id is required' }
+      const difficulty = config.params.difficulty || 'medium'
+      return runCli(`notebooklm use ${notebookId} && notebooklm generate quiz --difficulty ${difficulty}`)
+    }
+
+    case 'generate_flashcards': {
+      const notebookId = config.params.notebook_id
+      if (!notebookId) return { success: false, data: null, raw: 'notebook_id is required' }
+      return runCli(`notebooklm use ${notebookId} && notebooklm generate flashcards`)
+    }
+
+    case 'list_notebooks': {
+      return runCli('notebooklm metadata --json')
+    }
+
+    default:
+      return { success: false, data: null, raw: `Unknown NotebookLM action: ${config.action}` }
   }
 }

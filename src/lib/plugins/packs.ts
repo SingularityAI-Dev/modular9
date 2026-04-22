@@ -273,6 +273,7 @@ export const CONNECTOR_IDS: string[] = [
   'trigger-dev',
   'render',
   'openclaw',
+  'notebooklm',
 ]
 
 /** Ordered pack IDs — controls render order in sidebar and dropdowns */

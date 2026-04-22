@@ -775,6 +775,40 @@ export const CONNECTOR_META: Record<string, ConnectorMeta> = {
       ]},
     ],
   },
+  notebooklm: {
+    label: 'NotebookLM',
+    color: '#FBBC04',
+    authFields: [],
+    actions: [
+      { value: 'create_notebook', label: 'Create Notebook', params: [
+        { key: 'title', label: 'Title', placeholder: 'My Research' },
+      ]},
+      { value: 'add_source', label: 'Add Source', params: [
+        { key: 'notebook_id', label: 'Notebook ID', placeholder: 'notebook-abc123' },
+        { key: 'source_url', label: 'Source URL', placeholder: 'https://... or ./file.pdf' },
+      ]},
+      { value: 'ask', label: 'Ask Question', params: [
+        { key: 'notebook_id', label: 'Notebook ID', placeholder: 'notebook-abc123' },
+        { key: 'question', label: 'Question (or use upstream)', placeholder: 'What are the key themes?' },
+      ]},
+      { value: 'generate_audio', label: 'Generate Audio Overview', params: [
+        { key: 'notebook_id', label: 'Notebook ID', placeholder: 'notebook-abc123' },
+        { key: 'instructions', label: 'Instructions (optional)', placeholder: 'make it engaging' },
+      ]},
+      { value: 'generate_video', label: 'Generate Video', params: [
+        { key: 'notebook_id', label: 'Notebook ID', placeholder: 'notebook-abc123' },
+        { key: 'style', label: 'Style', placeholder: 'whiteboard | cinematic' },
+      ]},
+      { value: 'generate_quiz', label: 'Generate Quiz', params: [
+        { key: 'notebook_id', label: 'Notebook ID', placeholder: 'notebook-abc123' },
+        { key: 'difficulty', label: 'Difficulty', placeholder: 'easy | medium | hard' },
+      ]},
+      { value: 'generate_flashcards', label: 'Generate Flashcards', params: [
+        { key: 'notebook_id', label: 'Notebook ID', placeholder: 'notebook-abc123' },
+      ]},
+      { value: 'list_notebooks', label: 'List Notebooks', params: []},
+    ],
+  },
 }
 
 // ---- Props ----

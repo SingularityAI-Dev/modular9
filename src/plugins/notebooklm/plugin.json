@@ -1,0 +1,10 @@
+{
+  "id": "notebooklm",
+  "name": "NotebookLM",
+  "version": "1.0.0",
+  "description": "Create notebooks, add sources, generate audio overviews, videos, quizzes and more via Google NotebookLM",
+  "icon": "book-open",
+  "color": "#FBBC04",
+  "category": "integrations",
+  "skills": ["connector"]
+}
