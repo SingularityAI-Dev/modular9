@@ -62,7 +62,6 @@ export const PLUGIN_PACKS: PluginPack[] = [
       'customer-support',
       'product-management',
       'design',
-      'seo-strategist',
       'ads-optimizer',
     ],
   },
@@ -229,6 +228,23 @@ export const PLUGIN_PACKS: PluginPack[] = [
       'test-strategist',
     ],
   },
+  {
+    id: 'seo-pack',
+    label: 'SEOPack',
+    icon: 'search-code',
+    color: '#16a34a',
+    pluginIds: [
+      'seo-strategist',
+      'seo-writer',
+      'seo-strategist-web',
+      'seo-index-manager',
+      'seo-performance-specialist',
+      'seo-authority-specialist',
+      'seo-health-monitor',
+      'seo-onboarding-bot',
+      'seo-competitive-analyst',
+    ],
+  },
 ]
 
 /**
@@ -275,6 +291,14 @@ export const CONNECTOR_IDS: string[] = [
   'openclaw',
   'notebooklm',
   'vertex-ai',
+  'google-search-console',
+  'google-pagespeed',
+  'google-indexing',
+  'google-knowledge-graph',
+  'google-safe-browsing',
+  'google-site-verification',
+  'ahrefs-connector',
+  'semrush-connector',
 ]
 
 /** Ordered pack IDs — controls render order in sidebar and dropdowns */

@@ -1,0 +1,10 @@
+{
+  "id": "google-site-verification",
+  "name": "Google Site Verification",
+  "version": "1.0.0",
+  "description": "Programmatically verify site ownership and manage verified sites via the Site Verification API",
+  "icon": "badge-check",
+  "color": "#34A853",
+  "category": "integrations",
+  "skills": ["connector"]
+}

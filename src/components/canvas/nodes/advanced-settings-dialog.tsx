@@ -836,6 +836,180 @@ export const CONNECTOR_META: Record<string, ConnectorMeta> = {
       { value: 'list_models', label: 'List Models', params: []},
     ],
   },
+  'google-search-console': {
+    label: 'Google Search Console',
+    color: '#4285F4',
+    authFields: [
+      { key: 'service_account_json', label: 'Service Account JSON', type: 'textarea', placeholder: '{"type":"service_account",...}' },
+    ],
+    actions: [
+      { value: 'query_analytics', label: 'Query Analytics', params: [
+        { key: 'site_url', label: 'Site URL', placeholder: 'https://example.com' },
+        { key: 'start_date', label: 'Start Date', placeholder: 'YYYY-MM-DD (default: 28 days ago)' },
+        { key: 'end_date', label: 'End Date', placeholder: 'YYYY-MM-DD (default: today)' },
+        { key: 'dimensions', label: 'Dimensions', placeholder: 'query,page (comma-sep)' },
+        { key: 'row_limit', label: 'Row Limit', placeholder: '25' },
+        { key: 'query_filter', label: 'Query Filter (optional)', placeholder: 'keyword to filter by' },
+      ]},
+      { value: 'inspect_url', label: 'Inspect URL', params: [
+        { key: 'site_url', label: 'Site URL', placeholder: 'https://example.com' },
+        { key: 'url', label: 'URL to Inspect', placeholder: 'https://example.com/page' },
+      ]},
+      { value: 'submit_sitemap', label: 'Submit Sitemap', params: [
+        { key: 'site_url', label: 'Site URL', placeholder: 'https://example.com' },
+        { key: 'sitemap_url', label: 'Sitemap URL', placeholder: 'https://example.com/sitemap.xml' },
+      ]},
+      { value: 'list_sitemaps', label: 'List Sitemaps', params: [
+        { key: 'site_url', label: 'Site URL', placeholder: 'https://example.com' },
+      ]},
+    ],
+  },
+  'google-pagespeed': {
+    label: 'PageSpeed Insights',
+    color: '#0F9D58',
+    authFields: [
+      { key: 'api_key', label: 'API Key', type: 'password', placeholder: 'AIza...' },
+    ],
+    actions: [
+      { value: 'analyze_url', label: 'Full Lighthouse Audit', params: [
+        { key: 'url', label: 'URL', placeholder: 'https://example.com' },
+        { key: 'strategy', label: 'Strategy', placeholder: 'mobile | desktop' },
+        { key: 'categories', label: 'Categories', placeholder: 'performance,accessibility,best-practices,seo' },
+      ]},
+      { value: 'get_cwv', label: 'Core Web Vitals Only', params: [
+        { key: 'url', label: 'URL', placeholder: 'https://example.com' },
+        { key: 'strategy', label: 'Strategy', placeholder: 'mobile | desktop' },
+      ]},
+      { value: 'batch_analyze', label: 'Batch Analyze', params: [
+        { key: 'urls', label: 'URLs (newline-separated)', placeholder: 'https://example.com\nhttps://example.com/about' },
+        { key: 'strategy', label: 'Strategy', placeholder: 'mobile | desktop' },
+      ]},
+    ],
+  },
+  'google-indexing': {
+    label: 'Google Indexing API',
+    color: '#FBBC04',
+    authFields: [
+      { key: 'service_account_json', label: 'Service Account JSON', type: 'textarea', placeholder: '{"type":"service_account",...}' },
+    ],
+    actions: [
+      { value: 'submit_url', label: 'Submit URL for Indexing', params: [
+        { key: 'url', label: 'URL', placeholder: 'https://example.com/new-page' },
+      ]},
+      { value: 'remove_url', label: 'Remove URL from Index', params: [
+        { key: 'url', label: 'URL', placeholder: 'https://example.com/old-page' },
+      ]},
+      { value: 'get_status', label: 'Check Index Status', params: [
+        { key: 'url', label: 'URL', placeholder: 'https://example.com/page' },
+      ]},
+      { value: 'batch_submit', label: 'Batch Submit URLs', params: [
+        { key: 'urls', label: 'URLs (newline-separated)', placeholder: 'https://example.com/page1\nhttps://example.com/page2' },
+      ]},
+    ],
+  },
+  'google-knowledge-graph': {
+    label: 'Knowledge Graph',
+    color: '#DB4437',
+    authFields: [
+      { key: 'api_key', label: 'API Key', type: 'password', placeholder: 'AIza...' },
+    ],
+    actions: [
+      { value: 'search_entities', label: 'Search Entities', params: [
+        { key: 'query', label: 'Query', placeholder: 'Search term or name' },
+        { key: 'types', label: 'Types (optional)', placeholder: 'Person,Organization' },
+        { key: 'limit', label: 'Limit', placeholder: '10' },
+      ]},
+      { value: 'get_entity', label: 'Get Entity by ID', params: [
+        { key: 'entity_id', label: 'Entity ID (MID)', placeholder: '/m/0d6lp' },
+      ]},
+    ],
+  },
+  'google-safe-browsing': {
+    label: 'Safe Browsing',
+    color: '#EA4335',
+    authFields: [
+      { key: 'api_key', label: 'API Key', type: 'password', placeholder: 'AIza...' },
+    ],
+    actions: [
+      { value: 'check_url', label: 'Check URL', params: [
+        { key: 'url', label: 'URL', placeholder: 'https://example.com' },
+      ]},
+      { value: 'batch_check', label: 'Batch Check URLs', params: [
+        { key: 'urls', label: 'URLs (newline-separated)', placeholder: 'https://example.com\nhttps://suspicious.site' },
+      ]},
+      { value: 'get_threat_lists', label: 'Get Threat Lists', params: []},
+    ],
+  },
+  'google-site-verification': {
+    label: 'Site Verification',
+    color: '#34A853',
+    authFields: [
+      { key: 'service_account_json', label: 'Service Account JSON', type: 'textarea', placeholder: '{"type":"service_account",...}' },
+    ],
+    actions: [
+      { value: 'get_token', label: 'Get Verification Token', params: [
+        { key: 'site_url', label: 'Site URL', placeholder: 'https://example.com' },
+        { key: 'verification_method', label: 'Method', placeholder: 'META | DNS_TXT | FILE | ANALYTICS' },
+      ]},
+      { value: 'verify_site', label: 'Verify Site', params: [
+        { key: 'site_url', label: 'Site URL', placeholder: 'https://example.com' },
+        { key: 'verification_method', label: 'Method', placeholder: 'META | DNS_TXT | FILE' },
+      ]},
+      { value: 'list_verified', label: 'List Verified Sites', params: []},
+    ],
+  },
+  'ahrefs-connector': {
+    label: 'Ahrefs',
+    color: '#FF6B35',
+    authFields: [
+      { key: 'token', label: 'Bearer Token', type: 'password', placeholder: 'ahrefs_...' },
+    ],
+    actions: [
+      { value: 'get_backlinks', label: 'Get Backlinks', params: [
+        { key: 'target', label: 'Target Domain/URL', placeholder: 'example.com' },
+        { key: 'mode', label: 'Mode', placeholder: 'domain | prefix | exact' },
+        { key: 'limit', label: 'Limit', placeholder: '50' },
+      ]},
+      { value: 'get_domain_rating', label: 'Domain Rating', params: [
+        { key: 'target', label: 'Target Domain', placeholder: 'example.com' },
+      ]},
+      { value: 'get_keywords', label: 'Organic Keywords', params: [
+        { key: 'target', label: 'Target Domain', placeholder: 'example.com' },
+        { key: 'country', label: 'Country', placeholder: 'us' },
+        { key: 'limit', label: 'Limit', placeholder: '50' },
+      ]},
+      { value: 'get_competitors', label: 'Competitors', params: [
+        { key: 'target', label: 'Target Domain', placeholder: 'example.com' },
+        { key: 'country', label: 'Country', placeholder: 'us' },
+        { key: 'limit', label: 'Limit', placeholder: '20' },
+      ]},
+    ],
+  },
+  'semrush-connector': {
+    label: 'SEMrush',
+    color: '#FF622D',
+    authFields: [
+      { key: 'api_key', label: 'API Key', type: 'password', placeholder: 'your-semrush-api-key' },
+    ],
+    actions: [
+      { value: 'domain_overview', label: 'Domain Overview', params: [
+        { key: 'domain', label: 'Domain', placeholder: 'example.com' },
+        { key: 'database', label: 'Database', placeholder: 'us | uk | de | fr...' },
+      ]},
+      { value: 'keyword_research', label: 'Keyword Research', params: [
+        { key: 'keyword', label: 'Keyword', placeholder: 'best seo tools' },
+        { key: 'database', label: 'Database', placeholder: 'us' },
+      ]},
+      { value: 'backlink_audit', label: 'Backlink Audit', params: [
+        { key: 'domain', label: 'Domain', placeholder: 'example.com' },
+      ]},
+      { value: 'position_tracking', label: 'Position Tracking', params: [
+        { key: 'domain', label: 'Domain', placeholder: 'example.com' },
+        { key: 'database', label: 'Database', placeholder: 'us' },
+        { key: 'limit', label: 'Limit', placeholder: '50' },
+      ]},
+    ],
+  },
 }
 
 // ---- Props ----

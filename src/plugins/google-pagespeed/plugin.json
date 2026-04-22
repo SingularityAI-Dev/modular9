@@ -1,0 +1,10 @@
+{
+  "id": "google-pagespeed",
+  "name": "Google PageSpeed Insights",
+  "version": "1.0.0",
+  "description": "Analyze Core Web Vitals, Lighthouse scores, and performance metrics via PageSpeed Insights API",
+  "icon": "gauge",
+  "color": "#0F9D58",
+  "category": "integrations",
+  "skills": ["connector"]
+}

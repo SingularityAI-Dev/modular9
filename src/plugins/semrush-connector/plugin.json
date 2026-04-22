@@ -1,0 +1,10 @@
+{
+  "id": "semrush-connector",
+  "name": "SEMrush",
+  "version": "1.0.0",
+  "description": "Domain analytics, keyword research, backlink audit, and SERP position tracking via SEMrush API",
+  "icon": "bar-chart-3",
+  "color": "#FF622D",
+  "category": "integrations",
+  "skills": ["connector"]
+}

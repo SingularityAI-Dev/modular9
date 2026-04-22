@@ -47,6 +47,14 @@ export const CONNECTOR_PLUGIN_IDS = [
   'openclaw',
   'notebooklm',
   'vertex-ai',
+  'google-search-console',
+  'google-pagespeed',
+  'google-indexing',
+  'google-knowledge-graph',
+  'google-safe-browsing',
+  'google-site-verification',
+  'ahrefs-connector',
+  'semrush-connector',
 ] as const
 
 export type ConnectorPluginId = (typeof CONNECTOR_PLUGIN_IDS)[number]
@@ -152,6 +160,22 @@ export async function executeConnector(
       return executeNotebookLM(config, upstreamContent, signal, timeout)
     case 'vertex-ai':
       return executeVertexAI(config, upstreamContent, signal, timeout)
+    case 'google-search-console':
+      return executeGoogleSearchConsole(config, upstreamContent, signal, timeout)
+    case 'google-pagespeed':
+      return executeGooglePageSpeed(config, upstreamContent, signal, timeout)
+    case 'google-indexing':
+      return executeGoogleIndexing(config, upstreamContent, signal, timeout)
+    case 'google-knowledge-graph':
+      return executeGoogleKnowledgeGraph(config, upstreamContent, signal, timeout)
+    case 'google-safe-browsing':
+      return executeGoogleSafeBrowsing(config, upstreamContent, signal, timeout)
+    case 'google-site-verification':
+      return executeGoogleSiteVerification(config, upstreamContent, signal, timeout)
+    case 'ahrefs-connector':
+      return executeAhrefs(config, upstreamContent, signal, timeout)
+    case 'semrush-connector':
+      return executeSEMrush(config, upstreamContent, signal, timeout)
     default:
       return { success: false, data: null, raw: `Unknown connector: ${pluginId}` }
   }
@@ -3958,6 +3982,632 @@ async function executeVertexAI(
 
     default:
       return { success: false, data: null, raw: `Unknown Vertex AI action: ${config.action}` }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Google Search Console
+// ---------------------------------------------------------------------------
+
+async function executeGoogleSearchConsole(
+  config: ConnectorConfig,
+  upstream: string,
+  signal?: AbortSignal,
+  timeout?: number
+): Promise<ConnectorResult> {
+  const serviceAccountJson = config.auth.service_account_json
+  if (!serviceAccountJson) {
+    return { success: false, data: null, raw: 'Google Service Account JSON key is required' }
+  }
+
+  let sa: { client_email: string; private_key: string; token_uri: string }
+  try {
+    sa = JSON.parse(serviceAccountJson)
+  } catch {
+    return { success: false, data: null, raw: 'Invalid Service Account JSON' }
+  }
+
+  const accessToken = await getGoogleAccessTokenWithScopes(sa, ['https://www.googleapis.com/auth/webmasters.readonly', 'https://www.googleapis.com/auth/webmasters'], signal)
+  if (!accessToken) {
+    return { success: false, data: null, raw: 'Failed to obtain Google access token' }
+  }
+
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${accessToken}`,
+    'Content-Type': 'application/json',
+  }
+
+  const siteUrl = config.params.site_url || ''
+  const encodedSiteUrl = encodeURIComponent(siteUrl)
+
+  switch (config.action) {
+    case 'query_analytics': {
+      const startDate = config.params.start_date || new Date(Date.now() - 28 * 86400000).toISOString().slice(0, 10)
+      const endDate = config.params.end_date || new Date().toISOString().slice(0, 10)
+      const dimensions = config.params.dimensions ? config.params.dimensions.split(',').map((d) => d.trim()) : ['query', 'page']
+      const rowLimit = parseInt(config.params.row_limit || '25', 10)
+
+      return apiCall(`https://searchconsole.googleapis.com/webmasters/v3/sites/${encodedSiteUrl}/searchAnalytics/query`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          startDate,
+          endDate,
+          dimensions,
+          rowLimit,
+          ...(config.params.query_filter ? { dimensionFilterGroups: [{ filters: [{ dimension: 'query', expression: config.params.query_filter }] }] } : {}),
+        }),
+      }, signal, timeout)
+    }
+
+    case 'inspect_url': {
+      const inspectionUrl = upstream || config.params.url || ''
+      if (!inspectionUrl) return { success: false, data: null, raw: 'URL to inspect is required' }
+      return apiCall('https://searchconsole.googleapis.com/v1/urlInspection/index:inspect', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ inspectionUrl, siteUrl }),
+      }, signal, timeout)
+    }
+
+    case 'submit_sitemap': {
+      const sitemapUrl = upstream || config.params.sitemap_url || ''
+      if (!sitemapUrl) return { success: false, data: null, raw: 'Sitemap URL is required' }
+      return apiCall(`https://searchconsole.googleapis.com/webmasters/v3/sites/${encodedSiteUrl}/sitemaps/${encodeURIComponent(sitemapUrl)}`, {
+        method: 'PUT',
+        headers,
+      }, signal, timeout)
+    }
+
+    case 'list_sitemaps':
+      return apiCall(`https://searchconsole.googleapis.com/webmasters/v3/sites/${encodedSiteUrl}/sitemaps`, {
+        method: 'GET',
+        headers,
+      }, signal, timeout)
+
+    default:
+      return { success: false, data: null, raw: `Unknown Search Console action: ${config.action}` }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Google PageSpeed Insights
+// ---------------------------------------------------------------------------
+
+async function executeGooglePageSpeed(
+  config: ConnectorConfig,
+  upstream: string,
+  signal?: AbortSignal,
+  timeout?: number
+): Promise<ConnectorResult> {
+  const apiKey = config.auth.api_key
+  if (!apiKey) return { success: false, data: null, raw: 'Google API Key is required' }
+
+  switch (config.action) {
+    case 'analyze_url': {
+      const url = upstream || config.params.url || ''
+      if (!url) return { success: false, data: null, raw: 'URL to analyze is required' }
+      const strategy = config.params.strategy || 'mobile'
+      const categories = config.params.categories || 'performance,accessibility,best-practices,seo'
+      const params = new URLSearchParams({
+        url,
+        key: apiKey,
+        strategy,
+      })
+      categories.split(',').forEach((c) => params.append('category', c.trim().toUpperCase()))
+      return apiCall(`https://www.googleapis.com/pagespeedonline/v5/runPagespeed?${params}`, {
+        method: 'GET',
+      }, signal, timeout ?? 60_000) // PSI can take up to 60s
+    }
+
+    case 'get_cwv': {
+      const url = upstream || config.params.url || ''
+      if (!url) return { success: false, data: null, raw: 'URL is required' }
+      const strategy = config.params.strategy || 'mobile'
+      const params = new URLSearchParams({ url, key: apiKey, strategy, category: 'PERFORMANCE' })
+      const result = await apiCall(`https://www.googleapis.com/pagespeedonline/v5/runPagespeed?${params}`, {
+        method: 'GET',
+      }, signal, timeout ?? 60_000)
+      if (!result.success) return result
+
+      // Extract just the CWV metrics
+      const data = result.data as Record<string, unknown>
+      const lhr = (data as { lighthouseResult?: Record<string, unknown> }).lighthouseResult
+      const audits = lhr?.audits as Record<string, { numericValue?: number; displayValue?: string }> | undefined
+      const crux = (data as { loadingExperience?: Record<string, unknown> }).loadingExperience
+
+      const cwv = {
+        lab: {
+          LCP: audits?.['largest-contentful-paint']?.displayValue,
+          CLS: audits?.['cumulative-layout-shift']?.displayValue,
+          TBT: audits?.['total-blocking-time']?.displayValue,
+          FCP: audits?.['first-contentful-paint']?.displayValue,
+          SI: audits?.['speed-index']?.displayValue,
+        },
+        field: crux,
+        performanceScore: (lhr?.categories as Record<string, { score?: number }>)?.performance?.score,
+      }
+      return { success: true, data: cwv, raw: JSON.stringify(cwv, null, 2) }
+    }
+
+    case 'batch_analyze': {
+      const urls = (upstream || config.params.urls || '').split('\n').map((u) => u.trim()).filter(Boolean)
+      if (urls.length === 0) return { success: false, data: null, raw: 'At least one URL is required (newline-separated)' }
+      const strategy = config.params.strategy || 'mobile'
+      const results: Record<string, unknown>[] = []
+      for (const url of urls.slice(0, 10)) { // Cap at 10 to avoid quota exhaustion
+        const params = new URLSearchParams({ url, key: apiKey, strategy, category: 'PERFORMANCE' })
+        const r = await apiCall(`https://www.googleapis.com/pagespeedonline/v5/runPagespeed?${params}`, {
+          method: 'GET',
+        }, signal, timeout ?? 60_000)
+        results.push({ url, success: r.success, data: r.success ? r.data : r.raw })
+      }
+      return { success: true, data: results, raw: JSON.stringify(results, null, 2) }
+    }
+
+    default:
+      return { success: false, data: null, raw: `Unknown PageSpeed action: ${config.action}` }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Google Indexing API
+// ---------------------------------------------------------------------------
+
+async function executeGoogleIndexing(
+  config: ConnectorConfig,
+  upstream: string,
+  signal?: AbortSignal,
+  timeout?: number
+): Promise<ConnectorResult> {
+  const serviceAccountJson = config.auth.service_account_json
+  if (!serviceAccountJson) {
+    return { success: false, data: null, raw: 'Google Service Account JSON key is required' }
+  }
+
+  let sa: { client_email: string; private_key: string; token_uri: string }
+  try {
+    sa = JSON.parse(serviceAccountJson)
+  } catch {
+    return { success: false, data: null, raw: 'Invalid Service Account JSON' }
+  }
+
+  const accessToken = await getGoogleAccessTokenWithScopes(sa, ['https://www.googleapis.com/auth/indexing'], signal)
+  if (!accessToken) {
+    return { success: false, data: null, raw: 'Failed to obtain Google access token' }
+  }
+
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${accessToken}`,
+    'Content-Type': 'application/json',
+  }
+
+  switch (config.action) {
+    case 'submit_url': {
+      const url = upstream || config.params.url || ''
+      if (!url) return { success: false, data: null, raw: 'URL is required' }
+      return apiCall('https://indexing.googleapis.com/v3/urlNotifications:publish', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ url, type: 'URL_UPDATED' }),
+      }, signal, timeout)
+    }
+
+    case 'remove_url': {
+      const url = upstream || config.params.url || ''
+      if (!url) return { success: false, data: null, raw: 'URL is required' }
+      return apiCall('https://indexing.googleapis.com/v3/urlNotifications:publish', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ url, type: 'URL_DELETED' }),
+      }, signal, timeout)
+    }
+
+    case 'get_status': {
+      const url = upstream || config.params.url || ''
+      if (!url) return { success: false, data: null, raw: 'URL is required' }
+      return apiCall(`https://indexing.googleapis.com/v3/urlNotifications/metadata?url=${encodeURIComponent(url)}`, {
+        method: 'GET',
+        headers,
+      }, signal, timeout)
+    }
+
+    case 'batch_submit': {
+      const urls = (upstream || config.params.urls || '').split('\n').map((u) => u.trim()).filter(Boolean)
+      if (urls.length === 0) return { success: false, data: null, raw: 'At least one URL is required (newline-separated)' }
+      const results: { url: string; success: boolean; raw: string }[] = []
+      for (const url of urls.slice(0, 200)) { // API quota is typically 200/day
+        const r = await apiCall('https://indexing.googleapis.com/v3/urlNotifications:publish', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ url, type: 'URL_UPDATED' }),
+        }, signal, timeout)
+        results.push({ url, success: r.success, raw: r.raw.slice(0, 200) })
+      }
+      return { success: true, data: results, raw: JSON.stringify(results, null, 2) }
+    }
+
+    default:
+      return { success: false, data: null, raw: `Unknown Indexing API action: ${config.action}` }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Google Knowledge Graph Search
+// ---------------------------------------------------------------------------
+
+async function executeGoogleKnowledgeGraph(
+  config: ConnectorConfig,
+  upstream: string,
+  signal?: AbortSignal,
+  timeout?: number
+): Promise<ConnectorResult> {
+  const apiKey = config.auth.api_key
+  if (!apiKey) return { success: false, data: null, raw: 'Google API Key is required' }
+
+  switch (config.action) {
+    case 'search_entities': {
+      const query = upstream || config.params.query || ''
+      if (!query) return { success: false, data: null, raw: 'Search query is required' }
+      const limit = config.params.limit || '10'
+      const types = config.params.types || '' // e.g. 'Person,Organization'
+      const params = new URLSearchParams({ query, key: apiKey, limit })
+      if (types) params.set('types', types)
+      return apiCall(`https://kgsearch.googleapis.com/v1/entities:search?${params}`, {
+        method: 'GET',
+      }, signal, timeout)
+    }
+
+    case 'get_entity': {
+      const entityId = config.params.entity_id || ''
+      if (!entityId) return { success: false, data: null, raw: 'Entity ID (MID) is required, e.g. /m/0d6lp' }
+      const params = new URLSearchParams({ ids: entityId, key: apiKey })
+      return apiCall(`https://kgsearch.googleapis.com/v1/entities:search?${params}`, {
+        method: 'GET',
+      }, signal, timeout)
+    }
+
+    default:
+      return { success: false, data: null, raw: `Unknown Knowledge Graph action: ${config.action}` }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Google Safe Browsing
+// ---------------------------------------------------------------------------
+
+async function executeGoogleSafeBrowsing(
+  config: ConnectorConfig,
+  upstream: string,
+  signal?: AbortSignal,
+  timeout?: number
+): Promise<ConnectorResult> {
+  const apiKey = config.auth.api_key
+  if (!apiKey) return { success: false, data: null, raw: 'Google API Key is required' }
+
+  switch (config.action) {
+    case 'check_url': {
+      const url = upstream || config.params.url || ''
+      if (!url) return { success: false, data: null, raw: 'URL to check is required' }
+      return apiCall(`https://safebrowsing.googleapis.com/v4/threatMatches:find?key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          client: { clientId: 'modular9-seo', clientVersion: '1.0.0' },
+          threatInfo: {
+            threatTypes: ['MALWARE', 'SOCIAL_ENGINEERING', 'UNWANTED_SOFTWARE', 'POTENTIALLY_HARMFUL_APPLICATION'],
+            platformTypes: ['ANY_PLATFORM'],
+            threatEntryTypes: ['URL'],
+            threatEntries: [{ url }],
+          },
+        }),
+      }, signal, timeout)
+    }
+
+    case 'batch_check': {
+      const urls = (upstream || config.params.urls || '').split('\n').map((u) => u.trim()).filter(Boolean)
+      if (urls.length === 0) return { success: false, data: null, raw: 'At least one URL is required (newline-separated)' }
+      const threatEntries = urls.slice(0, 500).map((url) => ({ url }))
+      return apiCall(`https://safebrowsing.googleapis.com/v4/threatMatches:find?key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          client: { clientId: 'modular9-seo', clientVersion: '1.0.0' },
+          threatInfo: {
+            threatTypes: ['MALWARE', 'SOCIAL_ENGINEERING', 'UNWANTED_SOFTWARE', 'POTENTIALLY_HARMFUL_APPLICATION'],
+            platformTypes: ['ANY_PLATFORM'],
+            threatEntryTypes: ['URL'],
+            threatEntries,
+          },
+        }),
+      }, signal, timeout)
+    }
+
+    case 'get_threat_lists':
+      return apiCall(`https://safebrowsing.googleapis.com/v4/threatLists?key=${apiKey}`, {
+        method: 'GET',
+      }, signal, timeout)
+
+    default:
+      return { success: false, data: null, raw: `Unknown Safe Browsing action: ${config.action}` }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Google Site Verification
+// ---------------------------------------------------------------------------
+
+async function executeGoogleSiteVerification(
+  config: ConnectorConfig,
+  upstream: string,
+  signal?: AbortSignal,
+  timeout?: number
+): Promise<ConnectorResult> {
+  const serviceAccountJson = config.auth.service_account_json
+  if (!serviceAccountJson) {
+    return { success: false, data: null, raw: 'Google Service Account JSON key is required' }
+  }
+
+  let sa: { client_email: string; private_key: string; token_uri: string }
+  try {
+    sa = JSON.parse(serviceAccountJson)
+  } catch {
+    return { success: false, data: null, raw: 'Invalid Service Account JSON' }
+  }
+
+  const accessToken = await getGoogleAccessTokenWithScopes(sa, ['https://www.googleapis.com/auth/siteverification'], signal)
+  if (!accessToken) {
+    return { success: false, data: null, raw: 'Failed to obtain Google access token' }
+  }
+
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${accessToken}`,
+    'Content-Type': 'application/json',
+  }
+
+  switch (config.action) {
+    case 'get_token': {
+      const siteUrl = upstream || config.params.site_url || ''
+      const method = config.params.verification_method || 'META'
+      if (!siteUrl) return { success: false, data: null, raw: 'Site URL is required' }
+      return apiCall('https://www.googleapis.com/siteVerification/v1/token', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          site: { type: 'SITE', identifier: siteUrl },
+          verificationMethod: method,
+        }),
+      }, signal, timeout)
+    }
+
+    case 'verify_site': {
+      const siteUrl = upstream || config.params.site_url || ''
+      const method = config.params.verification_method || 'META'
+      if (!siteUrl) return { success: false, data: null, raw: 'Site URL is required' }
+      return apiCall(`https://www.googleapis.com/siteVerification/v1/webResource?verificationMethod=${method}`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          site: { type: 'SITE', identifier: siteUrl },
+        }),
+      }, signal, timeout)
+    }
+
+    case 'list_verified':
+      return apiCall('https://www.googleapis.com/siteVerification/v1/webResource', {
+        method: 'GET',
+        headers,
+      }, signal, timeout)
+
+    default:
+      return { success: false, data: null, raw: `Unknown Site Verification action: ${config.action}` }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Ahrefs
+// ---------------------------------------------------------------------------
+
+async function executeAhrefs(
+  config: ConnectorConfig,
+  upstream: string,
+  signal?: AbortSignal,
+  timeout?: number
+): Promise<ConnectorResult> {
+  const token = config.auth.token
+  if (!token) return { success: false, data: null, raw: 'Ahrefs API Bearer Token is required' }
+
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${token}`,
+    Accept: 'application/json',
+  }
+
+  const target = upstream || config.params.target || ''
+
+  switch (config.action) {
+    case 'get_backlinks': {
+      if (!target) return { success: false, data: null, raw: 'Target domain or URL is required' }
+      const limit = config.params.limit || '50'
+      const mode = config.params.mode || 'domain' // domain, prefix, exact
+      const params = new URLSearchParams({ target, limit, mode, output: 'json', select: 'url_from,url_to,ahrefs_rank,domain_rating_source,anchor,first_seen,last_seen' })
+      return apiCall(`https://api.ahrefs.com/v3/site-explorer/all-backlinks?${params}`, {
+        method: 'GET',
+        headers,
+      }, signal, timeout)
+    }
+
+    case 'get_domain_rating': {
+      if (!target) return { success: false, data: null, raw: 'Target domain is required' }
+      const params = new URLSearchParams({ target, output: 'json' })
+      return apiCall(`https://api.ahrefs.com/v3/site-explorer/domain-rating?${params}`, {
+        method: 'GET',
+        headers,
+      }, signal, timeout)
+    }
+
+    case 'get_keywords': {
+      if (!target) return { success: false, data: null, raw: 'Target domain is required' }
+      const limit = config.params.limit || '50'
+      const country = config.params.country || 'us'
+      const params = new URLSearchParams({ target, limit, country, output: 'json', select: 'keyword,position,volume,difficulty,traffic,url' })
+      return apiCall(`https://api.ahrefs.com/v3/site-explorer/organic-keywords?${params}`, {
+        method: 'GET',
+        headers,
+      }, signal, timeout)
+    }
+
+    case 'get_competitors': {
+      if (!target) return { success: false, data: null, raw: 'Target domain is required' }
+      const limit = config.params.limit || '20'
+      const country = config.params.country || 'us'
+      const params = new URLSearchParams({ target, limit, country, output: 'json' })
+      return apiCall(`https://api.ahrefs.com/v3/site-explorer/competitors?${params}`, {
+        method: 'GET',
+        headers,
+      }, signal, timeout)
+    }
+
+    default:
+      return { success: false, data: null, raw: `Unknown Ahrefs action: ${config.action}` }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// SEMrush
+// ---------------------------------------------------------------------------
+
+async function executeSEMrush(
+  config: ConnectorConfig,
+  upstream: string,
+  signal?: AbortSignal,
+  timeout?: number
+): Promise<ConnectorResult> {
+  const apiKey = config.auth.api_key
+  if (!apiKey) return { success: false, data: null, raw: 'SEMrush API Key is required' }
+
+  const domain = upstream || config.params.domain || ''
+
+  switch (config.action) {
+    case 'domain_overview': {
+      if (!domain) return { success: false, data: null, raw: 'Domain is required' }
+      const database = config.params.database || 'us'
+      const params = new URLSearchParams({
+        type: 'domain_ranks',
+        key: apiKey,
+        export_columns: 'Dn,Rk,Or,Ot,Oc,Ad,At,Ac',
+        domain,
+        database,
+      })
+      return apiCall(`https://api.semrush.com/?${params}`, {
+        method: 'GET',
+      }, signal, timeout)
+    }
+
+    case 'keyword_research': {
+      const keyword = config.params.keyword || upstream || ''
+      if (!keyword) return { success: false, data: null, raw: 'Keyword is required' }
+      const database = config.params.database || 'us'
+      const params = new URLSearchParams({
+        type: 'phrase_all',
+        key: apiKey,
+        export_columns: 'Ph,Nq,Cp,Co,Nr,Td',
+        phrase: keyword,
+        database,
+      })
+      return apiCall(`https://api.semrush.com/?${params}`, {
+        method: 'GET',
+      }, signal, timeout)
+    }
+
+    case 'backlink_audit': {
+      if (!domain) return { success: false, data: null, raw: 'Domain is required' }
+      const params = new URLSearchParams({
+        type: 'backlinks_overview',
+        key: apiKey,
+        target: domain,
+        target_type: 'root_domain',
+        export_columns: 'total,domains_num,urls_num,ips_num,follows_num,nofollows_num,texts_num,images_num',
+      })
+      return apiCall(`https://api.semrush.com/analytics/v1/?${params}`, {
+        method: 'GET',
+      }, signal, timeout)
+    }
+
+    case 'position_tracking': {
+      if (!domain) return { success: false, data: null, raw: 'Domain is required' }
+      const database = config.params.database || 'us'
+      const params = new URLSearchParams({
+        type: 'domain_organic',
+        key: apiKey,
+        export_columns: 'Ph,Po,Pp,Pd,Nq,Cp,Ur,Tg,Tr,Tc',
+        domain,
+        database,
+        display_limit: config.params.limit || '50',
+      })
+      return apiCall(`https://api.semrush.com/?${params}`, {
+        method: 'GET',
+      }, signal, timeout)
+    }
+
+    default:
+      return { success: false, data: null, raw: `Unknown SEMrush action: ${config.action}` }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Google JWT auth with configurable scopes
+// ---------------------------------------------------------------------------
+
+async function getGoogleAccessTokenWithScopes(
+  sa: { client_email: string; private_key: string; token_uri: string },
+  scopes: string[],
+  signal?: AbortSignal
+): Promise<string | null> {
+  try {
+    const now = Math.floor(Date.now() / 1000)
+    const header = btoa(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))
+    const claim = btoa(JSON.stringify({
+      iss: sa.client_email,
+      scope: scopes.join(' '),
+      aud: sa.token_uri || 'https://oauth2.googleapis.com/token',
+      exp: now + 3600,
+      iat: now,
+    }))
+
+    const pemContent = sa.private_key
+      .replace(/-----BEGIN PRIVATE KEY-----/, '')
+      .replace(/-----END PRIVATE KEY-----/, '')
+      .replace(/\n/g, '')
+
+    const binaryKey = Uint8Array.from(atob(pemContent), (c) => c.charCodeAt(0))
+
+    const key = await crypto.subtle.importKey(
+      'pkcs8',
+      binaryKey,
+      { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+      false,
+      ['sign']
+    )
+
+    const signatureInput = new TextEncoder().encode(`${header}.${claim}`)
+    const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, signatureInput)
+    const sig = btoa(String.fromCharCode(...new Uint8Array(signature)))
+      .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+
+    const jwt = `${header}.${claim}.${sig}`
+
+    const tokenRes = await fetch(sa.token_uri || 'https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: `grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=${jwt}`,
+      signal: signal ? mergedSignal(signal, 10_000) : AbortSignal.timeout(10_000),
+    })
+
+    const tokenData = await tokenRes.json()
+    return tokenData.access_token || null
+  } catch (err) {
+    console.error('[connector-executor] Google auth (scoped) failed:', err)
+    return null
   }
 }
 

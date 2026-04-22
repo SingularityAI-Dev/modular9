@@ -1,0 +1,10 @@
+{
+  "id": "google-knowledge-graph",
+  "name": "Google Knowledge Graph",
+  "version": "1.0.0",
+  "description": "Search and retrieve entity data from Google's Knowledge Graph for semantic SEO alignment",
+  "icon": "brain",
+  "color": "#DB4437",
+  "category": "integrations",
+  "skills": ["connector"]
+}

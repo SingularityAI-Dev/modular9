@@ -1,0 +1,10 @@
+{
+  "id": "google-safe-browsing",
+  "name": "Google Safe Browsing",
+  "version": "1.0.0",
+  "description": "Check URLs against Google's Safe Browsing threat lists for malware, phishing, and unwanted software",
+  "icon": "shield-alert",
+  "color": "#EA4335",
+  "category": "integrations",
+  "skills": ["connector"]
+}

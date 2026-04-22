@@ -1,0 +1,10 @@
+{
+  "id": "google-indexing",
+  "name": "Google Indexing API",
+  "version": "1.0.0",
+  "description": "Submit URLs for instant indexing and removal via the Web Search Indexing API",
+  "icon": "zap",
+  "color": "#FBBC04",
+  "category": "integrations",
+  "skills": ["connector"]
+}

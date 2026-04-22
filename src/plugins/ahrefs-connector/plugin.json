@@ -1,0 +1,10 @@
+{
+  "id": "ahrefs-connector",
+  "name": "Ahrefs",
+  "version": "1.0.0",
+  "description": "Backlink analysis, domain rating, keyword explorer, and competitor research via Ahrefs API",
+  "icon": "link",
+  "color": "#FF6B35",
+  "category": "integrations",
+  "skills": ["connector"]
+}
