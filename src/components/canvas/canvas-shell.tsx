@@ -581,14 +581,20 @@ export function CanvasShell({ initialShowComposer = false }: { initialShowCompos
   }, [])
 
   // Phase 32: Retry a failed node — calls the retry API and starts a new run
+  // Use a ref for activeRunId to avoid stale closures in the callback
+  const activeRunIdRef = useRef(activeRunId)
+  activeRunIdRef.current = activeRunId
+
   const handleRetryNode = useCallback(async (nodeId: string) => {
-    console.log('[CanvasShell] handleRetryNode called', { nodeId, activeRunId })
-    if (!activeRunId) {
+    const runId = activeRunIdRef.current
+    console.log('[CanvasShell] handleRetryNode called', { nodeId, runId })
+    if (!runId) {
       console.error('[CanvasShell] Cannot retry — no activeRunId')
+      alert('Cannot retry — no active run. Please run the workflow first.')
       return
     }
     try {
-      const url = `/api/executions/${activeRunId}/retry`
+      const url = `/api/executions/${runId}/retry`
       console.log('[CanvasShell] Posting retry to', url)
       const res = await fetch(url, {
         method: 'POST',
@@ -598,6 +604,7 @@ export function CanvasShell({ initialShowComposer = false }: { initialShowCompos
       if (!res.ok) {
         const text = await res.text()
         console.error('[CanvasShell] Retry failed:', res.status, text)
+        alert(`Retry failed (${res.status}): ${text}`)
         return
       }
       const data = (await res.json()) as { runId: string }
@@ -609,8 +616,9 @@ export function CanvasShell({ initialShowComposer = false }: { initialShowCompos
       setRunJustCompleted(false)
     } catch (err) {
       console.error('[CanvasShell] Retry request failed:', err)
+      alert(`Retry request failed: ${err instanceof Error ? err.message : String(err)}`)
     }
-  }, [activeRunId])
+  }, []) // No deps — uses ref for activeRunId
 
   const handleMonitorClose = useCallback(() => {
     setMonitorOpen(false)
