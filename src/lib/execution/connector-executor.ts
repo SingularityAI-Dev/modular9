@@ -2289,6 +2289,31 @@ export async function testConnectorAuth(
         return { ok: false, message: `${res.status} ${res.statusText}` }
       }
 
+      case 'stitch': {
+        const apiKey = auth.api_key
+        if (!apiKey) return { ok: false, message: 'API Key or OAuth token is required' }
+        // Validate credentials by listing projects via the Stitch API
+        const projectId = auth.project_id || ''
+        const baseUrl = projectId
+          ? `https://stitch.googleapis.com/v1/projects/${projectId}`
+          : 'https://stitch.googleapis.com/v1/projects'
+        const res = await fetch(baseUrl, {
+          headers: { Authorization: `Bearer ${apiKey}` },
+          signal: AbortSignal.timeout(10_000),
+        })
+        if (res.ok) {
+          return { ok: true, message: `Connected to Google Stitch${projectId ? ` (project: ${projectId})` : ''}` }
+        }
+        // Also try as an API key param (some users pass Gemini-style keys)
+        const res2 = await fetch(`${baseUrl}?key=${apiKey}`, {
+          signal: AbortSignal.timeout(10_000),
+        })
+        if (res2.ok) {
+          return { ok: true, message: `Connected to Google Stitch${projectId ? ` (project: ${projectId})` : ''}` }
+        }
+        return { ok: false, message: `${res.status} ${res.statusText} — Ensure you have a valid GCP OAuth token or API key with Stitch API enabled` }
+      }
+
       case 'whatsapp': {
         const token = auth.access_token
         const phoneNumberId = auth.phone_number_id

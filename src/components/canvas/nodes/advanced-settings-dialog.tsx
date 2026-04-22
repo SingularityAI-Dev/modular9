@@ -475,7 +475,8 @@ export const CONNECTOR_META: Record<string, ConnectorMeta> = {
     label: 'Stitch',
     color: '#7C3AED',
     authFields: [
-      { key: 'api_key', label: 'API Key', type: 'password', placeholder: 'stitch_...' },
+      { key: 'api_key', label: 'OAuth Token or API Key', type: 'password', placeholder: 'ya29... or AIza...' },
+      { key: 'project_id', label: 'GCP Project ID', type: 'text', placeholder: 'my-gcp-project' },
     ],
     actions: [
       { value: 'generate', label: 'Generate Design', params: [
