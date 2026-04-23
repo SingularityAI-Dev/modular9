@@ -554,19 +554,12 @@ export const CONNECTOR_META: Record<string, ConnectorMeta> = {
     label: 'WhatsApp',
     color: '#25D366',
     authFields: [
-      { key: 'auth_mode', label: 'Connection Type', type: 'text', placeholder: 'personal' },
+      { key: 'number_type', label: 'Number Type', type: 'text', placeholder: 'dedicated' },
       { key: 'session_id', label: 'Session ID', type: 'text', placeholder: 'auto-generated' },
-      { key: 'access_token', label: 'Access Token', type: 'password', placeholder: 'EAA...' },
-      { key: 'phone_number_id', label: 'Phone Number ID', type: 'text', placeholder: '1234567890' },
     ],
     actions: [
       { value: 'send_message', label: 'Send Message', params: [
         { key: 'to', label: 'Recipient Phone', placeholder: '+27821234567' },
-      ]},
-      { value: 'send_template', label: 'Send Template (Business)', params: [
-        { key: 'to', label: 'Recipient Phone', placeholder: '+27821234567' },
-        { key: 'template_name', label: 'Template Name', placeholder: 'hello_world' },
-        { key: 'language', label: 'Language Code', placeholder: 'en_US' },
       ]},
       { value: 'send_media', label: 'Send Media', params: [
         { key: 'to', label: 'Recipient Phone', placeholder: '+27821234567' },
@@ -1221,15 +1214,15 @@ export function AdvancedSettingsDialog({
         fetchKnowledgeBases()
       }
 
-      // WhatsApp: auto-default to personal mode with a session ID so QR shows immediately
+      // WhatsApp: auto-default to dedicated mode with a session ID so QR shows immediately
       if (pluginId === 'whatsapp') {
         const existing = initialConnectorConfig ?? DEFAULT_CONNECTOR_CONFIG
-        if (!existing.auth.auth_mode) {
+        if (!existing.auth.number_type) {
           setConnectorConfig((c) => ({
             ...c,
             auth: {
               ...c.auth,
-              auth_mode: 'personal',
+              number_type: 'dedicated',
               session_id: c.auth.session_id || `session-${Date.now()}`,
             },
           }))
@@ -1370,20 +1363,11 @@ export function AdvancedSettingsDialog({
 
                 {/* Auth Fields */}
                 {connectorMeta.authFields.map((field) => {
-                  // WhatsApp: conditional field visibility based on mode
-                  if (pluginId === 'whatsapp') {
-                    const mode = connectorConfig.auth.auth_mode || 'personal'
-                    // Hide business fields in personal mode
-                    if (mode === 'personal' && (field.key === 'access_token' || field.key === 'phone_number_id')) return null
-                    // Hide personal fields in business mode
-                    if (mode === 'business' && field.key === 'session_id') return null
-                  }
-
-                  // WhatsApp auth_mode: render as toggle buttons instead of text input
-                  if (pluginId === 'whatsapp' && field.key === 'auth_mode') {
-                    const mode = connectorConfig.auth.auth_mode || 'personal'
+                  // WhatsApp number_type: render as toggle buttons
+                  if (pluginId === 'whatsapp' && field.key === 'number_type') {
+                    const numType = connectorConfig.auth.number_type || 'dedicated'
                     return (
-                      <div key={field.key} className="space-y-1.5">
+                      <div key={field.key} className="space-y-2">
                         <Label className="text-sm">{field.label}</Label>
                         <div className="flex gap-2">
                           <button
@@ -1392,37 +1376,51 @@ export function AdvancedSettingsDialog({
                               const sessionId = connectorConfig.auth.session_id || `session-${Date.now()}`
                               setConnectorConfig((c) => ({
                                 ...c,
-                                auth: { ...c.auth, auth_mode: 'personal', session_id: sessionId },
+                                auth: { ...c.auth, number_type: 'personal', session_id: sessionId },
                               }))
                             }}
                             className={`flex-1 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
-                              mode === 'personal'
+                              numType === 'personal'
                                 ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400'
                                 : 'border-border text-muted-foreground hover:text-foreground'
                             }`}
                           >
-                            📱 Personal (QR)
+                            📱 Personal Number
                           </button>
                           <button
                             type="button"
-                            onClick={() =>
+                            onClick={() => {
+                              const sessionId = connectorConfig.auth.session_id || `session-${Date.now()}`
                               setConnectorConfig((c) => ({
                                 ...c,
-                                auth: { ...c.auth, auth_mode: 'business' },
+                                auth: { ...c.auth, number_type: 'dedicated', session_id: sessionId },
                               }))
-                            }
+                            }}
                             className={`flex-1 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
-                              mode === 'business'
+                              numType === 'dedicated'
                                 ? 'bg-blue-500/20 border-blue-500 text-blue-400'
                                 : 'border-border text-muted-foreground hover:text-foreground'
                             }`}
                           >
-                            💼 Business API
+                            📲 Dedicated Number
                           </button>
                         </div>
+                        {numType === 'personal' && (
+                          <p className="text-[10px] text-amber-400/80 leading-tight">
+                            ⚠️ You can&apos;t message yourself on your own number. Install WhatsApp Business on your phone alongside WhatsApp to get a second number on the same device, or use a separate SIM/eSIM.
+                          </p>
+                        )}
+                        {numType === 'dedicated' && (
+                          <p className="text-[10px] text-emerald-400/60 leading-tight">
+                            ✓ Recommended — use a second number so you can message the agent from your personal WhatsApp.
+                          </p>
+                        )}
                       </div>
                     )
                   }
+
+                  // WhatsApp session_id: hide the raw field (it's auto-managed)
+                  if (pluginId === 'whatsapp' && field.key === 'session_id') return null
 
                   return (
                     <div key={field.key} className="space-y-1.5">
@@ -1458,8 +1456,8 @@ export function AdvancedSettingsDialog({
                   )
                 })}
 
-                {/* WhatsApp Personal QR Auth — shows immediately in personal mode */}
-                {pluginId === 'whatsapp' && (connectorConfig.auth.auth_mode || 'personal') === 'personal' && connectorConfig.auth.session_id && (
+                {/* WhatsApp QR Auth — both modes use Baileys QR */}
+                {pluginId === 'whatsapp' && connectorConfig.auth.session_id && (
                   <WhatsAppQRAuth sessionId={connectorConfig.auth.session_id} />
                 )}
 

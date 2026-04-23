@@ -2364,39 +2364,24 @@ export async function testConnectorAuth(
       }
 
       case 'whatsapp': {
-        const mode = auth.auth_mode || 'business'
+        const sessionId = auth.session_id
+        if (!sessionId) return { ok: false, message: 'Session ID is required — reopen the connector dialog to auto-generate one' }
         
-        if (mode === 'personal') {
-          const sessionId = auth.session_id
-          if (!sessionId) return { ok: false, message: 'Session ID is required for personal mode' }
+        try {
+          const { getSessionStatus } = await import('../whatsapp/session-manager')
+          const status = getSessionStatus(sessionId)
+          const numberType = auth.number_type || 'dedicated'
+          const label = numberType === 'personal' ? 'personal' : 'dedicated'
           
-          try {
-            const { getSessionStatus } = await import('../whatsapp/session-manager')
-            const status = getSessionStatus(sessionId)
-            
-            if (status.status === 'connected') {
-              return { ok: true, message: 'Connected to personal WhatsApp via Baileys' }
-            } else if (status.status === 'qr' || status.status === 'connecting') {
-              return { ok: false, message: 'Session exists but not fully connected. Link device first.' }
-            } else {
-              return { ok: false, message: 'No active session found. Link device first.' }
-            }
-          } catch (err: unknown) {
-            return { ok: false, message: `Failed to check session: ${err instanceof Error ? err.message : String(err)}` }
+          if (status.status === 'connected') {
+            return { ok: true, message: `Connected to WhatsApp (${label} number) via Baileys` }
+          } else if (status.status === 'qr' || status.status === 'connecting') {
+            return { ok: false, message: 'Session exists but not fully connected. Scan the QR code first.' }
+          } else {
+            return { ok: false, message: 'No active session. Open settings and scan the QR code to link your device.' }
           }
-        } else {
-          const token = auth.access_token
-          const phoneNumberId = auth.phone_number_id
-          if (!token) return { ok: false, message: 'Access Token is required for business mode' }
-          if (!phoneNumberId) return { ok: false, message: 'Phone Number ID is required for business mode' }
-          const res = await fetch(`https://graph.facebook.com/v19.0/${phoneNumberId}?access_token=${token}`, {
-            signal: AbortSignal.timeout(10_000),
-          })
-          if (res.ok) {
-            const data = await res.json() as { display_phone_number?: string }
-            return { ok: true, message: `Connected to ${data?.display_phone_number || 'WhatsApp Business'}` }
-          }
-          return { ok: false, message: `${res.status} ${res.statusText}` }
+        } catch (err: unknown) {
+          return { ok: false, message: `Failed to check session: ${err instanceof Error ? err.message : String(err)}` }
         }
       }
 
@@ -3123,123 +3108,37 @@ async function executeVercelConnector(
 async function executeWhatsApp(
   config: ConnectorConfig,
   upstream: string,
-  signal?: AbortSignal,
-  timeout?: number
+  _signal?: AbortSignal,
+  _timeout?: number
 ): Promise<ConnectorResult> {
-  const mode = config.auth.auth_mode || 'business'
+  const sessionId = config.auth.session_id
+  if (!sessionId) return { success: false, data: null, raw: 'Session ID is required — reopen the connector dialog to auto-generate one' }
 
-  if (mode === 'personal') {
-    const sessionId = config.auth.session_id
-    if (!sessionId) return { success: false, data: null, raw: 'Session ID is required for personal mode' }
-    
-    try {
-      const { sendMessage, sendMedia } = await import('../whatsapp/session-manager')
-      
-      switch (config.action) {
-        case 'send_message': {
-          const to = config.params.to
-          if (!to) return { success: false, data: null, raw: 'Recipient phone number is required' }
-          const text = upstream || config.params.text || ''
-          const result = await sendMessage(sessionId, to, text)
-          return { success: result.success, data: result.data || null, raw: result.message }
-        }
-        case 'send_media': {
-          const to = config.params.to
-          const mediaUrl = config.params.media_url
-          if (!to) return { success: false, data: null, raw: 'Recipient phone number is required' }
-          if (!mediaUrl) return { success: false, data: null, raw: 'Media URL is required' }
-          const caption = upstream || config.params.caption || ''
-          const result = await sendMedia(sessionId, to, mediaUrl, caption)
-          return { success: result.success, data: result.data || null, raw: result.message }
-        }
-        case 'send_template':
-          return { success: false, data: null, raw: 'Templates are only supported in Business API mode' }
-        default:
-          return { success: false, data: null, raw: `Unknown action for personal mode: ${config.action}` }
+  try {
+    const { sendMessage, sendMedia } = await import('../whatsapp/session-manager')
+
+    switch (config.action) {
+      case 'send_message': {
+        const to = config.params.to
+        if (!to) return { success: false, data: null, raw: 'Recipient phone number is required' }
+        const text = upstream || config.params.text || ''
+        const result = await sendMessage(sessionId, to, text)
+        return { success: result.success, data: result.data || null, raw: result.message }
       }
-    } catch (err: unknown) {
-      return { success: false, data: null, raw: `Personal WhatsApp error: ${err instanceof Error ? err.message : String(err)}` }
-    }
-  }
-
-  // --- Business API Mode ---
-  const accessToken = config.auth.access_token
-  const phoneNumberId = config.auth.phone_number_id
-  if (!accessToken) return { success: false, data: null, raw: 'WhatsApp access token is required' }
-  if (!phoneNumberId) return { success: false, data: null, raw: 'Phone Number ID is required' }
-
-  const base = `https://graph.facebook.com/v19.0/${phoneNumberId}`
-  const headers: Record<string, string> = {
-    Authorization: `Bearer ${accessToken}`,
-    'Content-Type': 'application/json',
-  }
-
-  switch (config.action) {
-    case 'send_message': {
-      const to = config.params.to
-      if (!to) return { success: false, data: null, raw: 'Recipient phone number is required' }
-      return apiCall(`${base}/messages`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          messaging_product: 'whatsapp',
-          to,
-          type: 'text',
-          text: { body: upstream || config.params.text || '' },
-        }),
-      }, signal, timeout)
-    }
-
-    case 'send_template': {
-      const to = config.params.to
-      const templateName = config.params.template_name
-      if (!to) return { success: false, data: null, raw: 'Recipient phone number is required' }
-      if (!templateName) return { success: false, data: null, raw: 'Template name is required' }
-      const language = config.params.language || 'en_US'
-      let components: unknown[] = []
-      if (config.params.components) {
-        try { components = JSON.parse(config.params.components) } catch { /* ignore */ }
+      case 'send_media': {
+        const to = config.params.to
+        const mediaUrl = config.params.media_url
+        if (!to) return { success: false, data: null, raw: 'Recipient phone number is required' }
+        if (!mediaUrl) return { success: false, data: null, raw: 'Media URL is required' }
+        const caption = upstream || config.params.caption || ''
+        const result = await sendMedia(sessionId, to, mediaUrl, caption)
+        return { success: result.success, data: result.data || null, raw: result.message }
       }
-      return apiCall(`${base}/messages`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          messaging_product: 'whatsapp',
-          to,
-          type: 'template',
-          template: {
-            name: templateName,
-            language: { code: language },
-            ...(components.length > 0 ? { components } : {}),
-          },
-        }),
-      }, signal, timeout)
+      default:
+        return { success: false, data: null, raw: `Unknown WhatsApp action: ${config.action}` }
     }
-
-    case 'send_media': {
-      const to = config.params.to
-      const mediaUrl = config.params.media_url
-      const mediaType = config.params.media_type || 'image'
-      if (!to) return { success: false, data: null, raw: 'Recipient phone number is required' }
-      if (!mediaUrl) return { success: false, data: null, raw: 'Media URL is required' }
-
-      const mediaPayload: Record<string, unknown> = { link: mediaUrl }
-      if (upstream) mediaPayload.caption = upstream
-
-      return apiCall(`${base}/messages`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          messaging_product: 'whatsapp',
-          to,
-          type: mediaType,
-          [mediaType]: mediaPayload,
-        }),
-      }, signal, timeout)
-    }
-
-    default:
-      return { success: false, data: null, raw: `Unknown WhatsApp action: ${config.action}` }
+  } catch (err: unknown) {
+    return { success: false, data: null, raw: `WhatsApp error: ${err instanceof Error ? err.message : String(err)}` }
   }
 }
 
