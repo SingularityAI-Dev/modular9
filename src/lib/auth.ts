@@ -88,8 +88,8 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
   }),
   session: { strategy: "jwt" },
   providers: [
-    Google,
-    GitHub,
+    Google({ allowDangerousEmailAccountLinking: true }),
+    GitHub({ allowDangerousEmailAccountLinking: true }),
     Credentials({
       async authorize(credentials) {
         const parsed = z

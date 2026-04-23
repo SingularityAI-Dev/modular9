@@ -554,16 +554,16 @@ export const CONNECTOR_META: Record<string, ConnectorMeta> = {
     label: 'WhatsApp',
     color: '#25D366',
     authFields: [
-      { key: 'auth_mode', label: 'Auth Mode (personal/business)', type: 'text', placeholder: 'personal' },
-      { key: 'session_id', label: 'Session ID (for personal)', type: 'text', placeholder: 'my-agent-123' },
-      { key: 'access_token', label: 'Access Token (for business)', type: 'password', placeholder: 'EAA...' },
-      { key: 'phone_number_id', label: 'Phone Number ID (for business)', type: 'text', placeholder: '1234567890' },
+      { key: 'auth_mode', label: 'Connection Type', type: 'text', placeholder: 'personal' },
+      { key: 'session_id', label: 'Session ID', type: 'text', placeholder: 'auto-generated' },
+      { key: 'access_token', label: 'Access Token', type: 'password', placeholder: 'EAA...' },
+      { key: 'phone_number_id', label: 'Phone Number ID', type: 'text', placeholder: '1234567890' },
     ],
     actions: [
       { value: 'send_message', label: 'Send Message', params: [
         { key: 'to', label: 'Recipient Phone', placeholder: '+27821234567' },
       ]},
-      { value: 'send_template', label: 'Send Template', params: [
+      { value: 'send_template', label: 'Send Template (Business)', params: [
         { key: 'to', label: 'Recipient Phone', placeholder: '+27821234567' },
         { key: 'template_name', label: 'Template Name', placeholder: 'hello_world' },
         { key: 'language', label: 'Language Code', placeholder: 'en_US' },
@@ -1220,6 +1220,21 @@ export function AdvancedSettingsDialog({
       if (pluginId === 'knowledge-base') {
         fetchKnowledgeBases()
       }
+
+      // WhatsApp: auto-default to personal mode with a session ID so QR shows immediately
+      if (pluginId === 'whatsapp') {
+        const existing = initialConnectorConfig ?? DEFAULT_CONNECTOR_CONFIG
+        if (!existing.auth.auth_mode) {
+          setConnectorConfig((c) => ({
+            ...c,
+            auth: {
+              ...c.auth,
+              auth_mode: 'personal',
+              session_id: c.auth.session_id || `session-${Date.now()}`,
+            },
+          }))
+        }
+      }
     }
   }, [open, initialSettings, initialCustomSkills, initialConnectorConfig, initialKBConfig, initialLogicConfig, pluginId])
 
@@ -1354,41 +1369,97 @@ export function AdvancedSettingsDialog({
                 </h4>
 
                 {/* Auth Fields */}
-                {connectorMeta.authFields.map((field) => (
-                  <div key={field.key} className="space-y-1.5">
-                    <Label className="text-sm">{field.label}</Label>
-                    {field.type === 'textarea' ? (
-                      <Textarea
-                        value={connectorConfig.auth[field.key] ?? ''}
-                        onChange={(e) =>
-                          setConnectorConfig((c) => ({
-                            ...c,
-                            auth: { ...c.auth, [field.key]: e.target.value },
-                          }))
-                        }
-                        placeholder={field.placeholder}
-                        className="min-h-[80px] text-xs font-mono resize-y"
-                        rows={4}
-                      />
-                    ) : (
-                      <Input
-                        type={field.type}
-                        value={connectorConfig.auth[field.key] ?? ''}
-                        onChange={(e) =>
-                          setConnectorConfig((c) => ({
-                            ...c,
-                            auth: { ...c.auth, [field.key]: e.target.value },
-                          }))
-                        }
-                        placeholder={field.placeholder}
-                        className="h-8 text-xs font-mono"
-                      />
-                    )}
-                  </div>
-                ))}
+                {connectorMeta.authFields.map((field) => {
+                  // WhatsApp: conditional field visibility based on mode
+                  if (pluginId === 'whatsapp') {
+                    const mode = connectorConfig.auth.auth_mode || 'personal'
+                    // Hide business fields in personal mode
+                    if (mode === 'personal' && (field.key === 'access_token' || field.key === 'phone_number_id')) return null
+                    // Hide personal fields in business mode
+                    if (mode === 'business' && field.key === 'session_id') return null
+                  }
 
-                {/* WhatsApp Custom QR UI */}
-                {pluginId === 'whatsapp' && connectorConfig.auth.auth_mode === 'personal' && connectorConfig.auth.session_id && (
+                  // WhatsApp auth_mode: render as toggle buttons instead of text input
+                  if (pluginId === 'whatsapp' && field.key === 'auth_mode') {
+                    const mode = connectorConfig.auth.auth_mode || 'personal'
+                    return (
+                      <div key={field.key} className="space-y-1.5">
+                        <Label className="text-sm">{field.label}</Label>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const sessionId = connectorConfig.auth.session_id || `session-${Date.now()}`
+                              setConnectorConfig((c) => ({
+                                ...c,
+                                auth: { ...c.auth, auth_mode: 'personal', session_id: sessionId },
+                              }))
+                            }}
+                            className={`flex-1 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
+                              mode === 'personal'
+                                ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400'
+                                : 'border-border text-muted-foreground hover:text-foreground'
+                            }`}
+                          >
+                            📱 Personal (QR)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setConnectorConfig((c) => ({
+                                ...c,
+                                auth: { ...c.auth, auth_mode: 'business' },
+                              }))
+                            }
+                            className={`flex-1 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
+                              mode === 'business'
+                                ? 'bg-blue-500/20 border-blue-500 text-blue-400'
+                                : 'border-border text-muted-foreground hover:text-foreground'
+                            }`}
+                          >
+                            💼 Business API
+                          </button>
+                        </div>
+                      </div>
+                    )
+                  }
+
+                  return (
+                    <div key={field.key} className="space-y-1.5">
+                      <Label className="text-sm">{field.label}</Label>
+                      {field.type === 'textarea' ? (
+                        <Textarea
+                          value={connectorConfig.auth[field.key] ?? ''}
+                          onChange={(e) =>
+                            setConnectorConfig((c) => ({
+                              ...c,
+                              auth: { ...c.auth, [field.key]: e.target.value },
+                            }))
+                          }
+                          placeholder={field.placeholder}
+                          className="min-h-[80px] text-xs font-mono resize-y"
+                          rows={4}
+                        />
+                      ) : (
+                        <Input
+                          type={field.type}
+                          value={connectorConfig.auth[field.key] ?? ''}
+                          onChange={(e) =>
+                            setConnectorConfig((c) => ({
+                              ...c,
+                              auth: { ...c.auth, [field.key]: e.target.value },
+                            }))
+                          }
+                          placeholder={field.placeholder}
+                          className="h-8 text-xs font-mono"
+                        />
+                      )}
+                    </div>
+                  )
+                })}
+
+                {/* WhatsApp Personal QR Auth — shows immediately in personal mode */}
+                {pluginId === 'whatsapp' && (connectorConfig.auth.auth_mode || 'personal') === 'personal' && connectorConfig.auth.session_id && (
                   <WhatsAppQRAuth sessionId={connectorConfig.auth.session_id} />
                 )}
 
