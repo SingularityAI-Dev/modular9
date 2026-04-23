@@ -61,6 +61,9 @@ export async function startSession(sessionId: string): Promise<{
     const sock = makeWASocket({
       auth: state,
       printQRInTerminal: false, // We handle QR ourselves
+      // Override stale hardcoded version in rc.9 (causes 405 Connection Failure)
+      version: [2, 3000, 1034074495],
+      browser: ['Chrome', 'macOS', '14.4.1'],
     })
 
     // Track session
