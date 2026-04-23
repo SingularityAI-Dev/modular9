@@ -495,13 +495,21 @@ export const CONNECTOR_META: Record<string, ConnectorMeta> = {
     label: 'Claude Code',
     color: '#D4A574',
     authFields: [
-      { key: 'api_key', label: 'API Key (optional)', type: 'password', placeholder: 'sk-...' },
+      { key: 'model', label: 'Model (optional)', type: 'text', placeholder: 'sonnet (default) | opus | haiku' },
+      { key: 'effort', label: 'Effort (optional)', type: 'text', placeholder: 'low | medium | high | max' },
+      { key: 'permission_mode', label: 'Permission Mode', type: 'text', placeholder: 'default | plan | auto' },
+      { key: 'max_budget', label: 'Max Budget USD (optional)', type: 'text', placeholder: '5.00' },
     ],
     actions: [
+      { value: 'prompt', label: 'Run Prompt', params: [
+        { key: 'add_dir', label: 'Working Directory (optional)', placeholder: '/path/to/project' },
+      ]},
       { value: 'generate_code', label: 'Generate Code', params: [
         { key: 'language', label: 'Language', placeholder: 'typescript' },
-        { key: 'context', label: 'Context (optional)', placeholder: 'React component for...' },
-        { key: 'endpoint', label: 'MCP Endpoint (optional)', placeholder: 'http://localhost:3100' },
+        { key: 'add_dir', label: 'Working Directory (optional)', placeholder: '/path/to/project' },
+      ]},
+      { value: 'review_code', label: 'Review Code', params: [
+        { key: 'add_dir', label: 'Working Directory (optional)', placeholder: '/path/to/project' },
       ]},
     ],
   },

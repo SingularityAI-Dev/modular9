@@ -2344,6 +2344,25 @@ export async function testConnectorAuth(
         return { ok: false, message: `${res.status} ${res.statusText} — Ensure you have a valid GCP OAuth token or API key with Stitch API enabled` }
       }
 
+      case 'claude-code': {
+        try {
+          const { execFile } = await import('child_process')
+          const { promisify } = await import('util')
+          const execFileAsync = promisify(execFile)
+          const { stdout } = await execFileAsync('claude', ['--version'], {
+            timeout: 10_000,
+          })
+          const version = stdout.trim()
+          return { ok: true, message: `Claude Code CLI v${version} detected` }
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : String(err)
+          if (msg.includes('ENOENT') || msg.includes('not found')) {
+            return { ok: false, message: 'Claude CLI not found. Install with: npm install -g @anthropic-ai/claude-code' }
+          }
+          return { ok: false, message: `Claude CLI error: ${msg}` }
+        }
+      }
+
       case 'whatsapp': {
         const mode = auth.auth_mode || 'business'
         
@@ -2836,37 +2855,106 @@ async function executeStitch(
 async function executeClaudeCode(
   config: ConnectorConfig,
   upstream: string,
-  signal?: AbortSignal,
-  timeout?: number
+  _signal?: AbortSignal,
+  _timeout?: number
 ): Promise<ConnectorResult> {
-  const baseUrl = (config.params.endpoint || 'http://localhost:3100').replace(/\/$/, '')
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-  }
-  if (config.auth.api_key) {
-    headers['X-API-Key'] = config.auth.api_key
-  }
-  const sig = mergedSignal(signal, timeout)
+  const { execFile } = await import('child_process')
+  const { promisify } = await import('util')
+  const execFileAsync = promisify(execFile)
 
+  // Build the prompt based on the action
+  let prompt = upstream || ''
   switch (config.action) {
     case 'generate_code': {
-      const res = await fetch(`${baseUrl}/generate`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          prompt: upstream,
-          language: config.params.language || 'typescript',
-          context: config.params.context || '',
-        }),
-        signal: sig,
-      })
-      const text = await res.text()
-      let data: unknown = {}
-      try { data = JSON.parse(text) } catch { /* keep empty */ }
-      return { success: res.ok, data, raw: text }
+      const language = config.params.language || 'typescript'
+      prompt = `Generate ${language} code for the following:\n\n${upstream}`
+      break
     }
+    case 'review_code': {
+      prompt = `Review the following code. Identify bugs, security issues, performance problems, and suggest improvements:\n\n${upstream}`
+      break
+    }
+    case 'prompt':
     default:
-      return { success: false, data: null, raw: `Unknown Claude Code action: ${config.action}` }
+      // Use upstream directly as the prompt
+      break
+  }
+
+  if (!prompt.trim()) {
+    return { success: false, data: null, raw: 'No prompt provided. Connect an upstream node or provide input.' }
+  }
+
+  // Build CLI args
+  const args: string[] = [
+    '-p', prompt,
+    '--output-format', 'json',
+  ]
+
+  // Optional model
+  if (config.auth.model) {
+    args.push('--model', config.auth.model)
+  }
+
+  // Optional effort
+  if (config.auth.effort) {
+    args.push('--effort', config.auth.effort)
+  }
+
+  // Optional permission mode
+  if (config.auth.permission_mode && config.auth.permission_mode !== 'default') {
+    args.push('--permission-mode', config.auth.permission_mode)
+  }
+
+  // Optional budget cap
+  if (config.auth.max_budget) {
+    args.push('--max-budget-usd', config.auth.max_budget)
+  }
+
+  // Optional working directory
+  if (config.params.add_dir) {
+    args.push('--add-dir', config.params.add_dir)
+  }
+
+  try {
+    const { stdout, stderr } = await execFileAsync('claude', args, {
+      timeout: (_timeout || 120) * 1000,
+      maxBuffer: 10 * 1024 * 1024, // 10MB
+      env: { ...process.env },
+    })
+
+    const output = stdout || stderr || ''
+
+    // Try to parse JSON output
+    let data: unknown = null
+    try {
+      data = JSON.parse(output)
+    } catch {
+      data = { text: output }
+    }
+
+    // Extract the result text from the JSON response
+    let resultText = output
+    if (data && typeof data === 'object' && 'result' in (data as Record<string, unknown>)) {
+      resultText = String((data as Record<string, unknown>).result)
+    }
+
+    return { success: true, data, raw: resultText }
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err)
+
+    // Check for common failure modes
+    if (message.includes('ENOENT') || message.includes('not found')) {
+      return { success: false, data: null, raw: 'Claude CLI not found. Install with: npm install -g @anthropic-ai/claude-code' }
+    }
+    if (message.includes('timed out') || message.includes('TIMEOUT')) {
+      return { success: false, data: null, raw: `Claude CLI timed out after ${_timeout || 120}s` }
+    }
+
+    // Include stderr if available
+    const stderr = (err as { stderr?: string })?.stderr
+    const fullMessage = stderr ? `${message}\n\nstderr: ${stderr}` : message
+
+    return { success: false, data: null, raw: fullMessage }
   }
 }
 
