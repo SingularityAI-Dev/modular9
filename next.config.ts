@@ -3,6 +3,10 @@ import type { NextConfig } from "next"
 const nextConfig: NextConfig = {
   // Enable React Profiler in production builds for performance auditing.
   reactProductionProfiling: true,
+  // Baileys (WhatsApp Web) is a Node.js-only library with optional native
+  // deps (jimp, sharp, libsignal) that Turbopack cannot resolve.
+  // Keep it out of the bundle — it runs server-side only via API routes.
+  serverExternalPackages: ['@whiskeysockets/baileys'],
   // Include plugin files in production build output for Docker compatibility.
   // Without this, plugin files may be excluded from the traced output bundle.
   outputFileTracingIncludes: {
