@@ -91,6 +91,7 @@ export const PLUGIN_PACKS: PluginPack[] = [
       'artifacts-builder',
       'theme-factory',
       'canvas-design',
+      'design-md-specialist',
       'senior-frontend',
       'frontend-developer',
       'mcp-builder',
