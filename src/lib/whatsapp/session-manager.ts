@@ -76,8 +76,8 @@ export async function startSession(sessionId: string): Promise<{
 
       sock.ev.on('creds.update', saveCreds)
 
-      sock.ev.on('connection.update', async (update: { connection?: string; lastDisconnect?: { error?: { output?: { statusCode?: number } } }; qr?: string }) => {
-        const { connection, lastDisconnect, qr } = update
+      sock.ev.on('connection.update', async (update) => {
+        const { connection, lastDisconnect, qr } = update as { connection?: string; lastDisconnect?: { error?: { output?: { statusCode?: number } } }; qr?: string }
 
         if (qr) {
           // Generate QR as data URL
