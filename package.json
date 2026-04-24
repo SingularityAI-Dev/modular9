@@ -18,7 +18,8 @@
     "worker:dev": "tsx --env-file=.env.local --watch src/workers/execution.worker.ts",
     "test": "vitest run",
     "audit:defaults": "tsx scripts/audit-user-default-models.ts",
-    "audit:nodes": "tsx scripts/audit-node-models.ts"
+    "audit:nodes": "tsx scripts/audit-node-models.ts",
+    "skills:refresh": "tsx scripts/fetch-design-md.ts"
   },
   "keywords": [],
   "author": "",
