@@ -13,9 +13,9 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:studio": "drizzle-kit studio",
-    "worker": "tsx src/workers/execution.worker.ts",
-    "worker:start": "tsx src/workers/execution.worker.ts",
-    "worker:dev": "tsx --watch src/workers/execution.worker.ts",
+    "worker": "tsx --env-file=.env.local src/workers/execution.worker.ts",
+    "worker:start": "tsx --env-file=.env.local src/workers/execution.worker.ts",
+    "worker:dev": "tsx --env-file=.env.local --watch src/workers/execution.worker.ts",
     "test": "vitest run",
     "audit:defaults": "tsx scripts/audit-user-default-models.ts",
     "audit:nodes": "tsx scripts/audit-node-models.ts"
