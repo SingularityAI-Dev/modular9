@@ -8,12 +8,26 @@
  * automatically so LLM-generated content flows into the action.
  */
 
-import { dirname } from 'path'
+import { execSync } from 'child_process'
 
-// PATH that includes the dir holding the running Node binary, so execFile()
-// can find globally-installed CLIs (claude, etc.) even when the dev server
-// was launched from a shell that stripped NVM/Herd bin dirs.
-const enrichedPath = `${dirname(process.execPath)}:${process.env.PATH || ''}`
+// Resolve the absolute path to the claude CLI at module load time.
+// Strategy: try a zsh login shell first (sources ~/.zprofile, works even when the
+// parent process was launched with a stripped PATH from an IDE/non-login shell).
+// Falls back to plain `which claude` (inherits process.env.PATH) and then to null.
+// In prod/CI where claude is absent, all attempts throw and CLAUDE_CLI_PATH stays null —
+// execFile then falls back to the bare 'claude' string, giving the same ENOENT as before.
+let CLAUDE_CLI_PATH: string | null = null
+try {
+  const resolved = execSync('/bin/zsh -l -c "which claude"', { encoding: 'utf8' }).trim()
+  CLAUDE_CLI_PATH = resolved || null
+} catch {
+  try {
+    const resolved = execSync('which claude', { shell: '/bin/sh', encoding: 'utf8' }).trim()
+    CLAUDE_CLI_PATH = resolved || null
+  } catch {
+    CLAUDE_CLI_PATH = null
+  }
+}
 
 export const CONNECTOR_PLUGIN_IDS = [
   'github',
@@ -2356,15 +2370,20 @@ export async function testConnectorAuth(
           const { execFile } = await import('child_process')
           const { promisify } = await import('util')
           const execFileAsync = promisify(execFile)
-          const { stdout } = await execFileAsync('claude', ['--version'], {
+          const claudeBin = CLAUDE_CLI_PATH ?? 'claude'
+          const { stdout } = await execFileAsync(claudeBin, ['--version'], {
             timeout: 10_000,
-            env: { ...process.env, PATH: enrichedPath },
+            env: { ...process.env },
           })
           const version = stdout.trim()
           return { ok: true, message: `Claude Code CLI v${version} detected` }
         } catch (err: unknown) {
           const msg = err instanceof Error ? err.message : String(err)
-          if (msg.includes('ENOENT') || msg.includes('not found')) {
+          const isSpawnEnoent =
+            CLAUDE_CLI_PATH === null &&
+            (err as NodeJS.ErrnoException).code === 'ENOENT' &&
+            (err as NodeJS.ErrnoException).syscall === 'spawn'
+          if (isSpawnEnoent) {
             return { ok: false, message: 'Claude CLI not found. Install with: npm install -g @anthropic-ai/claude-code' }
           }
           return { ok: false, message: `Claude CLI error: ${msg}` }
@@ -2908,11 +2927,13 @@ async function executeClaudeCode(
     args.push('--add-dir', config.params.add_dir)
   }
 
+  const claudeBin = CLAUDE_CLI_PATH ?? 'claude'
+
   try {
-    const { stdout, stderr } = await execFileAsync('claude', args, {
+    const { stdout, stderr } = await execFileAsync(claudeBin, args, {
       timeout: (_timeout || 120) * 1000,
       maxBuffer: 10 * 1024 * 1024, // 10MB
-      env: { ...process.env, PATH: enrichedPath },
+      env: { ...process.env },
     })
 
     const output = stdout || stderr || ''
@@ -2935,10 +2956,16 @@ async function executeClaudeCode(
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err)
 
-    // Check for common failure modes
-    if (message.includes('ENOENT') || message.includes('not found')) {
+    // Only report "CLI not found" when spawn itself failed because the binary
+    // doesn't exist — not for ENOENT errors from --add-dir or other paths.
+    const isSpawnEnoent =
+      CLAUDE_CLI_PATH === null &&
+      (err as NodeJS.ErrnoException).code === 'ENOENT' &&
+      (err as NodeJS.ErrnoException).syscall === 'spawn'
+    if (isSpawnEnoent) {
       return { success: false, data: null, raw: 'Claude CLI not found. Install with: npm install -g @anthropic-ai/claude-code' }
     }
+
     if (message.includes('timed out') || message.includes('TIMEOUT')) {
       return { success: false, data: null, raw: `Claude CLI timed out after ${_timeout || 120}s` }
     }
