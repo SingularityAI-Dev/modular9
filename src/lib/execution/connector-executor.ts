@@ -3102,7 +3102,7 @@ async function executeVercelConnector(
 }
 
 // ---------------------------------------------------------------------------
-// WhatsApp (Business Cloud API)
+// WhatsApp (Baileys QR — personal account linking)
 // ---------------------------------------------------------------------------
 
 async function executeWhatsApp(
