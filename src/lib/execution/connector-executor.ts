@@ -2347,26 +2347,26 @@ export async function testConnectorAuth(
       case 'stitch': {
         const apiKey = auth.api_key
         if (!apiKey) return { ok: false, message: 'API Key or OAuth token is required' }
-        // Validate credentials by listing projects via the Stitch API
-        const projectId = auth.project_id || ''
-        const baseUrl = projectId
-          ? `https://stitch.googleapis.com/v1/projects/${projectId}`
-          : 'https://stitch.googleapis.com/v1/projects'
-        const res = await fetch(baseUrl, {
-          headers: { Authorization: `Bearer ${apiKey}` },
+        // Stitch's public API is MCP-over-HTTP at /mcp, not a REST API at /v1/.
+        // API keys from stitch.withgoogle.com Settings use X-Goog-Api-Key header.
+        // OAuth2 access tokens (ya29...) use Authorization: Bearer.
+        const mcpUrl = 'https://stitch.googleapis.com/mcp'
+        const isOAuthToken = apiKey.startsWith('ya29.')
+        const authHeaders: Record<string, string> = isOAuthToken
+          ? { Authorization: `Bearer ${apiKey}` }
+          : { 'X-Goog-Api-Key': apiKey }
+        // Use tools/list as the auth probe — it returns the available tool names and confirms credentials.
+        const res = await fetch(mcpUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...authHeaders },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
           signal: AbortSignal.timeout(10_000),
         })
         if (res.ok) {
-          return { ok: true, message: `Connected to Google Stitch${projectId ? ` (project: ${projectId})` : ''}` }
+          return { ok: true, message: 'Connected to Google Stitch' }
         }
-        // Also try as an API key param (some users pass Gemini-style keys)
-        const res2 = await fetch(`${baseUrl}?key=${apiKey}`, {
-          signal: AbortSignal.timeout(10_000),
-        })
-        if (res2.ok) {
-          return { ok: true, message: `Connected to Google Stitch${projectId ? ` (project: ${projectId})` : ''}` }
-        }
-        return { ok: false, message: `${res.status} ${res.statusText} — Ensure you have a valid GCP OAuth token or API key with Stitch API enabled` }
+        const errBody = await res.text().catch(() => '')
+        return { ok: false, message: `${res.status} ${res.statusText}${errBody ? ` — ${errBody}` : ' — Ensure you have a valid Stitch API key from stitch.withgoogle.com/settings'}` }
       }
 
       case 'claude-code': {
@@ -2811,32 +2811,33 @@ async function executeStitch(
   const apiKey = config.auth.api_key
   if (!apiKey) return { success: false, data: null, raw: 'Stitch API key is required' }
 
-  const baseUrl = 'https://stitch.googleapis.com/v1'
+  // Stitch's public API is MCP-over-HTTP at /mcp.
+  // API keys from stitch.withgoogle.com Settings use X-Goog-Api-Key header.
+  // OAuth2 access tokens (ya29...) use Authorization: Bearer.
+  const mcpUrl = 'https://stitch.googleapis.com/mcp'
+  const isOAuthToken = apiKey.startsWith('ya29.')
+  const authHeaders: Record<string, string> = isOAuthToken
+    ? { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' }
+    : { 'X-Goog-Api-Key': apiKey, 'Content-Type': 'application/json' }
   const sig = mergedSignal(signal, timeout)
 
-  // Build headers for Bearer auth (OAuth 2 access tokens) or API key query-param style.
-  // testConnectorAuth also tries both auth styles — keep them in sync.
-  const isApiKey = apiKey.startsWith('AIza')
-  const authHeaders: Record<string, string> = isApiKey
-    ? { 'Content-Type': 'application/json' }
-    : { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' }
-  const apiKeyParam = isApiKey ? `?key=${encodeURIComponent(apiKey)}` : ''
-
   /**
-   * Make a Stitch API call with the appropriate auth style.
+   * Call a Stitch MCP tool via JSON-RPC 2.0 over HTTP.
    * Ensures raw is never empty — synthesizes "status statusText" when the body is blank.
    */
-  async function stitchCall(path: string, body: Record<string, unknown>): Promise<ConnectorResult> {
-    const url = `${baseUrl}${path}${apiKeyParam}`
-    const res = await fetch(url, {
+  async function stitchToolCall(toolName: string, args: Record<string, unknown>): Promise<ConnectorResult> {
+    const res = await fetch(mcpUrl, {
       method: 'POST',
       headers: authHeaders,
-      body: JSON.stringify(body),
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: toolName, arguments: args },
+      }),
       signal: sig,
     })
     const text = await res.text()
-    // Ensure raw always has a useful message — empty bodies from 404s would produce throw new Error("")
-    // which is swallowed silently by the UI (empty string is falsy).
     const raw = text.trim() || `${res.status} ${res.statusText || 'Unknown error'}`
     let data: unknown = {}
     try { data = JSON.parse(text) } catch { /* keep empty */ }
@@ -2844,26 +2845,20 @@ async function executeStitch(
   }
 
   switch (config.action) {
-    // POST /v1/projects = CreateProject (AppCompanionAgentService)
     case 'generate':
-      return stitchCall('/projects', {
+      return stitchToolCall('generate_screen_from_text', {
         prompt: upstream,
         style: config.params.style || 'modern',
       })
     case 'get_html': {
-      const designId = config.params.design_id
-      if (!designId) return { success: false, data: null, raw: 'design_id is required for get_html action' }
-      // GET /v1/projects/{id} = GetProject; HTML export is not yet a public API endpoint
-      return stitchCall(`/projects/${encodeURIComponent(designId)}:getHtml`, {
-        prompt: upstream,
-      })
+      const screenId = config.params.design_id
+      if (!screenId) return { success: false, data: null, raw: 'design_id is required for get_html action' }
+      return stitchToolCall('get_screen_code', { screen_id: screenId })
     }
     case 'get_image': {
-      const designId = config.params.design_id
-      if (!designId) return { success: false, data: null, raw: 'design_id is required for get_image action' }
-      return stitchCall(`/projects/${encodeURIComponent(designId)}:getImage`, {
-        format: config.params.format || 'png',
-      })
+      const screenId = config.params.design_id
+      if (!screenId) return { success: false, data: null, raw: 'design_id is required for get_image action' }
+      return stitchToolCall('get_screen', { screen_id: screenId, format: config.params.format || 'png' })
     }
     default:
       return { success: false, data: null, raw: `Unknown Stitch action: ${config.action}` }
