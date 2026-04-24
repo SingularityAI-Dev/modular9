@@ -103,6 +103,7 @@ Progress: [░░░░░░░░░░] 0% (v1.5, 0 of 6 phases complete)
 
 ### Roadmap Evolution
 
+- Phase 32.1 inserted (v1.6): Server-only DESIGN_MD strings — follow-up to move ~534KB of modifier-prompt strings out of client bundle; user-approved carve-out from Phase 32 UAT
 - Phase 32 added (v1.6): Design-Systems Skill Pack (awesome-design-md + Stitch SDK) — 31 DESIGN.md skills + Stitch AI SDK skill, parallel track, no blockers
 - Phase 25.1 inserted after Phase 25: Hotfix — Redis Command Burn Rate (URGENT) — Upstash free-tier quota exhausted Apr 18–19 by idle BullMQ worker polling ~140K cmd/hour; worker suspended pending hotfix
 - Phase 24.1 inserted after Phase 24: Fix API Route Auth Enforcement (URGENT) — discovered during Phase 24 UAT that auth middleware was not enforcing token validation on prod routes

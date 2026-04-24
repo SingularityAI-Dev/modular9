@@ -323,6 +323,18 @@ Plans:
 **Parallel**: Yes — no dependency on Phases 25-31; may run in parallel.
 **UI hint**: yes
 
+### Phase 32.1: Server-Only DESIGN_MD Strings (bundle-size follow-up)
+**Goal**: Move the 534 KB of `DESIGN_MD` modifier prompt strings out of the client bundle by introducing a server-only export path, without modifying `src/lib/execution/agent-runner.ts` (preserves DSP-D3 boundary from Phase 32). Current state: `src/lib/custom-skills.ts` is imported by `'use client'` components (`custom-skill-selector.tsx`, `specialist-node.tsx`) for metadata (id, label, description, category, pluginIds), which drags the full `modifierPrompt` bodies into the client bundle.
+**Depends on**: Phase 32 (this phase adopted the bundle-size carveout the user explicitly deferred to 32.1)
+**Requirements**: DSP-BUN-01, DSP-BUN-02, DSP-BUN-03 (to be captured in CONTEXT.md during /gsd-plan-phase)
+**Success Criteria** (what must be TRUE):
+  1. Production client bundle delta attributable to Phase 32 design-md/Stitch skills is ≤ 50 KB (verifiable via `pnpm build` output comparison pre/post Phase 32.1) — DSP-BUN-01
+  2. `custom-skills.ts` (or a new `custom-skills-metadata.ts`) exports the skill *metadata* (id/label/description/category/pluginIds) without ever importing `DESIGN_MD` content — client bundle contains metadata only (DSP-BUN-02)
+  3. `modifierPrompt` content is resolved at execution time via a separate server-only module (e.g. `custom-skills.server.ts` or `getModifierPrompt(skillId)` server action) that runs inside the worker / server route, never bundled for the client. `src/lib/execution/agent-runner.ts` is NOT modified (DSP-D3 boundary preserved) (DSP-BUN-03)
+**Plans**: TBD (target: 2-3 plans — metadata split + server-only lookup + build verification)
+**Parallel**: Possible (no runtime dep on other v1.6 phases) but should land before Phase 32 design-md skills see broad user-facing rollout to avoid perf regression.
+**UI hint**: no (no visible UI changes)
+
 ## Progress
 
 **Execution Order:**
@@ -351,6 +363,7 @@ Phases 25 → 26 → 27 → 28 → 29 execute in strict linear order. Phase 30 (
 | 30 (parallel) | v1.5 | 0/TBD | Not started | -- |
 | 31 | v1.6 | 0/4 | Planned | -- |
 | 32 | v1.6 | 4/4 | Complete    | 2026-04-24 |
+| 32.1 | v1.6 | 0/TBD | Not started | -- |
 
 ---
 *Last updated: 2026-04-24 — Phase 32 added (Design-Systems Skill Pack)*
