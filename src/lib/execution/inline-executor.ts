@@ -255,6 +255,7 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
   const edgeFilterLogs: EdgeFilterLog[] = []
 
   // Phase 4: nodeOutputs and filteredInputs maps (same as worker)
+  // filteredInputs is keyed by edge id so N parents writing to the same join node each get their own slot
   const nodeOutputs = new Map<string, string>()
   const filteredInputs = new Map<string, string>()
 
@@ -321,7 +322,7 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
 
         const triggerOutEdges = getOutgoingEdges(node.id, typedEdges)
         for (const outEdge of triggerOutEdges) {
-          filteredInputs.set(outEdge.target, triggerOutput)
+          filteredInputs.set(outEdge.id, triggerOutput)
         }
 
         continue
@@ -340,13 +341,13 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
       } else if (incomingEdges.length === 1) {
         const inEdge = incomingEdges[0]!
         nodeInput =
-          filteredInputs.get(node.id) ??
+          filteredInputs.get(inEdge.id) ??
           nodeOutputs.get(inEdge.source) ??
           null
       } else {
         const parts: string[] = []
         for (const inEdge of incomingEdges) {
-          const filteredForThisTarget = filteredInputs.get(node.id)
+          const filteredForThisTarget = filteredInputs.get(inEdge.id)
           const rawFromSource = nodeOutputs.get(inEdge.source)
           if (filteredForThisTarget != null) {
             parts.push(filteredForThisTarget)
@@ -402,7 +403,7 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
 
           const connOutEdges = getOutgoingEdges(node.id, typedEdges)
           for (const outEdge of connOutEdges) {
-            filteredInputs.set(outEdge.target, responseText)
+            filteredInputs.set(outEdge.id, responseText)
           }
 
           continue
@@ -471,7 +472,7 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
 
           const kbOutEdges = getOutgoingEdges(node.id, typedEdges)
           for (const outEdge of kbOutEdges) {
-            filteredInputs.set(outEdge.target, responseText)
+            filteredInputs.set(outEdge.id, responseText)
           }
 
           continue
@@ -603,7 +604,7 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
             if (!entry) continue
             const { outEdge, filterResult, filterInstruction, downstreamSchema } = entry
 
-            filteredInputs.set(outEdge.target, filterResult.filteredOutput)
+            filteredInputs.set(outEdge.id, filterResult.filteredOutput)
 
             totalLookAheadTokens.prompt += filterResult.tokens.prompt
             totalLookAheadTokens.completion += filterResult.tokens.completion
@@ -623,7 +624,7 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
         } else {
           // No ioredis — pass through raw output without filtering
           for (const outEdge of outgoingEdges) {
-            filteredInputs.set(outEdge.target, result.text)
+            filteredInputs.set(outEdge.id, result.text)
           }
         }
       } catch (nodeErr) {

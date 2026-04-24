@@ -307,9 +307,9 @@ const worker = new Worker<ExecutionJobData>(
     // Maps nodeId → full output text from that node's LLM call
     const nodeOutputs = new Map<string, string>()
 
-    // Phase 4: filteredInputs Map stores the look-ahead-filtered input for each node
-    // Maps nodeId → input text after filtering (what the node actually receives)
-    // Built by iterating outgoing edges after each node completes
+    // Phase 4: filteredInputs Map stores the look-ahead-filtered input for each edge
+    // Maps edgeId → input text after filtering (what the target node receives via that edge)
+    // Keyed by edge id so N parents writing to the same join node each get their own slot
     const filteredInputs = new Map<string, string>()
 
     // Type the edges array for React Flow operations
@@ -370,7 +370,7 @@ const worker = new Worker<ExecutionJobData>(
           // Set downstream inputs directly (no look-ahead filter needed for triggers)
           const triggerOutEdges = getOutgoingEdges(node.id, typedEdges)
           for (const outEdge of triggerOutEdges) {
-            filteredInputs.set(outEdge.target, triggerOutput)
+            filteredInputs.set(outEdge.id, triggerOutput)
           }
 
           continue
@@ -410,7 +410,7 @@ const worker = new Worker<ExecutionJobData>(
             // Set downstream inputs from cached output
             const cachedOutEdges = getOutgoingEdges(node.id, typedEdges)
             for (const outEdge of cachedOutEdges) {
-              filteredInputs.set(outEdge.target, cached)
+              filteredInputs.set(outEdge.id, cached)
             }
             continue
           }
@@ -433,11 +433,11 @@ const worker = new Worker<ExecutionJobData>(
               ? (typeof payload === "string" ? payload : JSON.stringify(payload))
               : null
           } else if (incomingEdges.length === 1) {
-            pinnedNodeInput = filteredInputs.get(node.id) ?? nodeOutputs.get(incomingEdges[0]!.source) ?? null
+            pinnedNodeInput = filteredInputs.get(incomingEdges[0]!.id) ?? nodeOutputs.get(incomingEdges[0]!.source) ?? null
           } else {
             const parts: string[] = []
             for (const inEdge of incomingEdges) {
-              const fi = filteredInputs.get(node.id)
+              const fi = filteredInputs.get(inEdge.id)
               const ro = nodeOutputs.get(inEdge.source)
               if (fi != null) parts.push(fi)
               else if (ro != null) parts.push(ro)
@@ -466,7 +466,7 @@ const worker = new Worker<ExecutionJobData>(
           })
           const pinnedOutEdges = getOutgoingEdges(node.id, typedEdges)
           for (const outEdge of pinnedOutEdges) {
-            filteredInputs.set(outEdge.target, pinnedOutput)
+            filteredInputs.set(outEdge.id, pinnedOutput)
           }
           continue
         }
@@ -490,14 +490,14 @@ const worker = new Worker<ExecutionJobData>(
           // filteredInputs is populated after each node's outgoing edges are processed
           // Fall back to raw nodeOutput if filter step hasn't populated it yet (shouldn't happen)
           nodeInput =
-            filteredInputs.get(node.id) ??
+            filteredInputs.get(inEdge.id) ??
             nodeOutputs.get(inEdge.source) ??
             null
         } else {
           // Join node: multiple predecessors — concatenate all filtered inputs with newline separator
           const parts: string[] = []
           for (const inEdge of incomingEdges) {
-            const filteredForThisTarget = filteredInputs.get(node.id)
+            const filteredForThisTarget = filteredInputs.get(inEdge.id)
             const rawFromSource = nodeOutputs.get(inEdge.source)
             if (filteredForThisTarget != null) {
               parts.push(filteredForThisTarget)
@@ -553,7 +553,7 @@ const worker = new Worker<ExecutionJobData>(
 
             const connOutEdges = getOutgoingEdges(node.id, typedEdges)
             for (const outEdge of connOutEdges) {
-              filteredInputs.set(outEdge.target, responseText)
+              filteredInputs.set(outEdge.id, responseText)
             }
 
             continue
@@ -622,7 +622,7 @@ const worker = new Worker<ExecutionJobData>(
 
             const kbOutEdges = getOutgoingEdges(node.id, typedEdges)
             for (const outEdge of kbOutEdges) {
-              filteredInputs.set(outEdge.target, responseText)
+              filteredInputs.set(outEdge.id, responseText)
             }
 
             continue
@@ -761,7 +761,7 @@ const worker = new Worker<ExecutionJobData>(
             if (!entry) continue
             const { outEdge, filterResult, filterInstruction, downstreamSchema } = entry
 
-            filteredInputs.set(outEdge.target, filterResult.filteredOutput)
+            filteredInputs.set(outEdge.id, filterResult.filteredOutput)
 
             totalLookAheadTokens.prompt += filterResult.tokens.prompt
             totalLookAheadTokens.completion += filterResult.tokens.completion
