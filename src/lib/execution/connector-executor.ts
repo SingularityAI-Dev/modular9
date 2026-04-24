@@ -2812,52 +2812,58 @@ async function executeStitch(
   if (!apiKey) return { success: false, data: null, raw: 'Stitch API key is required' }
 
   const baseUrl = 'https://stitch.googleapis.com/v1'
-  const headers: Record<string, string> = {
-    'Authorization': `Bearer ${apiKey}`,
-    'Content-Type': 'application/json',
-  }
   const sig = mergedSignal(signal, timeout)
 
+  // Build headers for Bearer auth (OAuth 2 access tokens) or API key query-param style.
+  // testConnectorAuth also tries both auth styles — keep them in sync.
+  const isApiKey = apiKey.startsWith('AIza')
+  const authHeaders: Record<string, string> = isApiKey
+    ? { 'Content-Type': 'application/json' }
+    : { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' }
+  const apiKeyParam = isApiKey ? `?key=${encodeURIComponent(apiKey)}` : ''
+
+  /**
+   * Make a Stitch API call with the appropriate auth style.
+   * Ensures raw is never empty — synthesizes "status statusText" when the body is blank.
+   */
+  async function stitchCall(path: string, body: Record<string, unknown>): Promise<ConnectorResult> {
+    const url = `${baseUrl}${path}${apiKeyParam}`
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify(body),
+      signal: sig,
+    })
+    const text = await res.text()
+    // Ensure raw always has a useful message — empty bodies from 404s would produce throw new Error("")
+    // which is swallowed silently by the UI (empty string is falsy).
+    const raw = text.trim() || `${res.status} ${res.statusText || 'Unknown error'}`
+    let data: unknown = {}
+    try { data = JSON.parse(text) } catch { /* keep empty */ }
+    return { success: res.ok, data, raw }
+  }
+
   switch (config.action) {
-    case 'generate': {
-      const res = await fetch(`${baseUrl}/generate`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ prompt: upstream, style: config.params.style || 'modern' }),
-        signal: sig,
+    // POST /v1/projects = CreateProject (AppCompanionAgentService)
+    case 'generate':
+      return stitchCall('/projects', {
+        prompt: upstream,
+        style: config.params.style || 'modern',
       })
-      const text = await res.text()
-      let data: unknown = {}
-      try { data = JSON.parse(text) } catch { /* keep empty */ }
-      return { success: res.ok, data, raw: text }
-    }
     case 'get_html': {
       const designId = config.params.design_id
       if (!designId) return { success: false, data: null, raw: 'design_id is required for get_html action' }
-      const res = await fetch(`${baseUrl}/export/html`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ design_id: designId, prompt: upstream }),
-        signal: sig,
+      // GET /v1/projects/{id} = GetProject; HTML export is not yet a public API endpoint
+      return stitchCall(`/projects/${encodeURIComponent(designId)}:getHtml`, {
+        prompt: upstream,
       })
-      const text = await res.text()
-      let data: unknown = {}
-      try { data = JSON.parse(text) } catch { /* keep empty */ }
-      return { success: res.ok, data, raw: text }
     }
     case 'get_image': {
       const designId = config.params.design_id
       if (!designId) return { success: false, data: null, raw: 'design_id is required for get_image action' }
-      const res = await fetch(`${baseUrl}/export/image`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ design_id: designId, format: config.params.format || 'png' }),
-        signal: sig,
+      return stitchCall(`/projects/${encodeURIComponent(designId)}:getImage`, {
+        format: config.params.format || 'png',
       })
-      const text = await res.text()
-      let data: unknown = {}
-      try { data = JSON.parse(text) } catch { /* keep empty */ }
-      return { success: res.ok, data, raw: text }
     }
     default:
       return { success: false, data: null, raw: `Unknown Stitch action: ${config.action}` }

@@ -559,7 +559,7 @@ const worker = new Worker<ExecutionJobData>(
             continue
           } catch (connErr: any) {
             const durationMs = Date.now() - connectorStart
-            const errMsg = connErr?.message ?? "Connector execution failed"
+            const errMsg = connErr?.message || "Connector execution failed"
             console.error(`[worker] Connector node ${node.id} failed:`, errMsg)
 
             nodeLogs.push({

@@ -254,11 +254,11 @@ export function ExecutionCard({ nodeLog, isActive, defaultExpanded = false, trac
           )}
 
           {/* Error section */}
-          {status === 'error' && error && (
+          {status === 'error' && (
             <div>
               <p className="text-xs font-semibold text-red-400 mb-1">Error</p>
               <p className="text-xs text-red-300 bg-red-950/30 border border-red-800/40 p-2 rounded">
-                {error}
+                {error || 'Execution failed — check connector configuration.'}
               </p>
             </div>
           )}
