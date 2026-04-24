@@ -128,6 +128,27 @@ export function CustomSkillSelector({
     )
   }, [inactiveSkills, search])
 
+  // Group filteredInactive into uncategorized + categorized sections.
+  // Uncategorized skills render first without a header (backwards-compatible).
+  // Categories render after in insertion order of first-seen category name.
+  const grouped = useMemo(() => {
+    const uncategorized: CustomSkill[] = []
+    const categorized = new Map<string, CustomSkill[]>()
+    for (const s of filteredInactive) {
+      if (s.category) {
+        const bucket = categorized.get(s.category)
+        if (bucket) {
+          bucket.push(s)
+        } else {
+          categorized.set(s.category, [s])
+        }
+      } else {
+        uncategorized.push(s)
+      }
+    }
+    return { uncategorized, categorized }
+  }, [filteredInactive])
+
   // Active skills resolved to full objects
   const activeSkills = useMemo(
     () => activeSkillIds.map((id) => SKILL_BY_ID[id]).filter(Boolean) as CustomSkill[],
@@ -253,9 +274,25 @@ export function CustomSkillSelector({
                 {inactiveSkills.length === 0 ? 'All available skills are active.' : 'No skills match your search.'}
               </p>
             ) : (
-              filteredInactive.map((skill) => (
-                <SkillRow key={skill.id} skill={skill} onAdd={() => handleAdd(skill.id)} />
-              ))
+              <>
+                {/* Uncategorized skills first — no header, preserves legacy layout */}
+                {grouped.uncategorized.map((skill) => (
+                  <SkillRow key={skill.id} skill={skill} onAdd={() => handleAdd(skill.id)} />
+                ))}
+                {/* Categorized sections — each with header; skip empty groups */}
+                {Array.from(grouped.categorized.entries()).map(([category, skills]) => (
+                  skills.length > 0 ? (
+                    <div key={category} className="pt-1.5 first:pt-0">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground px-2 block pb-0.5">
+                        {category}
+                      </span>
+                      {skills.map((skill) => (
+                        <SkillRow key={skill.id} skill={skill} onAdd={() => handleAdd(skill.id)} />
+                      ))}
+                    </div>
+                  ) : null
+                ))}
+              </>
             )}
           </div>
         </div>
