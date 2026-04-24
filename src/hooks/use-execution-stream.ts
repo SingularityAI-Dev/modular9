@@ -312,10 +312,17 @@ function mergeSnapshot(
  * @param runId - The execution run ID, or null when no active execution.
  * @returns Full stream state including ordered nodeLogsArray for rendering.
  */
+// Background-tab throttling can leave EventSource in OPEN state but stalled —
+// no events flow, no `error` fires. On refocus, if we haven't seen an event in
+// this many ms, force a catch-up regardless of readyState. 3s covers the
+// Upstash 500ms poll + worker batching without false-positive on healthy idle.
+const STALENESS_THRESHOLD_MS = 3000
+
 export function useExecutionStream(runId: string | null): ExecutionStreamResult {
   const [state, setState] = useState<ExecutionStreamState>(INITIAL_STATE)
   const eventSourceRef = useRef<EventSource | null>(null)
   const lastEventIdRef = useRef<number>(-1)
+  const lastEventReceivedAtRef = useRef<number>(0)
   const statusRef = useRef<ExecutionStreamState['status']>('idle')
 
   // Keep a ref to current status so the visibilitychange listener (which
@@ -335,6 +342,7 @@ export function useExecutionStream(runId: string | null): ExecutionStreamResult 
     // Reset state when runId changes
     setState(INITIAL_STATE)
     lastEventIdRef.current = -1
+    lastEventReceivedAtRef.current = 0
 
     if (!runId) {
       close()
@@ -344,6 +352,7 @@ export function useExecutionStream(runId: string | null): ExecutionStreamResult 
     // --- helpers scoped to this effect ---
 
     const applyEvent = (raw: MessageEvent) => {
+      lastEventReceivedAtRef.current = Date.now()
       // Populate lastEventIdRef from native EventSource ID (from `id:` SSE frame)
       if (raw.lastEventId) {
         const parsed = parseInt(raw.lastEventId, 10)
@@ -369,6 +378,7 @@ export function useExecutionStream(runId: string | null): ExecutionStreamResult 
       eventSourceRef.current = es
 
       es.addEventListener('connected', () => {
+        lastEventReceivedAtRef.current = Date.now()
         setState((prev) => ({ ...prev, status: 'running', reconnecting: false, reconnectAttempts: 0 }))
       })
 
@@ -419,6 +429,10 @@ export function useExecutionStream(runId: string | null): ExecutionStreamResult 
     // --- Catch-up: state snapshot + missed events + reconnect ---
 
     const catchUp = async (): Promise<void> => {
+      // Kill any zombie EventSource (frozen-but-OPEN from background-tab throttle)
+      // before fetching the snapshot, so the catch-up path is the sole writer of
+      // state until reconnect() opens a fresh stream at the end.
+      close()
       setState((prev) => ({ ...prev, reconnecting: true }))
 
       // 1. Snapshot
@@ -502,13 +516,27 @@ export function useExecutionStream(runId: string | null): ExecutionStreamResult 
     connect()
 
     // --- visibilitychange listener ---
+    // Two trigger conditions:
+    // (a) Connection is dead — explicit close, network error, or readyState CLOSED.
+    // (b) Connection appears OPEN but no event arrived in STALENESS_THRESHOLD_MS.
+    //     Background-tab throttling pauses the TCP read at the kernel level,
+    //     leaving readyState=OPEN and no `error` event — we'd otherwise sit
+    //     looking at stale UI forever. catchUp() force-closes the zombie
+    //     EventSource and rebuilds state from /state + /events.
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return
-      const es = eventSourceRef.current
-      const isDead = !es || es.readyState === EventSource.CLOSED
       const st = statusRef.current
       const isActive = st === 'running' || st === 'connecting' || st === 'error'
-      if (isDead && isActive) {
+      if (!isActive) return
+      const es = eventSourceRef.current
+      const isDead = !es || es.readyState === EventSource.CLOSED
+      const isStale =
+        lastEventReceivedAtRef.current > 0 &&
+        Date.now() - lastEventReceivedAtRef.current > STALENESS_THRESHOLD_MS
+      if (isDead || isStale) {
+        if (isStale && !isDead) {
+          console.debug('[exec-stream] forcing catch-up: stale')
+        }
         void catchUpWithRetry()
       }
     }
