@@ -4,8 +4,8 @@ milestone: v1.5
 milestone_name: Knowledge Base
 status: executing
 stopped_at: Phase 25 context gathered
-last_updated: "2026-04-21T10:20:00.000Z"
-last_activity: 2026-04-21
+last_updated: "2026-04-24T09:30:00.000Z"
+last_activity: 2026-04-24
 progress:
   total_phases: 11
   completed_phases: 2
@@ -29,7 +29,7 @@ Milestone: v1.5 Knowledge Base
 Phase: 26
 Plan: Not started
 Status: Executing Phase 25.1
-Last activity: 2026-04-21 - Completed quick task 260421-j4v: Remove server-only imports from BullMQ worker import chain
+Last activity: 2026-04-24 - Completed quick task 260424-fvy: v1.5 housekeeping (env-file hardening, improve-prompt verify, filteredInputs gotcha docs)
 
 Progress: [░░░░░░░░░░] 0% (v1.5, 0 of 6 phases complete)
 
@@ -124,6 +124,7 @@ Progress: [░░░░░░░░░░] 0% (v1.5, 0 of 6 phases complete)
 | 260412-m18 | Fix WebDevPack not rendering — add web-development category to Zod enum | 2026-04-12 | 2303c96 | — |
 | 260421-h12 | Switch Render build from npm ci to pnpm --frozen-lockfile | 2026-04-21 | 0192691 | [260421-h12-switch-render-build-from-npm-ci-to-pnpm-](./quick/260421-h12-switch-render-build-from-npm-ci-to-pnpm-/) |
 | 260421-j4v | Remove server-only imports from BullMQ worker import chain | 2026-04-21 | 2454980 | [260421-j4v-remove-server-only-imports-from-bullmq-w](./quick/260421-j4v-remove-server-only-imports-from-bullmq-w/) |
+| 260424-fvy | v1.5 housekeeping: env-file hardening, improve-prompt verify, filteredInputs gotcha docs | 2026-04-24 | 3bc411e | [260424-fvy-v1-5-housekeeping-env-file-hardening-imp](./quick/260424-fvy-v1-5-housekeeping-env-file-hardening-imp/) |
 
 ### Blockers/Concerns
 
