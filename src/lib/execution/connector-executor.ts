@@ -8,6 +8,13 @@
  * automatically so LLM-generated content flows into the action.
  */
 
+import { dirname } from 'path'
+
+// PATH that includes the dir holding the running Node binary, so execFile()
+// can find globally-installed CLIs (claude, etc.) even when the dev server
+// was launched from a shell that stripped NVM/Herd bin dirs.
+const enrichedPath = `${dirname(process.execPath)}:${process.env.PATH || ''}`
+
 export const CONNECTOR_PLUGIN_IDS = [
   'github',
   'slack',
@@ -2351,6 +2358,7 @@ export async function testConnectorAuth(
           const execFileAsync = promisify(execFile)
           const { stdout } = await execFileAsync('claude', ['--version'], {
             timeout: 10_000,
+            env: { ...process.env, PATH: enrichedPath },
           })
           const version = stdout.trim()
           return { ok: true, message: `Claude Code CLI v${version} detected` }
@@ -2904,7 +2912,7 @@ async function executeClaudeCode(
     const { stdout, stderr } = await execFileAsync('claude', args, {
       timeout: (_timeout || 120) * 1000,
       maxBuffer: 10 * 1024 * 1024, // 10MB
-      env: { ...process.env },
+      env: { ...process.env, PATH: enrichedPath },
     })
 
     const output = stdout || stderr || ''
