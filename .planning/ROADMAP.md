@@ -350,7 +350,7 @@ Phases 25 → 26 → 27 → 28 → 29 execute in strict linear order. Phase 30 (
 | 29 | v1.5 | 0/TBD | Not started | -- |
 | 30 (parallel) | v1.5 | 0/TBD | Not started | -- |
 | 31 | v1.6 | 0/4 | Planned | -- |
-| 32 | v1.6 | 3/4 | In Progress|  |
+| 32 | v1.6 | 4/4 | Complete   | 2026-04-24 |
 
 ---
 *Last updated: 2026-04-24 — Phase 32 added (Design-Systems Skill Pack)*
