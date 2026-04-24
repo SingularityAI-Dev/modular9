@@ -11,10 +11,7 @@
 
 import { auth } from '@/lib/auth'
 import { callLLM } from '@/lib/execution/llm-gateway'
-import { DEFAULT_MODEL } from '@/lib/execution/default-model'
-import { db } from '@/lib/db'
-import { users } from '@/lib/db/schema'
-import { eq } from 'drizzle-orm'
+import { DEFAULT_SUMMARIZER_MODEL } from '@/lib/execution/default-model'
 
 const IMPROVE_SYSTEM_PROMPT = `You are an expert prompt engineer. Your task is to take a user's rough, brief prompt and transform it into a detailed, well-structured, and effective prompt that will produce the best possible output from an AI workflow.
 
@@ -38,17 +35,9 @@ export async function improvePrompt(prompt: string): Promise<{ improved: string;
 
     const userId = session.user.id
 
-    // Get user's default model
-    const user = await db.query.users.findFirst({
-      where: eq(users.id, userId),
-      columns: { defaultModel: true },
-    })
-
-    const model = user?.defaultModel ?? DEFAULT_MODEL
-
     const result = await callLLM({
       userId,
-      model,
+      model: DEFAULT_SUMMARIZER_MODEL,
       system: IMPROVE_SYSTEM_PROMPT,
       prompt: `Improve this prompt:\n\n${prompt}`,
       maxOutputTokens: 2048,
