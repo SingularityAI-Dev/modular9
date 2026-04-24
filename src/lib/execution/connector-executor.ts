@@ -11,23 +11,27 @@
 import { execSync } from 'child_process'
 
 // Resolve the absolute path to the claude CLI at module load time.
-// Strategy: try a zsh login shell first (sources ~/.zprofile, works even when the
-// parent process was launched with a stripped PATH from an IDE/non-login shell).
-// Falls back to plain `which claude` (inherits process.env.PATH) and then to null.
-// In prod/CI where claude is absent, all attempts throw and CLAUDE_CLI_PATH stays null —
-// execFile then falls back to the bare 'claude' string, giving the same ENOENT as before.
-let CLAUDE_CLI_PATH: string | null = null
-try {
-  const resolved = execSync('/bin/zsh -l -c "which claude"', { encoding: 'utf8' }).trim()
-  CLAUDE_CLI_PATH = resolved || null
-} catch {
+// Strategy 1: CLAUDE_CLI_PATH env var (explicit override — useful for IDE launches).
+// Strategy 2: zsh login shell (sources ~/.zprofile, works even when the parent process
+//   was launched with a stripped PATH from an IDE/non-login shell).
+// Strategy 3: plain `which claude` (inherits process.env.PATH).
+// Strategy 4: null — prod/CI without the CLI; execFile falls back to the bare 'claude'
+//   string, giving an ENOENT that the classifier surfaces as a friendly "not found" message.
+let CLAUDE_CLI_PATH: string | null = process.env.CLAUDE_CLI_PATH?.trim() || null
+if (!CLAUDE_CLI_PATH) {
   try {
-    const resolved = execSync('which claude', { shell: '/bin/sh', encoding: 'utf8' }).trim()
+    const resolved = execSync('/bin/zsh -l -c "which claude"', { encoding: 'utf8' }).trim()
     CLAUDE_CLI_PATH = resolved || null
   } catch {
-    CLAUDE_CLI_PATH = null
+    try {
+      const resolved = execSync('which claude', { shell: '/bin/sh', encoding: 'utf8' }).trim()
+      CLAUDE_CLI_PATH = resolved || null
+    } catch {
+      CLAUDE_CLI_PATH = null
+    }
   }
 }
+console.log(`[claude-code] CLAUDE_CLI_PATH: ${CLAUDE_CLI_PATH ?? '(unresolved)'}`)
 
 export const CONNECTOR_PLUGIN_IDS = [
   'github',
@@ -2382,7 +2386,7 @@ export async function testConnectorAuth(
           const isSpawnEnoent =
             CLAUDE_CLI_PATH === null &&
             (err as NodeJS.ErrnoException).code === 'ENOENT' &&
-            (err as NodeJS.ErrnoException).syscall === 'spawn'
+            ((err as NodeJS.ErrnoException).syscall?.startsWith('spawn') ?? false)
           if (isSpawnEnoent) {
             return { ok: false, message: 'Claude CLI not found. Install with: npm install -g @anthropic-ai/claude-code' }
           }
@@ -2961,7 +2965,7 @@ async function executeClaudeCode(
     const isSpawnEnoent =
       CLAUDE_CLI_PATH === null &&
       (err as NodeJS.ErrnoException).code === 'ENOENT' &&
-      (err as NodeJS.ErrnoException).syscall === 'spawn'
+      ((err as NodeJS.ErrnoException).syscall?.startsWith('spawn') ?? false)
     if (isSpawnEnoent) {
       return { success: false, data: null, raw: 'Claude CLI not found. Install with: npm install -g @anthropic-ai/claude-code' }
     }
