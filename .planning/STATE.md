@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.5
 milestone_name: Knowledge Base
 status: executing
-stopped_at: Phase 25 context gathered
-last_updated: "2026-04-24T19:22:45.665Z"
-last_activity: 2026-04-24 -- Phase 32.1 planning complete
+stopped_at: Completed 32.1-01-PLAN.md
+last_updated: "2026-04-24T19:41:40.802Z"
+last_activity: 2026-04-24
 progress:
   total_phases: 5
   completed_phases: 3
   total_plans: 20
-  completed_plans: 17
-  percent: 85
+  completed_plans: 18
+  percent: 90
 ---
 
 # Project State
@@ -21,15 +21,15 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-19)
 
 **Core value:** Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
-**Current focus:** Phase 25.1 — hotfix-redis-command-burn-rate
+**Current focus:** Phase 32.1 — Server-Only DESIGN_MD Strings
 
 ## Current Position
 
 Milestone: v1.5 Knowledge Base
-Phase: 32
-Plan: Not started
+Phase: 32.1 (Server-Only DESIGN_MD Strings) — EXECUTING
+Plan: 2 of 2
 Status: Ready to execute
-Last activity: 2026-04-24 -- Phase 32.1 planning complete
+Last activity: 2026-04-24
 
 Progress: [░░░░░░░░░░] 0% (v1.5, 0 of 6 phases complete)
 
@@ -78,6 +78,8 @@ Progress: [░░░░░░░░░░] 0% (v1.5, 0 of 6 phases complete)
 - Last 10 plans: v1.4 Phases 22-24.1 (auth hardening, connector fixes, UAT) — stable
 - Trend: Stable
 
+| Phase 32.1-server-only-design-md-strings P01 | 25 | 3 tasks | 5 files |
+
 ## Accumulated Context
 
 ### Decisions
@@ -100,6 +102,8 @@ Progress: [░░░░░░░░░░] 0% (v1.5, 0 of 6 phases complete)
 - [Phase 18-03]: Externalize gray-matter and yaml in tsup — CJS packages using require('process') fail in __require shim
 - [Phase 19-03]: z.record(z.string(), z.unknown()) required in Zod v4 — breaking change from v3
 - [v1.4]: Shared resolveAuthenticatedUserId/resolveSessionUserId helpers in src/lib/api-key-auth.ts — all API routes use these
+- [Phase 32.1-server-only-design-md-strings]: server-only package used to enforce client-import ban at compile time for custom-skills.server.ts
+- [Phase 32.1-server-only-design-md-strings]: agent-runner.ts one-line import change approved as user-verified DSP-D3 exception (DSP-BUN-D5)
 
 ### Roadmap Evolution
 
@@ -139,7 +143,7 @@ Progress: [░░░░░░░░░░] 0% (v1.5, 0 of 6 phases complete)
 
 ## Session Continuity
 
-Last session: 2026-04-19T09:05:29.431Z
-Stopped at: Phase 25 context gathered
-Resume file: .planning/phases/25-embedding-ingestion-engine-alignment/25-CONTEXT.md
+Last session: 2026-04-24T19:41:40.798Z
+Stopped at: Completed 32.1-01-PLAN.md
+Resume file: None
 Next command: `/gsd-plan-phase 25`
