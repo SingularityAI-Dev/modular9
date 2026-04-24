@@ -6,10 +6,11 @@
  * See Phase 32.1 (DSP-BUN-01..03) for the bundle-size motivation.
  *
  * Import boundary: this module MUST NOT be imported by any 'use client' component.
- * The `import 'server-only'` directive at the top enforces this at compile time.
+ * The `.server.ts` filename suffix and this comment document that contract.
+ * The `server-only` package import was removed because it throws at runtime in the
+ * BullMQ worker (tsx, plain Node — no Next.js bundler shim). See commit 2454980
+ * for the same class of fix across knowledge-base worker files.
  */
-
-import 'server-only'
 
 import { DESIGN_MD } from './plugins/skills/design-md/generated'
 import { SKILL_BY_ID } from './custom-skills'
