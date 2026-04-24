@@ -88,6 +88,84 @@ export function getDesignRelatedPluginIds(): string[] {
 const DESIGN_PLUGIN_IDS: string[] = getDesignRelatedPluginIds()
 
 // ---------------------------------------------------------------------------
+// Design Systems skill builders
+// ---------------------------------------------------------------------------
+
+// Site slug (kebab, dots→hyphens) → user-facing SiteName (dots preserved).
+// Used to build labels + descriptions for each design-md-* skill.
+const DESIGN_MD_SITE_NAMES: Record<string, string> = {
+  'claude': 'Claude',
+  'cohere': 'Cohere',
+  'minimax': 'MiniMax',
+  'mistral-ai': 'Mistral.ai',
+  'ollama': 'Ollama',
+  'opencode-ai': 'OpenCode.ai',
+  'replicate': 'Replicate',
+  'runwayml': 'RunwayML',
+  'together-ai': 'Together.ai',
+  'voltagent': 'VoltAgent',
+  'x-ai': 'x.ai',
+  'cursor': 'Cursor',
+  'expo': 'Expo',
+  'linear-app': 'Linear.app',
+  'lovable': 'Lovable',
+  'mintlify': 'Mintlify',
+  'sentry': 'Sentry',
+  'supabase': 'Supabase',
+  'vercel': 'Vercel',
+  'zapier': 'Zapier',
+  'clickhouse': 'ClickHouse',
+  'composio': 'Composio',
+  'hashicorp': 'HashiCorp',
+  'sanity': 'Sanity',
+  'stripe': 'Stripe',
+  'figma': 'Figma',
+  'notion': 'Notion',
+  'apple': 'Apple',
+  'ibm': 'IBM',
+  'nvidia': 'NVIDIA',
+  'uber': 'Uber',
+}
+
+function buildDesignSystemSkills(): CustomSkill[] {
+  const out: CustomSkill[] = []
+  for (const [slug, siteName] of Object.entries(DESIGN_MD_SITE_NAMES)) {
+    const content = DESIGN_MD[slug]
+    if (!content) {
+      // eslint-disable-next-line no-console
+      console.warn(`[custom-skills] design-md-${slug} missing from DESIGN_MD; registering with empty modifier`)
+    }
+    out.push({
+      id: `design-md-${slug}`,
+      label: `${siteName} Design System`,
+      description: `Apply ${siteName}'s visual and typography conventions to output.`,
+      pluginIds: DESIGN_PLUGIN_IDS,
+      category: 'Design Systems',
+      modifierPrompt: content ?? '',
+    })
+  }
+  return out
+}
+
+// Stitch AI SDK prompt authoring guidance.
+// Attribution: distilled from Google Stitch documentation (https://stitch.withgoogle.com/docs/sdk/ai-sdk/).
+const STITCH_AI_SDK_PROMPT = `Structure your output as Stitch-compatible UI specifications. Follow these rules:
+
+1. SCREEN-BY-SCREEN: Decompose the UI into individual screens or components — describe each separately. Never combine multiple screens in a single spec.
+
+2. COMPONENT REFERENCES: Name each element precisely: "primary CTA button", "hero section heading", "navigation top bar". Avoid vague labels like "the button" or "the header".
+
+3. DESIGN TOKENS: For any colors, typography, or spacing, use the token schema pattern: primary color (#hexvalue, "semantic purpose"), type scale (h1: font/size/weight, body: font/size), and component tokens (button-primary: background, text, border-radius).
+
+4. REACT PROPS: When generating component specs, include: component name (PascalCase), key props (type, onClick, className hints), and variant names for states (default, hover, active, disabled).
+
+5. ONE-TWO CHANGES: Limit each spec to 1-2 visual changes. If the upstream prompt requires many changes, split them into sequential specs labeled Step 1, Step 2, etc.
+
+6. AVOID VERBOSITY: Keep each component spec under 500 words. Stitch ignores excess text and may omit components from very long prompts.
+
+Attribution: guidance derived from Google Stitch documentation (https://stitch.withgoogle.com/docs/sdk/ai-sdk/).`
+
+// ---------------------------------------------------------------------------
 // Skill definitions
 // ---------------------------------------------------------------------------
 
@@ -650,6 +728,26 @@ export const CUSTOM_SKILLS: CustomSkill[] = [
     jurisdictions: ['ZA'],
     modifierPrompt:
       'Apply South African business, regulatory, and market context to all outputs. Reference local frameworks (POPIA, B-BBEE, SARS, OHSA) where relevant.',
+  },
+
+  // =========================================================================
+  // Design Systems — 31 DESIGN.md skills sourced from getdesign npm package.
+  // Vendored content in src/lib/plugins/skills/design-md/generated.ts.
+  // Applicability via getDesignRelatedPluginIds() — any plugin matching
+  // /\b(design|ui|ux|visual|frontend|media|thumbnail|web)\b/i auto-qualifies.
+  // =========================================================================
+  ...buildDesignSystemSkills(),
+
+  // =========================================================================
+  // Google Stitch — AI SDK prompt authoring guidance
+  // =========================================================================
+  {
+    id: 'stitch-ai-sdk-prompt-authoring',
+    label: 'Stitch AI SDK Prompt Authoring',
+    description: 'Produce component specs Stitch can consume downstream (structure, tokens, framework hints).',
+    pluginIds: DESIGN_PLUGIN_IDS,
+    category: 'Google Stitch',
+    modifierPrompt: STITCH_AI_SDK_PROMPT,
   },
 ]
 
