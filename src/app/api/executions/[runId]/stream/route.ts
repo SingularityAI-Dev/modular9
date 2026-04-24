@@ -99,7 +99,11 @@ export async function GET(
   return new Response(stream, {
     headers: {
       "Content-Type": "text/event-stream",
-      "Cache-Control": "no-cache",
+      // `no-transform` is critical: Next.js dev's bundled `compression`
+      // middleware applies gzip to text/event-stream and buffers async
+      // pub/sub chunks inside the gzip window until stream close. The
+      // middleware honours `no-transform` and skips compression entirely.
+      "Cache-Control": "no-cache, no-transform",
       Connection: "keep-alive",
       // Prevent proxy buffering (nginx, cloudflare)
       "X-Accel-Buffering": "no",
