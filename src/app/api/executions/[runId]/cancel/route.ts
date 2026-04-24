@@ -1,17 +1,18 @@
 /**
  * POST /api/executions/[runId]/cancel — Cancel a running workflow execution
  *
- * Sets a Redis key `cancel:{runId}` = '1' with a 5-minute TTL.
- * The BullMQ worker polls this key before each node — when found,
- * it aborts the AbortController and breaks out of the execution loop.
+ * Auth-gated. IDOR-protected: run ownership verified before any side effect.
  *
- * Auth-gated. IDOR-protected: run ownership verified before setting cancel key.
+ * Cross-process cancellation pattern (Phase 25.1 pub/sub + this route's UI signal):
+ * - PUBLISH cancel:{runId}      → worker abort (primary, <10ms)
+ * - SET cancel:{runId} TTL=5m   → fallback for any one-shot consumer
+ * - DB update status=cancelled  → authoritative state for late-connecting clients
+ * - PUBLISH run:{runId} run:cancelled + RPUSH events list
+ *                               → SSE clients flip to "cancelled" instantly,
+ *                                 independent of whether the worker is responsive
  *
- * Cross-process cancellation pattern:
- * - Cancel endpoint → Redis SET cancel:{runId} with TTL
- * - Worker → polls cancelCheckClient.get('cancel:{runId}') before each node
- * - Worker aborts AbortController if key found → graceful shutdown
- * - Worker updates DB status to 'cancelled' on completion
+ * Worker still publishes its own run:cancelled when the abort propagates,
+ * kept for defensive redundancy and as a worker-side liveness signal.
  *
  * EXEC-04: Manual stop triggers graceful execution halt.
  */
@@ -58,33 +59,35 @@ export async function POST(
     )
   }
 
-  // Step 4: Signal cancellation via BOTH pub/sub (primary, <10ms worker propagation)
-  // AND a keyed SET with TTL (fallback — preserved per Phase 25.1 CONTEXT.md;
-  // kept for future consumers that do a one-shot GET on run start).
-  // Worker subscribes to `cancel:${runId}` and aborts on message.
   const redis = new Redis(process.env.REDIS_URL ?? "redis://localhost:6379")
   try {
+    // Step 4: Signal worker to abort (pub/sub primary, TTL key fallback).
     await redis.set(`cancel:${runId}`, "1", "EX", CANCEL_KEY_TTL_SECONDS)
     await redis.publish(`cancel:${runId}`, "1")
+
+    // Step 5: Authoritatively mark run as cancelled in DB.
+    await db
+      .update(executionHistory)
+      .set({
+        status: "cancelled",
+        completedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(executionHistory.id, runId),
+          eq(executionHistory.userId, userId)
+        )
+      )
+
+    // Step 6: Signal SSE clients directly so the UI flips immediately,
+    // even if the worker is hung mid-LLM-call. RPUSH so late-connecting
+    // clients see the event on replay via /events.
+    const cancelEvent = JSON.stringify({ event: "run:cancelled", runId })
+    await redis.publish(`run:${runId}`, cancelEvent)
+    await redis.rpush(`run:${runId}:events`, cancelEvent)
   } finally {
     await redis.disconnect()
   }
-
-  // Step 5: Optimistically update DB status to 'cancelled'
-  // The worker will also update the DB when it detects the cancel key,
-  // but updating here ensures the UI reflects cancellation immediately
-  await db
-    .update(executionHistory)
-    .set({
-      status: "cancelled",
-      completedAt: new Date(),
-    })
-    .where(
-      and(
-        eq(executionHistory.id, runId),
-        eq(executionHistory.userId, userId)
-      )
-    )
 
   return NextResponse.json({ cancelled: true })
 }

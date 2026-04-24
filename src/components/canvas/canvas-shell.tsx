@@ -567,8 +567,12 @@ export function CanvasShell({ initialShowComposer = false }: { initialShowCompos
   }, [])
 
   const handleStop = useCallback(() => {
-    // Cancel API is called by toolbar. SSE stream will deliver run:cancelled,
-    // which triggers onRunEnd below to clear the executing state.
+    // Optimistic UI: flip the toolbar back to "Run" immediately on confirm,
+    // independent of SSE delivery. The SSE run:cancelled event (from cancel
+    // route, or worker as backup) still arrives and triggers handleRunEnd
+    // for terminal-state bookkeeping (runJustCompleted etc.).
+    setRunActive(false)
+    setCurrentNodeId(null)
   }, [])
 
   // Called by ExecutionMonitor when the run reaches a terminal state.
