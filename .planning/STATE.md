@@ -29,7 +29,7 @@ Milestone: v1.5 Knowledge Base
 Phase: 26
 Plan: Not started
 Status: Executing Phase 25.1
-Last activity: 2026-04-24 - Completed quick task 260424-fvy: v1.5 housekeeping (env-file hardening, improve-prompt verify, filteredInputs gotcha docs)
+Last activity: 2026-04-24 - Completed quick task 260424-gq6: Render worker deploy fix (remove --env-file from worker:start)
 
 Progress: [░░░░░░░░░░] 0% (v1.5, 0 of 6 phases complete)
 
@@ -125,6 +125,7 @@ Progress: [░░░░░░░░░░] 0% (v1.5, 0 of 6 phases complete)
 | 260421-h12 | Switch Render build from npm ci to pnpm --frozen-lockfile | 2026-04-21 | 0192691 | [260421-h12-switch-render-build-from-npm-ci-to-pnpm-](./quick/260421-h12-switch-render-build-from-npm-ci-to-pnpm-/) |
 | 260421-j4v | Remove server-only imports from BullMQ worker import chain | 2026-04-21 | 2454980 | [260421-j4v-remove-server-only-imports-from-bullmq-w](./quick/260421-j4v-remove-server-only-imports-from-bullmq-w/) |
 | 260424-fvy | v1.5 housekeeping: env-file hardening, improve-prompt verify, filteredInputs gotcha docs | 2026-04-24 | 3bc411e | [260424-fvy-v1-5-housekeeping-env-file-hardening-imp](./quick/260424-fvy-v1-5-housekeeping-env-file-hardening-imp/) |
+| 260424-gq6 | Render worker deploy fix: remove --env-file=.env.local from worker:start (keep in worker:dev) | 2026-04-24 | f4e7b13 | [260424-gq6-render-worker-deploy-fix-remove-env-file](./quick/260424-gq6-render-worker-deploy-fix-remove-env-file/) |
 
 ### Blockers/Concerns
 
