@@ -1,0 +1,81 @@
+ WARN  The "workspaces" field in package.json is not supported by pnpm. Create a "pnpm-workspace.yaml" file instead.
+
+> modular9@1.0.0 build /Users/rainierpotgieter/development/modular9/.claude/worktrees/agent-aeb007371866ae428
+> next build
+
+⚠ Warning: Next.js inferred your workspace root, but it may not be correct.
+ We detected multiple lockfiles and selected the directory of /Users/rainierpotgieter/package-lock.json as the root directory.
+ To silence this warning, set `turbopack.root` in your Next.js config, or consider removing one of the lockfiles if it's not needed.
+   See https://nextjs.org/docs/app/api-reference/config/next-config-js/turbopack#root-directory for more information.
+ Detected additional lockfiles: 
+   * /Users/rainierpotgieter/development/modular9/.claude/worktrees/agent-aeb007371866ae428/pnpm-lock.yaml
+   * /Users/rainierpotgieter/development/modular9/pnpm-lock.yaml
+
+▲ Next.js 16.2.4 (Turbopack)
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 13.3s
+  Running TypeScript ...
+  Finished TypeScript in 9.5s ...
+  Collecting page data using 9 workers ...
+[claude-code] CLAUDE_CLI_PATH: /opt/homebrew/bin/claude
+  Generating static pages using 9 workers (0/33) ...
+  Generating static pages using 9 workers (8/33) 
+  Generating static pages using 9 workers (16/33) 
+  Generating static pages using 9 workers (24/33) 
+[claude-code] CLAUDE_CLI_PATH: /opt/homebrew/bin/claude
+✓ Generating static pages using 9 workers (33/33) in 759ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ○ /
+├ ○ /_not-found
+├ ƒ /api/api-keys
+├ ƒ /api/auth/[...nextauth]
+├ ƒ /api/chat
+├ ƒ /api/connectors/test
+├ ƒ /api/cron/reap-stale
+├ ƒ /api/executions
+├ ƒ /api/executions/[runId]
+├ ƒ /api/executions/[runId]/cancel
+├ ƒ /api/executions/[runId]/events
+├ ƒ /api/executions/[runId]/retry
+├ ƒ /api/executions/[runId]/state
+├ ƒ /api/executions/[runId]/stream
+├ ƒ /api/health
+├ ƒ /api/knowledge-base
+├ ƒ /api/knowledge-base/[id]
+├ ƒ /api/knowledge-base/ingest
+├ ƒ /api/plugins
+├ ƒ /api/templates
+├ ƒ /api/triggers
+├ ƒ /api/triggers/webhook/[webhookId]
+├ ƒ /api/user/jurisdiction
+├ ƒ /api/version
+├ ƒ /api/whatsapp/session
+├ ƒ /api/workflows
+├ ƒ /api/workflows/[id]
+├ ƒ /canvas
+├ ƒ /canvas/stress-test
+├ ○ /demo
+├ ● /docs/[[...slug]]
+│ ├ /docs/concepts/canvas-and-nodes
+│ ├ /docs/concepts/connectors
+│ ├ /docs/concepts/execution-engine
+│ └ [+8 more paths]
+├ ○ /login
+├ ○ /pricing
+├ ○ /register
+├ ○ /security
+├ ƒ /settings
+├ ƒ /settings/api-keys
+├ ƒ /setup
+└ ƒ /verify-email
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+●  (SSG)      prerendered as static HTML (uses generateStaticParams)
+ƒ  (Dynamic)  server-rendered on demand
+
