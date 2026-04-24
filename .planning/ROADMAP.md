@@ -308,6 +308,21 @@ Plans:
 **Plans**: TBD
 **Parallel**: Yes — runs in parallel with any of Phases 25-29; not a dependency of any v1.5 core phase. May be executed at any point during the milestone.
 
+### Phase 32: Design-Systems Skill Pack (awesome-design-md + Stitch SDK)
+**Goal**: Add 31 DESIGN.md skills (sourced from VoltAgent/awesome-design-md, MIT) plus a Stitch AI SDK skill to the custom skill modifier stack at `src/lib/custom-skills.ts`. Skills are stackable on design/frontend/media/UI/UX specialists across WebDevPack, MediaPack, CreatorPack, and design-adjacent plugins. Applicability is programmatic via a keyword-matching helper so new design-adjacent plugins auto-qualify. Picker UI groups new skills under "Design Systems" and "Google Stitch" category headers.
+**Depends on**: Nothing (v1.6 standalone; no runtime dependency on v1.5 KB work or Phase 31)
+**Requirements**: DSP-01, DSP-02, DSP-03, DSP-04, DSP-05, DSP-06 (to be captured in CONTEXT.md during /gsd-plan-phase)
+**Success Criteria** (what must be TRUE):
+  1. A user can add a "Stripe DESIGN.md" skill (or any of the 31) to a Frontend Developer node and the node produces Stripe-styled output — the skill's modifier text is injected into the prompt stack at execution time (DSP-01)
+  2. Multiple DESIGN.md skills can be stacked on the same node (e.g. "Stripe colors + Linear layout") and each appears in the composed prompt in user-defined order (DSP-02)
+  3. The Stitch AI SDK skill, when stacked on a specialist upstream of the Stitch connector, measurably improves the spec/prompt quality handed to Stitch — verifiable by a before/after prompt diff showing Stitch-idiomatic structure (DSP-03)
+  4. A new plugin added to a design-adjacent pack (id or label containing "design", "ui", "ux", "visual", "frontend", "media", "thumbnail", "web") automatically qualifies for these skills via a helper like `getDesignRelatedPluginIds()` — no manual pluginIds edit required (DSP-04)
+  5. MIT attribution is preserved: `src/lib/plugins/skills/design-md/README.md` (or equivalent) contains source attribution + license text per the upstream repo (DSP-05)
+  6. The custom skill picker groups new entries under "Design Systems" and "Google Stitch" category headers; existing ungrouped skills still render correctly (DSP-06)
+**Plans**: TBD (target: 3-4 plans — fetch script + skill registry entries + pluginIds helper + picker UI grouping; can be broken finer during planning)
+**Parallel**: Yes — no dependency on Phases 25-31; may run in parallel.
+**UI hint**: yes
+
 ## Progress
 
 **Execution Order:**
@@ -335,6 +350,7 @@ Phases 25 → 26 → 27 → 28 → 29 execute in strict linear order. Phase 30 (
 | 29 | v1.5 | 0/TBD | Not started | -- |
 | 30 (parallel) | v1.5 | 0/TBD | Not started | -- |
 | 31 | v1.6 | 0/4 | Planned | -- |
+| 32 | v1.6 | 0/TBD | Not started | -- |
 
 ---
-*Last updated: 2026-04-22 — v1.6 Workflow Summary milestone + Phase 31 added*
+*Last updated: 2026-04-24 — Phase 32 added (Design-Systems Skill Pack)*
