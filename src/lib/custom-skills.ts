@@ -15,8 +15,13 @@
  *      ---END SKILL---
  *   3. Incoming node content (previous output or trigger)
  *
- * To add a new skill: append to CUSTOM_SKILLS below — zero UI changes needed.
+ * To add a new skill: append to CUSTOM_SKILLS below.
+ *   - Set `category` to group the skill under a header in the picker.
+ *   - Omit `category` to render the skill ungrouped (legacy behaviour).
  */
+
+import { PLUGIN_PACKS } from '@/lib/plugins/packs'
+import { DESIGN_MD } from './plugins/skills/design-md/generated'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -39,7 +44,48 @@ export interface CustomSkill {
    * When set, skill only appears when user's jurisdiction matches one of these codes.
    */
   jurisdictions?: string[]
+  /**
+   * Optional UI grouping category for the skill picker (e.g. "Design Systems",
+   * "Google Stitch"). Skills without a category render ungrouped in the picker
+   * (backwards-compatible with all pre-existing skills).
+   */
+  category?: string
 }
+
+// ---------------------------------------------------------------------------
+// Programmatic applicability — design-adjacent plugins
+// ---------------------------------------------------------------------------
+
+// Word-boundary regex — MUST use \b anchors. Without boundaries, "ui" matches
+// inside "build", "builder", "guidance" (37 false positives vs 25 clean matches).
+// See .planning/phases/32-design-systems-skill-pack/32-RESEARCH.md Pitfall 3.
+const DESIGN_KEYWORD_RE = /\b(design|ui|ux|visual|frontend|media|thumbnail|web)\b/i
+
+/**
+ * Returns plugin IDs from PLUGIN_PACKS whose pack id/label OR plugin id matches
+ * design-adjacent keywords (design, ui, ux, visual, frontend, media, thumbnail, web).
+ * Runs once at module init — pure sync read of PLUGIN_PACKS. Not dynamic per-call.
+ *
+ * Used by the 31 design-md-* skills and the stitch-ai-sdk-prompt-authoring skill
+ * to auto-qualify any new plugin whose id/pack matches these keywords without
+ * manual pluginIds maintenance (DSP-D10: "Do NOT hardcode the list").
+ */
+export function getDesignRelatedPluginIds(): string[] {
+  const ids = new Set<string>()
+  for (const pack of PLUGIN_PACKS) {
+    const packMatches =
+      DESIGN_KEYWORD_RE.test(pack.id) || DESIGN_KEYWORD_RE.test(pack.label)
+    for (const pluginId of pack.pluginIds) {
+      if (packMatches || DESIGN_KEYWORD_RE.test(pluginId)) {
+        ids.add(pluginId)
+      }
+    }
+  }
+  return Array.from(ids)
+}
+
+// Computed once at module init — reused by all design-adjacent skill entries.
+const DESIGN_PLUGIN_IDS: string[] = getDesignRelatedPluginIds()
 
 // ---------------------------------------------------------------------------
 // Skill definitions
