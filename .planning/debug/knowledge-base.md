@@ -20,3 +20,11 @@ Resolved debug sessions. Used by `gsd-debugger` to surface known-pattern hypothe
 - **Files changed:** src/lib/execution/connector-executor.ts
 ---
 
+## claude-cli-enoent-after-fix-400013b — isSpawnEnoent classifier always false; syscall is "spawn <binary>" not bare "spawn"
+- **Date:** 2026-04-24
+- **Error patterns:** spawn claude ENOENT, isSpawnEnoent, syscall, spawn, ENOENT, classifier, claude-code connector
+- **Root cause:** The `isSpawnEnoent` check introduced in fix 400013b compared `err.syscall === 'spawn'`, but Node.js always sets `err.syscall` to `"spawn <binary-name>"` (e.g. `"spawn claude"`). The bare string `'spawn'` is never the actual value, so `isSpawnEnoent` was always false. The friendly "CLI not found" message never fired; the raw `spawn claude ENOENT` surfaced instead.
+- **Fix:** Changed both call sites (executeClaudeCode, testConnectorAuth) to `syscall?.startsWith('spawn') ?? false`. Added `process.env.CLAUDE_CLI_PATH` as first-priority resolution strategy (before zsh login-shell) so IDE-launched workers can override via .env.local. Added startup log: `console.log([claude-code] CLAUDE_CLI_PATH: ...)`.
+- **Files changed:** src/lib/execution/connector-executor.ts
+---
+
