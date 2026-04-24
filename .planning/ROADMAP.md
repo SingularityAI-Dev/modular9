@@ -334,7 +334,7 @@ Plans:
 **Plans**: 2 plans
 Plans:
 - [x] 32.1-01-PLAN.md — Install server-only + create custom-skills.server.ts + strip modifierPrompt from client registry + update agent-runner.ts import (DSP-BUN-02, DSP-BUN-03, autonomous:false — includes DSP-BUN-D5 human-verify checkpoint for agent-runner.ts one-line change)
-- [ ] 32.1-02-PLAN.md — Bundle delta verification (pnpm build ≤ 50 KB gate) + localhost UAT runtime equivalence for Stripe/Linear/Stitch stacks (DSP-BUN-01, DSP-BUN-03, autonomous:false)
+- [x] 32.1-02-PLAN.md — Bundle delta verification (pnpm build ≤ 50 KB gate) + localhost UAT runtime equivalence for Stripe/Linear/Stitch stacks (DSP-BUN-01, DSP-BUN-03, autonomous:false)
 **Parallel**: Possible (no runtime dep on other v1.6 phases) but should land before Phase 32 design-md skills see broad user-facing rollout to avoid perf regression.
 **UI hint**: no (no visible UI changes)
 
@@ -366,7 +366,7 @@ Phases 25 → 26 → 27 → 28 → 29 execute in strict linear order. Phase 30 (
 | 30 (parallel) | v1.5 | 0/TBD | Not started | -- |
 | 31 | v1.6 | 0/4 | Planned | -- |
 | 32 | v1.6 | 4/4 | Complete    | 2026-04-24 |
-| 32.1 | v1.6 | 1/2 | In Progress|  |
+| 32.1 | v1.6 | 2/2 | Complete    | 2026-04-24 |
 
 ---
 *Last updated: 2026-04-24 — Phase 32.1 planned (Server-Only DESIGN_MD Strings — 2 plans)*
