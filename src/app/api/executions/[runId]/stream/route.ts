@@ -26,6 +26,12 @@
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
+// Per-file Next.js segment config — does NOT inherit from sibling routes.
+// Without this, Vercel kills the SSE function at the platform default before
+// the worker emits events, and the live stream silently dies. The browser
+// only catches up via the RPUSH replay path on tab refocus. Match the POST
+// handler's 300s ceiling.
+export const maxDuration = 300
 
 import { eq, and } from "drizzle-orm"
 import { resolveSessionUserId } from "@/lib/api-key-auth"
