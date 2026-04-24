@@ -12,3 +12,11 @@ Resolved debug sessions. Used by `gsd-debugger` to surface known-pattern hypothe
 - **Files changed:** src/workers/execution.worker.ts, src/lib/execution/inline-executor.ts
 ---
 
+## claude-cli-not-found-path-fix-ineffective — CLI resolution used fragile dirname(process.execPath) assumption instead of absolute path via login shell
+- **Date:** 2026-04-24
+- **Error patterns:** Claude CLI not found, ENOENT, claude-code connector, PATH, enrichedPath, spawn, worker:dev, IDE launch
+- **Root cause:** `enrichedPath` prepended `dirname(process.execPath)` to PATH before spawning claude. This only works when node and claude are installed via the same package manager (same bin dir). Fails when worker is started from an IDE or shell where the active `node` binary lives in a different dir than the `claude` binary — the PATH prepend adds the wrong directory and execFile still gets ENOENT.
+- **Fix:** Resolve claude to an absolute path at module load via `/bin/zsh -l -c "which claude"` (login shell sources ~/.zprofile regardless of parent process PATH). Cache in `CLAUDE_CLI_PATH`. Both execFile call sites use `CLAUDE_CLI_PATH ?? 'claude'` with plain `{ ...process.env }`. Error classifier tightened to only emit "CLI not found" when `CLAUDE_CLI_PATH === null && err.syscall === 'spawn'`.
+- **Files changed:** src/lib/execution/connector-executor.ts
+---
+
