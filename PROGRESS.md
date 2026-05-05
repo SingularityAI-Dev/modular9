@@ -20,10 +20,13 @@ Phase 33 (Composer Catalog & Skill-Aware DAG) shipped today with UAT PASS — D-
 
 ## Up Next
 
-- **Phase 32 retry/pin UAT completion** — only improve-prompt path validated end-to-end; full UAT pending (small)
 - **Phase 26: Document Ingestion Queue + Worker Handler** — execute 3 drafted wave plans (`46077e2`, `315864b`, `780bf9d`, `5fe10f7`); migration 0009 + worker handler + idempotent retry + enqueue API
 - **Phase 27**: REST API + MCP + slash command (gated on Phase 26)
 - **Backlog**: 999.1 Composer escalation hint, 999.2 conversational reply prefix cleanup, 999.3 awesome-design-md upstream sync (70+ entries)
+
+## Notes
+
+- "Phase 32 retry/pin/improve-prompt" referenced in earlier handovers is **not** an open obligation. Feature shipped under informal `phase-32` commit prefix (`1926bd3`, `e952f97`, `7195401`); improve-prompt model fix shipped as `31a6b7c` and verified in `.planning/quick/260424-fvy-.../260424-fvy-SUMMARY.md`. The `.planning/phases/32-design-systems-skill-pack/` directory is unrelated work that reused slot 32 later.
 
 ## Blocked
 
