@@ -410,5 +410,13 @@ Plans:
 Plans:
 - [ ] TBD (promote with /gsd:review-backlog when ready)
 
+### Phase 999.3: Sync awesome-design-md repo to upstream 70+ entries (BACKLOG)
+**Goal:** Phase 32 shipped 31 design-md custom skills; the upstream getdesign.md / awesome-design-md repo has grown to 70+ entries including new fintech (Revolut, Coinbase, Mastercard), automotive (BMW, Tesla, Ferrari), and retail (Airbnb, Shopify, Spotify) brands the Composer cannot currently stack. Build a refresh script + `pnpm refresh:design-md` task that pulls the upstream repo, regenerates `design-md-*` entries in CUSTOM_SKILLS, and produces a diff for human review before commit. Bonus: track Composer system-prompt size growth (currently 70873 bytes per D-11) and trigger category-summarized injection (already noted as deferred in 33-CONTEXT.md "Smarter token budgeting") if token pressure appears.
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (promote with /gsd:review-backlog when ready)
+
 ---
-*Last updated: 2026-05-05 — Phase 33 complete (Composer Catalog & Skill-Aware DAG — 3 plans, UAT PASS, D-11 observability confirmed); Backlog 999.1 + 999.2 added*
+*Last updated: 2026-05-05 — Phase 33 complete (Composer Catalog & Skill-Aware DAG — 3 plans, UAT PASS, D-11 observability confirmed); Backlog 999.1 + 999.2 + 999.3 added*
