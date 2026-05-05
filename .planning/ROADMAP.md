@@ -389,4 +389,18 @@ Phases 25 → 26 → 27 → 28 → 29 execute in strict linear order. Phase 30 (
 | 33 | v1.6 | 3/3 | Complete    | 2026-05-05 |
 
 ---
-*Last updated: 2026-05-05 — Phase 33 complete (Composer Catalog & Skill-Aware DAG — 3 plans, UAT PASS, D-11 observability confirmed)*
+
+## Backlog
+
+Backlog items live outside the active phase sequence (999.x numbering). Promote with `/gsd:review-backlog` when ready.
+
+### Phase 999.1: Composer escalation hint on conversational replies (BACKLOG)
+**Goal:** When the Composer responds conversationally to a one-shot prompt (e.g. "Translate this paragraph to French" with no paragraph attached), append an escalation hint — "Want me to build a workflow for this?" — so users have an explicit on-ramp from chat-style replies into DAG creation. Surfaced by Phase 33 UAT prompt #4 (`.planning/phases/33-composer-catalog-skill-aware-dag/UAT-RESULTS.md` "Open items" #1).
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (promote with /gsd:review-backlog when ready)
+
+---
+*Last updated: 2026-05-05 — Phase 33 complete (Composer Catalog & Skill-Aware DAG — 3 plans, UAT PASS, D-11 observability confirmed); Backlog 999.1 added*
