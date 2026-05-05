@@ -351,8 +351,8 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] 33-01-PLAN.md — Server-side: catalog injection + schema extension + selection heuristics + CompressedNode interface + observability log (`src/actions/agent.ts`) — COMP-CAT-01, COMP-CAT-02 (server half), COMP-CAT-03
-- [ ] 33-02-PLAN.md — Client-side: compressedNodes preserves activeCustomSkills + sanitization defaults (`src/components/canvas/agent-chat-input.tsx`) — COMP-CAT-02 (client half), COMP-CAT-04
+- [x] 33-01-PLAN.md — Server-side: catalog injection + schema extension + selection heuristics + CompressedNode interface + observability log (`src/actions/agent.ts`) — COMP-CAT-01, COMP-CAT-02 (server half), COMP-CAT-03
+- [x] 33-02-PLAN.md — Client-side: compressedNodes preserves activeCustomSkills + sanitization defaults (`src/components/canvas/agent-chat-input.tsx`) — COMP-CAT-02 (client half), COMP-CAT-04
 - [ ] 33-03-PLAN.md — UAT: 3 sample prompts + 1 baseline regression captured verbatim from live Composer + human verdict (autonomous:false)
 **Parallel**: No — blocks user-facing Composer flow; should land before any further v1.5 phase execution per user priority ("highest priority before any new phase work")
 **UI hint**: no — Composer LLM behavior change only; no visible UI/component changes
