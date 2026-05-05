@@ -348,7 +348,12 @@ Plans:
   3. Composer system prompt includes principle-based plugin-selection heuristics (e.g. UI/component/landing-page work → frontend specialists; brand-styled UI → stack `design-md-{brand}`) — not a brittle keyword-to-plugin lookup table (COMP-CAT-03)
   4. `compressedNodes()` in `src/components/canvas/agent-chat-input.tsx` preserves `activeCustomSkills` so refinement mode can see and modify existing skill stacks (COMP-CAT-04)
   5. UAT: All 3 fintech/blog/youtube sample prompts produce semantically correct workflows AND a baseline regression prompt still produces the same correct workflow it did before this phase
-**Plans**: TBD (to be created during /gsd-plan-phase)
+**Plans**: 3 plans
+
+Plans:
+- [ ] 33-01-PLAN.md — Server-side: catalog injection + schema extension + selection heuristics + CompressedNode interface + observability log (`src/actions/agent.ts`) — COMP-CAT-01, COMP-CAT-02 (server half), COMP-CAT-03
+- [ ] 33-02-PLAN.md — Client-side: compressedNodes preserves activeCustomSkills + sanitization defaults (`src/components/canvas/agent-chat-input.tsx`) — COMP-CAT-02 (client half), COMP-CAT-04
+- [ ] 33-03-PLAN.md — UAT: 3 sample prompts + 1 baseline regression captured verbatim from live Composer + human verdict (autonomous:false)
 **Parallel**: No — blocks user-facing Composer flow; should land before any further v1.5 phase execution per user priority ("highest priority before any new phase work")
 **UI hint**: no — Composer LLM behavior change only; no visible UI/component changes
 
