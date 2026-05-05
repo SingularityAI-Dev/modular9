@@ -19,7 +19,7 @@ import { dirname, join } from 'node:path'
 
 const BASE = process.env.UAT_BASE ?? 'http://localhost:3000'
 const COOKIE = process.env.UAT_SESSION_COOKIE ?? ''
-const ENDPOINT = `${BASE}/api/__uat-composer`
+const ENDPOINT = `${BASE}/api/dev-uat-composer`
 
 const PROMPTS = [
   {
