@@ -1,0 +1,20 @@
+{
+  "meta": {
+    "uat_index": 3,
+    "label": "YouTube transcript + thumbnail",
+    "prompt": "Build me a workflow that takes a YouTube URL, extracts the transcript, summarizes it, and generates a thumbnail concept",
+    "expected": "Transcript connector → writer/summarizer → thumbnail concept",
+    "endpoint": "http://localhost:3000/api/dev-uat-composer",
+    "http_status": 200,
+    "driver_total_ms": 60760,
+    "ran_at": "2026-05-05T20:32:02.802Z"
+  },
+  "result": {
+    "ok": true,
+    "durationMs": 60736,
+    "response": {
+      "message": "The AI request timed out. Try a simpler prompt or check your connection.",
+      "summary": "### Request Timed Out\nThe NVIDIA NIM API did not respond within 60 seconds.\n\nThis can happen with complex prompts or when the API is under heavy load. Try again with a simpler description."
+    }
+  }
+}

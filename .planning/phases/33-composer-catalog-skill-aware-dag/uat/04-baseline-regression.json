@@ -1,0 +1,24 @@
+{
+  "meta": {
+    "uat_index": 4,
+    "label": "Baseline regression (simple translate)",
+    "prompt": "Translate this paragraph to French",
+    "expected": "Single-node specialist (translate). Should NOT bloat into multi-node.",
+    "endpoint": "http://localhost:3000/api/dev-uat-composer",
+    "http_status": 200,
+    "driver_total_ms": 12692,
+    "ran_at": "2026-05-05T20:32:15.495Z"
+  },
+  "result": {
+    "ok": true,
+    "durationMs": 12678,
+    "response": {
+      "message": "Translation Provided",
+      "summary": "Original & Translated Text",
+      "changes": {
+        "original": "[Original Paragraph]",
+        "translated": "[French Translation]"
+      }
+    }
+  }
+}

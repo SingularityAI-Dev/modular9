@@ -1,0 +1,142 @@
+{
+  "meta": {
+    "uat_index": 2,
+    "label": "Blog post pipeline",
+    "prompt": "Create a daily blog post pipeline that researches a topic, writes a draft, and posts to my blog",
+    "expected": "Multi-node chain: research/trends → strategy → writer → CMS",
+    "endpoint": "http://localhost:3000/api/dev-uat-composer",
+    "http_status": 200,
+    "driver_total_ms": 36599,
+    "ran_at": "2026-05-05T20:31:02.039Z"
+  },
+  "result": {
+    "ok": true,
+    "durationMs": 36576,
+    "response": {
+      "message": "Daily Blog Post Pipeline Created",
+      "summary": "Automated workflow to research, draft, and publish daily blog posts",
+      "changes": {
+        "nodes": [
+          {
+            "id": "trigger-1",
+            "type": "trigger",
+            "position": {
+              "x": 100,
+              "y": 100
+            },
+            "data": {
+              "type": "cron",
+              "config": {
+                "schedule": "0 8 * * *",
+                "topicSource": "trending"
+              },
+              "enabled": true
+            }
+          },
+          {
+            "id": "researcher",
+            "type": "specialist",
+            "position": {
+              "x": 450,
+              "y": 100
+            },
+            "data": {
+              "pluginId": "site-researcher",
+              "pluginName": "Site Researcher",
+              "pluginColor": "#06b6d4",
+              "pluginIcon": "globe",
+              "skills": [
+                "site-research",
+                "brand-analysis"
+              ],
+              "selectedSkill": null,
+              "activeCustomSkills": []
+            }
+          },
+          {
+            "id": "blog-writer",
+            "type": "specialist",
+            "position": {
+              "x": 800,
+              "y": 100
+            },
+            "data": {
+              "pluginId": "blog-writer",
+              "pluginName": "Blog Writer",
+              "pluginColor": "#0ea5e9",
+              "pluginIcon": "pen-line",
+              "skills": [
+                "blog-drafting",
+                "outline-generation",
+                "seo-structuring"
+              ],
+              "selectedSkill": null,
+              "activeCustomSkills": [
+                "seo-optimize"
+              ]
+            }
+          },
+          {
+            "id": "wordpress",
+            "type": "specialist",
+            "position": {
+              "x": 1150,
+              "y": 100
+            },
+            "data": {
+              "pluginId": "wordpress",
+              "pluginName": "Connect Apps (WordPress)",
+              "pluginColor": "#3b82f6",
+              "pluginIcon": "cable",
+              "skills": [
+                "app-integration"
+              ],
+              "selectedSkill": null,
+              "activeCustomSkills": [],
+              "config": {
+                "app": "wordpress",
+                "action": "publish_post",
+                "credentials": "YOUR_WORDPRESS_CREDENTIALS_ID"
+              }
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "e1",
+            "source": "trigger-1",
+            "target": "researcher",
+            "sourceHandle": "out",
+            "targetHandle": "in",
+            "data": {
+              "filterEnabled": false,
+              "filterInstruction": null
+            }
+          },
+          {
+            "id": "e2",
+            "source": "researcher",
+            "target": "blog-writer",
+            "sourceHandle": "out",
+            "targetHandle": "in",
+            "data": {
+              "filterEnabled": false,
+              "filterInstruction": null
+            }
+          },
+          {
+            "id": "e3",
+            "source": "blog-writer",
+            "target": "wordpress",
+            "sourceHandle": "out",
+            "targetHandle": "in",
+            "data": {
+              "filterEnabled": false,
+              "filterInstruction": null
+            }
+          }
+        ]
+      }
+    }
+  }
+}
