@@ -4,6 +4,7 @@
 
 ## Now (Active)
 
+- [ ] **Phase 32 retry/pin UAT completion** — only improve-prompt path validated end-to-end; full UAT pending (small, closes a known prior-phase obligation before Phase 26 exec)
 - [ ] **Phase 26 — Document Ingestion Queue + Worker Handler** — execute the 3 drafted wave plans (migration 0009, worker handler with idempotent retry, enqueue API + UAT wiring)
 
 ## Next
@@ -15,11 +16,12 @@
 
 ## Later
 
-- [ ] **Verify other DeepSeek NIM variants** — confirm `-distill-qwen-32b` / `-distill-llama-8b` aren't also EOL'd (curl `integrate.api.nvidia.com/v1/models`)
-- [ ] **Migrate users with stored `defaultModel = deepseek-ai/deepseek-r1`** — manual UI re-pick per project policy; consider one-shot DB cleanup script
-- [ ] **GSD agent worktree GC** — 11 stale locked worktrees in `.claude/worktrees/` from prior sessions
+- [ ] **Backlog 999.1** — Composer escalation hint on conversational replies ("Want me to build a workflow for this?")
+- [ ] **Backlog 999.2** — "AI response formatting error." prefix cleanup on intentional conversational replies
+- [ ] **Backlog 999.3** — Sync awesome-design-md to upstream 70+ entries (Revolut, Coinbase, BMW, Tesla, Airbnb, Shopify…) + `pnpm refresh:design-md` script
 - [ ] **`knowledge-base` plugin Zod validation** — `src/lib/plugins/registry.ts:154` throws on every plugin load (pre-existing log noise)
-- [ ] **ESLint rule for `import 'server-only'` in worker import chain** — second recurrence of this class of bug; lint-time guard would prevent next one
+- [ ] **ESLint rule for `import 'server-only'` in worker import chain** — second recurrence; lint-time guard would prevent next one
+- [ ] **GSD agent worktree GC** — 10+ stale locked worktrees in `.claude/worktrees/` from prior sessions
 - [ ] **Sidebar output white block regression watch** — has regressed twice
 - [ ] **Optimize `public/logo.png`** — 713 KB; resize to 256×256 or add 32×32 variant
 - [ ] **Vercel Pro plan** — unlocks sub-daily cron for reaper
