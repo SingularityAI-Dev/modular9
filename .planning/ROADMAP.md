@@ -338,6 +338,20 @@ Plans:
 **Parallel**: Possible (no runtime dep on other v1.6 phases) but should land before Phase 32 design-md skills see broad user-facing rollout to avoid perf regression.
 **UI hint**: no (no visible UI changes)
 
+### Phase 33: Composer Catalog & Skill-Aware DAG Generation (INSERTED)
+**Goal**: Fix Composer (workflow builder LLM in `src/actions/agent.ts`) so it produces correct specialist nodes with skill stacks. Currently the LLM receives only plugin.json skill slugs, never the 80+ custom skills (incl. all 32 Phase 32 design-md skills); the node output schema lacks `activeCustomSkills`; and the system prompt has no plugin-selection heuristics. Result: prompts like "Build a hero section for a fintech landing page" produce a single Artifacts Builder node with no skills, instead of Frontend Developer + Stripe/Linear DESIGN.md skills stacked. Pre-existing architectural gap exposed by Phase 32 — flagship use case (design-md skills for UI) is currently unsupported by Composer. Reference: `.planning/debug/composer-wrong-workflow-generation.md`.
+**Depends on**: Phase 32 (custom skills exist), Phase 32.1 (server-only metadata path stable)
+**Requirements**: COMP-CAT-01..04 (to be captured in CONTEXT.md during /gsd-plan-phase)
+**Success Criteria** (what must be TRUE):
+  1. Composer system prompt dynamically includes the full custom-skills catalog (id, label, description, applicable plugin ids) at request time — no hardcoded snapshot (COMP-CAT-01)
+  2. Node output schema in the Composer prompt includes `activeCustomSkills: string[]` so the LLM can express skill stacks the canvas can render (COMP-CAT-02)
+  3. Composer system prompt includes principle-based plugin-selection heuristics (e.g. UI/component/landing-page work → frontend specialists; brand-styled UI → stack `design-md-{brand}`) — not a brittle keyword-to-plugin lookup table (COMP-CAT-03)
+  4. `compressedNodes()` in `src/components/canvas/agent-chat-input.tsx` preserves `activeCustomSkills` so refinement mode can see and modify existing skill stacks (COMP-CAT-04)
+  5. UAT: All 3 fintech/blog/youtube sample prompts produce semantically correct workflows AND a baseline regression prompt still produces the same correct workflow it did before this phase
+**Plans**: TBD (to be created during /gsd-plan-phase)
+**Parallel**: No — blocks user-facing Composer flow; should land before any further v1.5 phase execution per user priority ("highest priority before any new phase work")
+**UI hint**: no — Composer LLM behavior change only; no visible UI/component changes
+
 ## Progress
 
 **Execution Order:**
