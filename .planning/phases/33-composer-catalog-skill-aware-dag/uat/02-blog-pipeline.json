@@ -6,15 +6,15 @@
     "expected": "Multi-node chain: research/trends → strategy → writer → CMS",
     "endpoint": "http://localhost:3000/api/dev-uat-composer",
     "http_status": 200,
-    "driver_total_ms": 36599,
-    "ran_at": "2026-05-05T20:31:02.039Z"
+    "driver_total_ms": 28106,
+    "ran_at": "2026-05-05T20:44:12.787Z"
   },
   "result": {
     "ok": true,
-    "durationMs": 36576,
+    "durationMs": 28062,
     "response": {
       "message": "Daily Blog Post Pipeline Created",
-      "summary": "Automated workflow to research, draft, and publish daily blog posts",
+      "summary": "Automated pipeline for researching, drafting, and publishing daily blog posts.",
       "changes": {
         "nodes": [
           {
@@ -34,7 +34,7 @@
             }
           },
           {
-            "id": "researcher",
+            "id": "researcher-1",
             "type": "specialist",
             "position": {
               "x": 450,
@@ -54,7 +54,7 @@
             }
           },
           {
-            "id": "blog-writer",
+            "id": "writer-1",
             "type": "specialist",
             "position": {
               "x": 800,
@@ -84,20 +84,15 @@
               "y": 100
             },
             "data": {
-              "pluginId": "wordpress",
+              "pluginId": "connect-apps",
               "pluginName": "Connect Apps (WordPress)",
               "pluginColor": "#3b82f6",
               "pluginIcon": "cable",
               "skills": [
                 "app-integration"
               ],
-              "selectedSkill": null,
-              "activeCustomSkills": [],
-              "config": {
-                "app": "wordpress",
-                "action": "publish_post",
-                "credentials": "YOUR_WORDPRESS_CREDENTIALS_ID"
-              }
+              "selectedSkill": "wordpress-publish",
+              "activeCustomSkills": []
             }
           }
         ],
@@ -105,7 +100,7 @@
           {
             "id": "e1",
             "source": "trigger-1",
-            "target": "researcher",
+            "target": "researcher-1",
             "sourceHandle": "out",
             "targetHandle": "in",
             "data": {
@@ -115,8 +110,8 @@
           },
           {
             "id": "e2",
-            "source": "researcher",
-            "target": "blog-writer",
+            "source": "researcher-1",
+            "target": "writer-1",
             "sourceHandle": "out",
             "targetHandle": "in",
             "data": {
@@ -126,7 +121,7 @@
           },
           {
             "id": "e3",
-            "source": "blog-writer",
+            "source": "writer-1",
             "target": "wordpress",
             "sourceHandle": "out",
             "targetHandle": "in",

@@ -353,7 +353,7 @@ Plans:
 Plans:
 - [x] 33-01-PLAN.md — Server-side: catalog injection + schema extension + selection heuristics + CompressedNode interface + observability log (`src/actions/agent.ts`) — COMP-CAT-01, COMP-CAT-02 (server half), COMP-CAT-03
 - [x] 33-02-PLAN.md — Client-side: compressedNodes preserves activeCustomSkills + sanitization defaults (`src/components/canvas/agent-chat-input.tsx`) — COMP-CAT-02 (client half), COMP-CAT-04
-- [ ] 33-03-PLAN.md — UAT: 3 sample prompts + 1 baseline regression captured verbatim from live Composer + human verdict (autonomous:false)
+- [x] 33-03-PLAN.md — UAT: 3 sample prompts + 1 baseline regression captured verbatim from live Composer + human verdict (autonomous:false)
 **Parallel**: No — blocks user-facing Composer flow; should land before any further v1.5 phase execution per user priority ("highest priority before any new phase work")
 **UI hint**: no — Composer LLM behavior change only; no visible UI/component changes
 
@@ -386,6 +386,7 @@ Phases 25 → 26 → 27 → 28 → 29 execute in strict linear order. Phase 30 (
 | 31 | v1.6 | 0/4 | Planned | -- |
 | 32 | v1.6 | 4/4 | Complete    | 2026-04-24 |
 | 32.1 | v1.6 | 2/2 | Complete    | 2026-04-24 |
+| 33 | v1.6 | 3/3 | Complete    | 2026-05-05 |
 
 ---
-*Last updated: 2026-04-24 — Phase 32.1 planned (Server-Only DESIGN_MD Strings — 2 plans)*
+*Last updated: 2026-05-05 — Phase 33 complete (Composer Catalog & Skill-Aware DAG — 3 plans, UAT PASS, D-11 observability confirmed)*

@@ -6,19 +6,19 @@
     "expected": "Frontend specialist + design-md skill stacked",
     "endpoint": "http://localhost:3000/api/dev-uat-composer",
     "http_status": 200,
-    "driver_total_ms": 42021,
-    "ran_at": "2026-05-05T20:30:25.439Z"
+    "driver_total_ms": 56857,
+    "ran_at": "2026-05-05T20:43:44.678Z"
   },
   "result": {
     "ok": true,
-    "durationMs": 41963,
+    "durationMs": 56695,
     "response": {
       "message": "Hero section design and copy for fintech landing page created.",
-      "summary": "Utilizes Frontend Designer for UI, Web Copywriter for copy, and Accessibility Auditor for compliance. Custom skill 'design-md-stripe' applied for Stripe-inspired design system.",
+      "summary": "Utilized frontend-design and web-copywriter specialists with custom skills for branded design system and conversion-focused copy.",
       "changes": {
         "nodes": [
           {
-            "id": "trigger",
+            "id": "1",
             "type": "trigger",
             "position": {
               "x": 0,
@@ -31,17 +31,17 @@
             }
           },
           {
-            "id": "frontend-designer",
+            "id": "2",
             "type": "specialist",
             "position": {
               "x": 350,
               "y": 0
             },
             "data": {
-              "pluginId": "frontend-designer",
-              "pluginName": "Frontend Designer",
-              "pluginColor": "#0ea5e9",
-              "pluginIcon": "layout",
+              "pluginId": "frontend-design",
+              "pluginName": "Frontend Design",
+              "pluginColor": "#ec4899",
+              "pluginIcon": "paintbrush",
               "skills": [
                 "frontend-design"
               ],
@@ -49,11 +49,25 @@
               "activeCustomSkills": [
                 "design-md-stripe"
               ],
-              "status": "idle"
+              "status": "idle",
+              "input": "Design a hero section for a fintech landing page with a modern, secure feel.",
+              "output": {
+                "designSpec": {
+                  "layout": "full-width",
+                  "background": "gradient (#4567b7, #2f4f7f)",
+                  "typography": "Open Sans",
+                  "ctaButton": {
+                    "color": "#fff",
+                    "bgColor": "#4CAF50",
+                    "text": "Get Started"
+                  },
+                  "image": "illustration of diverse people managing finances on tablets"
+                }
+              }
             }
           },
           {
-            "id": "web-copywriter",
+            "id": "3",
             "type": "specialist",
             "position": {
               "x": 700,
@@ -69,12 +83,26 @@
                 "conversion-copywriting"
               ],
               "selectedSkill": null,
-              "activeCustomSkills": [],
-              "status": "idle"
+              "activeCustomSkills": [
+                "aida-framework"
+              ],
+              "status": "idle",
+              "input": "Write copy for the hero section based on the design spec from Node 2.",
+              "output": {
+                "copy": {
+                  "headline": "Empower Your Financial Future",
+                  "subheading": "Secure, Simple, and Smart Financial Solutions for You",
+                  "ctaText": "Get Started",
+                  "trustElements": [
+                    "Trusted by 10,000+ Users",
+                    "End-to-End Encryption"
+                  ]
+                }
+              }
             }
           },
           {
-            "id": "accessibility-auditor",
+            "id": "4",
             "type": "specialist",
             "position": {
               "x": 1050,
@@ -91,35 +119,25 @@
               ],
               "selectedSkill": null,
               "activeCustomSkills": [],
-              "status": "idle"
-            }
-          },
-          {
-            "id": "artifacts-builder",
-            "type": "specialist",
-            "position": {
-              "x": 1400,
-              "y": 0
-            },
-            "data": {
-              "pluginId": "artifacts-builder",
-              "pluginName": "Artifacts Builder",
-              "pluginColor": "#f43f5e",
-              "pluginIcon": "blocks",
-              "skills": [
-                "artifacts-builder"
-              ],
-              "selectedSkill": null,
-              "activeCustomSkills": [],
-              "status": "idle"
+              "status": "idle",
+              "input": "Audit the hero section design and copy for accessibility.",
+              "output": {
+                "auditReport": {
+                  "violations": 0,
+                  "recommendations": [
+                    "Add alt text to the illustration (already included in designSpec)"
+                  ],
+                  "wcagCompliance": "AA"
+                }
+              }
             }
           }
         ],
         "edges": [
           {
-            "id": "t-to-fd",
-            "source": "trigger",
-            "target": "frontend-designer",
+            "id": "1-2",
+            "source": "1",
+            "target": "2",
             "sourceHandle": "out",
             "targetHandle": "in",
             "data": {
@@ -128,9 +146,9 @@
             }
           },
           {
-            "id": "fd-to-wc",
-            "source": "frontend-designer",
-            "target": "web-copywriter",
+            "id": "2-3",
+            "source": "2",
+            "target": "3",
             "sourceHandle": "out",
             "targetHandle": "in",
             "data": {
@@ -139,20 +157,9 @@
             }
           },
           {
-            "id": "wc-to-aa",
-            "source": "web-copywriter",
-            "target": "accessibility-auditor",
-            "sourceHandle": "out",
-            "targetHandle": "in",
-            "data": {
-              "filterEnabled": false,
-              "filterInstruction": null
-            }
-          },
-          {
-            "id": "aa-to-ab",
-            "source": "accessibility-auditor",
-            "target": "artifacts-builder",
+            "id": "3-4",
+            "source": "3",
+            "target": "4",
             "sourceHandle": "out",
             "targetHandle": "in",
             "data": {

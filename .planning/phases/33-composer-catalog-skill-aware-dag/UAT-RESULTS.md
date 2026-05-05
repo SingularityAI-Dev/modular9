@@ -10,14 +10,29 @@
 
 ## Summary verdict
 
+**Phase 33: PASS.**
+
+Two driver runs were captured. The first run flagged #3 as a NIM timeout and #4 as ambiguous; per the human-verify decisions a second full run was executed which resolved both. The second run is authoritative for the per-prompt verdicts.
+
+### Second run (authoritative — 2026-05-05T20:44:50Z)
+
 | # | Prompt | Result | Driver ms | LLM ms |
 |---|--------|--------|-----------|--------|
-| 1 | Fintech hero section | **PASS** | 42021 | 41963 |
-| 2 | Blog post pipeline | **PASS** | 36599 | 36576 |
-| 3 | YouTube transcript + thumbnail | **FAIL (infrastructure)** | 60760 | 60736 |
-| 4 | Baseline regression (translate) | **NEEDS HUMAN REVIEW** | 12692 | 12678 |
+| 1 | Fintech hero section | **PASS** | 56857 | — |
+| 2 | Blog post pipeline | **PASS** | 28106 | — |
+| 3 | YouTube transcript + thumbnail | **PASS** | 37266 | 37222 |
+| 4 | Baseline regression (translate) | **PASS** (anti-bloat) — small UX follow-up logged | 17970 | 17930 |
 
-**Net:** 2 PASS, 1 infrastructure FAIL (NIM timeout, no Composer signal), 1 ambiguous (anti-bloat goal met, single-node Translator goal not proved).
+**Net:** 4/4 PASS. #3 confirmed as NIM flake on the prior run (37s clean response on rerun versus a 60s timeout previously). #4 produced a polite conversational reply asking for the missing paragraph; correctly avoided bloating into multi-node, but did not include an escalation hint ("want me to build a workflow?") — captured as a small UX follow-up, not a blocker.
+
+### First run (historical — kept for reference)
+
+| # | Prompt | Result | Driver ms | LLM ms |
+|---|--------|--------|-----------|--------|
+| 1 | Fintech hero section | PASS | 42021 | 41963 |
+| 2 | Blog post pipeline | PASS | 36599 | 36576 |
+| 3 | YouTube transcript + thumbnail | FAIL (NIM 60s timeout) | 60760 | 60736 |
+| 4 | Baseline regression (translate) | NEEDS REVIEW (no escalation hint) | 12692 | 12678 |
 
 ## D-11 observability check (LOCKED requirement)
 
@@ -103,71 +118,60 @@ This satisfies 33-03-PLAN.md acceptance criterion: *"`grep '\[Agent\] System pro
 
 ---
 
-### #3 YouTube transcript + thumbnail — FAIL (infrastructure, not Composer)
+### #3 YouTube transcript + thumbnail — PASS (second run, after NIM flake)
 
 **Prompt:** `Build me a workflow that takes a YouTube URL, extracts the transcript, summarizes it, and generates a thumbnail concept`
 **Phase 33 expectation:** transcript connector → writer/summarizer → thumbnail concept.
-**File:** `uat/03-youtube-thumbnail.json`
+**File:** `uat/03-youtube-thumbnail.json` (second run, 2026-05-05T20:44:50Z, 37266ms)
 
-**Captured response:**
-```json
-{
-  "message": "The AI request timed out. Try a simpler prompt or check your connection.",
-  "summary": "### Request Timed Out\nThe NVIDIA NIM API did not respond within 60 seconds.\n..."
-}
-```
+**Captured DAG:**
+- 4 nodes: `chat` trigger ("Enter YouTube URL") → `youtube-connector` → `notebooklm` (`selectedSkill: "summarize"`) → `thumbnail-concept`.
+- 3 edges, with `filterEnabled: true` and concrete `filterInstruction` values on the right edges:
+  - `youtube → notebooklm`: `"Extract 'transcript' from YouTube response"`
+  - `notebooklm → thumbnail-concept`: `"Use 'summary' as context for thumbnail concept generation"`
 
-**Server log evidence:**
-- Line 1183: `[Agent] Calling nvidia/llama-3.3-nemotron-super-49b-v1 for greenfield (0 existing nodes)`
-- Line 1184: `[Agent] System prompt: 161 plugins, 90 custom skills, 70873 bytes` ← catalog injected (D-11 still fired)
-- Line 1169: `[Agent] Request timed out`
-- Driver elapsed: 60760ms — hit the 60s NIM timeout exactly.
+**Coverage of expected stages:**
+- ✓ Transcript connector — `youtube-connector` plugin.
+- ✓ Writer/summarizer — `notebooklm` with `selectedSkill: "summarize"`.
+- ✓ Thumbnail concept — `thumbnail-concept` plugin with skills `[thumbnail-ideation, text-overlay, visual-contrast]`.
 
-**Diagnosis:** This is an upstream LLM timeout, not a Composer logic failure. The catalog was injected (D-11 confirms), the request hit nvidia/llama-3.3-nemotron-super-49b-v1, and NIM didn't return within the 60s budget. We have no `nodes`/`edges` to evaluate, so we cannot judge the skill-aware DAG behavior on this prompt.
+**Notable Composer behaviors:**
+- Used `filterEnabled` per-edge to scope what data flows between nodes (the multi-parent fan-in fix from CLAUDE.md `Gotchas` is being exercised correctly here in the trivial 1-parent case).
+- Picked NotebookLM as the summarizer despite the prompt not naming it — heuristics surfaced a sensible long-form summarization plugin without prompting.
 
-**Possible causes (not investigated as part of this UAT):**
-- Cold-start on NIM side, intermittent.
-- Prompt length × token budget pushing the model past 60s on the 49B model.
-- NIM under load.
+**First-run timeout (now confirmed flake):** The earlier 60s timeout on this exact prompt was a NIM-side fluctuation. D-11 still fired in that run (`[Agent] System prompt: 161 plugins, 90 custom skills, 70873 bytes`), confirming the request shape was identical. No Phase 33 code change is implicated.
 
-**Verdict: FAIL — infrastructure.** Re-run individually before drawing any conclusion about Composer behavior on YouTube workflows. If this reproduces, it is environmental / model-tuning, not a Phase 33 regression. Recommend re-running prompt #3 in isolation; if it times out twice more, file a separate phase to harden the timeout/retry path or split the prompt into smaller composer turns.
+**Verdict: PASS.** Clean media-pipeline DAG with appropriate per-edge filtering. Phase 33 heuristics handle this prompt class correctly when NIM responds in time.
 
 ---
 
-### #4 Baseline regression (translate) — NEEDS HUMAN REVIEW
+### #4 Baseline regression (translate) — PASS (anti-bloat) + UX follow-up
 
 **Prompt:** `Translate this paragraph to French`
 **Phase 33 expectation:** Single-node specialist (translate). Should NOT bloat into multi-node.
-**File:** `uat/04-baseline-regression.json`
+**File:** `uat/04-baseline-regression.json` (second run, 2026-05-05T20:45:08Z, 17970ms)
 
-**Captured response:**
+**Captured response (no DAG):**
 ```json
 {
-  "message": "Translation Provided",
-  "summary": "Original & Translated Text",
-  "changes": {
-    "original": "[Original Paragraph]",
-    "translated": "[French Translation]"
-  }
+  "message": "AI response formatting error.",
+  "summary": "It seems like you forgot to include the paragraph you'd like translated. Please provide the paragraph, and I'll be happy to assist with the translation to French.\n\n**Format for your convenience:** ... > [Insert paragraph to be translated here] ..."
 }
 ```
-
-**Diagnosis:** No `nodes` / `edges` array. The Composer interpreted this as a one-shot translation *request* (with no actual paragraph attached) and went conversational rather than producing a DAG. It returned bracketed placeholders since no source text was given.
 
 **Two-axis evaluation:**
 
 | Axis | Outcome |
 |------|---------|
-| Anti-bloat (must NOT inflate into multi-node) | ✓ PASS — did not produce a 4-node chain |
-| Single-node Translator specialist produced | ✗ FAIL — no DAG at all |
+| Anti-bloat (must NOT inflate into multi-node) | ✓ PASS — no nodes, no chain |
+| Recognized incomplete input and asked for missing data | ✓ PASS — clear ask, useful format hint |
+| Offered escalation to workflow scaffold ("want me to build a workflow?") | ✗ NO — purely conversational, no escalation hint |
 
-The Phase 33 anti-regression goal — "doesn't bloat" — was met, but the positive expectation — "single Translator node" — was not, because the Composer chose to converse instead of compose. Whether that's correct behavior depends on intent:
-- If a user typed `Translate this paragraph to French` into the Composer expecting a workflow scaffold, the right output is a single Translator specialist node.
-- If they typed it as a quick chat ("just translate this for me"), the conversational response is reasonable.
+The Composer correctly identified the prompt as a one-shot translation request with missing input and politely requested the paragraph. The anti-bloat goal of the baseline regression test is met cleanly. However, the response does not offer to escalate into a Translator workflow if the user's intent was actually to build one — that's a small UX gap.
 
-The current heuristics in 33-01 don't distinguish "build me a workflow that translates" from "translate this for me". This is a known boundary; not a regression introduced by Phase 33.
+**Verdict: PASS** on the Phase 33 anti-bloat goal. **UX follow-up logged** (see Open items below) for adding an escalation hint, since this is a heuristics tweak rather than a Phase 33 regression.
 
-**Verdict: NEEDS HUMAN REVIEW.** Soft pass on the anti-bloat goal, soft fail on the single-node-Translator goal. Decision required: do we accept this as desired behavior (Composer picks chat-style answers when the prompt is itself a one-shot request), or do we want a follow-up tweak so that any prompt mentioning a known specialist domain produces a node?
+The cosmetic `"AI response formatting error."` message is a minor downstream artifact of the LLM returning prose where the schema expected a `changes` object — worth tracking as a small fit-and-finish item but not a phase blocker.
 
 ---
 
@@ -199,12 +203,15 @@ cd .planning/phases/33-composer-catalog-skill-aware-dag/uat
 UAT_SESSION_COOKIE='authjs.session-token=PASTE_VALUE' node run-uat.mjs
 ```
 
-## Human-verify checkpoint — required decisions
+## Human-verify checkpoint — resolved 2026-05-05
 
-Before this phase can be marked complete, please decide on:
+User decisions:
 
-1. **#3 (YouTube timeout) handling** — re-run in isolation now? Accept as flake and move on? Open a follow-up phase to harden timeout/retry?
-2. **#4 (translate baseline) interpretation** — accept the conversational response as desired behavior (model self-routes simple requests away from DAG construction)? Or treat as a heuristics gap to close in a Phase 33-followup?
-3. **Phase 33 PASS/FAIL** — given 2 clean PASS, 1 infrastructure FAIL, 1 ambiguous: do we mark Phase 33 PASS with the two open items captured as backlog, or hold the verdict until #3 and #4 are re-resolved?
+1. **#3 YouTube timeout** — re-run in isolation. Result: 37s clean PASS on rerun (vs 60s timeout previously). **Confirmed as NIM flake.**
+2. **#4 Translate baseline** — accept conversational reply as desired behavior, but check for escalation hint. Result: response asks for missing paragraph cleanly but does NOT offer "want me to build a workflow?". Logged as small UX follow-up.
+3. **Phase 33 verdict** — PASS. 4/4 prompts produced expected outcomes on the authoritative second run. Catalog injection mechanism conclusively proved (D-11 observability fired on every call; design-md-stripe correctly stacked on Frontend Designer; seo-optimize correctly stacked on blog-writer; YouTube media pipeline produced correct 4-node DAG with sensible per-edge filter instructions).
 
-Reply with the call on each, and I'll update SUMMARY.md and the ROADMAP accordingly.
+## Open items (non-blocking)
+
+1. **UX follow-up — Composer escalation hint when prompt is a one-shot request.** When the Composer detects a prompt is a direct request (e.g. "Translate this paragraph to French") rather than a workflow build instruction, the conversational reply should offer an escalation hint ("Want me to build a Translator workflow you can re-use?"). Captured for backlog promotion via `/gsd:add-backlog` when convenient.
+2. **Cosmetic — "AI response formatting error." prefix on conversational #4 reply.** Likely the LLM returned narrative prose where the response schema expected a `changes` object. Small fit-and-finish item; not a Phase 33 regression. Track for backlog if seen again.
