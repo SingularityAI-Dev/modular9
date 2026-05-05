@@ -50,6 +50,7 @@ export function AgentChatInput({
           pluginColor: (d.pluginColor as string) ?? '#6366f1',
           pluginIcon: (d.pluginIcon as string) ?? 'box',
           selectedSkill: (d.selectedSkill as string) ?? null,
+          activeCustomSkills: (Array.isArray(d.activeCustomSkills) ? d.activeCustomSkills : []) as string[],
           ...(cc ? { connectorConfig: { action: cc.action as string } } : {}),
         },
       }
@@ -113,6 +114,7 @@ export function AgentChatInput({
                 skills: [],
                 selectedSkill: null,
                 selectedModel: null,
+                activeCustomSkills: [],
                 status: 'idle',
                 customPayload: null,
                 advancedSettings: DEFAULT_ADVANCED_SETTINGS,
