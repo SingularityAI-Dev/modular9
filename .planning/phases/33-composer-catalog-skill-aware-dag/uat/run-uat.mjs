@@ -11,7 +11,14 @@
 // Usage:
 //   node run-uat.mjs
 //   UAT_BASE=http://localhost:3000 node run-uat.mjs
-//   UAT_SESSION_COOKIE='next-auth.session-token=eyJ...' node run-uat.mjs
+//   UAT_SESSION_COOKIE='authjs.session-token=eyJ...' node run-uat.mjs
+//
+// Cookie note: this project is on Auth.js v5 (next-auth@^5 beta), whose default
+// session cookie is `authjs.session-token` over HTTP and `__Secure-authjs.session-token`
+// over HTTPS. UAT_SESSION_COOKIE is passed verbatim as the `Cookie` header — no
+// name parsing — so any valid Cookie header value works (one or many cookies,
+// semi-colon separated). Grab the live cookie from Chrome DevTools → Application
+// → Cookies → http://localhost:3000.
 
 import { writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
