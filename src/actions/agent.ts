@@ -4,6 +4,7 @@ import { getSessionUserId } from "@/lib/auth"
 import { loadPlugins } from "@/lib/plugins/registry"
 import { callLLM } from "@/lib/execution/llm-gateway"
 import { DEFAULT_NVIDIA_MODEL } from "@/lib/execution/default-model"
+import { CUSTOM_SKILLS } from "@/lib/custom-skills"
 import type { Node, Edge } from "@xyflow/react"
 
 export interface AgentResponse {
@@ -28,6 +29,7 @@ interface CompressedNode {
     pluginColor?: string
     pluginIcon?: string
     selectedSkill?: string | null
+    activeCustomSkills?: string[]
     connectorConfig?: { action?: string }
     [key: string]: unknown
   }
@@ -58,6 +60,16 @@ export async function chatWithAgent(
       skills: p.skills
     }))
 
+    // Catalog: id/label/description/pluginIds/category only — modifierPrompt stays server-side
+    // (D-01, D-08 — must be dynamic at request time, NEVER hardcoded)
+    const customSkillCatalog = CUSTOM_SKILLS.map((s) => ({
+      id: s.id,
+      label: s.label,
+      description: s.description,
+      pluginIds: s.pluginIds,
+      category: s.category ?? null,
+    }))
+
     const isRefinement = currentNodes.length > 0
 
     // Build canvas context for refinement mode
@@ -66,7 +78,10 @@ export async function chatWithAgent(
       const nodesSummary = currentNodes.map((n) => {
         const d = n.data
         const action = d.connectorConfig?.action ? ` (action: ${d.connectorConfig.action})` : ''
-        return `  - ${n.id}: ${d.pluginName ?? n.type}${action} at (${n.position.x}, ${n.position.y})`
+        const skills = Array.isArray(d.activeCustomSkills) && d.activeCustomSkills.length > 0
+          ? ` + ${(d.activeCustomSkills as string[]).join(' + ')}`
+          : ''
+        return `  - ${n.id}: ${d.pluginName ?? n.type}${skills}${action} at (${n.position.x}, ${n.position.y})`
       }).join('\n')
       const edgesSummary = currentEdges.map((e) => {
         const filter = e.data?.filterInstruction ? ` [filter: "${e.data.filterInstruction}"]` : ''
@@ -95,15 +110,25 @@ Your goal is to build COMPLETE, connected workflows based on user requirements.
 AVAILABLE PLUGINS:
 ${JSON.stringify(pluginContexts)}
 
+AVAILABLE CUSTOM SKILLS (stack on a specialist node via "activeCustomSkills"; pluginIds:["*"] means universal):
+${JSON.stringify(customSkillCatalog)}
+
 CRITICAL RULES FOR WORKFLOWS:
 1. START WITH A TRIGGER: Every workflow MUST start with a "trigger" node (type: "trigger").
 2. CONNECT EVERYTHING: Use edges to connect nodes. Nodes MUST be connected from sourceHandle "out" to targetHandle "in".
 3. FILTERS ARE OPT-IN: Leave edges as plain passthrough by default (filterEnabled: false). Only set filterEnabled: true and add a filterInstruction when you actually need to transform, reshape, or gate data between two nodes. Adding a filter that just says "pass output through" wastes an LLM call and can mask upstream failures.
 4. SKILL SELECTION: Leave "selectedSkill" as null (default) — the plugin uses ALL its skills automatically. Only set a specific skill if the user explicitly asks to narrow focus.
 
+PLUGIN SELECTION HEURISTICS:
+1. Match specialist to task semantics, not surface keywords. Prefer the most specialized plugin whose description aligns with the user's intent.
+2. For UI / component / landing-page / hero / form work, pick a frontend specialist (frontend-developer, senior-frontend, frontend-design). Do NOT default to artifacts-builder for UI work.
+3. For brand-styled UI (e.g. "like Stripe", "Linear-inspired", "Vercel-style"), stack the matching design-md-{brand} skill in activeCustomSkills on the frontend specialist. Discover available brands from the AVAILABLE CUSTOM SKILLS catalog above (skills with category "Design Systems").
+4. For multi-step content / data pipelines (research → strategy → writing → publish; transcript → summary → thumbnail; etc.), decompose into one specialist per logical step. Do NOT collapse into a single Artifacts Builder.
+5. artifacts-builder is for one-off interactive HTML / visualization output. It is not a default fallback for "build a [thing]".
+
 NODE STRUCTURES:
 - Trigger: { id: "uuid", type: "trigger", position: {x,y}, data: { type: "chat"|"cron"|"webhook", config: {}, enabled: true } }
-- Specialist: { id: "uuid", type: "specialist", position: {x,y}, data: { pluginId, pluginName, pluginColor, pluginIcon, skills, selectedSkill, status: "idle" } }
+- Specialist: { id: "uuid", type: "specialist", position: {x,y}, data: { pluginId, pluginName, pluginColor, pluginIcon, skills, selectedSkill, activeCustomSkills: string[] (default []), status: "idle" } }
 
 EDGE STRUCTURE:
 - { id: "uuid", source: "node-id", target: "node-id", sourceHandle: "out", targetHandle: "in", data: { filterEnabled: false, filterInstruction: null } }
@@ -121,6 +146,7 @@ Return JSON ONLY. No preamble.
 
     const mode = isRefinement ? 'refinement' : 'greenfield'
     console.log(`[Agent] Calling ${AGENT_MODEL} for ${mode} (${currentNodes.length} existing nodes)`)
+    console.log(`[Agent] System prompt: ${pluginContexts.length} plugins, ${customSkillCatalog.length} custom skills, ${systemPrompt.length} bytes`)
 
     // Refinement needs more headroom — LLM must parse existing canvas + generate changes
     const timeout = isRefinement ? 90000 : 60000
