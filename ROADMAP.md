@@ -4,7 +4,6 @@
 
 ## Now (Active)
 
-- [ ] **Phase 32 retry/pin UAT completion** — only improve-prompt path validated end-to-end; full UAT pending (small, closes a known prior-phase obligation before Phase 26 exec)
 - [ ] **Phase 26 — Document Ingestion Queue + Worker Handler** — execute the 3 drafted wave plans (migration 0009, worker handler with idempotent retry, enqueue API + UAT wiring)
 
 ## Next
