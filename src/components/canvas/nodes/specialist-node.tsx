@@ -87,7 +87,6 @@ const SUPPORTED_MODEL_GROUPS = [
   {
     group: 'DeepSeek',
     models: [
-      { value: 'deepseek-ai/deepseek-r1', label: 'DeepSeek R1' },
       { value: 'deepseek-ai/deepseek-v3.2', label: 'DeepSeek V3.2' },
       { value: 'deepseek-ai/deepseek-v3.1', label: 'DeepSeek V3.1' },
       { value: 'deepseek-ai/deepseek-r1-distill-qwen-32b', label: 'R1 Distill Qwen 32B' },

@@ -17,7 +17,6 @@ const SUPPORTED_MODELS = [
   "gemini-2.0-flash",
   "gemini-1.5-pro",
   "openrouter/auto",
-  "deepseek-ai/deepseek-r1",
   "deepseek-ai/deepseek-v3.2",
   "nvidia/llama-3.3-nemotron-super-49b-v1",
   "nvidia/llama-3.1-nemotron-ultra-253b-v1",

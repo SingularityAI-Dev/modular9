@@ -18,7 +18,6 @@ const MODELS = [
   { value: "meta/llama-4-maverick-17b-128e-instruct", label: "Llama 4 Maverick" },
   { value: "meta/llama-4-scout-17b-16e-instruct", label: "Llama 4 Scout" },
   { value: "meta/llama-3.3-70b-instruct", label: "Llama 3.3 70B" },
-  { value: "deepseek-ai/deepseek-r1", label: "DeepSeek R1" },
   { value: "deepseek-ai/deepseek-v3.2", label: "DeepSeek V3.2" },
   { value: "mistralai/mistral-large-2-instruct", label: "Mistral Large 2" },
   { value: "qwen/qwen3.5-122b-a10b", label: "Qwen 3.5 122B" },
