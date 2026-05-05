@@ -2,29 +2,35 @@
 
 > Rolling log of last 20 notable changes. Full history in git.
 
-## [Unreleased] — v1.5 (Phases 25, 25.1 shipped)
+## [Unreleased] — v1.5 in flight (Phase 32.1 closed)
 
 ### Added
-- **Modular9 logo** — sidebar shows logo in both collapsed/expanded states (replaces "V" placeholder); same image wired as browser-tab favicon via Next metadata.icons (`8afdf74`)
+- **Phase 32.1 — Server-Only DESIGN_MD Strings** — `custom-skills.server.ts` resolves `modifierPrompt` server-side via `assembleSkillModifiers`; client keeps metadata only; 534 KB removed from client bundle (`fb3f01b`, `f208cc2`, `3bdc904`)
+- **Phase 32 — Design Systems Skill Pack** — 31 vendored DESIGN.md skills + Stitch AI SDK prompt-authoring skill; picker grouping by category; design-keyword regex for applicability (`91a3f26`, `5daf9b8`, `2703b1e`)
+- **Phase 26 plan stack drafted** — CONTEXT/RESEARCH/VALIDATION + 3 wave PLAN.md files for KB ingestion queue + worker handler (`46077e2`, `315864b`, `780bf9d`, `5fe10f7`)
+- **Phase 32.1 UAT live evidence** — replaced template excerpts in `32.1-02-UAT.md` with verbatim Linear tokens (Check B) and Stitch 6-rule structural compliance (Check C) (`5aec625`)
+
+### Fixed
+- **Stitch connector runtime auth** — phantom `/v1/projects` endpoint replaced with `stitch.googleapis.com/mcp` (JSON-RPC 2.0 over MCP); `X-Goog-Api-Key` header for Stitch keys, `Bearer` for `ya29.*` OAuth tokens; Test Connection and runtime now share auth shape (`1e8f310`)
+- **Stitch connector error surfacing** — empty-body 404s no longer produce empty-string error messages; UI no longer renders connector ID as the error text (`c2160c7` superseded by `1e8f310`)
+- **Worker `server-only` re-regression** — removed `import 'server-only'` from `custom-skills.server.ts` (Render `tsx` runtime crashed on the throw); same class as `2454980` (`6e8bf8b`)
+- **EOL'd NVIDIA model `deepseek-ai/deepseek-r1`** — removed from specialist-node dropdown, settings dropdown, and `saveDefaultModel` allowlist; orphan self-heal in `VALID_MODEL_VALUES` now fires for stale per-node values (`1631471`)
+- **Render build/deploy chain** — corepack-activated `pnpm install --frozen-lockfile`, removed `--env-file=.env.local` from `worker:start` (kept in `worker:dev`) (`f4e7b13`, `0192691`)
+
+## [v1.5.0] — 2026-04-22
+
+### Added
 - **Phase 25.1 Redis burn hotfix** — replaced 2s cancel polling with Redis pub/sub; tuned BullMQ idle-polling knobs; reconnect hardening on `createRedisClient()` and `getRedisConnectionConfig()`; heartbeat 30s→60s; dev-only Redis command counter; regression test + `KNOWN-BURN-SOURCES.md`
-- **Migration 0007** — `knowledge_chunks.embedding` `vector(1536)` → `vector(1024)` via DELETE+DROP+ADD; adds `documentCount` + `lastIngestedAt` on `knowledge_bases` (Neon dev + prod)
+- **Migration 0007** — `knowledge_chunks.embedding` `vector(1536)` → `vector(1024)` via DELETE+DROP+ADD; adds `documentCount` + `lastIngestedAt` on `knowledge_bases`
 - **`embed(texts, userId)` + `embedQuery(text, userId)`** — embedder resolves NVIDIA credentials internally, throws `MissingCredentialError`, 429 retry 1s/2s/4s × 3
 - **`ingestDocument()`** — transactional composer in `src/lib/knowledge-base/ingest.ts`; first `db.transaction` call site in codebase; IDOR guard inside tx
 - **KB extractors** — `extract/{pdf,docx,markdown,text,index,errors}.ts` via `pdf-parse@^2` + `mammoth@^1.12` with typed `DocumentExtractionError`
-- **KB test suite** — 31 tests under `src/__tests__/knowledge-base/`; 10 real fixtures (64KB) covering plain/unicode/empty/corrupt
 
 ### Fixed
-- **Look-ahead filter masking upstream failures** — empty/whitespace `upstreamOutput` now short-circuits to passthrough with `warning: "upstream-empty"` event instead of sending empty user message to filter LLM and getting templated error back (`54cd456`)
-- **`filterEnabled` half-honored** — schema loading in worker + inline-executor now gated on `edgeData?.filterEnabled`, so disabled edges truly pass raw (zero LLM cost); agent-builder prompts demoted filters to opt-in (`54cd456`)
-- **Login page cruft** — removed "Skip to Dashboard" bypass button (auth works, escape hatch no longer needed) (`515bc15`)
-- **Worker pub/sub client boot** — `createRedisClient()` no longer sets `enableOfflineQueue: false`; publishes buffer during transient reconnects (BullMQ keeps `false` for fast error surfacing) (`bcbd160`)
-- **Worker `server-only` throw at load** — removed `import "server-only"` from 7 files under `src/lib/knowledge-base/`; uninstalled `server-only` dep (`2454980`)
-- **Render build command** — switched from `npm ci` on stale `package-lock.json` to corepack-activated `pnpm install --frozen-lockfile`; deleted `package-lock.json`; pinned `packageManager: pnpm@10.33.0` (`1c503b3`, `184640e`, `0192691`)
-- **Next.js typecheck scope** — excluded `scripts/` and `packages/` so workspace-member TS files don't break the app build (`80dc8c1`, `d9699dc`)
-- **`ajv` dep** — added as direct dep; required by `contract-validator` on Render (`1237d51`)
-- **`@types/mdx` dep** — added; resolves MDX component type errors during Next build (`f798cc0`)
+- **Look-ahead filter masking upstream failures** — empty/whitespace `upstreamOutput` now short-circuits to passthrough with `warning: "upstream-empty"` event (`54cd456`)
+- **`filterEnabled` half-honored** — schema loading in worker + inline-executor gated on `edgeData?.filterEnabled` so disabled edges truly pass raw (zero LLM cost) (`54cd456`)
 
-## [v1.4] - 2026-04-17
+## [v1.4.0] — 2026-04-17
 
 ### Added
 - **Shared auth helpers** — `resolveAuthenticatedUserId` (dual Bearer+session) and `resolveSessionUserId` (session-only) in `api-key-auth.ts`

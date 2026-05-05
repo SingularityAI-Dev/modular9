@@ -1,28 +1,30 @@
 # Progress
 
-> Last updated: 2026-04-22
+> Last updated: 2026-05-05
 
 ## Current Status
 
-v1.5 Knowledge Base milestone in progress. Render worker deploy cascade stabilized — `54cd456` confirmed live on `modular9-worker` (healthy, `/health` 200). Yesterday's hotfix chain shipped and verified; today's work is smaller polish (look-ahead hardening, login cleanup, branding). One open diagnostic thread: every agent node using the default NVIDIA model silently drops its output because Nemotron emits to `reasoning_content` instead of `content` — fix proposed, awaiting approval.
+v1.5 Knowledge Base milestone in flight. Phase 32.1 (server-only DESIGN_MD strings) closed today after live UAT re-verification. Production is stable: Render worker booting cleanly on Upstash, Stitch connector fixed end-to-end, EOL'd `deepseek-ai/deepseek-r1` removed from selectors. Next active phase is **Phase 26 — Document Ingestion Queue + Worker Handler** (CONTEXT/RESEARCH/VALIDATION/3 plans drafted, ready to execute).
 
 ## Recently Completed
 
-- **Look-ahead filter hardening** (`54cd456`) — empty-upstream short-circuit (stops filter LLM from masking upstream failures with "no input to transform" template); `filterEnabled` now authoritative (schema loading gated on the toggle, so disabled edges truly pass raw); agent-builder prompts demoted from "every edge SHOULD have a filter" to opt-in
-- **Login page** (`515bc15`) — removed the "Skip to Dashboard" bypass button (auth flow works now, escape hatch no longer needed)
-- **Branding** (`8afdf74`) — Modular9 logo added to sidebar (replaces "V" / text-only wordmark states) and wired as the browser-tab favicon via Next metadata.icons
-- **Render worker deploy chain (2026-04-21)** — 4 sequential hotfixes brought the worker back online: npm→pnpm via corepack, `server-only` imports removed from worker's import chain, pub/sub offline queue restored, build fixes (ajv, @types/mdx, typecheck scope)
-- **Phase 25.1: Redis Command Burn Hotfix** — 4 plans, 3 waves, Layers 1-5 + Tasks A/B/C/D shipped
-- **Phase 25: KB ingestion** — migration 0007 (vector(1024)), `ingestDocument()` transactional entry, 4 Buffer→string extractors, 31 KB tests green
+- **Phase 32.1 UAT re-verified** (`5aec625`, `3d6a0a4`) — live behavioral evidence captured: Linear DESIGN.md tokens appear verbatim in workflow output (Check B); Stitch 6-rule structure mirrors `STITCH_AI_SDK_PROMPT` (Check C); empty-group guard fires both directions in picker (Check A)
+- **Worker `server-only` re-regression fix** (`6e8bf8b`) — removed `import 'server-only'` from `custom-skills.server.ts`; same class as commit `2454980` (Render `tsx` runtime crashes on the throw)
+- **DeepSeek R1 EOL cleanup** (`1631471`) — NVIDIA NIM EOL'd model on 2026-01-26; removed from `specialist-node.tsx` dropdown, `default-model-selector.tsx`, and `credentials.ts` allowlist; orphan self-heal in `VALID_MODEL_VALUES` now fires
+- **Stitch connector fix** (`1e8f310`) — switched from phantom `/v1/projects` REST endpoint to actual MCP-over-HTTP at `stitch.googleapis.com/mcp` with `X-Goog-Api-Key` header; Test Connection and runtime now share auth shape
+- **Phase 32.1: Server-Only DESIGN_MD Strings** (`fb3f01b`, `f208cc2`, `3bdc904`, `3a56193`) — moved 534 KB of design-md/Stitch prose out of the client bundle; client keeps metadata, server resolves modifierPrompt via `custom-skills.server.ts`
+- **Phase 32: Design Systems Skill Pack** (`91a3f26`, `8606054`, `af1fb4e`) — 31 vendored DESIGN.md skills + Stitch AI SDK prompt-authoring skill, picker grouping by category, applicability via design-keyword regex
 
 ## In Progress
 
-- **Nemotron reasoning-content diagnostic** — root-caused the "filter sees empty raw input despite 765 completion tokens" bug to NVIDIA NIM's `message.reasoning_content` field not being read by `llm-gateway.ts`; Fix A (reasoning_content fallback) + Fix B (swap default to non-reasoning NIM model) proposed, awaiting user decision
-- **Phase 25 close-out** — 2 deferred UAT items (live NIM smoke + live-DB ingest E2E), scoped to Phase 26/27
+- (between phases — nothing active)
 
 ## Up Next
 
-- Approve Nemotron fix and ship it — unblocks every default-model agent node
-- E2E workflow test on https://modular9.vercel.app once Nemotron fix lands
-- **Phase 26: Worker** — BullMQ `kb-ingest` queue wires `ingestDocument()` behind worker job
-- **Phase 27: HTTP route** — rewrite `/api/knowledge-base/ingest/route.ts`; delete `embedTexts` / `extractTextFromFile` shims
+- **Phase 26: Document Ingestion Queue + Worker Handler** — execute the 3 drafted wave plans (`46077e2`, `315864b`, `780bf9d`, `5fe10f7`); migration 0009 + worker handler + idempotent retry + enqueue API
+- **Phase 27**: REST API + MCP + slash command for KB
+- **Phase 30**: `@logic-md/mcp` npm publish (parallel track, non-blocking)
+
+## Blocked
+
+- (none)

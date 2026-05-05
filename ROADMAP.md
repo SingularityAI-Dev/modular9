@@ -1,28 +1,26 @@
 # Roadmap
 
-> Last updated: 2026-04-22
+> Last updated: 2026-05-05
 
 ## Now (Active)
 
-- [ ] **Nemotron empty-content fix** — approve Fix A (reasoning_content fallback in NVIDIA branch of `llm-gateway.ts`) + Fix B (swap `DEFAULT_NVIDIA_MODEL` from Nemotron to `meta/llama-3.3-70b-instruct`); blocks every default-model agent node
-- [ ] **E2E workflow test on modular9.vercel.app** — run full execution through deployed stack once Nemotron fix lands
-- [ ] **Phase 25 close-out** — approve 2 deferred UAT items (live NIM smoke + live-DB ingest E2E), scoped to Phase 26/27
+- [ ] **Phase 26 — Document Ingestion Queue + Worker Handler** — execute the 3 drafted wave plans (migration 0009, worker handler with idempotent retry, enqueue API + UAT wiring)
 
 ## Next
 
-- [ ] **Phase 26: Worker** — BullMQ `kb-ingest` queue wires `ingestDocument()` behind a worker job
-- [ ] **Phase 27: HTTP route** — rewrite `/api/knowledge-base/ingest/route.ts` to call `ingestDocument()` directly; delete `embedTexts` + `extractTextFromFile` shims
-- [ ] **Phase 28** — Canvas Integration + Settings UI
-- [ ] **Phase 29** — Template + Hardening + Launch (v1.5 closure)
-- [ ] **Phase 30: `@logic-md/mcp` npm publish** — parallel track, non-blocking
+- [ ] **Phase 27 — REST API + MCP + Slash Command** — rewrite `/api/knowledge-base/ingest/route.ts` to call `ingestDocument()` directly; expose KB via REST + MCP tool
+- [ ] **Phase 28 — Canvas Integration + Settings UI** — KB node first-class on canvas; Settings → Knowledge Bases CRUD
+- [ ] **Phase 29 — Template + Hardening + Launch** — v1.5 closure; templates, observability, dogfood → global rollout via `ENABLE_KNOWLEDGE_BASE` flag
+- [ ] **Phase 30 — `@logic-md/mcp` npm publish** — parallel track, non-blocking
 
 ## Later
 
-- [ ] **Apply code-review WR-01..03** — length assertion, AbortController timeout, dimension check on returned vectors
-- [ ] **Delete orphaned Render env vars** — `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `STORYFORGE_API_KEY`
-- [ ] **Optimize `public/logo.png`** — currently 713KB; resize to 256×256 or add 32×32 variant for faster first-load
-- [ ] **Remove duplicate `assets/favicon.png`** — superseded by `public/logo.png`
-- [ ] **Upgrade Vercel CLI** — 50.41.0 → 51.8.0
+- [ ] **Verify other DeepSeek NIM variants** — confirm `-distill-qwen-32b` / `-distill-llama-8b` aren't also EOL'd (curl `integrate.api.nvidia.com/v1/models`)
+- [ ] **Migrate users with stored `defaultModel = deepseek-ai/deepseek-r1`** — manual UI re-pick per project policy; consider one-shot DB cleanup script
+- [ ] **GSD agent worktree GC** — 11 stale locked worktrees in `.claude/worktrees/` from prior sessions
+- [ ] **`knowledge-base` plugin Zod validation** — `src/lib/plugins/registry.ts:154` throws on every plugin load (pre-existing log noise)
+- [ ] **ESLint rule for `import 'server-only'` in worker import chain** — second recurrence of this class of bug; lint-time guard would prevent next one
+- [ ] **Sidebar output white block regression watch** — has regressed twice
+- [ ] **Optimize `public/logo.png`** — 713 KB; resize to 256×256 or add 32×32 variant
 - [ ] **Vercel Pro plan** — unlocks sub-daily cron for reaper
 - [ ] **v1.6: multi-dim vector support** — parameterize Drizzle `vector()` custom type, token-aware chunking via tiktoken
-- [ ] **Sidebar output white block** — monitor for regression (has regressed twice)
