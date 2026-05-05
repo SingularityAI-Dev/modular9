@@ -402,5 +402,13 @@ Backlog items live outside the active phase sequence (999.x numbering). Promote 
 Plans:
 - [ ] TBD (promote with /gsd:review-backlog when ready)
 
+### Phase 999.2: "AI response formatting error." prefix on conversational replies (BACKLOG)
+**Goal:** Cosmetic fit-and-finish. When the Composer LLM returns an intentional conversational reply (no `changes` object), the response wrapper prepends "AI response formatting error." which reads as a bug even though the reply itself is correct. Adjust response normalization in `src/actions/agent.ts` to distinguish "intentional conversation, no DAG" from "schema parse failure" and only emit the error label in the latter case. Surfaced by Phase 33 UAT prompt #4 (`.planning/phases/33-composer-catalog-skill-aware-dag/UAT-RESULTS.md` "Open items" #2).
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (promote with /gsd:review-backlog when ready)
+
 ---
-*Last updated: 2026-05-05 — Phase 33 complete (Composer Catalog & Skill-Aware DAG — 3 plans, UAT PASS, D-11 observability confirmed); Backlog 999.1 added*
+*Last updated: 2026-05-05 — Phase 33 complete (Composer Catalog & Skill-Aware DAG — 3 plans, UAT PASS, D-11 observability confirmed); Backlog 999.1 + 999.2 added*
