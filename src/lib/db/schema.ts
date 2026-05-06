@@ -193,6 +193,33 @@ export const knowledgeChunks = pgTable(
   })
 )
 
+// KB-QUEUE-03: kb_documents — per-document ingest status tracking
+// status CHECK constraint added manually in 0009_kb_documents.sql migration
+// (drizzle-kit does not reliably emit CHECK for text().default() fields)
+export const kbDocuments = pgTable(
+  "kb_documents",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kbId: uuid("kb_id")
+      .notNull()
+      .references(() => knowledgeBases.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    sourceRef: text("source_ref").notNull(),
+    sourceType: text("source_type").notNull(),
+    status: text("status").notNull().default("queued"),
+    chunkCount: integer("chunk_count"),
+    errorMessage: text("error_message"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    indexedAt: timestamp("indexed_at"),
+  },
+  (table) => ({
+    kbIdStatusIdx: index("kb_documents_kb_id_status_idx").on(table.kbId, table.status),
+    userIdCreatedAtIdx: index("kb_documents_user_id_created_at_idx").on(table.userId, table.createdAt),
+  })
+)
+
 // TRIG-01..04: Workflow triggers table (cron, webhook, chat triggers)
 export const workflowTriggers = pgTable("workflow_triggers", {
   id: uuid("id").primaryKey().defaultRandom(),
