@@ -128,11 +128,14 @@ async function pollDocument(db, documentId, timeoutMs) {
   return rows[0] ?? null
 }
 
-function subscribeProgress(redis, kbId) {
+async function subscribeProgress(redis, kbId) {
   const events = []
   const channel = kbProgressChannel(kbId)
   const sub = redis.duplicate()
-  sub.subscribe(channel)
+  // Fix 1: await subscribe so the first publish (queued) cannot race the
+  // subscribe round-trip. ioredis returns a promise that resolves once the
+  // SUBSCRIBE acknowledgment arrives.
+  await sub.subscribe(channel)
   sub.on("message", (ch, msg) => {
     if (ch !== channel) return
     try {
@@ -158,13 +161,31 @@ function filterEventsForDoc(events, documentId) {
   return events.filter((e) => e.event && e.event.documentId === documentId)
 }
 
+/**
+ * Fix 2: replace blind 500ms tail flush with event-driven wait. Polls the
+ * in-memory `events` array every 100ms until a terminal event for the given
+ * documentId is observed, or until `timeoutMs` elapses. Decouples driver
+ * correctness from Upstash publish round-trip latency.
+ */
+async function waitForTerminalEvent(events, documentId, terminalTypes, timeoutMs) {
+  const t0 = Date.now()
+  while (Date.now() - t0 < timeoutMs) {
+    const seen = events.some(
+      (e) => e.event && e.event.documentId === documentId && terminalTypes.includes(e.event.type),
+    )
+    if (seen) return { observed: true, waitedMs: Date.now() - t0 }
+    await new Promise((r) => setTimeout(r, 100))
+  }
+  return { observed: false, waitedMs: timeoutMs }
+}
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
 
 async function test01HappyPath({ db, redis, userId, kbId }) {
   const buffer = await readFile(join(FIXTURES_DIR, "plain.pdf"))
-  const sub = subscribeProgress(redis, kbId)
+  const sub = await subscribeProgress(redis, kbId)
   const t0 = Date.now()
   const enq = await enqueueIngest({
     kbId,
@@ -174,7 +195,13 @@ async function test01HappyPath({ db, redis, userId, kbId }) {
     mimeType: "application/pdf",
   })
   const final = await pollDocument(db, enq.documentId, TIMEOUT_MS)
-  await new Promise((r) => setTimeout(r, 500))
+  // Fix 2: wait for the terminal event explicitly instead of a blind 500ms flush.
+  const eventWait = await waitForTerminalEvent(
+    sub.events,
+    enq.documentId,
+    ["indexed", "failed"],
+    5000,
+  )
   await sub.stop()
   const docEvents = filterEventsForDoc(sub.events, enq.documentId)
   const elapsedMs = Date.now() - t0
@@ -192,6 +219,7 @@ async function test01HappyPath({ db, redis, userId, kbId }) {
     test: "01-happy-path",
     passed,
     durationMs: elapsedMs,
+    eventWait,
     enqueue: enq,
     finalRow: final,
     eventTypes: types,
@@ -205,11 +233,16 @@ async function test02TransientRetry({ db, redis, userId, kbId }) {
   }
   const buffer = await readFile(join(FIXTURES_DIR, "plain.pdf"))
   const sourceRef = `${UAT_TRANSIENT_SENTINEL}-${Date.now()}.pdf`
-  const sub = subscribeProgress(redis, kbId)
+  const sub = await subscribeProgress(redis, kbId)
   const t0 = Date.now()
   const enq = await enqueueIngest({ kbId, userId, sourceRef, buffer, mimeType: "application/pdf" })
   const final = await pollDocument(db, enq.documentId, TIMEOUT_MS)
-  await new Promise((r) => setTimeout(r, 500))
+  const eventWait = await waitForTerminalEvent(
+    sub.events,
+    enq.documentId,
+    ["indexed", "failed"],
+    5000,
+  )
   await sub.stop()
   const docEvents = filterEventsForDoc(sub.events, enq.documentId)
   const elapsedMs = Date.now() - t0
@@ -226,6 +259,7 @@ async function test02TransientRetry({ db, redis, userId, kbId }) {
     test: "02-transient-retry",
     passed,
     durationMs: elapsedMs,
+    eventWait,
     note:
       "Requires worker started with KB_UAT_TRANSIENT_MODE=true. " +
       "If passed=false AND elapsedMs<6000, the worker hook is not active — " +
@@ -239,7 +273,7 @@ async function test02TransientRetry({ db, redis, userId, kbId }) {
 
 async function test03TerminalFailure({ db, redis, userId, kbId }) {
   const buffer = await readFile(join(FIXTURES_DIR, "corrupt.pdf"))
-  const sub = subscribeProgress(redis, kbId)
+  const sub = await subscribeProgress(redis, kbId)
   const t0 = Date.now()
   const enq = await enqueueIngest({
     kbId,
@@ -249,7 +283,12 @@ async function test03TerminalFailure({ db, redis, userId, kbId }) {
     mimeType: "application/pdf",
   })
   const final = await pollDocument(db, enq.documentId, TIMEOUT_MS)
-  await new Promise((r) => setTimeout(r, 500))
+  const eventWait = await waitForTerminalEvent(
+    sub.events,
+    enq.documentId,
+    ["indexed", "failed"],
+    5000,
+  )
   await sub.stop()
   const docEvents = filterEventsForDoc(sub.events, enq.documentId)
   const elapsedMs = Date.now() - t0
@@ -274,6 +313,7 @@ async function test03TerminalFailure({ db, redis, userId, kbId }) {
     test: "03-terminal-failure",
     passed,
     durationMs: elapsedMs,
+    eventWait,
     enqueue: enq,
     finalRow: final,
     errorMessageLooksHumanized: looksHumanized,
