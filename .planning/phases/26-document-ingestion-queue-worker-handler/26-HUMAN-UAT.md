@@ -8,7 +8,25 @@ updated: 2026-05-06T19:30:00Z
 
 ## Current Test
 
-[awaiting human testing]
+[awaiting human testing — see "How to run" below]
+
+## How to run
+
+```bash
+# Terminal A: start the worker with the UAT transient hook enabled
+KB_UAT_TRANSIENT_MODE=true pnpm worker:dev
+
+# Terminal B: run the driver
+pnpm uat:phase-26
+```
+
+Driver writes `01-happy-path.json` … `04-fk-cascade.json` + `05-graceful-drain.md` next to itself. Test 5 is manual (SIGTERM the worker per the emitted doc).
+
+Optional env knobs:
+- `UAT_USER_ID` — pin to a specific user (default: first user with NVIDIA credential)
+- `UAT_KB_ID` — reuse an existing KB (default: creates fresh `UAT-Phase26-<ts>` KB per run)
+- `UAT_TIMEOUT_MS` — terminal-state poll timeout (default 60000)
+- `UAT_SKIP_TEST_2=true` — skip transient retry (use if worker not booted with the hook)
 
 ## Tests
 

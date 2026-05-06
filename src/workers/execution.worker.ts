@@ -1041,6 +1041,21 @@ const kbIngestWorker = new Worker<KBIngestJobData>(
       await publishKBProgress(kbId, { type: "queued", documentId, sourceRef })
     }
 
+    // ---- UAT test hook (Phase 26) ----
+    // Forces transient failures on attempts 0+1 so the retry budget can be
+    // exercised by the Phase 26 UAT driver. Activates ONLY when BOTH
+    // KB_UAT_TRANSIENT_MODE=true AND sourceRef contains the sentinel marker.
+    // Production traffic never sees this branch.
+    if (
+      process.env.KB_UAT_TRANSIENT_MODE === "true" &&
+      sourceRef.includes("__UAT_FORCE_TRANSIENT_FAIL__") &&
+      job.attemptsMade < 2
+    ) {
+      throw new Error(
+        `NIM API error 429: simulated transient failure (UAT attempt ${job.attemptsMade + 1}/3)`,
+      )
+    }
+
     // ---- Transition to 'processing' ----
     await db
       .update(kbDocuments)
