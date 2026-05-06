@@ -22,13 +22,13 @@
  */
 
 import { createServer } from "node:http"
-import { Worker, type Job } from "bullmq"
+import { Worker, UnrecoverableError, type Job } from "bullmq"
 import { Redis } from "ioredis"
-import { eq, and, isNull } from "drizzle-orm"
+import { eq, and, isNull, sql } from "drizzle-orm"
 import type { Node, Edge } from "@xyflow/react"
 
 import { db } from "@/lib/db"
-import { executionHistory } from "@/lib/db/schema"
+import { executionHistory, kbDocuments, knowledgeChunks } from "@/lib/db/schema"
 import { topologicalSort } from "@/lib/execution/dag"
 import { runAgentNode } from "@/lib/execution/agent-runner"
 import { LogicMiddleware } from "@/lib/execution/logic-middleware"
@@ -37,9 +37,13 @@ import type { LookAheadEdgeData } from "@/lib/execution/look-ahead-filter"
 import { loadSkillContent } from "@/lib/plugins/registry"
 import { checkTokenLimit } from "@/lib/execution/limits"
 import { normalizeError } from "@/lib/execution/error-normalizer"
+import { MissingCredentialError, CredentialDecryptionError } from "@/lib/execution/errors"
 import type { ExecutionJobData, ExecutionEvent, NodeLog, EdgeFilterLog } from "@/types/execution"
 import { CONNECTOR_PLUGIN_IDS, executeConnector, type ConnectorConfig } from "@/lib/execution/connector-executor"
 import { retrieveKnowledgeContext, type KBRetrievalConfig } from "@/lib/knowledge-base/retriever"
+import { ingestDocument } from "@/lib/knowledge-base/ingest"
+import { DocumentExtractionError } from "@/lib/knowledge-base/extract/errors"
+import { kbProgressChannel, type KBIngestJobData, type KBProgressEvent } from "@/types/kb-ingest"
 import { summarizeRun } from "@/lib/execution/summarizer"
 import type { LogicSpec } from "@logic-md/core"
 
@@ -929,6 +933,209 @@ worker.on("failed", (job, err) => {
 })
 
 // ---------------------------------------------------------------------------
+// Phase 26: kb-ingest Worker
+// Second Worker instance for document ingestion jobs (KB-QUEUE-01).
+// Shares this process + HTTP health server + Redis connection config.
+// Concurrency 3 (lower than workflow-executions' 5) — ingestDocument() loads
+// pdf-parse + mammoth and makes NIM calls; memory-intensive on Render free tier.
+// ---------------------------------------------------------------------------
+
+/**
+ * Helper: publish a KBProgressEvent to the kb:<kbId>:progress channel.
+ * Uses a short-lived ioredis client per call (matches existing per-run pubClient
+ * pattern at L247-249). Do NOT reuse heartbeatClient — it is heartbeat-only.
+ */
+async function publishKBProgress(kbId: string, event: KBProgressEvent): Promise<void> {
+  const pub = createRedisClient()
+  try {
+    await pub.publish(kbProgressChannel(kbId), JSON.stringify(event))
+  } catch (err) {
+    console.error(
+      `[kb-worker] publishKBProgress failed for kb=${kbId} event=${event.type}:`,
+      err instanceof Error ? err.message : err,
+    )
+    // Do NOT rethrow — publish failures must not kill the ingest.
+    // DB is the source of truth; pub/sub is a convenience for the Phase 27 SSE layer.
+  } finally {
+    try {
+      await pub.quit()
+    } catch {
+      pub.disconnect()
+    }
+  }
+}
+
+/**
+ * Human-readable error message mapping — wraps Phase 25 engine errors.
+ * Avoids leaking raw stack traces to the user-facing error_message column.
+ */
+function humanizeIngestError(err: unknown): string {
+  if (err instanceof MissingCredentialError) {
+    return "NVIDIA API key missing — add one under Settings → Credentials to enable document ingestion."
+  }
+  if (err instanceof CredentialDecryptionError) {
+    return "Credential decryption failed — the server encryption key may have rotated. Re-save your NVIDIA API key."
+  }
+  if (err instanceof DocumentExtractionError) {
+    return `Could not extract text from document: ${err.message}`
+  }
+  if (err instanceof Error) {
+    if (err.message.includes("not found or not owned by user")) {
+      return "Knowledge base no longer exists or is not owned by you."
+    }
+    if (err.message.includes("NIM API error 429")) {
+      return "NVIDIA rate limit exceeded — retrying automatically."
+    }
+    return err.message
+  }
+  return "Unknown ingest error"
+}
+
+/**
+ * Classify errors: terminal (no retry) vs transient (retry).
+ * Terminal errors are re-thrown as UnrecoverableError so BullMQ skips remaining attempts.
+ */
+function isTerminalIngestError(err: unknown): boolean {
+  if (err instanceof MissingCredentialError) return true
+  if (err instanceof CredentialDecryptionError) return true
+  if (err instanceof DocumentExtractionError) return true
+  if (err instanceof Error && err.message.includes("not found or not owned by user")) return true
+  return false
+}
+
+const kbIngestWorker = new Worker<KBIngestJobData>(
+  "kb-ingest",
+  async (job: Job<KBIngestJobData>) => {
+    const { documentId, kbId, userId, sourceRef, buffer: bufferB64, mimeType } = job.data
+
+    // ---- Idempotency guard (RESEARCH Priority 5) ----
+    // ingestDocument() is NOT idempotent: it does a blind INSERT + additive
+    // counter increments with no ON CONFLICT. If attempt N-1 committed its tx
+    // but crashed before updating kb_documents.status='indexed', attempt N
+    // would double-insert chunks. Pre-delete chunks for this (kbId, sourceRef)
+    // tuple on any retry attempt. On attempt 0 this is a no-op (nothing exists yet).
+    if (job.attemptsMade > 0) {
+      console.log(
+        `[kb-worker] Retry attempt ${job.attemptsMade} for documentId=${documentId} — clearing partial chunks`,
+      )
+      await db
+        .delete(knowledgeChunks)
+        .where(
+          and(
+            eq(knowledgeChunks.knowledgeBaseId, kbId),
+            sql`${knowledgeChunks.metadata}->>'source' = ${sourceRef}`,
+          ),
+        )
+      // Note: we do NOT decrement knowledge_bases.chunkCount/documentCount here.
+      // If the previous attempt's tx committed, counters were incremented; now we
+      // increment again on success. The result is counters inflated by the number
+      // of crash-recovery cycles. An audit endpoint (deferred to v1.6) can reconcile.
+      // This is an explicit tradeoff — avoiding it requires modifying ingestDocument()
+      // which is the Phase 25 boundary (KB-Q-D19).
+    }
+
+    // ---- Publish 'queued' event on first attempt ----
+    // Per RESEARCH Open Question #3, queued is published worker-side (not from
+    // enqueueIngest) so the Next.js API layer does not need an ioredis client.
+    if (job.attemptsMade === 0) {
+      await publishKBProgress(kbId, { type: "queued", documentId, sourceRef })
+    }
+
+    // ---- Transition to 'processing' ----
+    await db
+      .update(kbDocuments)
+      .set({ status: "processing" })
+      .where(eq(kbDocuments.id, documentId))
+    await publishKBProgress(kbId, { type: "processing", documentId })
+
+    // ---- Decode buffer + call Phase 25 engine ----
+    const buffer = Buffer.from(bufferB64, "base64")
+
+    let result: { chunksAdded: number }
+    try {
+      result = await ingestDocument({ kbId, userId, sourceRef, buffer, mimeType })
+    } catch (err) {
+      if (isTerminalIngestError(err)) {
+        // Skip remaining retries — throw UnrecoverableError so BullMQ moves job
+        // straight to 'failed' state. The kbIngestWorker.on('failed', ...) listener
+        // below will handle the DB update + Redis publish.
+        throw new UnrecoverableError(humanizeIngestError(err))
+      }
+      // Transient — rethrow as-is. BullMQ retries up to attempts=3 with
+      // exponential backoff (configured in Plan 26-02's getIngestQueue()).
+      throw err
+    }
+
+    // ---- Success: transition to 'indexed' ----
+    await db
+      .update(kbDocuments)
+      .set({
+        status: "indexed",
+        chunkCount: result.chunksAdded,
+        indexedAt: new Date(),
+      })
+      .where(eq(kbDocuments.id, documentId))
+    await publishKBProgress(kbId, {
+      type: "indexed",
+      documentId,
+      chunkCount: result.chunksAdded,
+    })
+  },
+  {
+    connection: getRedisConnectionConfig(),
+    concurrency: 3, // lower than workflow-executions' 5 — see RESEARCH Open Question #4
+    stalledInterval: 300000,
+    maxStalledCount: 1,
+    drainDelay: 60,
+    lockDuration: 120000,
+    removeOnComplete: { count: 100 },
+    removeOnFail: { count: 50 },
+  },
+)
+
+kbIngestWorker.on("error", (err) => {
+  console.error(
+    "[kb-worker] BullMQ worker error:",
+    err instanceof Error ? err.message : err,
+  )
+})
+
+/**
+ * Terminal-failure handler: fires when BullMQ gives up on a job (either because
+ * attempts=3 was exhausted OR because the handler threw UnrecoverableError).
+ * Updates kb_documents.status='failed' and publishes the 'failed' event.
+ */
+kbIngestWorker.on("failed", async (job, err) => {
+  const documentId = job?.data?.documentId
+  const kbId = job?.data?.kbId
+  const humanMessage = humanizeIngestError(err)
+
+  console.error(
+    `[kb-worker] Job ${job?.id ?? "<unknown>"} failed ` +
+      `(attempts=${job?.attemptsMade ?? "?"}): ${humanMessage}`,
+  )
+
+  if (!documentId || !kbId) {
+    // Defensive: malformed job data; nothing to update.
+    return
+  }
+
+  try {
+    await db
+      .update(kbDocuments)
+      .set({ status: "failed", errorMessage: humanMessage })
+      .where(eq(kbDocuments.id, documentId))
+  } catch (dbErr) {
+    console.error(
+      `[kb-worker] Failed to write failure state for documentId=${documentId}:`,
+      dbErr instanceof Error ? dbErr.message : dbErr,
+    )
+  }
+
+  await publishKBProgress(kbId, { type: "failed", documentId, error: humanMessage })
+})
+
+// ---------------------------------------------------------------------------
 // Worker heartbeat — written to Redis every 60 seconds
 // The /api/health endpoint reads this key to determine if the worker is alive.
 // ---------------------------------------------------------------------------
@@ -1029,6 +1236,7 @@ async function shutdown(signal: string): Promise<void> {
   await new Promise<void>((resolve) => httpServer.close(() => resolve()))
   await heartbeatClient.disconnect()
   await worker.close()
+  await kbIngestWorker.close()  // Phase 26: close kb-ingest worker alongside main worker
   process.exit(0)
 }
 
