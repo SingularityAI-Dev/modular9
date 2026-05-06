@@ -26,10 +26,10 @@ decisions:
   - "CHECK constraint added manually in 0009_kb_documents.sql (drizzle-kit does not emit CHECK for text().default() fields)."
 metrics:
   duration_minutes: 8
-  tasks_completed: 2
+  tasks_completed: 3
   tasks_total: 3
   completed_date: "2026-05-06"
-status: paused-at-checkpoint
+status: complete
 ---
 
 # Phase 26 Plan 01: kb_documents Schema + Migration Summary
@@ -49,7 +49,7 @@ status: paused-at-checkpoint
 |---|------|--------|--------|
 | 1 | Add kbDocuments pgTable to src/lib/db/schema.ts | Done | 16d4c78 |
 | 2 | Generate 0009_kb_documents migration + add CHECK + apply to local dev DB | Done | 6ecb00b |
-| 3 | [BLOCKING] Human-gated apply of 0009_kb_documents.sql to Neon prod | **PAUSED — awaiting human action** | — |
+| 3 | [BLOCKING] Human-gated apply of 0009_kb_documents.sql to Neon prod | Done (human-applied 2026-05-06) | — |
 
 ## Verification (Local Dev DB)
 
@@ -115,7 +115,9 @@ All 10 columns, CHECK constraint, 2 FK CASCADE constraints, 2 composite indexes,
 - [x] Local DB `\d kb_documents` shows table with all columns + constraints
 
 ### Task 3
-- [ ] Pending human action — Neon prod apply
+- [x] Human applied `pnpm db:migrate` against Neon prod on 2026-05-06
+- [x] Verified `\d kb_documents` shows 10 columns, kb_documents_pkey, kb_documents_status_check (queued/processing/indexed/failed), 2 FK CASCADE (kb_id→knowledge_bases, user_id→users), 2 composite indexes (kb_id+status, user_id+created_at)
+- [x] Same merge brought `chore(db): auto-load .env.local in db:migrate script` (commit 78af857) — same hardening pattern as worker:dev
 
 ## Deviations from Plan
 
@@ -172,4 +174,4 @@ None.
 
 ## Status
 
-**PAUSED at Task 3 (checkpoint:human-action).** Plan tasks 1 and 2 are complete and committed. Prod apply requires human verification per CLAUDE.md and Task 3 spec. See checkpoint state returned to orchestrator.
+**COMPLETE.** All 3 tasks done. Human applied prod migration 2026-05-06 and verified schema, constraints, and indexes end-to-end. Plan 26-02 (kb-ingest queue producer) is now unblocked.
