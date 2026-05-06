@@ -91,7 +91,7 @@
 **Execution order:** 25 → 26 → 27 → 28 → 29 (strict linear dependency). Phase 30 (npm publish of `@logic-md/mcp`) runs in parallel — not a dependency of any v1.5 core phase, not blocking v1.5 closure.
 
 - [x] **Phase 25: Embedding + Ingestion Engine Alignment** — Migrate schema to 1024-dim, align embedder/chunker/extractors, transactional `ingestDocument()` with unit tests (completed 2026-04-19)
-- [ ] **Phase 26: Document Ingestion Queue + Worker Handler** — New `kb-ingest` BullMQ queue, `kb_documents` table with status tracking, worker handler, SSE progress channel
+- [x] **Phase 26: Document Ingestion Queue + Worker Handler** — New `kb-ingest` BullMQ queue, `kb_documents` table with status tracking, worker handler, SSE progress channel (completed 2026-05-06)
 - [ ] **Phase 27: REST API + MCP + Slash Command** — Full CRUD on `/api/knowledge-bases`, multipart upload (4MB cap), URL ingest via Firecrawl, status + SSE endpoints, MCP read-only tools, slash command
 - [ ] **Phase 28: Canvas Integration + Settings UI** — KB canvas node component, `/settings/knowledge-bases/` pages, node config panel, SSE status badges
 - [ ] **Phase 29: Template + Hardening + Launch** — Two templates, rate limits, observability, feature flag staged rollout, docs
@@ -378,7 +378,7 @@ Phases 25 → 26 → 27 → 28 → 29 execute in strict linear order. Phase 30 (
 | 24 | v1.4 | 1/1 | Complete | 2026-04-17 |
 | 24.1 | v1.4 | 3/3 | Complete | 2026-04-17 |
 | 25 | v1.5 | 6/6 | Complete   | 2026-04-19 |
-| 26 | v1.5 | 2/3 | In Progress|  |
+| 26 | v1.5 | 3/3 | Complete   | 2026-05-06 |
 | 27 | v1.5 | 0/TBD | Not started | -- |
 | 28 | v1.5 | 0/TBD | Not started | -- |
 | 29 | v1.5 | 0/TBD | Not started | -- |
@@ -397,7 +397,7 @@ Backlog items live outside the active phase sequence (999.x numbering). Promote 
 ### Phase 999.1: Composer escalation hint on conversational replies (BACKLOG)
 **Goal:** When the Composer responds conversationally to a one-shot prompt (e.g. "Translate this paragraph to French" with no paragraph attached), append an escalation hint — "Want me to build a workflow for this?" — so users have an explicit on-ramp from chat-style replies into DAG creation. Surfaced by Phase 33 UAT prompt #4 (`.planning/phases/33-composer-catalog-skill-aware-dag/UAT-RESULTS.md` "Open items" #1).
 **Requirements:** TBD
-**Plans:** 2/3 plans executed
+**Plans:** 3/3 plans complete
 
 Plans:
 - [ ] TBD (promote with /gsd:review-backlog when ready)
