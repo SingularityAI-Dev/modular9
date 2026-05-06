@@ -1,7 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 
-// Mock bullmq BEFORE importing the module under test
-const mockAdd = vi.fn(async () => ({ id: "mocked-job-id" }))
+// vi.mock() factories are hoisted to the top of the file, ABOVE any
+// `const` declarations. To share mock fns between the factory and the
+// test body we declare them via vi.hoisted() so they exist before
+// the hoisted vi.mock() factory runs.
+const { mockAdd, mockInsert, mockValues, mockReturning } = vi.hoisted(() => {
+  const mockReturning = vi.fn(async () => [{ id: "mocked-doc-uuid" }])
+  const mockValues = vi.fn(() => ({ returning: mockReturning }))
+  const mockInsert = vi.fn(() => ({ values: mockValues }))
+  const mockAdd = vi.fn(async () => ({ id: "mocked-job-id" }))
+  return { mockAdd, mockInsert, mockValues, mockReturning }
+})
+
 vi.mock("bullmq", () => ({
   Queue: vi.fn().mockImplementation(() => ({
     add: mockAdd,
@@ -9,10 +19,6 @@ vi.mock("bullmq", () => ({
   })),
 }))
 
-// Mock drizzle db
-const mockReturning = vi.fn(async () => [{ id: "mocked-doc-uuid" }])
-const mockValues = vi.fn(() => ({ returning: mockReturning }))
-const mockInsert = vi.fn(() => ({ values: mockValues }))
 vi.mock("@/lib/db", () => ({
   db: { insert: mockInsert },
 }))
