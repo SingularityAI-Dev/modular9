@@ -42,6 +42,17 @@ export function kbProgressChannel(kbId: string): string {
 }
 
 /**
+ * BullMQ queue name for kb-ingest jobs. Single source of truth — both the
+ * producer (src/lib/queue/kb-ingest.ts) and the worker consumer
+ * (src/workers/execution.worker.ts) read this constant.
+ *
+ * Override via `KB_INGEST_QUEUE_NAME` env var to isolate UAT runs from prod
+ * (e.g. `KB_INGEST_QUEUE_NAME=kb-ingest-uat` so a local UAT worker doesn't
+ * race the always-warm Render production worker for the same Redis queue).
+ */
+export const KB_INGEST_QUEUE_NAME = process.env.KB_INGEST_QUEUE_NAME || "kb-ingest"
+
+/**
  * Maximum raw buffer size acceptable for inline base64 transport over BullMQ.
  *
  * Rationale (from RESEARCH Priority 6 + Open Question #2):

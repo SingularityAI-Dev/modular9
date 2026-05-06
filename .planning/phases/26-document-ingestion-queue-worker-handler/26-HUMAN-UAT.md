@@ -12,13 +12,20 @@ updated: 2026-05-06T19:30:00Z
 
 ## How to run
 
-```bash
-# Terminal A: start the worker with the UAT transient hook enabled
-KB_UAT_TRANSIENT_MODE=true pnpm worker:dev
+The UAT uses an isolated queue name (`kb-ingest-uat`) so the always-warm Render
+production worker (which consumes `kb-ingest`) doesn't race the local UAT worker
+for sentinel jobs. Both the UAT worker AND the driver must point at the same
+queue name via `KB_INGEST_QUEUE_NAME`.
 
-# Terminal B: run the driver
+```bash
+# Terminal A: local UAT worker — consumes kb-ingest-uat with the transient retry hook active
+KB_UAT_TRANSIENT_MODE=true KB_INGEST_QUEUE_NAME=kb-ingest-uat pnpm worker:dev
+
+# Terminal B: run the driver (the npm script presets KB_INGEST_QUEUE_NAME=kb-ingest-uat)
 pnpm uat:phase-26
 ```
+
+Render production worker stays on `kb-ingest` — undisturbed by UAT runs.
 
 Driver writes `01-happy-path.json` … `04-fk-cascade.json` + `05-graceful-drain.md` next to itself. Test 5 is manual (SIGTERM the worker per the emitted doc).
 

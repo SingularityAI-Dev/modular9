@@ -43,7 +43,7 @@ import { CONNECTOR_PLUGIN_IDS, executeConnector, type ConnectorConfig } from "@/
 import { retrieveKnowledgeContext, type KBRetrievalConfig } from "@/lib/knowledge-base/retriever"
 import { ingestDocument } from "@/lib/knowledge-base/ingest"
 import { DocumentExtractionError } from "@/lib/knowledge-base/extract/errors"
-import { kbProgressChannel, type KBIngestJobData, type KBProgressEvent } from "@/types/kb-ingest"
+import { kbProgressChannel, KB_INGEST_QUEUE_NAME, type KBIngestJobData, type KBProgressEvent } from "@/types/kb-ingest"
 import { summarizeRun } from "@/lib/execution/summarizer"
 import type { LogicSpec } from "@logic-md/core"
 
@@ -1004,7 +1004,7 @@ function isTerminalIngestError(err: unknown): boolean {
 }
 
 const kbIngestWorker = new Worker<KBIngestJobData>(
-  "kb-ingest",
+  KB_INGEST_QUEUE_NAME,
   async (job: Job<KBIngestJobData>) => {
     const { documentId, kbId, userId, sourceRef, buffer: bufferB64, mimeType } = job.data
 

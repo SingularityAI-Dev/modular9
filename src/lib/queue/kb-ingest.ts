@@ -27,6 +27,7 @@ import { db } from "@/lib/db"
 import { kbDocuments } from "@/lib/db/schema"
 import {
   type KBIngestJobData,
+  KB_INGEST_QUEUE_NAME,
   MAX_INGEST_BUFFER_BYTES,
 } from "@/types/kb-ingest"
 
@@ -75,7 +76,7 @@ let _ingestQueue: Queue<KBIngestJobData> | null = null
 
 export function getIngestQueue(): Queue<KBIngestJobData> {
   if (!_ingestQueue) {
-    _ingestQueue = new Queue<KBIngestJobData>("kb-ingest", {
+    _ingestQueue = new Queue<KBIngestJobData>(KB_INGEST_QUEUE_NAME, {
       connection: parseRedisConnection(),
       defaultJobOptions: {
         attempts: 3,
