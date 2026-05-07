@@ -325,19 +325,22 @@ async function test03TerminalFailure({ db, redis, userId, kbId }) {
   const elapsedMs = Date.now() - t0
   const types = docEvents.map((e) => e.event.type)
 
-  // DocumentExtractionError is terminal → UnrecoverableError → 1 attempt → status=failed
-  // No retry budget consumed — elapsed should be < 10s.
+  // DocumentExtractionError is terminal → UnrecoverableError → 1 attempt → status=failed.
+  // We assert no retry budget was consumed by counting 'processing' events
+  // (one per attempt). Multiple 'processing' events would indicate retries.
   const errMsg = final?.errorMessage ?? ""
   const looksHumanized =
     typeof errMsg === "string" &&
     errMsg.length > 0 &&
     !errMsg.includes("    at ") && // no stack frames
     !errMsg.startsWith("Error: ")
+  const processingCount = types.filter((t) => t === "processing").length
+  const singleAttempt = processingCount === 1
 
   const passed =
     final?.status === "failed" &&
     looksHumanized &&
-    elapsedMs < 10000 &&
+    singleAttempt &&
     types.includes("failed")
 
   return {
@@ -348,6 +351,8 @@ async function test03TerminalFailure({ db, redis, userId, kbId }) {
     enqueue: enq,
     finalRow: final,
     errorMessageLooksHumanized: looksHumanized,
+    singleAttempt,
+    processingEventCount: processingCount,
     eventTypes: types,
     events: docEvents,
   }
