@@ -1,0 +1,58 @@
+{
+  "test": "03-terminal-failure",
+  "passed": true,
+  "durationMs": 10020,
+  "eventWait": {
+    "observed": true,
+    "waitedMs": 1
+  },
+  "enqueue": {
+    "jobId": "15",
+    "documentId": "5cb3735d-fbf2-4539-b7e3-551c201cdb5f"
+  },
+  "finalRow": {
+    "id": "5cb3735d-fbf2-4539-b7e3-551c201cdb5f",
+    "kbId": "684f760b-8b05-490c-9d56-a4457f5562d6",
+    "userId": "466002dc-5235-4a6d-8de2-a2ffea4b55e0",
+    "sourceRef": "uat-terminal-1778131945953.pdf",
+    "sourceType": "pdf",
+    "status": "failed",
+    "chunkCount": null,
+    "errorMessage": "Could not extract text from document: Failed to extract text from application/pdf: Invalid PDF structure.",
+    "createdAt": "2026-05-07T05:32:26.125Z",
+    "indexedAt": null
+  },
+  "errorMessageLooksHumanized": true,
+  "singleAttempt": true,
+  "processingEventCount": 1,
+  "eventTypes": [
+    "queued",
+    "processing",
+    "failed"
+  ],
+  "events": [
+    {
+      "at": "2026-05-07T05:32:28.572Z",
+      "event": {
+        "type": "queued",
+        "documentId": "5cb3735d-fbf2-4539-b7e3-551c201cdb5f",
+        "sourceRef": "uat-terminal-1778131945953.pdf"
+      }
+    },
+    {
+      "at": "2026-05-07T05:32:30.750Z",
+      "event": {
+        "type": "processing",
+        "documentId": "5cb3735d-fbf2-4539-b7e3-551c201cdb5f"
+      }
+    },
+    {
+      "at": "2026-05-07T05:32:33.336Z",
+      "event": {
+        "type": "failed",
+        "documentId": "5cb3735d-fbf2-4539-b7e3-551c201cdb5f",
+        "error": "Could not extract text from document: Failed to extract text from application/pdf: Invalid PDF structure."
+      }
+    }
+  ]
+}

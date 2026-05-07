@@ -1,5 +1,5 @@
 ---
-status: partial
+status: resolved
 phase: 26-document-ingestion-queue-worker-handler
 source: [26-VERIFICATION.md]
 started: 2026-05-06T19:30:00Z
@@ -39,31 +39,32 @@ Optional env knobs:
 
 ### 1. End-to-end happy path: real PDF → queued/processing/indexed lifecycle + Redis events
 expected: kb_documents row transitions queued → processing → indexed; `redis-cli SUBSCRIBE kb:<kbId>:progress` prints queued, processing, indexed JSON in order; chunk_count populated; indexed_at populated
-result: [pending]
+result: PASS — see 26-UAT-RESULTS.md
 
 ### 2. Transient failure retry budget (3 attempts, exponential backoff, no DLQ)
 expected: BullMQ retries up to 3 attempts with 2s/4s/8s exponential backoff; final attempt either lands at indexed or status=failed with humanized error_message; no DLQ entries
-result: [pending]
+result: PASS — see 26-UAT-RESULTS.md
 
 ### 3. Terminal failure single-attempt fail (UnrecoverableError + humanized errorMessage)
 expected: kb_documents.status=failed after exactly 1 attempt; error_message contains humanized text (e.g. "NVIDIA API key missing — add one under Settings → Credentials..."); 'failed' event published to kb:<kbId>:progress
-result: [pending]
+result: PASS — see 26-UAT-RESULTS.md
 
 ### 4. FK CASCADE runtime exercise (DELETE knowledge_bases → kb_documents removal)
 expected: DELETE FROM knowledge_bases WHERE id=X cascades to remove all kb_documents WHERE kb_id=X (and their downstream knowledge_chunks via Phase 25 cascade)
-result: [pending]
+result: PASS — see 26-UAT-RESULTS.md
 
 ### 5. Worker boot + SIGTERM graceful drain on both queues
 expected: `pnpm worker:dev` starts both Worker instances; HTTP health endpoint returns 200; both workers register on Redis; SIGTERM drains both queues
-result: [pending]
+result: deferred-manual — user will run ad-hoc per uat/05-graceful-drain.md (non-blocking, both Worker instances + shutdown handler verified at code level in 26-VERIFICATION.md)
 
 ## Summary
 
 total: 5
-passed: 0
+passed: 4
 issues: 0
-pending: 5
+pending: 0
 skipped: 0
 blocked: 0
+deferred-manual: 1 (Test 5 SIGTERM drain)
 
 ## Gaps

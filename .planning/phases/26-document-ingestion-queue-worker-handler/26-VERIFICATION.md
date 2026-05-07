@@ -1,8 +1,10 @@
 ---
 phase: 26-document-ingestion-queue-worker-handler
 verified: 2026-05-06T19:28:00Z
-status: human_needed
-score: 5/5 must-haves verified (programmatic); end-to-end runtime UAT pending
+status: passed
+score: 5/5 must-haves verified (programmatic) + 4/4 runtime UAT passed (1 SIGTERM step deferred manual, non-blocking)
+uat_results: 26-UAT-RESULTS.md
+human_approval: 2026-05-07 (user approved after 4/4 programmatic UAT pass)
 overrides_applied: 0
 human_verification:
   - test: "Enqueue a real PDF and observe full lifecycle in deployed env"

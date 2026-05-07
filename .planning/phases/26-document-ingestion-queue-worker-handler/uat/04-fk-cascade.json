@@ -1,0 +1,8 @@
+{
+  "test": "04-fk-cascade",
+  "passed": true,
+  "seededKbId": "8645d1ff-3f52-4cb3-a663-ce5249514939",
+  "seededDocId": "1bca921a-52c6-4c93-be49-3daf204a39df",
+  "beforeDeleteDocCount": 1,
+  "afterDeleteDocCount": 0
+}
