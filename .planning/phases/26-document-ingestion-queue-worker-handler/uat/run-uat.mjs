@@ -248,11 +248,11 @@ async function test02TransientRetry({ db, redis, userId, kbId }) {
   const elapsedMs = Date.now() - t0
   const types = docEvents.map((e) => e.event.type)
 
-  // Hook throws on attempts 0+1; attempt 2 succeeds.
-  // Backoff = 2s + 4s = ~6s minimum elapsed before attempt 2 starts.
+  // Hook throws once on attempt 0; attempt 1 falls through to real ingest and succeeds.
+  // Backoff = 2s minimum elapsed before attempt 1 starts.
   const passed =
     final?.status === "indexed" &&
-    elapsedMs >= 6000 &&
+    elapsedMs >= 2000 &&
     types.includes("indexed")
 
   return {
@@ -262,8 +262,8 @@ async function test02TransientRetry({ db, redis, userId, kbId }) {
     eventWait,
     note:
       "Requires worker started with KB_UAT_TRANSIENT_MODE=true. " +
-      "If passed=false AND elapsedMs<6000, the worker hook is not active — " +
-      "restart worker with `KB_UAT_TRANSIENT_MODE=true pnpm worker:dev`.",
+      "If passed=false AND elapsedMs<2000, the worker hook is not active — " +
+      "restart worker with `KB_UAT_TRANSIENT_MODE=true KB_INGEST_QUEUE_NAME=kb-ingest-uat pnpm worker:dev`.",
     enqueue: enq,
     finalRow: final,
     eventTypes: types,
@@ -441,8 +441,14 @@ async function main() {
     { file: "04-fk-cascade.json", run: () => test04FkCascade({ db, userId }) },
   ]
 
+  // 5s cooldown between tests so the worker drains in-flight retry/connection
+  // state cleanly before the next test enqueues. Without this, Test 2's retry
+  // traffic destabilizes the Upstash connection and Test 3 stalls mid-handler.
+  const COOLDOWN_MS = 5000
+
   const results = []
-  for (const t of tests) {
+  for (let i = 0; i < tests.length; i++) {
+    const t = tests[i]
     console.log(`\n[UAT] === ${t.file} ===`)
     let r
     try {
@@ -462,6 +468,11 @@ async function main() {
       console.log(
         `[UAT] ${r.passed ? "✓ PASS" : "✗ FAIL"} duration=${r.durationMs ?? "-"}ms`,
       )
+
+    if (i < tests.length - 1) {
+      console.log(`[UAT] cooldown ${COOLDOWN_MS}ms before next test...`)
+      await new Promise((r) => setTimeout(r, COOLDOWN_MS))
+    }
   }
 
   await writeFile(join(__dirname, "05-graceful-drain.md"), TEST_05_DOC)

@@ -418,5 +418,13 @@ Plans:
 Plans:
 - [ ] TBD (promote with /gsd:review-backlog when ready)
 
+### Phase 999.4: BullMQ + Upstash worker connection stability (BACKLOG)
+**Goal:** Phase 26 UAT surfaced ETIMEDOUT and stall behavior under heavy retry traffic against Upstash Redis. The kb-ingest + workflow-executions Worker config currently uses `drainDelay: 60` (60s — vs BullMQ default of 5s) which forces unusually long-lived BLPOP-style blocking commands. On Upstash, these long blocks are correlated with `connect ETIMEDOUT` / `read ETIMEDOUT` errors and 28-second job pickup delays. Symptoms observed during Phase 26 Test 3: handler entered, set status=processing, then never completed terminal failure handling — kb_documents row stuck at `processing` until BullMQ stalled-job recovery (5 min). Investigation/fix candidates: lower `drainDelay` to 5–10s (matches BullMQ default), add `enableOfflineQueue: false` to BullMQ Redis connection, set ioredis `pingInterval` keepalive, and verify Upstash idle-timeout policy. Validate with extended UAT cycles. Not blocking — Phase 26 functionality is correct, this is operational hardening.
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (promote with /gsd:review-backlog when ready)
+
 ---
-*Last updated: 2026-05-05 — Phase 33 complete (Composer Catalog & Skill-Aware DAG — 3 plans, UAT PASS, D-11 observability confirmed); Backlog 999.1 + 999.2 + 999.3 added*
+*Last updated: 2026-05-07 — Phase 26 UAT in progress; Backlog 999.4 added (BullMQ/Upstash stability follow-up)*
