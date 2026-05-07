@@ -378,7 +378,7 @@ Phases 25 → 26 → 27 → 28 → 29 execute in strict linear order. Phase 30 (
 | 24 | v1.4 | 1/1 | Complete | 2026-04-17 |
 | 24.1 | v1.4 | 3/3 | Complete | 2026-04-17 |
 | 25 | v1.5 | 6/6 | Complete   | 2026-04-19 |
-| 26 | v1.5 | 3/3 | Complete   | 2026-05-06 |
+| 26 | v1.5 | 3/3 | Complete    | 2026-05-07 |
 | 27 | v1.5 | 0/TBD | Not started | -- |
 | 28 | v1.5 | 0/TBD | Not started | -- |
 | 29 | v1.5 | 0/TBD | Not started | -- |
