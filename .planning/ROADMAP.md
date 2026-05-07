@@ -246,7 +246,17 @@ Plans:
   3. Every KB API route returns 401 for unauthenticated requests and rejects the sentinel userId before any write, using `resolveSessionUserId()` from the Phase 24.1 shared helpers (KB-API-12) — verified with a prod smoke test
   4. The Modular9 MCP server registers `list_knowledge_bases` and `get_knowledge_base` read-only tools discoverable via MCP `tools/list`, and `/modular9:knowledge-bases` slash command in Claude Code returns the caller's knowledge bases from the deployed app (KB-API-13, KB-API-14)
   5. Uploads larger than 4MB are rejected with a clear error message citing the Vercel Hobby body limit, and mime types outside the whitelist (pdf/docx/md/txt) are rejected before enqueueing (KB-API-06)
-**Plans**: TBD
+**Plans**: 10 plans
+- [ ] 27-01-PLAN.md — Wave 0 test scaffolding (helpers + 13 skeleton test files)
+- [ ] 27-02-PLAN.md — Schema + ingest signature + migration 0010 [BLOCKING db push]
+- [ ] 27-03-PLAN.md — Worker patches: RPUSH-alongside-PUBLISH + documentId pass-through
+- [ ] 27-04-PLAN.md — KB CRUD routes (list/create/detail/patch/delete) + delete singular stubs
+- [ ] 27-05-PLAN.md — Document file upload + URL ingest routes (Firecrawl + SSRF guard)
+- [ ] 27-06-PLAN.md — Per-document delete/status/reindex routes
+- [ ] 27-07-PLAN.md — SSE events route mirroring executions stream pattern
+- [ ] 27-08-PLAN.md — Auth matrix parametrized across 11 routes (KB-API-12)
+- [ ] 27-09-PLAN.md — MCP read-only tools + /modular9:knowledge-bases slash command
+- [ ] 27-10-PLAN.md — UAT [BLOCKING manual] curl/psql/redis-cli evidence capture
 
 ### Phase 28: Canvas Integration + Settings UI
 **Goal**: Users can manage knowledge bases end-to-end through the UI — create/rename/delete KBs, upload files (drag-drop or picker), ingest URLs, watch live status badges update via SSE, inspect chunks, and drop a KB node onto the canvas wired to a specialist. All UI pages are bootstrapped fresh under `src/app/settings/knowledge-bases/`; the canvas node persists `kbConfig` matching the shape the worker already reads, so no worker changes ship in this phase.
