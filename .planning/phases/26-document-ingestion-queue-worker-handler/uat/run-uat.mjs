@@ -108,8 +108,28 @@ async function ensureUatKb(db, userId) {
 // Helpers
 // ---------------------------------------------------------------------------
 
+/**
+ * Poll kb_documents.status until terminal.
+ *
+ * BullMQ's `failed` event fires on EVERY attempt failure (not just terminal),
+ * and the worker's `kbIngestWorker.on('failed')` handler unconditionally writes
+ * `status='failed'`. So during a retry cycle, status can flip:
+ *   queued → failed (transient, after attempt 0 throw) → processing (retry
+ *   begins) → indexed (final success).
+ *
+ * To avoid mistaking the transient mid-retry 'failed' for a terminal state, we
+ * treat 'indexed' as immediately terminal but require 'failed' to remain
+ * stable for STABILITY_MS before declaring it terminal. If status flips back
+ * to 'processing' or 'queued' (= retry kicked in), the stability timer resets.
+ *
+ * Worker semantics intentionally not modified — final state is always correct,
+ * only the intermediate state needs disambiguation on the driver side.
+ */
 async function pollDocument(db, documentId, timeoutMs) {
+  const STABILITY_MS = 3000
   const t0 = Date.now()
+  let failedSince = null
+
   while (Date.now() - t0 < timeoutMs) {
     const rows = await db
       .select()
@@ -117,7 +137,16 @@ async function pollDocument(db, documentId, timeoutMs) {
       .where(eq(kbDocuments.id, documentId))
       .limit(1)
     const row = rows[0]
-    if (row && (row.status === "indexed" || row.status === "failed")) return row
+    if (row) {
+      if (row.status === "indexed") return row
+      if (row.status === "failed") {
+        if (failedSince === null) failedSince = Date.now()
+        if (Date.now() - failedSince >= STABILITY_MS) return row
+      } else {
+        // status reverted to processing/queued — a retry has started, reset.
+        failedSince = null
+      }
+    }
     await new Promise((r) => setTimeout(r, 500))
   }
   const rows = await db
@@ -195,11 +224,13 @@ async function test01HappyPath({ db, redis, userId, kbId }) {
     mimeType: "application/pdf",
   })
   const final = await pollDocument(db, enq.documentId, TIMEOUT_MS)
-  // Fix 2: wait for the terminal event explicitly instead of a blind 500ms flush.
+  // Wait for the event matching pollDocument's final state. Filtering by the
+  // specific status avoids returning early on a transient 'failed' event from
+  // a mid-retry attempt — see waitForTerminalEvent docstring.
   const eventWait = await waitForTerminalEvent(
     sub.events,
     enq.documentId,
-    ["indexed", "failed"],
+    [final?.status === "indexed" ? "indexed" : "failed"],
     5000,
   )
   await sub.stop()
@@ -240,7 +271,7 @@ async function test02TransientRetry({ db, redis, userId, kbId }) {
   const eventWait = await waitForTerminalEvent(
     sub.events,
     enq.documentId,
-    ["indexed", "failed"],
+    [final?.status === "indexed" ? "indexed" : "failed"],
     5000,
   )
   await sub.stop()
@@ -286,7 +317,7 @@ async function test03TerminalFailure({ db, redis, userId, kbId }) {
   const eventWait = await waitForTerminalEvent(
     sub.events,
     enq.documentId,
-    ["indexed", "failed"],
+    [final?.status === "indexed" ? "indexed" : "failed"],
     5000,
   )
   await sub.stop()
