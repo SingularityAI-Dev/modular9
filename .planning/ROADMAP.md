@@ -254,8 +254,8 @@ Plans:
 - [x] 27-05-PLAN.md — Document file upload + URL ingest routes (Firecrawl + SSRF guard)
 - [x] 27-06-PLAN.md — Per-document delete/status/reindex routes
 - [x] 27-07-PLAN.md — SSE events route mirroring executions stream pattern
-- [ ] 27-08-PLAN.md — Auth matrix parametrized across 11 routes (KB-API-12)
-- [ ] 27-09-PLAN.md — MCP read-only tools + /modular9:knowledge-bases slash command
+- [x] 27-08-PLAN.md — Auth matrix parametrized across 11 routes (KB-API-12)
+- [x] 27-09-PLAN.md — MCP read-only tools + /modular9:knowledge-bases slash command
 - [ ] 27-10-PLAN.md — UAT [BLOCKING manual] curl/psql/redis-cli evidence capture
 
 ### Phase 28: Canvas Integration + Settings UI
@@ -389,7 +389,7 @@ Phases 25 → 26 → 27 → 28 → 29 execute in strict linear order. Phase 30 (
 | 24.1 | v1.4 | 3/3 | Complete | 2026-04-17 |
 | 25 | v1.5 | 6/6 | Complete   | 2026-04-19 |
 | 26 | v1.5 | 3/3 | Complete    | 2026-05-07 |
-| 27 | v1.5 | 7/10 | In Progress|  |
+| 27 | v1.5 | 9/10 | In Progress|  |
 | 28 | v1.5 | 0/TBD | Not started | -- |
 | 29 | v1.5 | 0/TBD | Not started | -- |
 | 30 (parallel) | v1.5 | 0/TBD | Not started | -- |
@@ -407,7 +407,7 @@ Backlog items live outside the active phase sequence (999.x numbering). Promote 
 ### Phase 999.1: Composer escalation hint on conversational replies (BACKLOG)
 **Goal:** When the Composer responds conversationally to a one-shot prompt (e.g. "Translate this paragraph to French" with no paragraph attached), append an escalation hint — "Want me to build a workflow for this?" — so users have an explicit on-ramp from chat-style replies into DAG creation. Surfaced by Phase 33 UAT prompt #4 (`.planning/phases/33-composer-catalog-skill-aware-dag/UAT-RESULTS.md` "Open items" #1).
 **Requirements:** TBD
-**Plans:** 7/10 plans executed
+**Plans:** 9/10 plans executed
 
 Plans:
 - [ ] TBD (promote with /gsd:review-backlog when ready)
