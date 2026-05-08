@@ -2,9 +2,6 @@
   "name": "modular9",
   "version": "1.0.0",
   "description": "Multi-agent AI workflow builder",
-  "workspaces": [
-    "packages/*"
-  ],
   "scripts": {
     "dev": "next dev",
     "build": "next build",

@@ -3,7 +3,7 @@ phase: 27-rest-api-mcp-slash-command
 uat_status: pending
 tested: <DATE>
 tester: <CLAUDE OR USER>
-deployed_url: https://app.modular9.dev
+deployed_url: https://modular9.vercel.app
 neon_db: <prod connection alias>
 redis: upstash production
 ---
@@ -32,7 +32,7 @@ Captures end-to-end evidence per CLAUDE.md verification protocol. Every command 
 
 ```bash
 # 1a. Create KB
-curl -sS -X POST https://app.modular9.dev/api/knowledge-bases \
+curl -sS -X POST https://modular9.vercel.app/api/knowledge-bases \
   -H "Authorization: Bearer $MODULAR9_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"name":"UAT KB","description":"Phase 27 lifecycle test"}' \
@@ -46,7 +46,7 @@ curl -sS -X POST https://app.modular9.dev/api/knowledge-bases \
 
 ```bash
 # 1b. List KBs — verify documentCount + chunkCount fields present
-curl -sS https://app.modular9.dev/api/knowledge-bases \
+curl -sS https://modular9.vercel.app/api/knowledge-bases \
   -H "Authorization: Bearer $MODULAR9_API_KEY" \
   -w "\nHTTP %{http_code}\n"
 # Expected: HTTP 200, body { bases: [{ id, name, documentCount: 0, chunkCount: 0, ... }] }
@@ -59,7 +59,7 @@ curl -sS https://app.modular9.dev/api/knowledge-bases \
 ```bash
 # 1c. Upload a small PDF (set KB_ID from step 1a response)
 KB_ID="<id from step 1a>"
-curl -sS -X POST "https://app.modular9.dev/api/knowledge-bases/$KB_ID/documents" \
+curl -sS -X POST "https://modular9.vercel.app/api/knowledge-bases/$KB_ID/documents" \
   -H "Authorization: Bearer $MODULAR9_API_KEY" \
   -F "file=@tests/fixtures/kb/plain.pdf" \
   -F "sourceRef=uat-plain.pdf" \
@@ -75,7 +75,7 @@ curl -sS -X POST "https://app.modular9.dev/api/knowledge-bases/$KB_ID/documents"
 # 1d. Poll status until indexed (timeout ~60s; set DOC_ID from step 1c response)
 DOC_ID="<documentId from step 1c>"
 for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
-  STATUS=$(curl -sS "https://app.modular9.dev/api/knowledge-bases/$KB_ID/documents/$DOC_ID/status" \
+  STATUS=$(curl -sS "https://modular9.vercel.app/api/knowledge-bases/$KB_ID/documents/$DOC_ID/status" \
     -H "Authorization: Bearer $MODULAR9_API_KEY")
   echo "[$i] $STATUS"
   echo "$STATUS" | grep -q '"status":"indexed"' && break
@@ -90,7 +90,7 @@ done
 
 ```bash
 # 1e. Cascade delete KB (requires ?confirm=true)
-curl -sS -X DELETE "https://app.modular9.dev/api/knowledge-bases/$KB_ID?confirm=true" \
+curl -sS -X DELETE "https://modular9.vercel.app/api/knowledge-bases/$KB_ID?confirm=true" \
   -H "Authorization: Bearer $MODULAR9_API_KEY" \
   -w "\nHTTP %{http_code}\n"
 # Expected: HTTP 200, body { ok: true }
@@ -126,7 +126,7 @@ psql "$DATABASE_URL" -c "SELECT COUNT(*) FROM knowledge_bases WHERE id = '$KB_ID
 
 ```bash
 # 2a. Create a fresh KB for URL ingest
-curl -sS -X POST https://app.modular9.dev/api/knowledge-bases \
+curl -sS -X POST https://modular9.vercel.app/api/knowledge-bases \
   -H "Authorization: Bearer $MODULAR9_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"name":"UAT URL KB","description":"Phase 27 URL ingest test"}' \
@@ -142,7 +142,7 @@ curl -sS -X POST https://app.modular9.dev/api/knowledge-bases \
 ```bash
 # 2b. URL ingest
 KB_ID="<id from step 2a>"
-curl -sS -X POST "https://app.modular9.dev/api/knowledge-bases/$KB_ID/documents/url" \
+curl -sS -X POST "https://modular9.vercel.app/api/knowledge-bases/$KB_ID/documents/url" \
   -H "Authorization: Bearer $MODULAR9_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"url":"https://docs.anthropic.com/en/docs/about-claude/models","sourceRef":"anthropic-models-docs"}' \
@@ -158,7 +158,7 @@ curl -sS -X POST "https://app.modular9.dev/api/knowledge-bases/$KB_ID/documents/
 # 2c. Poll until indexed (URL ingests typically 10-20s)
 DOC_ID="<documentId from step 2b>"
 for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
-  STATUS=$(curl -sS "https://app.modular9.dev/api/knowledge-bases/$KB_ID/documents/$DOC_ID/status" \
+  STATUS=$(curl -sS "https://modular9.vercel.app/api/knowledge-bases/$KB_ID/documents/$DOC_ID/status" \
     -H "Authorization: Bearer $MODULAR9_API_KEY")
   echo "[$i] $STATUS"
   echo "$STATUS" | grep -q '"status":"indexed"' && break
@@ -173,7 +173,7 @@ done
 
 ```bash
 # 2d. Reindex (URL source only — re-fetches via Firecrawl, re-embeds)
-curl -sS -X POST "https://app.modular9.dev/api/knowledge-bases/$KB_ID/documents/$DOC_ID/reindex" \
+curl -sS -X POST "https://modular9.vercel.app/api/knowledge-bases/$KB_ID/documents/$DOC_ID/reindex" \
   -H "Authorization: Bearer $MODULAR9_API_KEY" \
   -w "\nHTTP %{http_code}\n"
 # Expected: HTTP 202, body { documentId, jobId, status: "queued" } — same documentId
@@ -186,7 +186,7 @@ curl -sS -X POST "https://app.modular9.dev/api/knowledge-bases/$KB_ID/documents/
 ```bash
 # 2e. Poll until re-indexed
 for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
-  STATUS=$(curl -sS "https://app.modular9.dev/api/knowledge-bases/$KB_ID/documents/$DOC_ID/status" \
+  STATUS=$(curl -sS "https://modular9.vercel.app/api/knowledge-bases/$KB_ID/documents/$DOC_ID/status" \
     -H "Authorization: Bearer $MODULAR9_API_KEY")
   echo "[$i] $STATUS"
   echo "$STATUS" | grep -q '"status":"indexed"' && break
@@ -231,7 +231,7 @@ for ENDPOINT in \
   "GET /api/knowledge-bases/$KB_ID/events" ; do
   METHOD=$(echo "$ENDPOINT" | cut -d' ' -f1)
   PATH=$(echo "$ENDPOINT" | cut -d' ' -f2)
-  CODE=$(curl -sS -o /dev/null -w "%{http_code}" -X "$METHOD" "https://app.modular9.dev$PATH")
+  CODE=$(curl -sS -o /dev/null -w "%{http_code}" -X "$METHOD" "https://modular9.vercel.app$PATH")
   echo "$ENDPOINT -> $CODE"
 done
 # Expected: every line ends in 401
@@ -322,7 +322,7 @@ test -f .claude/commands/modular9/knowledge-bases.md && echo "FILE EXISTS" || ec
 
 ```bash
 # 5a. Create a test KB (or reuse KB_ID from a prior step if still active)
-curl -sS -X POST https://app.modular9.dev/api/knowledge-bases \
+curl -sS -X POST https://modular9.vercel.app/api/knowledge-bases \
   -H "Authorization: Bearer $MODULAR9_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"name":"UAT Gate Test KB"}' \
@@ -338,7 +338,7 @@ curl -sS -X POST https://app.modular9.dev/api/knowledge-bases \
 # 5b. 5MB upload — expect 413 Payload Too Large
 KB_ID="<id from step 5a>"
 dd if=/dev/urandom of=/tmp/uat-big.pdf bs=1M count=5 2>/dev/null
-curl -sS -X POST "https://app.modular9.dev/api/knowledge-bases/$KB_ID/documents" \
+curl -sS -X POST "https://modular9.vercel.app/api/knowledge-bases/$KB_ID/documents" \
   -H "Authorization: Bearer $MODULAR9_API_KEY" \
   -F "file=@/tmp/uat-big.pdf;type=application/pdf" \
   -w "\nHTTP %{http_code}\n"
@@ -353,7 +353,7 @@ rm /tmp/uat-big.pdf
 ```bash
 # 5c. .exe upload — expect 415 Unsupported Media Type
 printf "MZ\x90\x00fake exe content" > /tmp/uat-test.exe
-curl -sS -X POST "https://app.modular9.dev/api/knowledge-bases/$KB_ID/documents" \
+curl -sS -X POST "https://modular9.vercel.app/api/knowledge-bases/$KB_ID/documents" \
   -H "Authorization: Bearer $MODULAR9_API_KEY" \
   -F "file=@/tmp/uat-test.exe;type=application/octet-stream" \
   -w "\nHTTP %{http_code}\n"
@@ -367,7 +367,7 @@ rm /tmp/uat-test.exe
 
 ```bash
 # 5d. Cleanup — delete gate test KB
-curl -sS -X DELETE "https://app.modular9.dev/api/knowledge-bases/$KB_ID?confirm=true" \
+curl -sS -X DELETE "https://modular9.vercel.app/api/knowledge-bases/$KB_ID?confirm=true" \
   -H "Authorization: Bearer $MODULAR9_API_KEY" \
   -w "\nHTTP %{http_code}\n"
 # Expected: HTTP 200, body { ok: true }
@@ -387,7 +387,7 @@ curl -sS -X DELETE "https://app.modular9.dev/api/knowledge-bases/$KB_ID?confirm=
 
 ```bash
 # 6a. Create a fresh KB for SSE test
-curl -sS -X POST https://app.modular9.dev/api/knowledge-bases \
+curl -sS -X POST https://modular9.vercel.app/api/knowledge-bases \
   -H "Authorization: Bearer $MODULAR9_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"name":"UAT SSE KB"}' \
@@ -403,7 +403,7 @@ curl -sS -X POST https://app.modular9.dev/api/knowledge-bases \
 # 6b. Open SSE stream in Shell A (run concurrently with 6c in Shell B)
 # Shell A — start before triggering upload:
 KB_ID="<id from step 6a>"
-curl -N -sS "https://app.modular9.dev/api/knowledge-bases/$KB_ID/events" \
+curl -N -sS "https://modular9.vercel.app/api/knowledge-bases/$KB_ID/events" \
   -H "Authorization: Bearer $MODULAR9_API_KEY"
 # Expected output (streaming, paste lines seen before stream closes):
 #   data: {"type":"queued","documentId":"...","kbId":"..."}
@@ -419,7 +419,7 @@ curl -N -sS "https://app.modular9.dev/api/knowledge-bases/$KB_ID/events" \
 ```bash
 # 6c. Trigger upload in Shell B (concurrently with Shell A running)
 KB_ID="<id from step 6a>"
-curl -sS -X POST "https://app.modular9.dev/api/knowledge-bases/$KB_ID/documents" \
+curl -sS -X POST "https://modular9.vercel.app/api/knowledge-bases/$KB_ID/documents" \
   -H "Authorization: Bearer $MODULAR9_API_KEY" \
   -F "file=@tests/fixtures/kb/plain.pdf" \
   -F "sourceRef=uat-sse-test.pdf" \
@@ -460,7 +460,7 @@ DOC_ID="<documentId from step 6c>"
 psql "$DATABASE_URL" -c "SELECT COUNT(*) FROM knowledge_chunks WHERE document_id = '$DOC_ID';"
 # (record chunk count before delete)
 
-curl -sS -X DELETE "https://app.modular9.dev/api/knowledge-bases/$KB_ID/documents/$DOC_ID" \
+curl -sS -X DELETE "https://modular9.vercel.app/api/knowledge-bases/$KB_ID/documents/$DOC_ID" \
   -H "Authorization: Bearer $MODULAR9_API_KEY" \
   -w "\nHTTP %{http_code}\n"
 # Expected: HTTP 200, body { ok: true }
@@ -475,7 +475,7 @@ psql "$DATABASE_URL" -c "SELECT COUNT(*) FROM knowledge_chunks WHERE document_id
 
 ```bash
 # 6g. Cleanup — delete SSE test KB
-curl -sS -X DELETE "https://app.modular9.dev/api/knowledge-bases/$KB_ID?confirm=true" \
+curl -sS -X DELETE "https://modular9.vercel.app/api/knowledge-bases/$KB_ID?confirm=true" \
   -H "Authorization: Bearer $MODULAR9_API_KEY" \
   -w "\nHTTP %{http_code}\n"
 # Expected: HTTP 200, body { ok: true }
