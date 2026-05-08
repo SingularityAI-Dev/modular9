@@ -1264,3 +1264,5 @@ https://react.dev/link/hydration-mismatch
 [Agent] System prompt: 161 plugins, 90 custom skills, 70873 bytes
 [LLMGateway] Direct call to NVIDIA NIM for nvidia/llama-3.3-nemotron-super-49b-v1
  POST /api/dev-uat-composer 200 in 18.0s (next.js: 6ms, application-code: 18.0s)
+[?25h
+ ELIFECYCLE  Command failed with exit code 143.
