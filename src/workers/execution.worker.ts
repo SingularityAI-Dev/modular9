@@ -1035,14 +1035,11 @@ const kbIngestWorker = new Worker<KBIngestJobData>(
       console.log(
         `[kb-worker] Retry attempt ${job.attemptsMade} for documentId=${documentId} — clearing partial chunks`,
       )
+      // Per Phase 27 D-05: chunks now carry document_id FK. Delete scoped by docId
+      // is correct, idempotent, and avoids fragile JSON metadata string matching.
       await db
         .delete(knowledgeChunks)
-        .where(
-          and(
-            eq(knowledgeChunks.knowledgeBaseId, kbId),
-            sql`${knowledgeChunks.metadata}->>'source' = ${sourceRef}`,
-          ),
-        )
+        .where(eq(knowledgeChunks.documentId, documentId))
       // Note: we do NOT decrement knowledge_bases.chunkCount/documentCount here.
       // If the previous attempt's tx committed, counters were incremented; now we
       // increment again on success. The result is counters inflated by the number
@@ -1089,7 +1086,7 @@ const kbIngestWorker = new Worker<KBIngestJobData>(
 
     let result: { chunksAdded: number }
     try {
-      result = await ingestDocument({ kbId, userId, sourceRef, buffer, mimeType })
+      result = await ingestDocument({ kbId, userId, sourceRef, buffer, mimeType, documentId })
     } catch (err) {
       if (isTerminalIngestError(err)) {
         // Skip remaining retries — throw UnrecoverableError so BullMQ moves job
