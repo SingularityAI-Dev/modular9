@@ -1,8 +1,77 @@
-import { describe, it } from "vitest"
-import * as helpers from "./_helpers"
-void helpers
+import { describe, it, expect, vi, beforeEach } from "vitest"
+import { mockResolveSessionUserId, mockResolveSessionUserIdUnauth, mockDbWrite } from "./_helpers"
+
+vi.mock("@/lib/api-key-auth", () => ({ resolveSessionUserId: vi.fn() }))
+vi.mock("@/lib/db", () => ({ db: { insert: vi.fn() } }))
+vi.mock("@/lib/db/schema", () => ({
+  knowledgeBases: {},
+  kbDocuments: {},
+  knowledgeChunks: {},
+}))
+vi.mock("drizzle-orm", () => ({
+  sql: vi.fn(),
+  eq: vi.fn(),
+}))
+
+import { resolveSessionUserId } from "@/lib/api-key-auth"
+import { db } from "@/lib/db"
+import { POST } from "@/app/api/knowledge-bases/route"
+
+const createdKb = {
+  id: "kb-new",
+  userId: "user-test-uuid",
+  name: "My KB",
+  description: "test",
+  createdAt: new Date("2024-01-01"),
+  updatedAt: new Date("2024-01-01"),
+}
+
 describe("POST /api/knowledge-bases", () => {
-  it.todo("creates KB with {name, description}")
-  it.todo("400 when name missing")
-  it.todo("401 when unauthenticated")
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it("creates KB with {name, description}", async () => {
+    vi.mocked(resolveSessionUserId).mockImplementation(mockResolveSessionUserId())
+    const chain = mockDbWrite([createdKb])
+    vi.mocked(db.insert).mockReturnValue(chain as ReturnType<typeof db.insert>)
+
+    const req = new Request("https://test/api/knowledge-bases", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "My KB", description: "test" }),
+    })
+    const res = await POST(req)
+    const json = await res.json()
+
+    expect(res.status).toBe(201)
+    expect(json.knowledgeBase).toMatchObject({ id: "kb-new", name: "My KB" })
+  })
+
+  it("400 when name missing", async () => {
+    vi.mocked(resolveSessionUserId).mockImplementation(mockResolveSessionUserId())
+
+    const req = new Request("https://test/api/knowledge-bases", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    })
+    const res = await POST(req)
+    const json = await res.json()
+
+    expect(res.status).toBe(400)
+    expect(json.error).toContain("name is required")
+  })
+
+  it("401 when unauthenticated", async () => {
+    vi.mocked(resolveSessionUserId).mockImplementation(mockResolveSessionUserIdUnauth())
+
+    const req = new Request("https://test/api/knowledge-bases", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "KB" }),
+    })
+    const res = await POST(req)
+    expect(res.status).toBe(401)
+  })
 })
