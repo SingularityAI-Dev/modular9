@@ -945,10 +945,27 @@ worker.on("failed", (job, err) => {
  * Uses a short-lived ioredis client per call (matches existing per-run pubClient
  * pattern at L247-249). Do NOT reuse heartbeatClient — it is heartbeat-only.
  */
-async function publishKBProgress(kbId: string, event: KBProgressEvent): Promise<void> {
+export async function publishKBProgress(kbId: string, event: KBProgressEvent): Promise<void> {
   const pub = createRedisClient()
   try {
-    await pub.publish(kbProgressChannel(kbId), JSON.stringify(event))
+    const channel = kbProgressChannel(kbId)
+    const listKey = `kb:${kbId}:events`
+    const serialized = JSON.stringify(event)
+
+    // Existing pub/sub path — feeds self-host SSE consumer (ioredis SUBSCRIBE)
+    await pub.publish(channel, serialized)
+
+    // NEW (D-20): RPUSH+EXPIRE feeds the Vercel SSE consumer (Upstash LRANGE polling)
+    // Non-fatal: if RPUSH fails, pub/sub still works for self-host path.
+    try {
+      await pub.rpush(listKey, serialized)
+      await pub.expire(listKey, 600)
+    } catch (listErr) {
+      console.error(
+        `[kb-worker] RPUSH events list failed for kb=${kbId} event=${event.type}:`,
+        listErr instanceof Error ? listErr.message : listErr,
+      )
+    }
   } catch (err) {
     console.error(
       `[kb-worker] publishKBProgress failed for kb=${kbId} event=${event.type}:`,
