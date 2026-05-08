@@ -1269,16 +1269,15 @@ export function AdvancedSettingsDialog({
     setIngestMessage('')
     try {
       const formData = new FormData()
-      formData.append('knowledgeBaseId', kbConfig.knowledgeBaseId)
       formData.append('file', ingestFile)
-      const res = await fetch('/api/knowledge-base/ingest', {
+      const res = await fetch(`/api/knowledge-bases/${kbConfig.knowledgeBaseId}/documents`, {
         method: 'POST',
         body: formData,
       })
       const data = await res.json()
       if (res.ok) {
         setIngestStatus('success')
-        setIngestMessage(`${data.chunksAdded} chunks added from ${data.source}`)
+        setIngestMessage(`File queued for ingestion (id: ${data.documentId})`)
         setIngestFile(null)
         fetchKnowledgeBases() // refresh counts
       } else {
