@@ -7,6 +7,8 @@ import { registerListTemplatesTool } from './list-templates.js'
 import { registerLoadTemplateTool } from './load-template.js'
 import { registerListPacksTool } from './list-packs.js'
 import { registerListPluginsTool } from './list-plugins.js'
+import { registerListKnowledgeBasesTool } from './list-knowledge-bases.js'
+import { registerGetKnowledgeBaseTool } from './get-knowledge-base.js'
 
 export function registerAllTools(server: McpServer): void {
   registerListWorkflowsTool(server)
@@ -17,4 +19,6 @@ export function registerAllTools(server: McpServer): void {
   registerLoadTemplateTool(server)
   registerListPacksTool(server)
   registerListPluginsTool(server)
+  registerListKnowledgeBasesTool(server)
+  registerGetKnowledgeBaseTool(server)
 }
