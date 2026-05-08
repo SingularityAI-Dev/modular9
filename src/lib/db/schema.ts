@@ -183,6 +183,8 @@ export const knowledgeChunks = pgTable(
     knowledgeBaseId: uuid("knowledge_base_id")
       .notNull()
       .references(() => knowledgeBases.id, { onDelete: "cascade" }),
+    documentId: uuid("document_id")
+      .references(() => kbDocuments.id, { onDelete: "cascade" }),
     content: text("content").notNull(),
     embedding: vector("embedding").notNull(),
     metadata: jsonb("metadata").$type<{ source?: string; page?: number; chunkIndex?: number }>(),
@@ -190,6 +192,7 @@ export const knowledgeChunks = pgTable(
   },
   (table) => ({
     kbIdIdx: index("knowledge_chunks_kb_id_idx").on(table.knowledgeBaseId),
+    documentIdIdx: index("knowledge_chunks_document_id_idx").on(table.documentId),
   })
 )
 

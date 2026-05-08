@@ -26,6 +26,7 @@ export interface IngestParams {
   sourceRef: string
   buffer: Buffer
   mimeType: string
+  documentId?: string  // optional for backwards compatibility
 }
 
 export interface IngestResult {
@@ -33,7 +34,7 @@ export interface IngestResult {
 }
 
 export async function ingestDocument(params: IngestParams): Promise<IngestResult> {
-  const { kbId, userId, sourceRef, buffer, mimeType } = params
+  const { kbId, userId, sourceRef, buffer, mimeType, documentId } = params
 
   // ---- OUTSIDE tx: extract + chunk + embed ----
   // NIM latency with 429 retry can be up to 7s. Holding a DB connection open
@@ -66,6 +67,7 @@ export async function ingestDocument(params: IngestParams): Promise<IngestResult
     await tx.insert(knowledgeChunks).values(
       chunks.map((content, i) => ({
         knowledgeBaseId: kbId,
+        documentId: documentId ?? null,
         content,
         // eslint-disable-next-line security/detect-object-injection -- i is a numeric loop index bounded by chunks.length, not user input; embeddings.length === chunks.length by construction (embed() preserves 1:1 order).
         embedding: embeddings[i],
