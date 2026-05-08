@@ -34,11 +34,6 @@ export default function LoginPage({
 
       {/* OAuth buttons */}
       <div className="space-y-2">
-        <form action={async () => { "use server"; await signIn("google", { redirectTo: "/canvas" }) }}>
-          <Button variant="outline" className="w-full" type="submit">
-            Continue with Google
-          </Button>
-        </form>
         <form action={async () => { "use server"; await signIn("github", { redirectTo: "/canvas" }) }}>
           <Button variant="outline" className="w-full" type="submit">
             Continue with GitHub
