@@ -1,8 +1,104 @@
-import { describe, it } from "vitest"
-import * as helpers from "./_helpers"
-void helpers
+import { describe, it, expect, vi, beforeEach } from "vitest"
+import { NextResponse } from "next/server"
+
+// ---------------------------------------------------------------------------
+// Module mocks — declared BEFORE importing the SUT so vitest hoists them
+// ---------------------------------------------------------------------------
+
+vi.mock("@/lib/api-key-auth", () => ({
+  resolveSessionUserId: vi.fn(),
+}))
+
+vi.mock("@/lib/db", () => ({
+  db: {
+    delete: vi.fn(),
+  },
+}))
+
+vi.mock("@/lib/db/schema", () => ({
+  kbDocuments: { id: "id", kbId: "kbId", userId: "userId" },
+}))
+
+vi.mock("drizzle-orm", () => ({
+  and: vi.fn((...args) => args),
+  eq: vi.fn((col, val) => ({ col, val })),
+}))
+
+// ---------------------------------------------------------------------------
+// Import SUT AFTER mocks
+// ---------------------------------------------------------------------------
+
+import { DELETE } from "@/app/api/knowledge-bases/[id]/documents/[docId]/route"
+import { resolveSessionUserId } from "@/lib/api-key-auth"
+import { db } from "@/lib/db"
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+function buildParams(id = "kb-uuid", docId = "doc-uuid") {
+  return Promise.resolve({ id, docId })
+}
+
+function makeDeleteChain(returning: unknown[]) {
+  const chain = {
+    where: vi.fn().mockReturnThis(),
+    returning: vi.fn().mockResolvedValue(returning),
+  }
+  return chain
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
 describe("DELETE /api/knowledge-bases/[id]/documents/[docId]", () => {
-  it.todo("deletes document; cascade verified at UAT level")
-  it.todo("returns 404 when document not owned by user")
-  it.todo("returns 401 when unauthenticated")
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it("deletes document and returns {ok: true}; cascade verified at UAT level", async () => {
+    vi.mocked(resolveSessionUserId).mockResolvedValue({ userId: "user-1" })
+    const chain = makeDeleteChain([{ id: "doc-uuid" }])
+    vi.mocked(db.delete).mockReturnValue(chain as never)
+
+    const req = new Request("http://localhost/api/knowledge-bases/kb-uuid/documents/doc-uuid", {
+      method: "DELETE",
+    })
+    const res = await DELETE(req, { params: buildParams() })
+    const body = await res.json()
+
+    expect(res.status).toBe(200)
+    expect(body).toEqual({ ok: true })
+    expect(db.delete).toHaveBeenCalledOnce()
+    expect(chain.returning).toHaveBeenCalledOnce()
+  })
+
+  it("returns 404 when document not owned by user", async () => {
+    vi.mocked(resolveSessionUserId).mockResolvedValue({ userId: "user-1" })
+    const chain = makeDeleteChain([]) // no rows deleted
+    vi.mocked(db.delete).mockReturnValue(chain as never)
+
+    const req = new Request("http://localhost/api/knowledge-bases/kb-uuid/documents/other-doc", {
+      method: "DELETE",
+    })
+    const res = await DELETE(req, { params: buildParams("kb-uuid", "other-doc") })
+    const body = await res.json()
+
+    expect(res.status).toBe(404)
+    expect(body).toHaveProperty("error")
+  })
+
+  it("returns 401 when unauthenticated", async () => {
+    vi.mocked(resolveSessionUserId).mockResolvedValue({
+      response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
+    })
+
+    const req = new Request("http://localhost/api/knowledge-bases/kb-uuid/documents/doc-uuid", {
+      method: "DELETE",
+    })
+    const res = await DELETE(req, { params: buildParams() })
+
+    expect(res.status).toBe(401)
+  })
 })

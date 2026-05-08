@@ -1,0 +1,46 @@
+/**
+ * GET /api/knowledge-bases/[id]/documents/[docId]/status (KB-API-10)
+ *
+ * Per CONTEXT D-23 — returns {documentId, status, chunkCount, errorMessage, indexedAt, createdAt}.
+ */
+export const runtime = "nodejs"
+export const dynamic = "force-dynamic"
+
+import { and, eq } from "drizzle-orm"
+import { NextResponse } from "next/server"
+import { resolveSessionUserId } from "@/lib/api-key-auth"
+import { db } from "@/lib/db"
+import { kbDocuments } from "@/lib/db/schema"
+
+export async function GET(
+  _req: Request,
+  { params }: { params: Promise<{ id: string; docId: string }> },
+) {
+  const auth = await resolveSessionUserId()
+  if ("response" in auth) return auth.response
+  const { userId } = auth
+  const { id, docId } = await params
+
+  try {
+    const doc = await db.query.kbDocuments.findFirst({
+      where: and(
+        eq(kbDocuments.id, docId),
+        eq(kbDocuments.kbId, id),
+        eq(kbDocuments.userId, userId),
+      ),
+    })
+    if (!doc) return NextResponse.json({ error: "Not found" }, { status: 404 })
+
+    return NextResponse.json({
+      documentId: doc.id,
+      status: doc.status,
+      chunkCount: doc.chunkCount,
+      errorMessage: doc.errorMessage,
+      indexedAt: doc.indexedAt,
+      createdAt: doc.createdAt,
+    })
+  } catch (err) {
+    console.error("[api/knowledge-bases/[id]/documents/[docId]/status] GET error:", err)
+    return NextResponse.json({ error: "Failed to fetch status" }, { status: 500 })
+  }
+}
