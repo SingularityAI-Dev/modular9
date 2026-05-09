@@ -30,12 +30,15 @@ yarn-error.log*
 
 # Claude Code — ignore local config but track slash commands and public settings
 .claude/settings.local.json
+.claude/scheduled_tasks.lock
+.claude/worktrees/
 !.claude/
 !.claude/settings.json
 !.claude/commands/
 
 # Build artifacts
 tsconfig.tsbuildinfo
+packages/*/dist/
 
 # Self-host
 letsencrypt/

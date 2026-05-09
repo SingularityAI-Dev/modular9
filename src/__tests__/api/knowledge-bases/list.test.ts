@@ -35,7 +35,7 @@ describe("GET /api/knowledge-bases", () => {
     const chain = mockDbSelect(mockRows)
     vi.mocked(db.select).mockReturnValue(chain as ReturnType<typeof db.select>)
 
-    const res = await GET()
+    const res = await GET(new Request("https://test/api/knowledge-bases"))
     const json = await res.json()
 
     expect(res.status).toBe(200)
@@ -47,7 +47,7 @@ describe("GET /api/knowledge-bases", () => {
   it("returns 401 when resolveAuthenticatedUserId returns response", async () => {
     vi.mocked(resolveAuthenticatedUserId).mockImplementation(mockResolveSessionUserIdUnauth())
 
-    const res = await GET()
+    const res = await GET(new Request("https://test/api/knowledge-bases"))
     expect(res.status).toBe(401)
     const json = await res.json()
     expect(json.error).toBe("Unauthorized")
@@ -58,7 +58,7 @@ describe("GET /api/knowledge-bases", () => {
     const chain = mockDbSelect(mockRows)
     vi.mocked(db.select).mockReturnValue(chain as ReturnType<typeof db.select>)
 
-    await GET()
+    await GET(new Request("https://test/api/knowledge-bases"))
 
     expect(chain.orderBy).toHaveBeenCalled()
   })

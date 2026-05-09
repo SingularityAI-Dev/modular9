@@ -195,7 +195,8 @@ describe("KB-API-12: structural — no KB route uses resolveSessionUserId", () =
     const offenders: string[] = []
     for (const file of walk(ROUTE_DIR)) {
       const src = readFileSync(file, "utf8")
-      if (/from ["']@\/lib\/api-key-auth["'].*\bresolveSessionUserId\b/s.test(src)) {
+      // Match across newlines without /s flag (ES2017 target): use [\s\S]
+      if (/from ["']@\/lib\/api-key-auth["'][\s\S]*?\bresolveSessionUserId\b/.test(src)) {
         offenders.push(file)
       }
     }
