@@ -1,7 +1,7 @@
 import { vi } from "vitest"
 import { NextResponse } from "next/server"
 
-/** Mock factory for resolveSessionUserId — returns success by default */
+/** Mock factory for resolveAuthenticatedUserId — returns success by default */
 export function mockResolveSessionUserId(userId = "user-test-uuid") {
   return vi.fn(async () => ({ userId }))
 }

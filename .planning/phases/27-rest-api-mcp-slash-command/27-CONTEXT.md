@@ -42,7 +42,7 @@ Out of scope: any UI work (Phase 28), rate limiting / staged rollout / templates
 - **D-06:** Per-document delete uses the new FK cascade — `DELETE FROM kb_documents WHERE id = $1` removes chunks via cascade. No metadata-string matching.
 
 ### Auth + sentinel rejection (locked)
-- **D-07:** All routes use `resolveSessionUserId()` from `src/lib/api-key-auth.ts` (Phase 24.1 pattern, KB-API-12). Returns 401 with `{ error: "Unauthorized" }` for unauthenticated requests; sentinel userId is rejected inside the helper before any DB write.
+- **D-07:** All routes use `resolveAuthenticatedUserId(request)` from `src/lib/api-key-auth.ts` — dual-auth (Bearer API key OR NextAuth session). Returns 401 with `{ error: "Unauthorized" }` for unauthenticated requests; sentinel userId is rejected inside the helper before any DB write. **Correction (2026-05-09 UAT):** D-07 originally specified `resolveSessionUserId()` (session-only), which silently returned 401 to every Bearer request and broke the MCP tools + `/modular9:knowledge-bases` slash command (Plan 27-09) at deploy time. The 27-08 matrix tests passed for the wrong reason (both helpers return 401 on no-auth). Fixed across all 8 route files and pinned by a structural regression guard in `auth-matrix.test.ts` that asserts no KB route imports `resolveSessionUserId`. Phase 24.1 pattern is: `resolveAuthenticatedUserId` for headless routes (workflows, executions, KB), `resolveSessionUserId` for `/api/api-keys` issuance only (T-21-05).
 - **D-08:** IDOR check on every `[id]` and `[docId]` operation: `WHERE kb.user_id = $userId` (and document `user_id = $userId` for doc-scoped routes). 404 if not found OR not owned — never leak existence via 403 vs 404 distinction.
 
 ### Multipart upload (KB-API-06)

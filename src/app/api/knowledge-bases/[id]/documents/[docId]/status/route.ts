@@ -8,15 +8,15 @@ export const dynamic = "force-dynamic"
 
 import { and, eq } from "drizzle-orm"
 import { NextResponse } from "next/server"
-import { resolveSessionUserId } from "@/lib/api-key-auth"
+import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
 import { db } from "@/lib/db"
 import { kbDocuments } from "@/lib/db/schema"
 
 export async function GET(
-  _req: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string; docId: string }> },
 ) {
-  const auth = await resolveSessionUserId()
+  const auth = await resolveAuthenticatedUserId(request)
   if ("response" in auth) return auth.response
   const { userId } = auth
   const { id, docId } = await params

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { mockResolveSessionUserId, mockResolveSessionUserIdUnauth, mockDbSelect } from "./_helpers"
 
-vi.mock("@/lib/api-key-auth", () => ({ resolveSessionUserId: vi.fn() }))
+vi.mock("@/lib/api-key-auth", () => ({ resolveAuthenticatedUserId: vi.fn() }))
 vi.mock("@/lib/db", () => ({
   db: {
     query: { knowledgeBases: { findFirst: vi.fn() } },
@@ -18,7 +18,7 @@ vi.mock("drizzle-orm", () => ({
   desc: vi.fn((col: unknown) => ({ __desc: col })),
 }))
 
-import { resolveSessionUserId } from "@/lib/api-key-auth"
+import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
 import { db } from "@/lib/db"
 import { GET } from "@/app/api/knowledge-bases/[id]/route"
 
@@ -42,7 +42,7 @@ describe("GET /api/knowledge-bases/[id]", () => {
   })
 
   it("returns KB with embedded documents ordered by createdAt DESC", async () => {
-    vi.mocked(resolveSessionUserId).mockImplementation(mockResolveSessionUserId())
+    vi.mocked(resolveAuthenticatedUserId).mockImplementation(mockResolveSessionUserId())
     vi.mocked(db.query.knowledgeBases.findFirst).mockResolvedValue(kbRow as never)
     const chain = mockDbSelect(docRows)
     vi.mocked(db.select).mockReturnValue(chain as ReturnType<typeof db.select>)
@@ -58,7 +58,7 @@ describe("GET /api/knowledge-bases/[id]", () => {
   })
 
   it("returns 404 when KB not owned by user (IDOR)", async () => {
-    vi.mocked(resolveSessionUserId).mockImplementation(mockResolveSessionUserId())
+    vi.mocked(resolveAuthenticatedUserId).mockImplementation(mockResolveSessionUserId())
     vi.mocked(db.query.knowledgeBases.findFirst).mockResolvedValue(undefined as never)
 
     const req = new Request("https://test/api/knowledge-bases/other-kb")
@@ -70,7 +70,7 @@ describe("GET /api/knowledge-bases/[id]", () => {
   })
 
   it("returns 401 when unauthenticated", async () => {
-    vi.mocked(resolveSessionUserId).mockImplementation(mockResolveSessionUserIdUnauth())
+    vi.mocked(resolveAuthenticatedUserId).mockImplementation(mockResolveSessionUserIdUnauth())
 
     const req = new Request("https://test/api/knowledge-bases/kb-1")
     const res = await GET(req, { params: Promise.resolve({ id: "kb-1" }) })

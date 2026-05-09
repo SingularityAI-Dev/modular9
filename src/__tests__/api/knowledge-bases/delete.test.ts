@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { mockResolveSessionUserId, mockResolveSessionUserIdUnauth, mockDbWrite } from "./_helpers"
 
-vi.mock("@/lib/api-key-auth", () => ({ resolveSessionUserId: vi.fn() }))
+vi.mock("@/lib/api-key-auth", () => ({ resolveAuthenticatedUserId: vi.fn() }))
 vi.mock("@/lib/db", () => ({ db: { delete: vi.fn() } }))
 vi.mock("@/lib/db/schema", () => ({
   knowledgeBases: { id: "id", userId: "userId" },
@@ -12,7 +12,7 @@ vi.mock("drizzle-orm", () => ({
   desc: vi.fn((col: unknown) => ({ __desc: col })),
 }))
 
-import { resolveSessionUserId } from "@/lib/api-key-auth"
+import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
 import { db } from "@/lib/db"
 import { DELETE } from "@/app/api/knowledge-bases/[id]/route"
 
@@ -22,7 +22,7 @@ describe("DELETE /api/knowledge-bases/[id]", () => {
   })
 
   it("returns 400 when ?confirm=true missing", async () => {
-    vi.mocked(resolveSessionUserId).mockImplementation(mockResolveSessionUserId())
+    vi.mocked(resolveAuthenticatedUserId).mockImplementation(mockResolveSessionUserId())
 
     const req = new Request("https://test/api/knowledge-bases/kb-1", {
       method: "DELETE",
@@ -35,7 +35,7 @@ describe("DELETE /api/knowledge-bases/[id]", () => {
   })
 
   it("deletes KB when ?confirm=true present", async () => {
-    vi.mocked(resolveSessionUserId).mockImplementation(mockResolveSessionUserId())
+    vi.mocked(resolveAuthenticatedUserId).mockImplementation(mockResolveSessionUserId())
     const chain = mockDbWrite([{ id: "kb-1" }])
     vi.mocked(db.delete).mockReturnValue(chain as ReturnType<typeof db.delete>)
 
@@ -50,7 +50,7 @@ describe("DELETE /api/knowledge-bases/[id]", () => {
   })
 
   it("returns 404 when KB not owned (IDOR)", async () => {
-    vi.mocked(resolveSessionUserId).mockImplementation(mockResolveSessionUserId())
+    vi.mocked(resolveAuthenticatedUserId).mockImplementation(mockResolveSessionUserId())
     const chain = mockDbWrite([])
     vi.mocked(db.delete).mockReturnValue(chain as ReturnType<typeof db.delete>)
 
@@ -65,7 +65,7 @@ describe("DELETE /api/knowledge-bases/[id]", () => {
   })
 
   it("returns 401 when unauthenticated", async () => {
-    vi.mocked(resolveSessionUserId).mockImplementation(mockResolveSessionUserIdUnauth())
+    vi.mocked(resolveAuthenticatedUserId).mockImplementation(mockResolveSessionUserIdUnauth())
 
     const req = new Request("https://test/api/knowledge-bases/kb-1?confirm=true", {
       method: "DELETE",

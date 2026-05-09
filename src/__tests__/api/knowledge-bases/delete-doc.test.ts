@@ -6,7 +6,7 @@ import { NextResponse } from "next/server"
 // ---------------------------------------------------------------------------
 
 vi.mock("@/lib/api-key-auth", () => ({
-  resolveSessionUserId: vi.fn(),
+  resolveAuthenticatedUserId: vi.fn(),
 }))
 
 vi.mock("@/lib/db", () => ({
@@ -29,7 +29,7 @@ vi.mock("drizzle-orm", () => ({
 // ---------------------------------------------------------------------------
 
 import { DELETE } from "@/app/api/knowledge-bases/[id]/documents/[docId]/route"
-import { resolveSessionUserId } from "@/lib/api-key-auth"
+import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
 import { db } from "@/lib/db"
 
 // ---------------------------------------------------------------------------
@@ -58,7 +58,7 @@ describe("DELETE /api/knowledge-bases/[id]/documents/[docId]", () => {
   })
 
   it("deletes document and returns {ok: true}; cascade verified at UAT level", async () => {
-    vi.mocked(resolveSessionUserId).mockResolvedValue({ userId: "user-1" })
+    vi.mocked(resolveAuthenticatedUserId).mockResolvedValue({ userId: "user-1" })
     const chain = makeDeleteChain([{ id: "doc-uuid" }])
     vi.mocked(db.delete).mockReturnValue(chain as never)
 
@@ -75,7 +75,7 @@ describe("DELETE /api/knowledge-bases/[id]/documents/[docId]", () => {
   })
 
   it("returns 404 when document not owned by user", async () => {
-    vi.mocked(resolveSessionUserId).mockResolvedValue({ userId: "user-1" })
+    vi.mocked(resolveAuthenticatedUserId).mockResolvedValue({ userId: "user-1" })
     const chain = makeDeleteChain([]) // no rows deleted
     vi.mocked(db.delete).mockReturnValue(chain as never)
 
@@ -90,7 +90,7 @@ describe("DELETE /api/knowledge-bases/[id]/documents/[docId]", () => {
   })
 
   it("returns 401 when unauthenticated", async () => {
-    vi.mocked(resolveSessionUserId).mockResolvedValue({
+    vi.mocked(resolveAuthenticatedUserId).mockResolvedValue({
       response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
     })
 

@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic"
 
 import { and, eq } from "drizzle-orm"
 import { NextResponse } from "next/server"
-import { resolveSessionUserId } from "@/lib/api-key-auth"
+import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
 import { db } from "@/lib/db"
 import { knowledgeBases, encryptedCredentials } from "@/lib/db/schema"
 import { decryptApiKey } from "@/lib/crypto"
@@ -21,7 +21,7 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const auth = await resolveSessionUserId()
+  const auth = await resolveAuthenticatedUserId(request)
   if ("response" in auth) return auth.response
   const { userId } = auth
   const { id } = await params

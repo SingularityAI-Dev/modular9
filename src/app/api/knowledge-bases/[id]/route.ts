@@ -9,15 +9,15 @@ export const dynamic = "force-dynamic"
 
 import { and, desc, eq } from "drizzle-orm"
 import { NextResponse } from "next/server"
-import { resolveSessionUserId } from "@/lib/api-key-auth"
+import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
 import { db } from "@/lib/db"
 import { knowledgeBases, kbDocuments } from "@/lib/db/schema"
 
 export async function GET(
-  _req: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const auth = await resolveSessionUserId()
+  const auth = await resolveAuthenticatedUserId(request)
   if ("response" in auth) return auth.response
   const { userId } = auth
   const { id } = await params
@@ -45,7 +45,7 @@ export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const auth = await resolveSessionUserId()
+  const auth = await resolveAuthenticatedUserId(request)
   if ("response" in auth) return auth.response
   const { userId } = auth
   const { id } = await params
@@ -89,7 +89,7 @@ export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const auth = await resolveSessionUserId()
+  const auth = await resolveAuthenticatedUserId(request)
   if ("response" in auth) return auth.response
   const { userId } = auth
   const { id } = await params

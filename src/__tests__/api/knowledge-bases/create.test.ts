@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { mockResolveSessionUserId, mockResolveSessionUserIdUnauth, mockDbWrite } from "./_helpers"
 
-vi.mock("@/lib/api-key-auth", () => ({ resolveSessionUserId: vi.fn() }))
+vi.mock("@/lib/api-key-auth", () => ({ resolveAuthenticatedUserId: vi.fn() }))
 vi.mock("@/lib/db", () => ({ db: { insert: vi.fn() } }))
 vi.mock("@/lib/db/schema", () => ({
   knowledgeBases: {},
@@ -13,7 +13,7 @@ vi.mock("drizzle-orm", () => ({
   eq: vi.fn(),
 }))
 
-import { resolveSessionUserId } from "@/lib/api-key-auth"
+import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
 import { db } from "@/lib/db"
 import { POST } from "@/app/api/knowledge-bases/route"
 
@@ -32,7 +32,7 @@ describe("POST /api/knowledge-bases", () => {
   })
 
   it("creates KB with {name, description}", async () => {
-    vi.mocked(resolveSessionUserId).mockImplementation(mockResolveSessionUserId())
+    vi.mocked(resolveAuthenticatedUserId).mockImplementation(mockResolveSessionUserId())
     const chain = mockDbWrite([createdKb])
     vi.mocked(db.insert).mockReturnValue(chain as ReturnType<typeof db.insert>)
 
@@ -49,7 +49,7 @@ describe("POST /api/knowledge-bases", () => {
   })
 
   it("400 when name missing", async () => {
-    vi.mocked(resolveSessionUserId).mockImplementation(mockResolveSessionUserId())
+    vi.mocked(resolveAuthenticatedUserId).mockImplementation(mockResolveSessionUserId())
 
     const req = new Request("https://test/api/knowledge-bases", {
       method: "POST",
@@ -64,7 +64,7 @@ describe("POST /api/knowledge-bases", () => {
   })
 
   it("401 when unauthenticated", async () => {
-    vi.mocked(resolveSessionUserId).mockImplementation(mockResolveSessionUserIdUnauth())
+    vi.mocked(resolveAuthenticatedUserId).mockImplementation(mockResolveSessionUserIdUnauth())
 
     const req = new Request("https://test/api/knowledge-bases", {
       method: "POST",

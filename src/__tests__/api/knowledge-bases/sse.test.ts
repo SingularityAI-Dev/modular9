@@ -57,7 +57,7 @@ const mocks = vi.hoisted(() => {
 // Module mocks
 // ---------------------------------------------------------------------------
 vi.mock("@/lib/api-key-auth", () => ({
-  resolveSessionUserId: mocks.mockResolveSessionUserId,
+  resolveAuthenticatedUserId: mocks.mockResolveSessionUserId,
 }))
 
 vi.mock("@/lib/db", () => ({

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { mockResolveSessionUserId, mockResolveSessionUserIdUnauth, mockDbWrite } from "./_helpers"
 
-vi.mock("@/lib/api-key-auth", () => ({ resolveSessionUserId: vi.fn() }))
+vi.mock("@/lib/api-key-auth", () => ({ resolveAuthenticatedUserId: vi.fn() }))
 vi.mock("@/lib/db", () => ({ db: { update: vi.fn() } }))
 vi.mock("@/lib/db/schema", () => ({
   knowledgeBases: { id: "id", userId: "userId" },
@@ -12,7 +12,7 @@ vi.mock("drizzle-orm", () => ({
   desc: vi.fn((col: unknown) => ({ __desc: col })),
 }))
 
-import { resolveSessionUserId } from "@/lib/api-key-auth"
+import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
 import { db } from "@/lib/db"
 import { PATCH } from "@/app/api/knowledge-bases/[id]/route"
 
@@ -31,7 +31,7 @@ describe("PATCH /api/knowledge-bases/[id]", () => {
   })
 
   it("updates name and description", async () => {
-    vi.mocked(resolveSessionUserId).mockImplementation(mockResolveSessionUserId())
+    vi.mocked(resolveAuthenticatedUserId).mockImplementation(mockResolveSessionUserId())
     const chain = mockDbWrite([updatedKb])
     vi.mocked(db.update).mockReturnValue(chain as ReturnType<typeof db.update>)
 
@@ -48,7 +48,7 @@ describe("PATCH /api/knowledge-bases/[id]", () => {
   })
 
   it("returns 404 when KB not owned by user", async () => {
-    vi.mocked(resolveSessionUserId).mockImplementation(mockResolveSessionUserId())
+    vi.mocked(resolveAuthenticatedUserId).mockImplementation(mockResolveSessionUserId())
     const chain = mockDbWrite([])
     vi.mocked(db.update).mockReturnValue(chain as ReturnType<typeof db.update>)
 
@@ -65,7 +65,7 @@ describe("PATCH /api/knowledge-bases/[id]", () => {
   })
 
   it("returns 401 when unauthenticated", async () => {
-    vi.mocked(resolveSessionUserId).mockImplementation(mockResolveSessionUserIdUnauth())
+    vi.mocked(resolveAuthenticatedUserId).mockImplementation(mockResolveSessionUserIdUnauth())
 
     const req = new Request("https://test/api/knowledge-bases/kb-1", {
       method: "PATCH",

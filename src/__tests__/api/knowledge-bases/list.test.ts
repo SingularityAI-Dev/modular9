@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { mockResolveSessionUserId, mockResolveSessionUserIdUnauth, mockDbSelect } from "./_helpers"
 
-vi.mock("@/lib/api-key-auth", () => ({ resolveSessionUserId: vi.fn() }))
+vi.mock("@/lib/api-key-auth", () => ({ resolveAuthenticatedUserId: vi.fn() }))
 vi.mock("@/lib/db", () => ({ db: { select: vi.fn() } }))
 vi.mock("@/lib/db/schema", () => ({
   knowledgeBases: { id: "id", name: "name", description: "description", createdAt: "createdAt", updatedAt: "updatedAt", userId: "userId" },
@@ -16,7 +16,7 @@ vi.mock("drizzle-orm", () => ({
   eq: vi.fn((a: unknown, b: unknown) => ({ __eq: true, a, b })),
 }))
 
-import { resolveSessionUserId } from "@/lib/api-key-auth"
+import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
 import { db } from "@/lib/db"
 import { GET } from "@/app/api/knowledge-bases/route"
 
@@ -31,7 +31,7 @@ describe("GET /api/knowledge-bases", () => {
   })
 
   it("returns list with documentCount and chunkCount per row", async () => {
-    vi.mocked(resolveSessionUserId).mockImplementation(mockResolveSessionUserId())
+    vi.mocked(resolveAuthenticatedUserId).mockImplementation(mockResolveSessionUserId())
     const chain = mockDbSelect(mockRows)
     vi.mocked(db.select).mockReturnValue(chain as ReturnType<typeof db.select>)
 
@@ -44,8 +44,8 @@ describe("GET /api/knowledge-bases", () => {
     expect(json.bases[1]).toMatchObject({ id: "kb-2", documentCount: 0, chunkCount: 0 })
   })
 
-  it("returns 401 when resolveSessionUserId returns response", async () => {
-    vi.mocked(resolveSessionUserId).mockImplementation(mockResolveSessionUserIdUnauth())
+  it("returns 401 when resolveAuthenticatedUserId returns response", async () => {
+    vi.mocked(resolveAuthenticatedUserId).mockImplementation(mockResolveSessionUserIdUnauth())
 
     const res = await GET()
     expect(res.status).toBe(401)
@@ -54,7 +54,7 @@ describe("GET /api/knowledge-bases", () => {
   })
 
   it("orders results by createdAt", async () => {
-    vi.mocked(resolveSessionUserId).mockImplementation(mockResolveSessionUserId())
+    vi.mocked(resolveAuthenticatedUserId).mockImplementation(mockResolveSessionUserId())
     const chain = mockDbSelect(mockRows)
     vi.mocked(db.select).mockReturnValue(chain as ReturnType<typeof db.select>)
 

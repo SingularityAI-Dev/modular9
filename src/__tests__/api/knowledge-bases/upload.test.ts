@@ -13,7 +13,7 @@ const { mockFindFirst, mockEnqueueIngest } = vi.hoisted(() => {
 })
 
 vi.mock("@/lib/api-key-auth", () => ({
-  resolveSessionUserId: mockResolveSessionUserId(),
+  resolveAuthenticatedUserId: mockResolveSessionUserId(),
 }))
 
 vi.mock("@/lib/db", () => ({
@@ -124,7 +124,7 @@ describe("POST /api/knowledge-bases/[id]/documents (multipart)", () => {
 
   it("returns 401 when unauthenticated", async () => {
     vi.mocked(
-      (await import("@/lib/api-key-auth")).resolveSessionUserId,
+      (await import("@/lib/api-key-auth")).resolveAuthenticatedUserId,
     ).mockResolvedValueOnce({
       response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
     })

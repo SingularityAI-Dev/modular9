@@ -6,7 +6,7 @@ import { NextResponse } from "next/server"
 // ---------------------------------------------------------------------------
 
 vi.mock("@/lib/api-key-auth", () => ({
-  resolveSessionUserId: vi.fn(),
+  resolveAuthenticatedUserId: vi.fn(),
 }))
 
 vi.mock("@/lib/db", () => ({
@@ -51,7 +51,7 @@ vi.mock("@/lib/knowledge-base/url-validation", () => ({
 // ---------------------------------------------------------------------------
 
 import { POST } from "@/app/api/knowledge-bases/[id]/documents/[docId]/reindex/route"
-import { resolveSessionUserId } from "@/lib/api-key-auth"
+import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
 import { db } from "@/lib/db"
 import { getIngestQueue } from "@/lib/queue/kb-ingest"
 
@@ -87,7 +87,7 @@ describe("POST /api/knowledge-bases/[id]/documents/[docId]/reindex", () => {
   })
 
   it("URL source: re-fetches via Firecrawl and re-enqueues with same documentId", async () => {
-    vi.mocked(resolveSessionUserId).mockResolvedValue({ userId: "user-1" })
+    vi.mocked(resolveAuthenticatedUserId).mockResolvedValue({ userId: "user-1" })
     vi.mocked(db.query.kbDocuments.findFirst).mockResolvedValue({
       id: "doc-uuid",
       sourceType: "url",
@@ -124,7 +124,7 @@ describe("POST /api/knowledge-bases/[id]/documents/[docId]/reindex", () => {
   })
 
   it("file source: returns 400 'Reindex requires re-upload for file sources'", async () => {
-    vi.mocked(resolveSessionUserId).mockResolvedValue({ userId: "user-1" })
+    vi.mocked(resolveAuthenticatedUserId).mockResolvedValue({ userId: "user-1" })
     vi.mocked(db.query.kbDocuments.findFirst).mockResolvedValue({
       id: "doc-uuid",
       sourceType: "pdf",
@@ -142,7 +142,7 @@ describe("POST /api/knowledge-bases/[id]/documents/[docId]/reindex", () => {
   })
 
   it("returns 404 when document not owned by user", async () => {
-    vi.mocked(resolveSessionUserId).mockResolvedValue({ userId: "user-1" })
+    vi.mocked(resolveAuthenticatedUserId).mockResolvedValue({ userId: "user-1" })
     vi.mocked(db.query.kbDocuments.findFirst).mockResolvedValue(undefined as never)
 
     const req = new Request("http://localhost/api/knowledge-bases/kb-uuid/documents/other-doc/reindex", {
@@ -156,7 +156,7 @@ describe("POST /api/knowledge-bases/[id]/documents/[docId]/reindex", () => {
   })
 
   it("returns 401 when unauthenticated", async () => {
-    vi.mocked(resolveSessionUserId).mockResolvedValue({
+    vi.mocked(resolveAuthenticatedUserId).mockResolvedValue({
       response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
     })
 

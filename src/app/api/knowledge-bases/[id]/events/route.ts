@@ -28,7 +28,7 @@ export const dynamic = "force-dynamic"
 export const maxDuration = 300
 
 import { eq, and } from "drizzle-orm"
-import { resolveSessionUserId } from "@/lib/api-key-auth"
+import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
 import { db } from "@/lib/db"
 import { knowledgeBases } from "@/lib/db/schema"
 import type { KBProgressEvent } from "@/types/kb-ingest"
@@ -51,7 +51,7 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = await resolveSessionUserId()
+  const auth = await resolveAuthenticatedUserId(request)
   if ('response' in auth) return auth.response
   const { userId } = auth
   const { id: kbId } = await params

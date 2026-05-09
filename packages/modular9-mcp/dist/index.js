@@ -381,6 +381,35 @@ function registerListPluginsTool(server2) {
   );
 }
 
+// src/tools/list-knowledge-bases.ts
+function registerListKnowledgeBasesTool(server2) {
+  server2.registerTool(
+    "modular9_list_knowledge_bases",
+    {
+      description: "List all knowledge bases owned by the caller, with documentCount and chunkCount per row.",
+      inputSchema: {},
+      annotations: { readOnlyHint: true }
+    },
+    async () => apiFetch("/api/knowledge-bases")
+  );
+}
+
+// src/tools/get-knowledge-base.ts
+import { z as z5 } from "zod";
+function registerGetKnowledgeBaseTool(server2) {
+  server2.registerTool(
+    "modular9_get_knowledge_base",
+    {
+      description: "Get a knowledge base by ID, including its document list ordered by createdAt DESC.",
+      inputSchema: {
+        id: z5.string().uuid().describe("The knowledge base UUID")
+      },
+      annotations: { readOnlyHint: true }
+    },
+    async ({ id }) => apiFetch(`/api/knowledge-bases/${id}`)
+  );
+}
+
 // src/tools/index.ts
 function registerAllTools(server2) {
   registerListWorkflowsTool(server2);
@@ -391,6 +420,8 @@ function registerAllTools(server2) {
   registerLoadTemplateTool(server2);
   registerListPacksTool(server2);
   registerListPluginsTool(server2);
+  registerListKnowledgeBasesTool(server2);
+  registerGetKnowledgeBaseTool(server2);
 }
 
 // src/server.ts

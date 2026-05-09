@@ -6,7 +6,7 @@ import { NextResponse } from "next/server"
 // ---------------------------------------------------------------------------
 
 vi.mock("@/lib/api-key-auth", () => ({
-  resolveSessionUserId: vi.fn(),
+  resolveAuthenticatedUserId: vi.fn(),
 }))
 
 vi.mock("@/lib/db", () => ({
@@ -33,7 +33,7 @@ vi.mock("drizzle-orm", () => ({
 // ---------------------------------------------------------------------------
 
 import { GET } from "@/app/api/knowledge-bases/[id]/documents/[docId]/status/route"
-import { resolveSessionUserId } from "@/lib/api-key-auth"
+import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
 import { db } from "@/lib/db"
 
 // ---------------------------------------------------------------------------
@@ -63,7 +63,7 @@ describe("GET /api/knowledge-bases/[id]/documents/[docId]/status", () => {
   })
 
   it("returns {documentId, status, chunkCount, errorMessage, indexedAt, createdAt}", async () => {
-    vi.mocked(resolveSessionUserId).mockResolvedValue({ userId: "user-1" })
+    vi.mocked(resolveAuthenticatedUserId).mockResolvedValue({ userId: "user-1" })
     vi.mocked(db.query.kbDocuments.findFirst).mockResolvedValue(SAMPLE_DOC as never)
 
     const req = new Request("http://localhost/api/knowledge-bases/kb-uuid/documents/doc-uuid/status")
@@ -84,7 +84,7 @@ describe("GET /api/knowledge-bases/[id]/documents/[docId]/status", () => {
   })
 
   it("returns 404 when document not owned by user", async () => {
-    vi.mocked(resolveSessionUserId).mockResolvedValue({ userId: "user-1" })
+    vi.mocked(resolveAuthenticatedUserId).mockResolvedValue({ userId: "user-1" })
     vi.mocked(db.query.kbDocuments.findFirst).mockResolvedValue(undefined as never)
 
     const req = new Request("http://localhost/api/knowledge-bases/kb-uuid/documents/other-doc/status")
@@ -96,7 +96,7 @@ describe("GET /api/knowledge-bases/[id]/documents/[docId]/status", () => {
   })
 
   it("returns 401 when unauthenticated", async () => {
-    vi.mocked(resolveSessionUserId).mockResolvedValue({
+    vi.mocked(resolveAuthenticatedUserId).mockResolvedValue({
       response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
     })
 

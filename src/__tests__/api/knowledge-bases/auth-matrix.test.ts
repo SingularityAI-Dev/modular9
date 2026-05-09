@@ -2,13 +2,23 @@
  * KB-API-12 — Auth matrix across every plural KB API route.
  *
  * Single parametrized test: each entry imports a route handler, mocks
- * resolveSessionUserId to return the 401 response, and asserts the handler
+ * resolveAuthenticatedUserId to return the 401 response, and asserts the handler
  * propagates that response (no DB write, no enqueue, no Firecrawl).
  *
- * Sentinel rejection happens inside resolveSessionUserId itself
- * (src/lib/api-key-auth.ts:135-142). This matrix validates that every route
+ * Sentinel rejection happens inside resolveAuthenticatedUserId itself
+ * (src/lib/api-key-auth.ts:103-111). This matrix validates that every route
  * delegates to the helper — if any route bypasses, that case fails.
+ *
+ * Structural regression guard: an early describe block asserts that NO route
+ * file under src/app/api/knowledge-bases/ imports resolveSessionUserId
+ * (session-only). Phase 27 originally shipped with the wrong helper —
+ * resolveSessionUserId rejects Bearer tokens, which broke the MCP tools and
+ * slash command (Plan 27-09) at deploy time. The 401 mock-based tests above
+ * passed for the wrong reason because both helpers return 401 on no-auth.
+ * This guard catches the bug class structurally instead of behaviorally.
  */
+import { readdirSync, readFileSync, statSync } from "node:fs"
+import { join } from "node:path"
 import { describe, expect, it, vi, beforeEach } from "vitest"
 import { NextResponse } from "next/server"
 import * as helpers from "./_helpers"
@@ -16,10 +26,10 @@ import * as helpers from "./_helpers"
 const UNAUTH_RESPONSE = NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
 vi.mock("@/lib/api-key-auth", () => ({
-  resolveSessionUserId: vi.fn(),
+  resolveAuthenticatedUserId: vi.fn(),
 }))
 
-import { resolveSessionUserId } from "@/lib/api-key-auth"
+import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
 
 type RouteCase = {
   name: string
@@ -166,14 +176,41 @@ const routes: RouteCase[] = [
   },
 ]
 
+describe("KB-API-12: structural — no KB route uses resolveSessionUserId", () => {
+  // Walks src/app/api/knowledge-bases/ and asserts none of the route.ts files
+  // import resolveSessionUserId. This catches the Phase 27 regression where
+  // routes were wired to session-only auth, which silently returns 401 to
+  // every Bearer request — invisible to the 401-on-no-auth mock tests below.
+  const ROUTE_DIR = join(__dirname, "../../../app/api/knowledge-bases")
+
+  function* walk(dir: string): Generator<string> {
+    for (const entry of readdirSync(dir)) {
+      const p = join(dir, entry)
+      if (statSync(p).isDirectory()) yield* walk(p)
+      else if (entry === "route.ts") yield p
+    }
+  }
+
+  it("no route file imports resolveSessionUserId", () => {
+    const offenders: string[] = []
+    for (const file of walk(ROUTE_DIR)) {
+      const src = readFileSync(file, "utf8")
+      if (/from ["']@\/lib\/api-key-auth["'].*\bresolveSessionUserId\b/s.test(src)) {
+        offenders.push(file)
+      }
+    }
+    expect(offenders, `KB routes must use resolveAuthenticatedUserId (dual auth) so MCP/slash command Bearer access works`).toEqual([])
+  })
+})
+
 describe("KB-API-12: 401 unauth matrix across all KB routes", () => {
   beforeEach(() => {
-    vi.mocked(resolveSessionUserId).mockReset()
+    vi.mocked(resolveAuthenticatedUserId).mockReset()
   })
 
   for (const route of routes) {
-    it(`${route.name} returns 401 when resolveSessionUserId returns unauth response`, async () => {
-      vi.mocked(resolveSessionUserId).mockResolvedValue({ response: UNAUTH_RESPONSE })
+    it(`${route.name} returns 401 when resolveAuthenticatedUserId returns unauth response`, async () => {
+      vi.mocked(resolveAuthenticatedUserId).mockResolvedValue({ response: UNAUTH_RESPONSE })
       const { handler } = await route.load()
       const req = route.buildRequest()
       const ctx = route.buildContext?.()
@@ -183,18 +220,18 @@ describe("KB-API-12: 401 unauth matrix across all KB routes", () => {
   }
 })
 
-describe("KB-API-12: sentinel userId rejection delegates to resolveSessionUserId", () => {
-  // Sentinel rejection is implemented inside resolveSessionUserId
+describe("KB-API-12: sentinel userId rejection delegates to resolveAuthenticatedUserId", () => {
+  // Sentinel rejection is implemented inside resolveAuthenticatedUserId
   // (api-key-auth.ts:135-142). Each route is required to short-circuit on
   // {response} return — these two cases prove the integration on a write path
   // (POST create) and a queue-write path (POST upload).
 
   beforeEach(() => {
-    vi.mocked(resolveSessionUserId).mockReset()
+    vi.mocked(resolveAuthenticatedUserId).mockReset()
   })
 
   it("POST /api/knowledge-bases short-circuits on sentinel response", async () => {
-    vi.mocked(resolveSessionUserId).mockResolvedValue({ response: UNAUTH_RESPONSE })
+    vi.mocked(resolveAuthenticatedUserId).mockResolvedValue({ response: UNAUTH_RESPONSE })
     const mod = await import("@/app/api/knowledge-bases/route")
     const res = await mod.POST(
       new Request("https://test/api/knowledge-bases", {
@@ -206,7 +243,7 @@ describe("KB-API-12: sentinel userId rejection delegates to resolveSessionUserId
   })
 
   it("POST /api/knowledge-bases/[id]/documents short-circuits on sentinel response", async () => {
-    vi.mocked(resolveSessionUserId).mockResolvedValue({ response: UNAUTH_RESPONSE })
+    vi.mocked(resolveAuthenticatedUserId).mockResolvedValue({ response: UNAUTH_RESPONSE })
     const mod = await import("@/app/api/knowledge-bases/[id]/documents/route")
     const req = helpers.buildMultipartRequest({
       url: `https://test/api/knowledge-bases/${KB_ID}/documents`,
