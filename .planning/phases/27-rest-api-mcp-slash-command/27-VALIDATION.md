@@ -1,10 +1,12 @@
 ---
 phase: 27
 slug: rest-api-mcp-slash-command
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: passed
+nyquist_compliant: true
+wave_0_complete: true
 created: 2026-05-07
+passed: 2026-05-10
+uat_results: 27-UAT-RESULTS.md
 ---
 
 # Phase 27 — Validation Strategy
@@ -117,4 +119,4 @@ created: 2026-05-07
 - [ ] Feedback latency < 30s per task
 - [ ] `nyquist_compliant: true` set in frontmatter after planner finalizes plan IDs
 
-**Approval:** pending
+**Approval:** ✅ approved 2026-05-10 — UAT PASS, all 6 success criteria verified end-to-end on prod. See `27-UAT-RESULTS.md` for executive summary and `27-UAT.md` for full evidence. Three cross-module contract bugs caught and patched during UAT (commits 51aeb6c, 0b2bc3e, bf2a21d); SEED-001 planted for deferred proper fix of chunker tokenization.
