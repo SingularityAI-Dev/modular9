@@ -2,32 +2,31 @@
 
 > Rolling log of last 20 notable changes. Full history in git.
 
-## [Unreleased] — Phase 33 shipped, v1.5 Phase 26 next
+## [Unreleased] — Phase 27 in late UAT, Phase 28 next
 
 ### Added
-- **Phase 33 — Composer Catalog & Skill-Aware DAG** — full `CUSTOM_SKILLS` catalog (90 skills) injected into Composer system prompt at request time; principle-based plugin-selection heuristics; `activeCustomSkills` field in CompressedNode + NODE STRUCTURES schema; refinement-mode `nodesSummary` surfaces stacked skills; permanent D-11 observability log `[Agent] System prompt: N plugins, N custom skills, N bytes` (`c69d2da`)
-- **Phase 33 client-side** — `compressedNodes()` preserves `activeCustomSkills` through round-trip; sanitization defaults to `[]` instead of dropping (`7286423`)
-- **Phase 33 UAT** — dev-only bridge route `/api/dev-uat-composer` (production returns 404), driver script, 4 captured prompts with verbatim AgentResponse JSON, UAT-RESULTS.md with per-prompt PASS/FAIL evidence (`5180784`, `b2b89df`, `84c0d12`)
-- **Backlog items 999.1 / 999.2 / 999.3** — Composer escalation hint on conversational replies, "AI response formatting error." prefix cleanup, awesome-design-md upstream sync to 70+ entries (`c3de0ab`, `d85fe65`, `0be2e12`)
-- **Phase 32.1 UAT live evidence** — replaced template excerpts in `32.1-02-UAT.md` with verbatim Linear tokens (Check B) and Stitch 6-rule structural compliance (Check C) (`5aec625`)
-- **Phase 26 plan stack drafted** — CONTEXT/RESEARCH/VALIDATION + 3 wave PLAN.md files for KB ingestion queue + worker handler (`46077e2`, `315864b`, `780bf9d`, `5fe10f7`)
+- **Phase 27 — REST API + MCP + Slash Command** — full plural `/api/knowledge-bases` surface (CRUD with cascade delete confirm gate, multipart upload with 4MB cap + mime whitelist, Firecrawl URL ingest with SSRF guard, per-document delete/status/reindex, SSE events stream mirroring executions pattern); 13-route auth matrix; structural regression guard against wrong auth helper; `list-knowledge-bases` + `get-knowledge-base` MCP tools; `/modular9:knowledge-bases` slash command (Wave 1+2+3, waves merged 9/10 plans, UAT in progress)
+- **Migration 0010 `chunks_document_fk`** — `knowledge_chunks.document_id` FK to `kb_documents(id)` ON DELETE CASCADE + btree index; `ingestDocument()` accepts optional `documentId`; worker passes it through and uses FK-based retry cleanup instead of metadata string-matching (`9a757f2`, `1afc5d1`)
+- **`publishKBProgress` dual-write** — RPUSH alongside PUBLISH with EXPIRE on `kb:<kbId>:events`; SSE endpoint reads via Vercel LRANGE for catch-up + ioredis pub/sub for live tail (`43f2e3a`, `19f53b0`)
+- **`pnpm-workspace.yaml`** — replaces deprecated `workspaces` field in `package.json`; eliminates session-long pnpm warning; `.gitignore` extended with `.claude/worktrees/`, `.claude/scheduled_tasks.lock`, `packages/*/dist/` (`fe65441`, `7be1943`)
+- **Hidden Google OAuth button** on `/login` — GitHub OAuth + credentials login remain (`2d6ee9f`)
 
 ### Fixed
-- **Next.js App Router private-folder collision** — `src/app/api/__uat-composer/` was silently excluded from routing (`_`-prefix convention); renamed to `src/app/api/dev-uat-composer/` (`52bdcab`)
-- **UAT driver cookie name doc** — corrected example to `authjs.session-token` (Auth.js v5 default); previous `next-auth.session-token` (v4) misled re-runs through guest fallback (`c9c84f0`)
-- **Stitch connector runtime auth** — phantom `/v1/projects` endpoint replaced with `stitch.googleapis.com/mcp` (JSON-RPC 2.0 over MCP); `X-Goog-Api-Key` for Stitch keys, `Bearer` for `ya29.*` OAuth tokens (`1e8f310`)
-- **Worker `server-only` re-regression** — removed `import 'server-only'` from `custom-skills.server.ts` (Render `tsx` runtime crashed on the throw); same class as `2454980` (`6e8bf8b`)
-- **EOL'd NVIDIA model `deepseek-ai/deepseek-r1`** — removed from specialist-node dropdown, settings dropdown, and `saveDefaultModel` allowlist; orphan self-heal in `VALID_MODEL_VALUES` now fires (`1631471`)
+- **CONTEXT D-07 auth-helper miss** — Phase 27 KB API routes shipped with `resolveSessionUserId` (session-cookie-only) which rejected Bearer tokens silently and broke MCP/slash command at deploy time; replaced across 8 route files with `resolveAuthenticatedUserId` (dual auth) and pinned with a structural regression test that walks `src/app/api/knowledge-bases/` and asserts no route imports the wrong helper (`783f588`)
 
 ## [v1.5.0] — 2026-04-22
 
 ### Added
+- **Phase 26 — Document Ingestion Queue + Worker Handler** — migration 0009 (`kb_documents` table), Render worker handler with idempotent retry, enqueue API; UAT 4/4 PASS against deployed env
 - **Phase 25.1 Redis burn hotfix** — replaced 2s cancel polling with Redis pub/sub; tuned BullMQ idle-polling knobs; reconnect hardening; heartbeat 30s→60s; regression test + `KNOWN-BURN-SOURCES.md`
-- **Migration 0007** — `knowledge_chunks.embedding` `vector(1536)` → `vector(1024)`; adds `documentCount` + `lastIngestedAt` on `knowledge_bases`
-- **`embed(texts, userId)` + `embedQuery(text, userId)`** — embedder resolves NVIDIA credentials internally, 429 retry 1s/2s/4s × 3
-- **`ingestDocument()`** — transactional composer in `src/lib/knowledge-base/ingest.ts`; first `db.transaction` call site; IDOR guard inside tx
-- **KB extractors** — `extract/{pdf,docx,markdown,text,index,errors}.ts` via `pdf-parse@^2` + `mammoth@^1.12`
+- **Phase 25 — Embedding + Ingestion Engine** — `embed(texts, userId)` + `embedQuery(text, userId)` with NVIDIA credential resolution + 429 retry 1s/2s/4s × 3; `ingestDocument()` transactional composer with IDOR guard inside tx; KB extractors for pdf/docx/markdown/text; migration 0007 `vector(1536)` → `vector(1024)`
+- **Phase 33 — Composer Catalog & Skill-Aware DAG** — full `CUSTOM_SKILLS` catalog injected into Composer system prompt; principle-based plugin selection; `activeCustomSkills` schema; D-11 observability log
+- **Phase 32 — Design Systems Skill Pack** — 31 vendored DESIGN.md skills + Stitch AI SDK prompt-authoring skill; design-keyword regex applicability
+- **Phase 32.1 — Server-Only DESIGN_MD Strings** — 534 KB of design-md/Stitch prose moved out of client bundle
 
 ### Fixed
-- **Look-ahead filter masking upstream failures** — empty/whitespace `upstreamOutput` now short-circuits to passthrough with `warning: "upstream-empty"` (`54cd456`)
-- **`filterEnabled` half-honored** — schema loading in worker + inline-executor gated on `edgeData?.filterEnabled` (`54cd456`)
+- **Next.js App Router private-folder collision** — `__uat-composer` (silently excluded) → `dev-uat-composer` (`52bdcab`)
+- **Stitch connector runtime auth** — phantom `/v1/projects` replaced with `stitch.googleapis.com/mcp` (JSON-RPC 2.0); `X-Goog-Api-Key` for Stitch keys, `Bearer` for `ya29.*` OAuth (`1e8f310`)
+- **Worker `server-only` re-regression** — removed `import 'server-only'` from `custom-skills.server.ts` (Render `tsx` runtime crashed on the throw) (`6e8bf8b`)
+- **EOL'd NVIDIA `deepseek-ai/deepseek-r1`** — removed from dropdowns + allowlist; orphan self-heal in `VALID_MODEL_VALUES` fires (`1631471`)
+- **Look-ahead filter masking upstream failures** — empty/whitespace `upstreamOutput` short-circuits to passthrough with `warning: "upstream-empty"` (`54cd456`)
