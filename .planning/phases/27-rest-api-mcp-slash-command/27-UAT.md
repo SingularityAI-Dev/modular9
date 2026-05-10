@@ -519,9 +519,9 @@ session. End-to-end registration chain proven.
 
 <EVIDENCE_4_3>
 Strategy: live tool invocation (CLOSED 2026-05-10 in fresh Claude Code
-session). Tool routing proven end-to-end; happy-path JSON body deferred to
-post-Phase-28 (see UAT-FOLLOWUPS.md — requires valid MODULAR9_API_KEY from
-the Settings → API Keys UI which Phase 28 ships).
+session). Tool routing proven end-to-end; happy-path JSON body parked as a
+manual env-config follow-up (see UAT-FOLLOWUPS.md — requires regenerating a
+valid MODULAR9_API_KEY via the existing `/settings/api-keys` UI).
 
 Slash command body (.claude/commands/modular9/knowledge-bases.md):
   Body invokes `modular9_list_knowledge_bases` — exactly the tool registered
@@ -554,9 +554,10 @@ Auth gap (out of Phase 27 scope):
   The MODULAR9_API_KEY currently configured in the MCP server env
   (~/.claude.json → mcpServers.modular9.env) returns 401 against the prod
   deployment — likely revoked or scoped to an older deployment. Phase 27 ships
-  the tool + slash command surface; key issuance / rotation UI ships in
-  Phase 28 (Settings → API Keys). Happy-path JSON capture parked as a
-  follow-up item.
+  the tool + slash command surface; the `/settings/api-keys` UI for issuing
+  replacement keys already shipped in Phase 22 (UAT'd in Phase 24), so this
+  is purely a manual env-config refresh — not blocked by any future phase.
+  Happy-path JSON capture parked as a follow-up item (FU-27-01).
 
 Verification chain (all hops proven):
   command file (4d) → command body (4c) → tool name `modular9_list_knowledge_bases`
