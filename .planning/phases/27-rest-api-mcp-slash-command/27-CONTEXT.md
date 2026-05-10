@@ -111,6 +111,23 @@ Out of scope: any UI work (Phase 28), rate limiting / staged rollout / templates
   - 502 — Firecrawl/upstream failure
 - **D-29:** Server-side logging uses the existing `console.error("[api/knowledge-bases/...] <op> error:", err)` prefix style for grep-ability.
 
+### Cross-module contract bugs caught by UAT (post-mortem)
+- **D-30 (Post-UAT 2026-05-10):** Three Phase 27 routes shipped with cross-module contract assumptions that isolation-mocked unit tests did not catch. UAT surfaced all three; recording the pattern so the lesson is durable.
+
+  **Instance 1 — D-07 auth helper miss (already corrected above):** Routes used `resolveSessionUserId` (session-only) when `resolveAuthenticatedUserId` (session + Bearer) was needed. 27-08 matrix tests passed because both helpers return 401 to no-auth — the *negative* test case did not distinguish them. Caught by UAT Test 1 deploy run. Pinned by structural regression guard in `auth-matrix.test.ts`.
+
+  **Instance 2 — chunker char budget (commit `0b2bc3e`):** Phase 25 chunker assumed 4 chars/token (English-prose average); Firecrawl markdown with code/URLs tokenized denser, NIM 400'd Test 2c with "Input length 704 exceeds maximum allowed token size 512". Phase 25 unit tests asserted character-split behavior in isolation — never exercised the embedding API boundary. Fixed by `CHUNK_SIZE_CHARS` 2048→1400 + embed-side truncation guard. Proper fix (HF tokenizer) deferred — see SEED-001.
+
+  **Instance 3 — `source_type` taxonomy mismatch (this commit):** Phase 25 `enqueueIngest` derives `source_type` from MIME (`pdf`/`md`/`txt`/`docx`); Phase 27 reindex route checks `source_type === "url"`. URL-ingested docs got `source_type = "md"`, reindex rejected all of them. The `kb-ingest.test.ts` MIME-derivation test actively LOCKED IN the bug — it was a fossil of the Phase 25 design before reindex existed. The `url-ingest.test.ts` mocked `enqueueIngest` so the schema-write contract was never exercised end-to-end. Bonus bug: URL ingest also stored user-supplied `body.sourceRef` label instead of the actual URL, breaking reindex's re-fetch (reindex needs `doc.sourceRef` to call Firecrawl). Both fixed: URL ingest now passes `sourceType: "url"` explicitly, and `sourceRef` is always the real URL.
+
+  **Common pattern:** each module's unit tests passed in isolation. Each module's contract with its neighbors was wrong. Every isolation-mocked unit test confirmed the bug rather than catching it.
+
+  **Lesson — adopt one or both for v1.5+:**
+  - **Contract-pin tests:** for every "downstream consumer reads field X from row Y", write at least one test that exercises the upstream producer through the real schema-write path and asserts the consumer's contract holds. E.g. "kb-ingest happy path produces a doc reindex will accept".
+  - **Thin integration tests against test DB:** stand up a Postgres container in CI and run a small set of cross-module flows against the real schema. Slower than mock tests but catches exactly this bug class.
+
+  Filed as v1.5 backlog: introduce thin integration test layer for KB pipeline (one happy-path roundtrip per route × consumer pair).
+
 ### Claude's Discretion
 - Exact Drizzle/SQL phrasing for the `0010_chunks_document_fk.sql` migration (planner picks between `ALTER TABLE ... ADD COLUMN` with default-null vs a `CREATE TABLE ... AS SELECT` rebuild — `ALTER` is fine since the prod table is empty).
 - SSE keepalive interval (15s vs 30s heartbeat comment lines) — match `/api/executions/[runId]/stream` convention, whatever it currently uses.

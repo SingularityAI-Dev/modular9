@@ -102,6 +102,16 @@ export interface EnqueueIngestParams {
   sourceRef: string
   buffer: Buffer
   mimeType: string
+  /**
+   * Override the MIME-derived source_type. Pass "url" for URL ingest so the
+   * reindex route (reindex/route.ts:43) can identify reindexable docs. File
+   * uploads omit this and get the MIME-derived value (pdf/md/txt/docx).
+   *
+   * Without this override, URL-ingested docs get source_type="md" (because
+   * Firecrawl returns markdown), which makes reindex reject them — the bug
+   * surfaced in Phase 27 UAT Test 2d.
+   */
+  sourceType?: string
 }
 
 export interface EnqueueIngestResult {
@@ -143,7 +153,7 @@ export async function enqueueIngest(
     )
   }
 
-  const sourceType = deriveSourceType(mimeType)
+  const sourceType = params.sourceType ?? deriveSourceType(mimeType)
 
   // 1. INSERT kb_documents row with status='queued' — returns documentId.
   //    If this throws, nothing is enqueued (caller sees the error).

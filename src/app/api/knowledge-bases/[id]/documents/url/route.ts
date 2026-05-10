@@ -26,7 +26,7 @@ export async function POST(
   const { userId } = auth
   const { id } = await params
 
-  let body: { url?: unknown; sourceRef?: unknown }
+  let body: { url?: unknown }
   try {
     body = await request.json()
   } catch {
@@ -42,10 +42,12 @@ export async function POST(
       { status: 400 },
     )
   }
-  const sourceRef =
-    typeof body.sourceRef === "string" && body.sourceRef.trim().length > 0
-      ? body.sourceRef.trim()
-      : url
+  // source_ref MUST be the actual URL — reindex re-fetches via Firecrawl using
+  // doc.sourceRef (reindex/route.ts:91). The user-supplied label feature was
+  // dropped in the Phase 27 UAT post-mortem fix because it conflicted with the
+  // reindex contract by storing a non-URL value. Future display_label column
+  // can bring user labels back without overloading source_ref. (D-30)
+  const sourceRef = url
 
   // IDOR
   const kb = await db.query.knowledgeBases.findFirst({
@@ -121,6 +123,10 @@ export async function POST(
       sourceRef,
       buffer,
       mimeType: "text/markdown",
+      // Channel discriminator — reindex route uses this to decide if a doc is
+      // reindexable. Without this override, MIME-derived source_type="md"
+      // makes reindex reject. (D-30)
+      sourceType: "url",
     })
     return NextResponse.json({ documentId, status: "queued" }, { status: 202 })
   } catch (err) {

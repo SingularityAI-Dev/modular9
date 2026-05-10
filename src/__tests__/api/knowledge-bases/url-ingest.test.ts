@@ -77,6 +77,28 @@ describe("POST /api/knowledge-bases/[id]/documents/url", () => {
       expect.objectContaining({
         mimeType: "text/markdown",
         sourceRef: "https://example.com/page",
+        // D-30 contract: URL ingest must pass sourceType="url" so reindex
+        // (reindex/route.ts:43) can identify reindexable docs. Phase 27 UAT
+        // Test 2d revealed this contract was unenforced — locking it here.
+        sourceType: "url",
+      }),
+    )
+  })
+
+  it("ignores body.sourceRef and always stores the actual URL (D-30)", async () => {
+    // The user-label feature was dropped because reindex re-fetches via
+    // Firecrawl using doc.sourceRef — it must be a real URL. If a caller
+    // sends a sourceRef label, the route silently uses the URL anyway.
+    const req = buildUrlRequest({
+      url: "https://example.com/page",
+      sourceRef: "user-supplied-label",
+    })
+    const res = await POST(req, { params: PARAMS })
+    expect(res.status).toBe(202)
+    expect(mockEnqueueIngest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sourceRef: "https://example.com/page", // NOT "user-supplied-label"
+        sourceType: "url",
       }),
     )
   })

@@ -118,6 +118,26 @@ describe("enqueueIngest", () => {
     expect(mockValues).toHaveBeenCalledWith(expect.objectContaining({ sourceType: "application/x-custom" }))
   })
 
+  it("respects explicit sourceType override regardless of mimeType (URL ingest contract — D-30)", async () => {
+    // URL ingest passes sourceType="url" so reindex (reindex/route.ts:43) can
+    // identify reindexable docs. Without this override, MIME-derived
+    // source_type="md" makes reindex reject — the bug surfaced in Phase 27 UAT.
+    await enqueueIngest({
+      kbId: "kb-uuid",
+      userId: "user-uuid",
+      sourceRef: "https://example.com/page",
+      buffer: Buffer.from("x"),
+      mimeType: "text/markdown",
+      sourceType: "url",
+    })
+    expect(mockValues).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sourceType: "url",
+        sourceRef: "https://example.com/page",
+      }),
+    )
+  })
+
   it("does not call queue.add if db.insert throws", async () => {
     mockReturning.mockRejectedValueOnce(new Error("DB down"))
     await expect(
