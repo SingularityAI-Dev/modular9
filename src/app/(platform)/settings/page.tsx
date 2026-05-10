@@ -15,6 +15,7 @@ const PROVIDERS = [
   { id: "gemini", label: "Google Gemini" },
   { id: "openrouter", label: "OpenRouter" },
   { id: "nvidia", label: "Nvidia NIM" },
+  { id: "firecrawl", label: "Firecrawl" },
 ]
 
 export default async function SettingsPage() {

@@ -6,7 +6,7 @@ import { encryptApiKey, decryptApiKey, maskApiKey } from "@/lib/crypto"
 import { eq, and } from "drizzle-orm"
 import { DEFAULT_MODEL } from "@/lib/execution/default-model"
 
-const SUPPORTED_PROVIDERS = ["openai", "anthropic", "gemini", "openrouter", "nvidia"] as const
+const SUPPORTED_PROVIDERS = ["openai", "anthropic", "gemini", "openrouter", "nvidia", "firecrawl"] as const
 type Provider = (typeof SUPPORTED_PROVIDERS)[number]
 
 const SUPPORTED_MODELS = [
@@ -194,6 +194,16 @@ export async function testConnection(
       if (response.status === 401) return { success: false, message: "Invalid API key." }
       if (response.ok) return { success: true, message: "Nvidia NIM connection successful." }
       return { success: false, message: `Nvidia returned ${response.status}.` }
+    }
+
+    if (provider === "firecrawl") {
+      const response = await fetch("https://api.firecrawl.dev/v1/team/credit-usage", {
+        headers: { Authorization: `Bearer ${plaintext}` },
+        signal: AbortSignal.timeout(10000),
+      })
+      if (response.status === 401 || response.status === 403) return { success: false, message: "Invalid API key." }
+      if (response.ok) return { success: true, message: "Firecrawl connection successful." }
+      return { success: false, message: `Firecrawl returned ${response.status}.` }
     }
 
     return { success: false, message: `Unknown provider: ${provider}` }
