@@ -4,8 +4,8 @@ import { chunkText } from "@/lib/knowledge-base/chunker"
 // Regression guard for KB-INGEST-04 — chunker.ts public behaviour is FROZEN.
 // If any of these fail, chunker.ts has been edited; verify intent before updating the test.
 
-const CHUNK_SIZE = 2048
-const OVERLAP = 200
+const CHUNK_SIZE = 1400
+const OVERLAP = 140
 
 describe("chunkText() — empty / short inputs", () => {
   it("returns [] for empty string", () => {
@@ -85,6 +85,44 @@ describe("chunkText() — long input split behaviour", () => {
         }
       }
       expect(foundCommon).toBe(true)
+    }
+  })
+})
+
+describe("chunkText() — token-budget regression (Phase 27 UAT)", () => {
+  // Phase 27 Test 2c surfaced NIM 400 "Input length 704 exceeds maximum
+  // allowed token size 512" on Anthropic markdown docs. Cause: char-based
+  // chunker assumed 4 chars/token but markdown with code/URLs tokenizes
+  // denser. Guard: every chunk must stay ≤ CHUNK_SIZE_CHARS regardless of
+  // content density.
+  it("never exceeds CHUNK_SIZE for markdown with code blocks and URLs", () => {
+    const codeBlock = [
+      "```typescript",
+      "import { foo } from '@some/long-package-name'",
+      "const x: Record<string, Array<{ id: string }>> = await fetch('https://api.example.com/very/long/path/with/segments?query=value&other=value2').then(r => r.json())",
+      "export function transform<T extends Record<string, unknown>>(input: T): T { return Object.fromEntries(Object.entries(input).map(([k, v]) => [k, v])) as T }",
+      "```",
+    ].join("\n")
+    const heading = "## Section heading with [a link to docs](https://docs.example.com/path/page#anchor)"
+    const block = `${heading}\n\n${codeBlock}\n\nProse paragraph linking to https://example.com/another/long/url/path describing the code above with some context. `
+    // Repeat to comfortably exceed multiple chunks.
+    const text = block.repeat(20)
+
+    const chunks = chunkText(text)
+    expect(chunks.length).toBeGreaterThanOrEqual(2)
+    for (const c of chunks) {
+      expect(c.length).toBeLessThanOrEqual(CHUNK_SIZE)
+    }
+  })
+
+  it("never exceeds CHUNK_SIZE for content with no whitespace splits available", () => {
+    // Pathological: a single URL repeated without separators (forces hard split).
+    const url = "https://example.com/very-long-url-segment-that-keeps-going/and-going/"
+    const text = url.repeat(100) // ~6800 chars, no good split points beyond `/`
+    const chunks = chunkText(text)
+    expect(chunks.length).toBeGreaterThanOrEqual(2)
+    for (const c of chunks) {
+      expect(c.length).toBeLessThanOrEqual(CHUNK_SIZE)
     }
   })
 })

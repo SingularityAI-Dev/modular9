@@ -22,6 +22,12 @@ const NIM_MODEL = "nvidia/nv-embedqa-e5-v5"
 const BATCH_LIMIT = 50
 const RETRY_DELAYS_MS = [1000, 2000, 4000]
 
+// Defense-in-depth guard for nv-embedqa-e5-v5's 512-token input limit.
+// Char-based — assumes ~3.5 chars/token worst case (sentencepiece on dense
+// content like markdown/code/CJK). Chunker should already produce inputs well
+// under this; truncation here just prevents API rejection on edge cases.
+const MAX_INPUT_CHARS = 1800
+
 async function getNvidiaApiKey(userId: string): Promise<string> {
   const cred = await db.query.encryptedCredentials.findFirst({
     where: and(
@@ -38,6 +44,20 @@ async function callNimBatch(
   inputType: "passage" | "query",
   apiKey: string,
 ): Promise<number[][]> {
+  // Pre-flight: truncate any input exceeding MAX_INPUT_CHARS. The chunker
+  // should already keep inputs under this; if any slip through (long URLs,
+  // code blocks, dense markdown), truncate + warn rather than fail the
+  // entire batch at the API boundary.
+  const safeTexts = texts.map((text, i) => {
+    if (text.length > MAX_INPUT_CHARS) {
+      console.warn(
+        `[embeddings] Input ${i} (${inputType}) exceeded ${MAX_INPUT_CHARS} chars (was ${text.length}); truncating to prevent NIM 512-token rejection.`,
+      )
+      return text.slice(0, MAX_INPUT_CHARS)
+    }
+    return text
+  })
+
   for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
     const res = await fetch(NIM_ENDPOINT, {
       method: "POST",
@@ -47,7 +67,7 @@ async function callNimBatch(
       },
       body: JSON.stringify({
         model: NIM_MODEL,
-        input: texts,
+        input: safeTexts,
         input_type: inputType,
         encoding_format: "float",
       }),

@@ -1,8 +1,15 @@
 /**
  * Text chunking utility for knowledge base ingestion.
  *
- * Splits text into ~512-token chunks with 50-token overlap.
- * Token approximation: 1 token ~ 4 characters.
+ * Splits text into ~350-token chunks with 35-token overlap (char-based, with
+ * margin for dense content like markdown/code).
+ *
+ * Token approximation: 1 token ~ 4 characters is an English-prose average.
+ * Markdown with code blocks, URLs, table syntax, and CJK can tokenize denser
+ * (closer to 1 token / 2 chars) — so we cap CHUNK_SIZE_CHARS well under the
+ * 2048 char ≈ 512 token ceiling of nv-embedqa-e5-v5 to leave headroom.
+ * The proper fix (load model's actual sentencepiece tokenizer) is deferred —
+ * see Phase 27 UAT seed for "Token-aware chunker with HF tokenizer".
  *
  * Splitting priority:
  *   1. Paragraph boundaries (double newline)
@@ -12,8 +19,8 @@
 
 import { extractByMime, DocumentExtractionError } from "./extract"
 
-const CHUNK_SIZE_CHARS = 2048; // ~512 tokens at 4 chars/token
-const OVERLAP_CHARS = 200; // ~50 tokens
+const CHUNK_SIZE_CHARS = 1400; // ~350 tokens at 4 chars/token (with margin for dense content)
+const OVERLAP_CHARS = 140; // ~35 tokens
 
 // ---------------------------------------------------------------------------
 // Public API
