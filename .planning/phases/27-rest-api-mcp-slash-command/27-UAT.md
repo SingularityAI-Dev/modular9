@@ -41,7 +41,22 @@ curl -sS -X POST https://modular9.vercel.app/api/knowledge-bases \
 ```
 
 <EVIDENCE_1_1>
-
+HTTP 201
+{
+  "knowledgeBase": {
+    "id": "83fb647a-00ec-4e99-bb8c-7ca46e87908c",
+    "userId": "466002dc-5235-4a6d-8de2-a2ffea4b55e0",
+    "workflowId": null,
+    "name": "UAT KB",
+    "description": "Phase 27 lifecycle test",
+    "chunkCount": 0,
+    "documentCount": 0,
+    "lastIngestedAt": null,
+    "createdAt": "2026-05-09T10:08:23.120Z",
+    "updatedAt": "2026-05-09T10:08:23.120Z"
+  }
+}
+PASS — KB created, response shape matches (id, name, description, counts initialized to 0).
 </EVIDENCE_1_1>
 
 ```bash
@@ -53,7 +68,20 @@ curl -sS https://modular9.vercel.app/api/knowledge-bases \
 ```
 
 <EVIDENCE_1_2>
+HTTP 200
+Newly-created KB present in list:
+{
+  "id": "83fb647a-00ec-4e99-bb8c-7ca46e87908c",
+  "name": "UAT KB",
+  "description": "Phase 27 lifecycle test",
+  "createdAt": "2026-05-09T10:08:23.120Z",
+  "updatedAt": "2026-05-09T10:08:23.120Z",
+  "documentCount": 0,
+  "chunkCount": 0
+}
+PASS — both `documentCount` and `chunkCount` fields present and both equal 0 on the freshly-created KB.
 
+Note: 10 stale `UAT-Phase26-*` KBs also returned. Filed as v1.5 cleanup backlog.
 </EVIDENCE_1_2>
 
 ```bash
@@ -68,7 +96,12 @@ curl -sS -X POST "https://modular9.vercel.app/api/knowledge-bases/$KB_ID/documen
 ```
 
 <EVIDENCE_1_3>
-
+HTTP 202
+{
+  "documentId": "4925df13-8a65-4777-9721-3e260d0e04fa",
+  "status": "queued"
+}
+PASS — multipart upload accepted, BullMQ enqueue completed, response shape matches contract.
 </EVIDENCE_1_3>
 
 ```bash
@@ -85,7 +118,16 @@ done
 ```
 
 <EVIDENCE_1_4>
-
+HTTP 200 (first poll)
+{
+  "documentId": "4925df13-8a65-4777-9721-3e260d0e04fa",
+  "status": "indexed",
+  "chunkCount": 1,
+  "errorMessage": null,
+  "indexedAt": "2026-05-10T07:05:14.396Z",
+  "createdAt": "2026-05-10T07:04:52.885Z"
+}
+PASS — document indexed on first poll. Worker round-trip = 22s (createdAt 07:04:52 → indexedAt 07:05:14). 1 chunk produced from the 901-byte plain.pdf. Render `modular9-worker` confirmed working end-to-end through the deployed REST API.
 </EVIDENCE_1_4>
 
 ```bash
@@ -97,7 +139,9 @@ curl -sS -X DELETE "https://modular9.vercel.app/api/knowledge-bases/$KB_ID?confi
 ```
 
 <EVIDENCE_1_5>
-
+HTTP 200
+{ "ok": true }
+PASS — `?confirm=true` gate accepted, KB row deletion executed. Test 1f below proves the cascade actually fired (zero orphans across kb_documents + knowledge_chunks).
 </EVIDENCE_1_5>
 
 ```bash
