@@ -107,6 +107,23 @@ export default async function SettingsPage() {
 
       <section className="space-y-4">
         <div>
+          <h2 className="text-sm font-medium text-foreground">Knowledge Bases</h2>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Create document collections and ground specialist outputs in your own content.
+          </p>
+        </div>
+        <Link
+          href="/settings/knowledge-bases"
+          className="inline-flex items-center gap-2 text-sm text-primary hover:underline"
+        >
+          Manage Knowledge Bases →
+        </Link>
+      </section>
+
+      <Separator />
+
+      <section className="space-y-4">
+        <div>
           <h2 className="text-sm font-medium text-foreground">API Keys</h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             Generate keys for headless API access via MCP tools or HTTP.
