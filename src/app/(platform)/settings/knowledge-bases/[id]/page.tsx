@@ -15,7 +15,7 @@ export default async function KnowledgeBaseDetailPage({
   params: Promise<{ id: string }>
 }) {
   const session = await auth()
-  if (!session?.user?.id) redirect("/auth/signin")
+  if (!session?.user?.id) redirect("/login")
 
   const { id } = await params
   const kb = await getKnowledgeBaseDetail(session.user.id, id)

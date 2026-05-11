@@ -20,7 +20,7 @@ const PROVIDERS = [
 
 export default async function SettingsPage() {
   const session = await auth()
-  if (!session?.user?.id) redirect("/auth/signin")
+  if (!session?.user?.id) redirect("/login")
 
   const [savedKeys, defaultModel, jurisdiction] = await Promise.all([
     getApiKeys(),

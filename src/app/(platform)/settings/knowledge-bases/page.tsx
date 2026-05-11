@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic"
 
 export default async function KnowledgeBasesPage() {
   const session = await auth()
-  if (!session?.user?.id) redirect("/auth/signin")
+  if (!session?.user?.id) redirect("/login")
 
   const bases = await listKnowledgeBasesForUser(session.user.id)
 
