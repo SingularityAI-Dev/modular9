@@ -10,6 +10,7 @@ import { useCanvasStore } from '@/lib/canvas/store'
 import { useExecutionStream } from '@/hooks/use-execution-stream'
 import { SpecialistNode } from './nodes/specialist-node'
 import { TriggerNode } from './nodes/trigger-node'
+import { KnowledgeBaseNode, type KnowledgeBaseNodeData } from './nodes/knowledge-base-node'
 import { LookAheadEdge } from './edges/look-ahead-edge'
 import { CanvasSidebar } from './canvas-sidebar'
 import { CanvasToolbar } from './canvas-toolbar'
@@ -31,7 +32,8 @@ import type { ExecutionStreamResult } from '@/hooks/use-execution-stream'
 // causing React Flow to re-mount all nodes/edges (see RESEARCH.md Pitfall 2).
 const nodeTypes = {
   specialist: SpecialistNode,
-  trigger: TriggerNode
+  trigger: TriggerNode,
+  knowledgeBase: KnowledgeBaseNode,
 }
 const edgeTypes = { lookahead: LookAheadEdge }
 
@@ -193,6 +195,26 @@ function CanvasFlowArea({
         return
       }
 
+      // D-01: KB plugin gets its own node type (not specialist) — isolates UX from specialist-node bloat.
+      if (plugin.id === 'knowledge-base') {
+        const pos = screenToFlowPosition({ x: event.clientX, y: event.clientY })
+        const snapped = { x: Math.round(pos.x / 16) * 16, y: Math.round(pos.y / 16) * 16 }
+        const kbData: KnowledgeBaseNodeData = {
+          pluginId: 'knowledge-base',
+          pluginName: plugin.name,
+          pluginColor: plugin.color,
+          pluginIcon: plugin.icon,
+          status: 'idle',
+        }
+        addNode({
+          id: crypto.randomUUID(),
+          type: 'knowledgeBase',
+          position: snapped,
+          data: kbData as unknown as Record<string, unknown>,
+        })
+        return
+      }
+
       // Convert screen coords to flow coords and snap to 16px grid
       const pos = screenToFlowPosition({ x: event.clientX, y: event.clientY })
       const snapped = {
@@ -231,6 +253,26 @@ function CanvasFlowArea({
 
   const handleAddPlugin = useCallback(
     (plugin: PluginManifest) => {
+      // D-01: KB plugin gets its own node type (not specialist) — isolates UX from specialist-node bloat.
+      if (plugin.id === 'knowledge-base') {
+        const pos = screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 })
+        const snapped = { x: Math.round(pos.x / 16) * 16, y: Math.round(pos.y / 16) * 16 }
+        const kbData: KnowledgeBaseNodeData = {
+          pluginId: 'knowledge-base',
+          pluginName: plugin.name,
+          pluginColor: plugin.color,
+          pluginIcon: plugin.icon,
+          status: 'idle',
+        }
+        addNode({
+          id: crypto.randomUUID(),
+          type: 'knowledgeBase',
+          position: snapped,
+          data: kbData as unknown as Record<string, unknown>,
+        })
+        return
+      }
+
       // Place new node at center of viewport
       const pos = screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 })
       const snapped = {
