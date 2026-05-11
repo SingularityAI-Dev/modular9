@@ -21,6 +21,8 @@ export interface KBRetrievalConfig {
   topK: number
   similarityThreshold: number
   contextPosition: "before" | "after" | "replace"
+  /** Phase 28 D-06: optional free-text override for retrieval query; falls back to nodeInput when empty/undefined. No templating. */
+  queryOverride?: string
 }
 
 export interface RetrievalResult {

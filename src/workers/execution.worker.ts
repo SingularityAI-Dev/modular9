@@ -597,7 +597,9 @@ const worker = new Worker<ExecutionJobData>(
             const kbConfig = (node.data as { kbConfig?: KBRetrievalConfig }).kbConfig
             if (!kbConfig?.knowledgeBaseId) throw new Error("Knowledge base not configured")
 
-            const result = await retrieveKnowledgeContext(userId, nodeInput ?? "", kbConfig)
+            // D-06: queryOverride takes precedence; empty/undefined falls back to nodeInput (pre-Phase-28 behavior).
+            const query = kbConfig.queryOverride?.trim() || nodeInput || ''
+            const result = await retrieveKnowledgeContext(userId, query, kbConfig)
             const durationMs = Date.now() - kbStart
 
             const responseText = result.contextBlock || "(No relevant knowledge found)"
