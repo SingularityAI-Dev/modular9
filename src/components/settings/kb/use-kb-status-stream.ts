@@ -38,7 +38,6 @@ export function useKbStatusStream(
   useEffect(() => {
     // Re-seed when initial changes (e.g., RSC refresh after upload)
     setStatuses(initial)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initial])
 
   useEffect(() => {
