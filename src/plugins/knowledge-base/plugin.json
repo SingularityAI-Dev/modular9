@@ -1,5 +1,6 @@
 {
   "id": "knowledge-base",
+  "version": "1.0.0",
   "name": "Knowledge Base",
   "description": "Ingest documents and inject relevant context into downstream nodes via pgvector RAG",
   "color": "#06b6d4",
