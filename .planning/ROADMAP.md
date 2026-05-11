@@ -390,7 +390,7 @@ Phases 25 → 26 → 27 → 28 → 29 execute in strict linear order. Phase 30 (
 | 25 | v1.5 | 6/6 | Complete   | 2026-04-19 |
 | 26 | v1.5 | 3/3 | Complete    | 2026-05-07 |
 | 27 | v1.5 | 9/10 | In Progress|  |
-| 28 | v1.5 | 5/5 | Complete   | 2026-05-11 |
+| 28 | v1.5 | 6/6 | Complete   | 2026-05-11 |
 | 29 | v1.5 | 0/TBD | Not started | -- |
 | 30 (parallel) | v1.5 | 0/TBD | Not started | -- |
 | 31 | v1.6 | 0/4 | Planned | -- |
@@ -407,7 +407,7 @@ Backlog items live outside the active phase sequence (999.x numbering). Promote 
 ### Phase 999.1: Composer escalation hint on conversational replies (BACKLOG)
 **Goal:** When the Composer responds conversationally to a one-shot prompt (e.g. "Translate this paragraph to French" with no paragraph attached), append an escalation hint — "Want me to build a workflow for this?" — so users have an explicit on-ramp from chat-style replies into DAG creation. Surfaced by Phase 33 UAT prompt #4 (`.planning/phases/33-composer-catalog-skill-aware-dag/UAT-RESULTS.md` "Open items" #1).
 **Requirements:** TBD
-**Plans:** 5/5 plans complete
+**Plans:** 6/6 plans complete
 
 Plans:
 - [ ] TBD (promote with /gsd:review-backlog when ready)
