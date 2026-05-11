@@ -17,4 +17,5 @@ export const COMPOSER_EXAMPLES = [
   'Plan a product launch: PRD → engineering feasibility → go-to-market plan → legal claims check → Slack notify',
   'Design an ETL pipeline with schema validation contracts, data quality gates, and downstream analytics models',
   'Review a contract for risk clauses, score RED/YELLOW/GREEN, auto-escalate RED to legal team via email',
+  'Build me a Q&A workflow that answers from my uploaded PDF',
 ] as const
