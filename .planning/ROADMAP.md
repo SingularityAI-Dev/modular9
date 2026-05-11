@@ -436,5 +436,29 @@ Plans:
 Plans:
 - [ ] TBD (promote with /gsd:review-backlog when ready)
 
+### Phase 999.5: KB doc-count discrepancy between list card and detail page (BACKLOG)
+**Goal:** Phase 28 UAT (2026-05-11) surfaced a counting divergence: the KB card on `/settings/knowledge-bases` shows e.g. "3 docs · 21 chunks" but the corresponding `/settings/knowledge-bases/[id]` page shows "Documents (1)" with 7 chunks. Likely cause: the list helper (`src/lib/knowledge-base/list.ts`) counts all rows including `status=failed` docs, while the detail helper (`src/lib/knowledge-base/detail.ts`) filters them out (or vice versa). Either way the two queries must agree on what "counts as a document". Investigation: read both helpers, identify the filter divergence, choose the correct invariant (probably: card and detail both show non-failed docs by default, with a `?include_failed=true` opt-in). Cross-phase issue — Phase 27 owns list, Phase 28 owns detail.
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (promote with /gsd:review-backlog when ready)
+
+### Phase 999.6: Intermittent 503s on RSC prefetches in production (BACKLOG)
+**Goal:** Phase 28 UAT (2026-05-11) observed ~25% 503 rate on `_rsc=*` GET prefetches against the production deployment. Not phase-scoped — this is deployment health / Render service capacity. May be exacerbated by stale test data (see 999.7). Investigation: review Render service metrics around the UAT window (CPU, memory, restarts), check for cold-start patterns on the Next.js RSC route handlers, evaluate keepalive / connection-pool settings.
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (promote with /gsd:review-backlog when ready)
+
+### Phase 999.7: Clean up stale UAT-Phase26-* KBs from production DB (BACKLOG)
+**Goal:** Phase 28 UAT (2026-05-11) found 12 dead `UAT-Phase26-*` test KBs in the production database. They amplify load on RSC queries (list + count operations scan more rows) and clutter the UI. One-shot cleanup script or admin endpoint to delete UAT-prefixed KBs older than N days.
+**Requirements:** TBD
+**Plans:** 0 plans
+
+Plans:
+- [ ] TBD (promote with /gsd:review-backlog when ready)
+
 ---
-*Last updated: 2026-05-07 — Phase 26 UAT in progress; Backlog 999.4 added (BullMQ/Upstash stability follow-up)*
+*Last updated: 2026-05-11 — Phase 28 UAT identified two bugs (GAP-28-01, GAP-28-02); fix plan 28-06 created. Backlog 999.5–999.7 seeded for cross-phase / ops follow-ups.*
