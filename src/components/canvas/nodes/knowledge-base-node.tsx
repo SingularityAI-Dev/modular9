@@ -1,9 +1,11 @@
 'use client'
 
 import { memo } from 'react'
-import { Handle, Position, type NodeProps } from '@xyflow/react'
+import { Handle, Position, NodeToolbar, type NodeProps } from '@xyflow/react'
 import { Database } from 'lucide-react'
 import type { KBRetrievalConfig } from '@/lib/knowledge-base/retriever'
+import { DEFAULT_KB_TOP_K, DEFAULT_KB_SIMILARITY_THRESHOLD } from '@/lib/knowledge-base/constants'
+import { KnowledgeBaseConfigPanel } from './knowledge-base-config-panel'
 
 export interface KnowledgeBaseNodeData {
   pluginId: 'knowledge-base'
@@ -12,20 +14,25 @@ export interface KnowledgeBaseNodeData {
   pluginIcon: string
   status: 'idle' | 'pending' | 'running' | 'complete' | 'error'
   kbConfig?: KBRetrievalConfig
-  /** Optional cached display name for the selected KB, hydrated by config panel (Plan 04) */
+  /** Optional cached display name for the selected KB, hydrated by config panel */
   selectedKbName?: string
 }
 
-function KnowledgeBaseNodeInner({ data: rawData, selected }: NodeProps) {
+function KnowledgeBaseNodeInner({ id, data: rawData, selected }: NodeProps) {
   const data = rawData as unknown as KnowledgeBaseNodeData
-  const topK = data.kbConfig?.topK ?? 5
-  const threshold = data.kbConfig?.similarityThreshold ?? 0.7
+  // SSOT per CLAUDE.md — defaults imported from src/lib/knowledge-base/constants.ts.
+  // NEVER hardcode 5 / 0.7 here; if the defaults change, change them ONCE in constants.ts.
+  const topK = data.kbConfig?.topK ?? DEFAULT_KB_TOP_K
+  const threshold = data.kbConfig?.similarityThreshold ?? DEFAULT_KB_SIMILARITY_THRESHOLD
   const kbLabel = data.selectedKbName ?? (data.kbConfig?.knowledgeBaseId ? 'Knowledge base' : 'Pick a KB')
   return (
     <div
       className={`rounded-lg bg-muted border ${selected ? 'border-foreground' : 'border-border'} px-3 py-2 min-w-[220px] text-foreground`}
       data-testid="knowledge-base-node"
     >
+      <NodeToolbar isVisible={selected} position={Position.Right}>
+        <KnowledgeBaseConfigPanel nodeId={id} kbConfig={data.kbConfig} />
+      </NodeToolbar>
       <Handle type="target" position={Position.Top} id="input" />
       <div className="flex items-center gap-2 text-sm font-medium">
         <Database className="h-4 w-4" />
