@@ -47,7 +47,7 @@ Requirements for the Knowledge Base milestone. Each maps to roadmap phases.
 
 - [ ] **KB-UI-01**: Canvas renders a dedicated KB node component for `pluginId: 'knowledge-base'` with the existing connector-style visual treatment (neutral grey badge)
 - [ ] **KB-UI-02**: KB node config panel exposes KB selector (dropdown sourced from `/api/knowledge-bases`), `topK` (default 5), `similarityThreshold` (default 0.7), and an optional query-override field
-- [ ] **KB-UI-03**: Node data persists `kbConfig: KBRetrievalConfig` matching the shape the worker already reads — no worker changes
+- [ ] **KB-UI-03**: Node data persists `kbConfig: KBRetrievalConfig` matching the shape the worker reads; the worker accepts a new optional `queryOverride` field (additive, backwards-compatible — undefined behaves identically to pre-Phase-28)
 - [ ] **KB-UI-04**: `/settings/knowledge-bases` page lists user's KBs with a create-modal and per-row delete button
 - [ ] **KB-UI-05**: `/settings/knowledge-bases/[id]` page shows the document list, an upload area (drag-drop + file picker), a URL input, and a read-only chunk viewer drawer (top-N chunks with metadata)
 - [ ] **KB-UI-06**: Status badges (queued | processing | indexed | failed) update live via SSE
