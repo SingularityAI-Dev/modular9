@@ -148,8 +148,6 @@ export function KbChunkDrawer({ kbId, docId, onClose }: Props) {
                     <p className="text-xs text-muted-foreground mb-1">
                       Chunk {c.position} of {c.total} · {c.sourceRef}
                     </p>
-                    {/* T-28-05-02: plain text via JSX — whitespace-pre-wrap preserves linebreaks
-                        but does NOT interpret HTML; no dangerouslySetInnerHTML */}
                     <p className="text-sm whitespace-pre-wrap break-words">{display}</p>
                   </button>
                 )
