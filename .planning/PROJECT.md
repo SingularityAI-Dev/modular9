@@ -30,6 +30,7 @@ Users can build sophisticated multi-agent AI workflows by wiring together specia
 
 **Latest shipped:** v1.4 Connector Hardening (2026-04-17)
 **Latest hotfix:** Phase 28.1 SSE Polling Efficiency + Worker Quota Cleanup (2026-05-13) — tiered SSE backoff (500ms→2s→10s→30s) + KB short-circuit + worker heartbeat removal + SSE `retry: 60000` directive on idle-close. Server-side LRANGE burn fix verified live; full Upstash dashboard delta tracking in HUMAN-UAT (quota-window gated).
+**Latest gap closure:** Phase 27 verified PASSED 5/5 (2026-05-13) — Plan 27-11 closed two open gaps: EVIDENCE_1_6 psql zero-orphan cascade proof for SC #1 captured against Neon prod, and `advanced-settings-dialog.tsx` migrated from deleted singular `/api/knowledge-base` to plural `/api/knowledge-bases` endpoint (lines 1237 + 1250).
 
 - Two MCP servers shipped: `@logic-md/mcp` (7 tools, local-only) and `@modular9/mcp` (8 tools, live in Claude Code via `.claude/settings.json`)
 - API-key auth system with `apiKeys` table, `/settings/api-keys` UI, dual Bearer+session auth on API routes
@@ -88,12 +89,12 @@ Users can build sophisticated multi-agent AI workflows by wiring together specia
 - ✓ MCP clean-room build verified, UI carryover fixes confirmed — v1.4 Phase 23
 - ✓ Shared auth helpers (resolveAuthenticatedUserId/resolveSessionUserId) on all API routes — v1.4 Phase 24.1
 - ✓ All Phase 21 HUMAN-UAT items closed (MCP round trip, API keys UI, dual-auth regression) — v1.4 Phase 24
+- ✓ REST API for knowledge bases — full CRUD `/api/knowledge-bases`, multipart upload (4MB cap), URL ingest via Firecrawl + SSRF guard, document status poll, reindex, SSE progress events, MCP read-only tools (`list_knowledge_bases` + `get_knowledge_base`), `/modular9:knowledge-bases` slash command — v1.5 Phase 27 (verified passed 5/5, gap closure 27-11)
 
 ### Active (v1.5 candidates)
 
 - Ingest engine alignment — schema migrate `vector(1536)` → `vector(1024)` with existing-row wipe (`0007_kb_dim_1024.sql`); keep NVIDIA NIM embedder; add PDF/DOCX/MD/TXT extractors; transactional `ingestDocument()`
 - Document ingestion queue + worker — new `kb-ingest` BullMQ queue, `kb_documents` table with status tracking (`0008_kb_documents.sql`), SSE progress channel
-- REST API — full CRUD on `/api/knowledge-bases`, multipart upload (4MB cap), URL ingest via Firecrawl, status + SSE streams, MCP read-only tools, `/modular9:knowledge-bases` slash command
 - Canvas + settings UI — KB canvas node component, `src/app/settings/knowledge-bases/` pages (list + detail + upload + chunk viewer), node config panel (KB selector, topK, threshold)
 - Launch hardening — "Knowledge Q&A Assistant" + "Research with Memory" templates, rate limits (20 uploads/hour, 100/day), observability, feature flag `ENABLE_KNOWLEDGE_BASE`, docs
 - Parallel track: Phase 20 — publish `@logic-md/mcp` on npm with bin entry + Claude Desktop/Cursor/Windsurf config examples (PUB-01..04) — NOT blocking v1.5 closure
@@ -210,4 +211,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-05-13 after Phase 28.1 (SSE polling efficiency hotfix) closed*
+*Last updated: 2026-05-13 after Phase 27 verified passed 5/5 via gap-closure plan 27-11*

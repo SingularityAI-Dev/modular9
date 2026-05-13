@@ -92,7 +92,7 @@
 
 - [x] **Phase 25: Embedding + Ingestion Engine Alignment** — Migrate schema to 1024-dim, align embedder/chunker/extractors, transactional `ingestDocument()` with unit tests (completed 2026-04-19)
 - [x] **Phase 26: Document Ingestion Queue + Worker Handler** — New `kb-ingest` BullMQ queue, `kb_documents` table with status tracking, worker handler, SSE progress channel (completed 2026-05-06)
-- [ ] **Phase 27: REST API + MCP + Slash Command** — Full CRUD on `/api/knowledge-bases`, multipart upload (4MB cap), URL ingest via Firecrawl, status + SSE endpoints, MCP read-only tools, slash command
+- [x] **Phase 27: REST API + MCP + Slash Command** — Full CRUD on `/api/knowledge-bases`, multipart upload (4MB cap), URL ingest via Firecrawl, status + SSE endpoints, MCP read-only tools, slash command (completed 2026-05-13)
 - [x] **Phase 28: Canvas Integration + Settings UI** — KB canvas node component, `/settings/knowledge-bases/` pages, node config panel, SSE status badges (completed 2026-05-11)
 - [ ] **Phase 29: Template + Hardening + Launch** — Two templates, rate limits, observability, feature flag staged rollout, docs
 - [ ] **Phase 30 (parallel): @logic-md/mcp npm publish** — Carryover from v1.3 Phase 20; publish to npm with bin entry + Claude Desktop/Cursor/Windsurf config examples
@@ -246,7 +246,9 @@ Plans:
   3. Every KB API route returns 401 for unauthenticated requests and rejects the sentinel userId before any write, using `resolveSessionUserId()` from the Phase 24.1 shared helpers (KB-API-12) — verified with a prod smoke test
   4. The Modular9 MCP server registers `list_knowledge_bases` and `get_knowledge_base` read-only tools discoverable via MCP `tools/list`, and `/modular9:knowledge-bases` slash command in Claude Code returns the caller's knowledge bases from the deployed app (KB-API-13, KB-API-14)
   5. Uploads larger than 4MB are rejected with a clear error message citing the Vercel Hobby body limit, and mime types outside the whitelist (pdf/docx/md/txt) are rejected before enqueueing (KB-API-06)
-**Plans**: 10 plans
+**Plans:** 11/11 plans complete
+
+Plans:
 - [x] 27-01-PLAN.md — Wave 0 test scaffolding (helpers + 13 skeleton test files)
 - [x] 27-02-PLAN.md — Schema + ingest signature + migration 0010 [BLOCKING db push]
 - [x] 27-03-PLAN.md — Worker patches: RPUSH-alongside-PUBLISH + documentId pass-through
@@ -256,7 +258,8 @@ Plans:
 - [x] 27-07-PLAN.md — SSE events route mirroring executions stream pattern
 - [x] 27-08-PLAN.md — Auth matrix parametrized across 11 routes (KB-API-12)
 - [x] 27-09-PLAN.md — MCP read-only tools + /modular9:knowledge-bases slash command
-- [ ] 27-10-PLAN.md — UAT [BLOCKING manual] curl/psql/redis-cli evidence capture
+- [x] 27-10-PLAN.md — UAT [BLOCKING manual] curl/psql/redis-cli evidence capture
+- [x] 27-11-PLAN.md — Gap closure: EVIDENCE_1_6 psql proof + dialog endpoint fix (completed 2026-05-13)
 
 ### Phase 28: Canvas Integration + Settings UI
 **Goal**: Users can manage knowledge bases end-to-end through the UI — create/rename/delete KBs, upload files (drag-drop or picker), ingest URLs, watch live status badges update via SSE, inspect chunks, and drop a KB node onto the canvas wired to a specialist. All UI pages are bootstrapped fresh under `src/app/settings/knowledge-bases/`; the canvas node persists `kbConfig` matching the shape the worker already reads, so no worker changes ship in this phase.
@@ -286,7 +289,7 @@ Plans:
   5. The 10 production `knowledge_bases` rows with name matching `UAT-Phase26-%` and their cascaded `kb_documents` / chunks are deleted from the prod DB; pre/post `SELECT count(*)` evidence captured in SUMMARY (T4)
   6. Post-deploy verification on prod (T5): Upstash dashboard LRANGE rate drops from ~14K/hr to <1K/hr after opening a KB detail page idle for 5 min; a real ingest still transitions `queued → processing → indexed` badges via SSE; closing & reopening a tab mid-ingest still resumes via `Last-Event-ID` and the badge catches up
   7. Zero functional regression: every existing test passes; no changes to inline-executor.ts or to BullMQ worker config tuned in Phase 25.1
-**Plans:** 4/5 plans complete
+**Plans:** 5/5 plans complete
 
 Plans:
 - [x] 28.1-01-PLAN.md — T1 tiered setTimeout backoff in both SSE routes (executions stream + KB events) + test extension (wave 1, autonomous)
@@ -413,7 +416,7 @@ Phases 25 → 26 → 27 → 28 → 29 execute in strict linear order. Phase 30 (
 | 24.1 | v1.4 | 3/3 | Complete | 2026-04-17 |
 | 25 | v1.5 | 6/6 | Complete   | 2026-04-19 |
 | 26 | v1.5 | 3/3 | Complete    | 2026-05-07 |
-| 27 | v1.5 | 9/10 | In Progress|  |
+| 27 | v1.5 | 11/11 | Complete    | 2026-05-13 |
 | 28 | v1.5 | 6/6 | Complete   | 2026-05-11 |
 | 29 | v1.5 | 0/TBD | Not started | -- |
 | 30 (parallel) | v1.5 | 0/TBD | Not started | -- |

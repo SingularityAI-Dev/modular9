@@ -4,14 +4,14 @@ milestone: v1.5
 milestone_name: Knowledge Base
 status: executing
 stopped_at: Phase 28 context gathered
-last_updated: "2026-05-13T17:23:12.495Z"
-last_activity: 2026-05-13 -- Phase 27 planning complete
+last_updated: "2026-05-13T17:41:48.542Z"
+last_activity: 2026-05-13
 progress:
   total_phases: 13
-  completed_phases: 7
+  completed_phases: 8
   total_plans: 48
-  completed_plans: 45
-  percent: 94
+  completed_plans: 46
+  percent: 96
 ---
 
 # Project State
@@ -21,15 +21,15 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-19)
 
 **Core value:** Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
-**Current focus:** Phase 28.1 closed; awaiting next phase selection
+**Current focus:** Phase 27 — rest-api-mcp-slash-command
 
 ## Current Position
 
 Milestone: v1.5 Knowledge Base
-Phase: 31
+Phase: 28
 Plan: Not started
-Status: Ready to execute
-Last activity: 2026-05-13 -- Phase 27 planning complete
+Status: Executing Phase 27
+Last activity: 2026-05-13
 
 Progress: [░░░░░░░░░░] 0% (v1.5, 0 of 6 phases complete)
 
@@ -57,7 +57,7 @@ Progress: [░░░░░░░░░░] 0% (v1.5, 0 of 6 phases complete)
 
 **Velocity:**
 
-- Total plans completed: 99 (v1.0: 31, M2: 1, v1.1: 9, v1.2: 13, v1.3: 13, v1.4: 10, v1.5: 0)
+- Total plans completed: 110 (v1.0: 31, M2: 1, v1.1: 9, v1.2: 13, v1.3: 13, v1.4: 10, v1.5: 0)
 - Average duration: ~5.5 minutes per plan
 - Total execution time: ~7 hours
 
