@@ -1234,7 +1234,7 @@ export function AdvancedSettingsDialog({
   async function fetchKnowledgeBases() {
     setKbLoading(true)
     try {
-      const res = await fetch('/api/knowledge-base')
+      const res = await fetch('/api/knowledge-bases')
       const data = await res.json()
       setKnowledgeBases(data.bases ?? [])
     } catch {
@@ -1247,7 +1247,7 @@ export function AdvancedSettingsDialog({
   async function handleCreateKB() {
     if (!newKbName.trim()) return
     try {
-      const res = await fetch('/api/knowledge-base', {
+      const res = await fetch('/api/knowledge-bases', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: newKbName.trim() }),
