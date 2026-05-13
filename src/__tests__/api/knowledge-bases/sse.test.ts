@@ -437,3 +437,185 @@ describe("GET /api/knowledge-bases/[id]/events — tier backoff", () => {
     expect(mocks.mockLrange.mock.calls.length).toBe(callsAfterSafety)
   })
 })
+
+// ---------------------------------------------------------------------------
+// Phase 28.1 Plan 02 — Short-circuit on zero active docs (T2)
+//
+// When kb_documents has zero rows for this kbId with status IN ('queued',
+// 'processing'), the GET handler MUST:
+//   - Run a single LRANGE (with Last-Event-ID filter applied as `start`)
+//   - Emit any historical events found
+//   - Close the stream
+//   - NOT schedule any pump tick
+//
+// Security invariant: the activeDocCount query runs ONLY AFTER the IDOR
+// `if (!kb) return 404` guard. If IDOR fails, the count must NOT be queried
+// (prevents Threat T-28.1-05 — info leak via timing).
+// ---------------------------------------------------------------------------
+
+describe("GET /api/knowledge-bases/[id]/events — short-circuit", () => {
+  beforeEach(() => {
+    mocks.mockLrange.mockClear()
+    mocks.mockFindFirst.mockClear()
+    mocks.mockUpstashConstructor.mockClear()
+    mocks.mockActiveDocCount.mockClear()
+
+    // Defaults: KB found, no events, count is set per-test via mockResolvedValueOnce
+    mocks.mockFindFirst.mockResolvedValue(KB_FIXTURE)
+    mocks.mockLrange.mockResolvedValue([])
+    mocks.mockUpstashConstructor.mockImplementation(() => ({ lrange: mocks.mockLrange }))
+
+    // Force Vercel/Upstash path — short-circuit only applies there
+    process.env.VERCEL = "1"
+    process.env.REDIS_KV_REST_API_URL = "https://upstash.example.com"
+    process.env.REDIS_KV_REST_API_TOKEN = "test-token"
+  })
+
+  afterEach(() => {
+    delete process.env.VERCEL
+    delete process.env.FORCE_INLINE_EXECUTION
+    delete process.env.REDIS_KV_REST_API_URL
+    delete process.env.REDIS_KV_REST_API_TOKEN
+  })
+
+  it("short-circuit — no active docs, one historical event, emits + closes (one LRANGE only)", async () => {
+    mocks.mockActiveDocCount.mockResolvedValueOnce([{ value: 0 }])
+    mocks.mockLrange.mockResolvedValueOnce([
+      JSON.stringify({ type: "progress", kbId: "kb-test-uuid", pct: 50 }),
+    ])
+
+    const kbId = "kb-test-uuid"
+    const req = makeRequest(kbId)
+    const res = await GET(req, { params: Promise.resolve({ id: kbId }) })
+
+    expect(res.status).toBe(200)
+    expect(res.headers.get("content-type")).toBe("text/event-stream")
+
+    // Drain stream to completion — short-circuit closes immediately after emit.
+    const reader = res.body!.getReader()
+    const chunks: string[] = []
+    const decoder = new TextDecoder()
+    // eslint-disable-next-line no-constant-condition
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      chunks.push(decoder.decode(value))
+    }
+    const body = chunks.join("")
+
+    // Body contains the connected event AND the historical progress event
+    expect(body).toContain("event: connected")
+    expect(body).toContain("event: progress")
+
+    // Exactly ONE LRANGE call — no pump scheduled.
+    expect(mocks.mockLrange).toHaveBeenCalledTimes(1)
+    expect(mocks.mockLrange).toHaveBeenCalledWith(
+      `kb:${kbId}:events`,
+      expect.any(Number),
+      -1,
+    )
+  })
+
+  it("short-circuit — no active docs, no historical events, closes silently (one LRANGE only)", async () => {
+    mocks.mockActiveDocCount.mockResolvedValueOnce([{ value: 0 }])
+    mocks.mockLrange.mockResolvedValueOnce([])
+
+    const kbId = "kb-test-uuid"
+    const req = makeRequest(kbId)
+    const res = await GET(req, { params: Promise.resolve({ id: kbId }) })
+
+    expect(res.status).toBe(200)
+
+    // Drain stream — should close within a few microtasks.
+    const reader = res.body!.getReader()
+    const chunks: string[] = []
+    const decoder = new TextDecoder()
+    // eslint-disable-next-line no-constant-condition
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      chunks.push(decoder.decode(value))
+    }
+    const body = chunks.join("")
+
+    // Only the initial "connected" event was emitted; no historical events
+    expect(body).toContain("event: connected")
+    expect(body).not.toContain("event: progress")
+    expect(body).not.toContain("event: indexed")
+
+    // Exactly one LRANGE call against the correct list key
+    expect(mocks.mockLrange).toHaveBeenCalledTimes(1)
+    expect(mocks.mockLrange).toHaveBeenCalledWith(
+      `kb:${kbId}:events`,
+      0, // lastIndex = 0 when no Last-Event-ID header / query
+      -1,
+    )
+  })
+
+  it("short-circuit — active doc count > 0 proceeds to pump (multiple LRANGE)", async () => {
+    vi.useFakeTimers()
+    try {
+      mocks.mockActiveDocCount.mockResolvedValue([{ value: 1 }])
+      mocks.mockLrange.mockResolvedValue([])
+
+      const kbId = "kb-test-uuid"
+      const req = makeRequest(kbId)
+      const res = await GET(req, { params: Promise.resolve({ id: kbId }) })
+      expect(res.status).toBe(200)
+
+      // Drain microtasks so initAndPoll resolves + first setTimeout(pump, 500) is queued.
+      for (let i = 0; i < 30; i++) await Promise.resolve()
+      await vi.advanceTimersByTimeAsync(0)
+
+      // Advance 5s: in the active (500ms) tier, expect multiple polls.
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(mocks.mockLrange.mock.calls.length).toBeGreaterThanOrEqual(2)
+    } finally {
+      vi.clearAllTimers()
+      vi.useRealTimers()
+    }
+  })
+
+  it("short-circuit — Last-Event-ID filter respected in replay (LRANGE start = lastEventId + 1)", async () => {
+    mocks.mockActiveDocCount.mockResolvedValueOnce([{ value: 0 }])
+    mocks.mockLrange.mockResolvedValueOnce([
+      JSON.stringify({ type: "progress", kbId: "kb-test-uuid", pct: 75 }),
+    ])
+
+    const kbId = "kb-test-uuid"
+    // lastEventId = 2 → LRANGE should start at 3
+    const req = makeRequest(kbId, { lastEventId: "2" })
+    const res = await GET(req, { params: Promise.resolve({ id: kbId }) })
+    expect(res.status).toBe(200)
+
+    // Drain stream
+    const reader = res.body!.getReader()
+    // eslint-disable-next-line no-constant-condition
+    while (true) {
+      const { done } = await reader.read()
+      if (done) break
+    }
+
+    expect(mocks.mockLrange).toHaveBeenCalledTimes(1)
+    expect(mocks.mockLrange).toHaveBeenCalledWith(
+      `kb:${kbId}:events`,
+      3, // lastIndex = lastEventId(2) + 1
+      -1,
+    )
+  })
+
+  it("short-circuit — runs AFTER IDOR check (no count query on 404)", async () => {
+    // IDOR fails — findFirst returns undefined
+    mocks.mockFindFirst.mockResolvedValueOnce(undefined)
+
+    const req = makeRequest("kb-other-uuid")
+    const res = await GET(req, { params: Promise.resolve({ id: "kb-other-uuid" }) })
+
+    expect(res.status).toBe(404)
+    // Count query MUST NOT be invoked when IDOR check fails — prevents
+    // info leak via timing (Threat T-28.1-05).
+    expect(mocks.mockActiveDocCount).not.toHaveBeenCalled()
+    // No LRANGE either
+    expect(mocks.mockLrange).not.toHaveBeenCalled()
+  })
+})
