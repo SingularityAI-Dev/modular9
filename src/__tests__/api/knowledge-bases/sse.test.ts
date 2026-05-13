@@ -39,6 +39,10 @@ const mocks = vi.hoisted(() => {
 
   const mockFindFirst = vi.fn()
   const mockResolveSessionUserId = vi.fn(async () => ({ userId: "user-test-uuid" }))
+  // T2 short-circuit gate: count of active kb_documents for the KB.
+  // Default returns non-zero so the (future) T2 short-circuit path is NOT taken
+  // — existing tests + the tier-backoff tests below must exercise the pump path.
+  const mockActiveDocCount = vi.fn(async () => [{ value: 1 }])
 
   return {
     mockLrange,
@@ -50,6 +54,7 @@ const mocks = vi.hoisted(() => {
     mockUpstashConstructor,
     mockFindFirst,
     mockResolveSessionUserId,
+    mockActiveDocCount,
   }
 })
 
@@ -67,6 +72,14 @@ vi.mock("@/lib/db", () => ({
         findFirst: mocks.mockFindFirst,
       },
     },
+    // T2 short-circuit gate: db.select().from(kb_documents).where(...) returns
+    // [{ value: count }]. Default count is 1 (non-zero) so the pump path runs.
+    // Individual tests can override via mocks.mockActiveDocCount.mockResolvedValueOnce([{ value: 0 }]).
+    select: vi.fn(() => ({
+      from: vi.fn(() => ({
+        where: vi.fn(() => mocks.mockActiveDocCount()),
+      })),
+    })),
   },
 }))
 
@@ -199,5 +212,231 @@ describe("GET /api/knowledge-bases/[id]/events (SSE)", () => {
       `kb:${kbId}:progress`,
       expect.any(Function),
     )
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Phase 28.1 Plan 01 — Tier backoff tests
+//
+// Both SSE routes (kb events + executions stream) use identical tier logic:
+//   < 5s idle    → 500 ms
+//   5s – 30s     → 2000 ms
+//   30s – 120s   → 10000 ms
+//   > 120s       → 30000 ms
+//
+// Tests here cover the KB route; per VALIDATION.md the executions route is
+// covered transitively (identical implementation, DRY).
+//
+// Microtask flush note (RESEARCH.md Pitfall #5): after constructing the SSE
+// stream, the Upstash dynamic import is a microtask. We must flush it with
+// `await vi.runAllTicksAsync()` (or several `await Promise.resolve()` ticks)
+// BEFORE `advanceTimersByTimeAsync` — otherwise the pump never starts.
+// ---------------------------------------------------------------------------
+
+async function flushMicrotasks() {
+  // Flush enough microtasks for: dynamic import resolve → Redis ctor → send("connected") →
+  // pollHandle = setTimeout(pump, nextDelayMs()).
+  //
+  // DEVIATION from plan (vi.runAllTicksAsync does not exist in Vitest 3.2.4):
+  // Use a loop of `await Promise.resolve()` ticks instead. This is sufficient
+  // to drain the dynamic import + Redis ctor + initial scheduling microtasks.
+  for (let i = 0; i < 20; i++) {
+    await Promise.resolve()
+  }
+}
+
+describe("GET /api/knowledge-bases/[id]/events — tier backoff", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    // KB found
+    mocks.mockFindFirst.mockResolvedValue(KB_FIXTURE)
+    // Default: no events
+    mocks.mockLrange.mockResolvedValue([])
+    // Default: non-zero active doc count so T2 short-circuit (when added) does not trigger
+    mocks.mockActiveDocCount.mockResolvedValue([{ value: 1 }])
+
+    // Force Vercel/Upstash path
+    process.env.VERCEL = "1"
+    process.env.REDIS_KV_REST_API_URL = "https://upstash.example.com"
+    process.env.REDIS_KV_REST_API_TOKEN = "test-token"
+
+    // Note: each test enables fake timers AFTER awaiting initAndPoll's dynamic
+    // import (real-timer phase). This is the cleanest way to bridge the
+    // `await import("@upstash/redis")` microtask without `vi.runAllTicksAsync`.
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    delete process.env.VERCEL
+    delete process.env.FORCE_INLINE_EXECUTION
+    delete process.env.REDIS_KV_REST_API_URL
+    delete process.env.REDIS_KV_REST_API_TOKEN
+  })
+
+  async function openStreamAndStartPump(kbId: string) {
+    const req = makeRequest(kbId)
+    const res = await GET(req, { params: Promise.resolve({ id: kbId }) })
+
+    // Let the dynamic import + Redis ctor settle on REAL timers first.
+    // Poll up to 800ms for the first LRANGE call (mirrors the existing
+    // "Vercel path uses kb:<kbId>:events list key for LRANGE" test).
+    const deadline = Date.now() + 800
+    while (mocks.mockLrange.mock.calls.length === 0 && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 25))
+    }
+
+    // NOW switch to fake timers for tier-transition assertions.
+    vi.useFakeTimers()
+    return res
+  }
+
+  it("tier — pump starts at 500ms (one LRANGE per 500ms when active)", async () => {
+    // Always non-empty: every poll resets to active tier (500ms)
+    mocks.mockLrange.mockResolvedValue([
+      JSON.stringify({ type: "progress", kbId: "kb-test-uuid", at: Date.now() }),
+    ])
+
+    await openStreamAndStartPump("kb-test-uuid")
+    const baseline = mocks.mockLrange.mock.calls.length
+
+    // Advance one tick at 500ms
+    await vi.advanceTimersByTimeAsync(500)
+    // At least one additional LRANGE after the 500ms tick
+    expect(mocks.mockLrange.mock.calls.length).toBeGreaterThanOrEqual(baseline + 1)
+  })
+
+  it("tier — backs off to 2s after 5s idle", async () => {
+    // Empty polls → idle → tier transition
+    mocks.mockLrange.mockResolvedValue([])
+
+    await openStreamAndStartPump("kb-test-uuid")
+    const baselineCalls = mocks.mockLrange.mock.calls.length
+
+    // Advance through the active tier window (first 5s): expect roughly 10 polls
+    // at 500ms each. Allow slack: between 6 and 12 calls in 5 seconds.
+    await vi.advanceTimersByTimeAsync(5_000)
+    const callsAfter5s = mocks.mockLrange.mock.calls.length - baselineCalls
+    expect(callsAfter5s).toBeGreaterThanOrEqual(6)
+    expect(callsAfter5s).toBeLessThanOrEqual(12)
+
+    // Now we are at 5s idle → next scheduled delay should be 2000ms.
+    // Advance 1900ms: no new poll yet (we're in the gap waiting on 2s tier).
+    const before2sTier = mocks.mockLrange.mock.calls.length
+    await vi.advanceTimersByTimeAsync(1_900)
+    const callsIn1900ms = mocks.mockLrange.mock.calls.length - before2sTier
+    // Slack: 0 or 1 (one tick may have fired right at the boundary)
+    expect(callsIn1900ms).toBeLessThanOrEqual(1)
+  })
+
+  it("tier — backs off to 10s after 30s idle and 30s after 2min idle", async () => {
+    mocks.mockLrange.mockResolvedValue([])
+
+    await openStreamAndStartPump("kb-test-uuid")
+
+    // Burn through the 500ms tier (5s) and the 2s tier (25s more = 30s total)
+    await vi.advanceTimersByTimeAsync(30_000)
+    const before10sTier = mocks.mockLrange.mock.calls.length
+
+    // 30s–120s idle → 10s tier. Advance 9.5s: zero or one extra poll only.
+    await vi.advanceTimersByTimeAsync(9_500)
+    const callsIn9500ms = mocks.mockLrange.mock.calls.length - before10sTier
+    expect(callsIn9500ms).toBeLessThanOrEqual(1)
+
+    // Now drive idle past 120s total to enter the 30s tier
+    await vi.advanceTimersByTimeAsync(120_000)
+    const before30sTier = mocks.mockLrange.mock.calls.length
+
+    // In the 30s tier, 29.5s of advance should produce zero or one poll
+    await vi.advanceTimersByTimeAsync(29_500)
+    const callsIn29500ms = mocks.mockLrange.mock.calls.length - before30sTier
+    expect(callsIn29500ms).toBeLessThanOrEqual(1)
+  })
+
+  it("tier — resets to 500ms on non-empty batch emit", async () => {
+    // Start with empties to back off
+    mocks.mockLrange.mockResolvedValue([])
+
+    const kbId = "kb-test-uuid"
+    await openStreamAndStartPump(kbId)
+
+    // Drive deep into the 30s tier (> 120s idle)
+    await vi.advanceTimersByTimeAsync(125_000)
+
+    // Now arrange for the very next poll to return a non-empty batch
+    mocks.mockLrange.mockResolvedValueOnce([
+      JSON.stringify({ type: "progress", kbId, at: Date.now() }),
+    ])
+
+    // Let the in-flight 30s tier scheduled poll fire (up to 30s)
+    await vi.advanceTimersByTimeAsync(30_000)
+
+    // After that emit, lastEventAt was reset → next scheduled delay is 500ms.
+    // Re-arm Lrange to return non-empty so we stay in active tier
+    mocks.mockLrange.mockResolvedValue([
+      JSON.stringify({ type: "progress", kbId, at: Date.now() }),
+    ])
+    const baseline = mocks.mockLrange.mock.calls.length
+    await vi.advanceTimersByTimeAsync(500)
+    expect(mocks.mockLrange.mock.calls.length).toBeGreaterThanOrEqual(baseline + 1)
+  })
+
+  it("tier — terminal event still closes via setTimeout(cleanup, 100)", async () => {
+    // First poll returns a terminal `indexed` event
+    mocks.mockLrange.mockResolvedValueOnce([
+      JSON.stringify({ type: "indexed", kbId: "kb-test-uuid" }),
+    ])
+    // Subsequent polls return nothing
+    mocks.mockLrange.mockResolvedValue([])
+
+    const res = await openStreamAndStartPump("kb-test-uuid")
+
+    // Capture reader to detect close
+    const reader = res.body!.getReader()
+    let closed = false
+    const readPromise = (async () => {
+      // eslint-disable-next-line no-constant-condition
+      while (true) {
+        const { done } = await reader.read()
+        if (done) {
+          closed = true
+          break
+        }
+      }
+    })()
+
+    // Advance enough for first scheduled pump tick (500ms) + cleanup setTimeout (100ms)
+    await vi.advanceTimersByTimeAsync(700)
+    await flushMicrotasks()
+    // Allow the readPromise to observe done
+    await Promise.race([readPromise, Promise.resolve()])
+
+    expect(closed).toBe(true)
+  })
+
+  it("tier — 10-min safety timeout still fires when in 30s tier", async () => {
+    // All polls empty → pump backs off to 30s tier
+    mocks.mockLrange.mockResolvedValue([])
+
+    const res = await openStreamAndStartPump("kb-test-uuid")
+
+    const reader = res.body!.getReader()
+    let closed = false
+    const readPromise = (async () => {
+      // eslint-disable-next-line no-constant-condition
+      while (true) {
+        const { done } = await reader.read()
+        if (done) {
+          closed = true
+          break
+        }
+      }
+    })()
+
+    // 10 minutes
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1000 + 100)
+    await flushMicrotasks()
+    await Promise.race([readPromise, Promise.resolve()])
+
+    expect(closed).toBe(true)
   })
 })
