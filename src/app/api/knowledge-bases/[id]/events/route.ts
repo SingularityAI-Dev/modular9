@@ -34,7 +34,12 @@ import { knowledgeBases } from "@/lib/db/schema"
 import type { KBProgressEvent } from "@/types/kb-ingest"
 
 const SSE_TIMEOUT_MS = 10 * 60 * 1000 // 10 minutes safety timeout
-const POLL_INTERVAL_MS = 500 // Upstash polling interval
+// Tier backoff (Phase 28.1 T1): replaces the fixed 500ms setInterval driver.
+// Idle duration since last emit → next poll delay:
+//   < 5s        → 500 ms   (active)
+//   5s – 30s    → 2000 ms
+//   30s – 120s  → 10000 ms
+//   > 120s      → 30000 ms
 
 /** Redis List key — must match publishKBProgress in execution.worker.ts */
 const EVENT_LIST_KEY = (kbId: string) => `kb:${kbId}:events`
@@ -122,7 +127,10 @@ function buildUpstashPollingStream(request: Request, kbId: string, lastEventId: 
       // Track position in the Redis List. If the client supplied a Last-Event-ID,
       // resume from the next index so we replay missed events first.
       let lastIndex = lastEventId >= 0 ? lastEventId + 1 : 0
-      let pollHandle: ReturnType<typeof setInterval> | null = null
+      // Phase 28.1 T1: tier backoff state — wall-clock of the last non-empty emit.
+      // Reset SYNCHRONOUSLY in the pump body, BEFORE scheduling the next tick.
+      let lastEventAt = Date.now()
+      let pollHandle: ReturnType<typeof setTimeout> | null = null
 
       // Lazy-import @upstash/redis to avoid bundling it for Docker path
       let upstashClient: { lrange: (key: string, start: number, end: number) => Promise<string[]> } | null = null
@@ -143,7 +151,7 @@ function buildUpstashPollingStream(request: Request, kbId: string, lastEventId: 
       const cleanup = () => {
         if (closed) return
         closed = true
-        if (pollHandle) clearInterval(pollHandle)
+        if (pollHandle) clearTimeout(pollHandle)
         clearTimeout(timeout)
         try {
           controller.close()
@@ -173,48 +181,70 @@ function buildUpstashPollingStream(request: Request, kbId: string, lastEventId: 
           return
         }
 
-        // Poll the Redis List every 500ms
-        pollHandle = setInterval(async () => {
+        // Phase 28.1 T1: tier backoff. Idle since last emit → next delay:
+        //   < 5s → 500ms,  < 30s → 2s,  < 120s → 10s,  else → 30s.
+        // Active-tier (500ms) burn is preserved while events are flowing; idle
+        // sessions back off to 30s, cutting LRANGE/min from ~120 to ~2.
+        const nextDelayMs = (): number => {
+          const idleMs = Date.now() - lastEventAt
+          if (idleMs < 5000) return 500
+          if (idleMs < 30000) return 2000
+          if (idleMs < 120000) return 10000
+          return 30000
+        }
+
+        const pump = async (): Promise<void> => {
           if (closed || !upstashClient) return
           try {
             // LRANGE from lastIndex to end of list — only get new events
             const newEvents = await upstashClient.lrange(EVENT_LIST_KEY(kbId), lastIndex, -1)
 
-            if (newEvents.length === 0) return
+            if (newEvents.length > 0) {
+              // Advance index past the events we just read
+              lastIndex += newEvents.length
 
-            // Advance index past the events we just read
-            lastIndex += newEvents.length
+              // Reset tier to active SYNCHRONOUSLY before send() / schedule.
+              // Placed here so any send() failure below still leaves the tier
+              // at active until the next idle window elapses.
+              lastEventAt = Date.now()
 
-            for (let i = 0; i < newEvents.length; i++) {
-              if (closed) break
+              for (let i = 0; i < newEvents.length; i++) {
+                if (closed) break
 
-              const raw = newEvents[i]
-              let event: KBProgressEvent
-              try {
-                // @upstash/redis auto-deserializes JSON, but the value was
-                // stored as a JSON string via RPUSH, so it may come back as
-                // a string or as a parsed object depending on the value shape
-                event = typeof raw === "string" ? JSON.parse(raw) : (raw as unknown as KBProgressEvent)
-              } catch {
-                continue // Skip malformed events
-              }
+                const raw = newEvents[i]
+                let event: KBProgressEvent
+                try {
+                  // @upstash/redis auto-deserializes JSON, but the value was
+                  // stored as a JSON string via RPUSH, so it may come back as
+                  // a string or as a parsed object depending on the value shape
+                  event = typeof raw === "string" ? JSON.parse(raw) : (raw as unknown as KBProgressEvent)
+                } catch {
+                  continue // Skip malformed events
+                }
 
-              // Use list index as event id (lastIndex was advanced by newEvents.length above;
-              // the current item's id is lastIndex - newEvents.length + i)
-              const eventId = lastIndex - newEvents.length + i
-              send(event.type, event, eventId)
+                // Use list index as event id (lastIndex was advanced by newEvents.length above;
+                // the current item's id is lastIndex - newEvents.length + i)
+                const eventId = lastIndex - newEvents.length + i
+                send(event.type, event, eventId)
 
-              // On terminal events, close the SSE stream after a short delay
-              // to ensure the final event is flushed to the client
-              if (event.type === "indexed" || event.type === "failed") {
-                setTimeout(cleanup, 100)
-                return // Stop processing — we're done
+                // On terminal events, close the SSE stream after a short delay
+                // to ensure the final event is flushed to the client
+                if (event.type === "indexed" || event.type === "failed") {
+                  setTimeout(cleanup, 100)
+                  return // Stop processing — we're done
+                }
               }
             }
           } catch {
             // LRANGE failure is non-fatal — will retry on next poll
           }
-        }, POLL_INTERVAL_MS)
+          if (closed) return
+          pollHandle = setTimeout(pump, nextDelayMs())
+        }
+
+        // Kick off the first tick — lastEventAt was just set to Date.now(),
+        // idle = 0, so the first delay is the 500ms (active) tier.
+        pollHandle = setTimeout(pump, nextDelayMs())
       }
 
       // Fire-and-forget the async init — stream is already returned to client

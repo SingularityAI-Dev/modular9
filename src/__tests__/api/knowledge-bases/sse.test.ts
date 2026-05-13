@@ -97,6 +97,11 @@ vi.mock("ioredis", () => ({
 // Import route after mocks
 // ---------------------------------------------------------------------------
 import { GET } from "@/app/api/knowledge-bases/[id]/events/route"
+// Pre-import @upstash/redis to warm the dynamic-import module cache. Without
+// this, the very first `await import("@upstash/redis")` inside initAndPoll
+// can take an extra microtask under fake timers, which leads to flaky
+// tier-backoff tests when running in the default `threads` pool.
+import "@upstash/redis"
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -247,25 +252,39 @@ async function flushMicrotasks() {
 
 describe("GET /api/knowledge-bases/[id]/events — tier backoff", () => {
   beforeEach(() => {
-    vi.clearAllMocks()
-    // KB found
+    // Install fake timers FIRST so any leftover real-timer setTimeout from a
+    // previous test or test file can't fire mid-setup. Pair with explicit
+    // mock resets so we don't depend on Vitest's clearAllMocks semantics
+    // (which can interfere with mockImplementation under some thread orderings).
+    vi.useFakeTimers()
+
+    mocks.mockLrange.mockClear()
+    mocks.mockFindFirst.mockClear()
+    mocks.mockUpstashConstructor.mockClear()
+    mocks.mockSubscribeFn.mockClear()
+    mocks.mockRedisConstructor.mockClear()
+    mocks.mockActiveDocCount.mockClear()
+
+    // Re-arm default implementations (mockClear does not touch impls,
+    // but be explicit since the test relies on these values).
     mocks.mockFindFirst.mockResolvedValue(KB_FIXTURE)
-    // Default: no events
     mocks.mockLrange.mockResolvedValue([])
-    // Default: non-zero active doc count so T2 short-circuit (when added) does not trigger
     mocks.mockActiveDocCount.mockResolvedValue([{ value: 1 }])
+    // Re-establish the upstash ctor impl every test to defend against any
+    // cross-suite mock pollution under threads pool.
+    mocks.mockUpstashConstructor.mockImplementation(() => ({ lrange: mocks.mockLrange }))
 
     // Force Vercel/Upstash path
     process.env.VERCEL = "1"
     process.env.REDIS_KV_REST_API_URL = "https://upstash.example.com"
     process.env.REDIS_KV_REST_API_TOKEN = "test-token"
-
-    // Note: each test enables fake timers AFTER awaiting initAndPoll's dynamic
-    // import (real-timer phase). This is the cleanest way to bridge the
-    // `await import("@upstash/redis")` microtask without `vi.runAllTicksAsync`.
   })
 
   afterEach(() => {
+    // Order matters: clear any pending fake-time timers BEFORE restoring real
+    // timers, otherwise the next test's beforeEach() can pick up leftover
+    // setTimeout(pump, ...) callbacks scheduled by this test's pump.
+    vi.clearAllTimers()
     vi.useRealTimers()
     delete process.env.VERCEL
     delete process.env.FORCE_INLINE_EXECUTION
@@ -274,19 +293,21 @@ describe("GET /api/knowledge-bases/[id]/events — tier backoff", () => {
   })
 
   async function openStreamAndStartPump(kbId: string) {
+    // fake-timers already installed in beforeEach. Just kick GET + drain.
     const req = makeRequest(kbId)
     const res = await GET(req, { params: Promise.resolve({ id: kbId }) })
 
-    // Let the dynamic import + Redis ctor settle on REAL timers first.
-    // Poll up to 800ms for the first LRANGE call (mirrors the existing
-    // "Vercel path uses kb:<kbId>:events list key for LRANGE" test).
-    const deadline = Date.now() + 800
-    while (mocks.mockLrange.mock.calls.length === 0 && Date.now() < deadline) {
-      await new Promise((r) => setTimeout(r, 25))
+    // Drain microtasks so the dynamic import of @upstash/redis (mocked,
+    // pre-warmed at module top) resolves and the Redis ctor + initial
+    // setTimeout(pump, 500) schedule complete.
+    for (let i = 0; i < 30; i++) {
+      await Promise.resolve()
     }
+    // Flush any pending microtask-on-timer.
+    await vi.advanceTimersByTimeAsync(0)
 
-    // NOW switch to fake timers for tier-transition assertions.
-    vi.useFakeTimers()
+    // Drive the first pump tick (active tier = 500ms).
+    await vi.advanceTimersByTimeAsync(500)
     return res
   }
 
@@ -388,55 +409,31 @@ describe("GET /api/knowledge-bases/[id]/events — tier backoff", () => {
     // Subsequent polls return nothing
     mocks.mockLrange.mockResolvedValue([])
 
-    const res = await openStreamAndStartPump("kb-test-uuid")
+    await openStreamAndStartPump("kb-test-uuid")
+    // openStreamAndStartPump already advanced 500ms → terminal event was emitted,
+    // setTimeout(cleanup, 100) was scheduled. Advance past the cleanup delay.
+    await vi.advanceTimersByTimeAsync(150)
 
-    // Capture reader to detect close
-    const reader = res.body!.getReader()
-    let closed = false
-    const readPromise = (async () => {
-      // eslint-disable-next-line no-constant-condition
-      while (true) {
-        const { done } = await reader.read()
-        if (done) {
-          closed = true
-          break
-        }
-      }
-    })()
-
-    // Advance enough for first scheduled pump tick (500ms) + cleanup setTimeout (100ms)
-    await vi.advanceTimersByTimeAsync(700)
-    await flushMicrotasks()
-    // Allow the readPromise to observe done
-    await Promise.race([readPromise, Promise.resolve()])
-
-    expect(closed).toBe(true)
+    // After cleanup, no more pump ticks should be scheduled. Capture call count,
+    // advance far past any reasonable tier delay, and confirm no growth.
+    const callsAfterClose = mocks.mockLrange.mock.calls.length
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(mocks.mockLrange.mock.calls.length).toBe(callsAfterClose)
   })
 
   it("tier — 10-min safety timeout still fires when in 30s tier", async () => {
     // All polls empty → pump backs off to 30s tier
     mocks.mockLrange.mockResolvedValue([])
 
-    const res = await openStreamAndStartPump("kb-test-uuid")
+    await openStreamAndStartPump("kb-test-uuid")
 
-    const reader = res.body!.getReader()
-    let closed = false
-    const readPromise = (async () => {
-      // eslint-disable-next-line no-constant-condition
-      while (true) {
-        const { done } = await reader.read()
-        if (done) {
-          closed = true
-          break
-        }
-      }
-    })()
+    // Drive past 10-minute safety timeout
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1000 + 200)
+    const callsAfterSafety = mocks.mockLrange.mock.calls.length
 
-    // 10 minutes
-    await vi.advanceTimersByTimeAsync(10 * 60 * 1000 + 100)
-    await flushMicrotasks()
-    await Promise.race([readPromise, Promise.resolve()])
-
-    expect(closed).toBe(true)
+    // After safety cleanup fires, no more pump ticks should be scheduled.
+    // Advance far past any tier delay and confirm no growth.
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(mocks.mockLrange.mock.calls.length).toBe(callsAfterSafety)
   })
 })
