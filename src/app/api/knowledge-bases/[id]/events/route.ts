@@ -27,10 +27,10 @@ export const dynamic = "force-dynamic"
 // handler's 300s ceiling.
 export const maxDuration = 300
 
-import { eq, and } from "drizzle-orm"
+import { eq, and, count, inArray } from "drizzle-orm"
 import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
 import { db } from "@/lib/db"
-import { knowledgeBases } from "@/lib/db/schema"
+import { knowledgeBases, kbDocuments } from "@/lib/db/schema"
 import type { KBProgressEvent } from "@/types/kb-ingest"
 
 const SSE_TIMEOUT_MS = 10 * 60 * 1000 // 10 minutes safety timeout
@@ -87,8 +87,40 @@ export async function GET(
   const parsedLastEventId = rawLastEventId != null ? parseInt(rawLastEventId, 10) : NaN
   const lastEventId = Number.isFinite(parsedLastEventId) ? parsedLastEventId : -1
 
+  // Resolve LRANGE start index up-front (used by both short-circuit and pump).
+  const lastIndex = lastEventId >= 0 ? lastEventId + 1 : 0
+
   // Choose event source based on environment
   const useUpstashPolling = isVercelEnvironment()
+
+  // Phase 28.1 T2 short-circuit: if no active ingest, drain historical events
+  // once and close — no pump scheduled. Runs AFTER IDOR check (kbId already
+  // proven to belong to userId; mitigates T-28.1-05). Only applies on the
+  // Vercel/Upstash path: the Docker pub/sub path is event-driven, not
+  // LRANGE-driven, so it has no burn problem to fix.
+  if (useUpstashPolling) {
+    const [{ value: activeDocCount }] = await db
+      .select({ value: count() })
+      .from(kbDocuments)
+      .where(
+        and(
+          eq(kbDocuments.kbId, kbId),
+          inArray(kbDocuments.status, ["queued", "processing"]),
+        ),
+      )
+
+    if (activeDocCount === 0) {
+      const shortCircuitStream = await buildShortCircuitStream(kbId, lastIndex)
+      return new Response(shortCircuitStream, {
+        headers: {
+          "Content-Type": "text/event-stream",
+          "Cache-Control": "no-cache, no-transform",
+          Connection: "keep-alive",
+          "X-Accel-Buffering": "no",
+        },
+      })
+    }
+  }
 
   const stream = useUpstashPolling
     ? buildUpstashPollingStream(request, kbId, lastEventId)
@@ -257,6 +289,75 @@ function buildUpstashPollingStream(request: Request, kbId: string, lastEventId: 
       request.signal.addEventListener("abort", () => {
         cleanup()
       })
+    },
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Vercel path: T2 short-circuit (zero active docs → one LRANGE + close)
+// ---------------------------------------------------------------------------
+
+/**
+ * Builds a one-shot SSE ReadableStream: drains historical events from the
+ * per-KB event list with a single LRANGE call (respecting Last-Event-ID via
+ * `lastIndex`), emits them, and closes. No polling pump is scheduled.
+ *
+ * Used only when the count of active (queued|processing) kb_documents for
+ * the requested kbId is zero — the dominant idle-tab case. Eliminates the
+ * ~1,200 LRANGE/session burn that previously occurred over the 10-minute
+ * safety timeout window.
+ */
+async function buildShortCircuitStream(kbId: string, lastIndex: number): Promise<ReadableStream> {
+  const { Redis } = await import("@upstash/redis")
+  const url = process.env.REDIS_KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL
+  const token = process.env.REDIS_KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN
+
+  let items: string[] = []
+  if (url && token) {
+    try {
+      const client = new Redis({ url, token })
+      const raw = (await client.lrange<string>(EVENT_LIST_KEY(kbId), lastIndex, -1)) ?? []
+      items = raw as string[]
+    } catch {
+      // LRANGE failure is non-fatal: emit "connected" then close.
+      items = []
+    }
+  }
+
+  return new ReadableStream({
+    start(controller) {
+      const encoder = new TextEncoder()
+      const send = (eventName: string, data: unknown, id?: number) => {
+        const idLine = typeof id === "number" ? `id: ${id}\n` : ""
+        const msg = `${idLine}event: ${eventName}\ndata: ${JSON.stringify(data)}\n\n`
+        try {
+          controller.enqueue(encoder.encode(msg))
+        } catch {
+          // Controller may already be closed
+        }
+      }
+
+      // Initial heartbeat — matches the pump path's first emit.
+      send("connected", { kbId })
+
+      for (let i = 0; i < items.length; i++) {
+        const raw = items[i]
+        let event: KBProgressEvent
+        try {
+          event = typeof raw === "string" ? JSON.parse(raw) : (raw as unknown as KBProgressEvent)
+        } catch {
+          continue // Skip malformed entries — same as pump body
+        }
+        // Event id mirrors the pump path: index in the Redis List.
+        const eventId = lastIndex + i
+        send(event.type, event, eventId)
+      }
+
+      try {
+        controller.close()
+      } catch {
+        // Controller may already be closed
+      }
     },
   })
 }

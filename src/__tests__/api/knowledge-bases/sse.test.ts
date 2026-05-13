@@ -554,6 +554,11 @@ describe("GET /api/knowledge-bases/[id]/events — short-circuit", () => {
 
   it("short-circuit — active doc count > 0 proceeds to pump (multiple LRANGE)", async () => {
     vi.useFakeTimers()
+    // Re-arm mocks under fake timers — same pattern as the tier-backoff block
+    // (Wave 1 Deviation 2 documented the threads-pool flake; this pattern is stable).
+    mocks.mockLrange.mockClear()
+    mocks.mockActiveDocCount.mockClear()
+    mocks.mockUpstashConstructor.mockImplementation(() => ({ lrange: mocks.mockLrange }))
     try {
       mocks.mockActiveDocCount.mockResolvedValue([{ value: 1 }])
       mocks.mockLrange.mockResolvedValue([])
@@ -564,12 +569,16 @@ describe("GET /api/knowledge-bases/[id]/events — short-circuit", () => {
       expect(res.status).toBe(200)
 
       // Drain microtasks so initAndPoll resolves + first setTimeout(pump, 500) is queued.
+      // Matches openStreamAndStartPump's 30-iteration drain (proven stable in Wave 1).
       for (let i = 0; i < 30; i++) await Promise.resolve()
       await vi.advanceTimersByTimeAsync(0)
+      // Drive the first pump tick (active tier = 500ms) before measuring.
+      await vi.advanceTimersByTimeAsync(500)
+      const baseline = mocks.mockLrange.mock.calls.length
 
-      // Advance 5s: in the active (500ms) tier, expect multiple polls.
+      // Advance another 5s: in the active (500ms) tier, expect multiple polls.
       await vi.advanceTimersByTimeAsync(5_000)
-      expect(mocks.mockLrange.mock.calls.length).toBeGreaterThanOrEqual(2)
+      expect(mocks.mockLrange.mock.calls.length).toBeGreaterThanOrEqual(baseline + 2)
     } finally {
       vi.clearAllTimers()
       vi.useRealTimers()
