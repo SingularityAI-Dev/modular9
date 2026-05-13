@@ -284,11 +284,11 @@ Plans:
   5. The 10 production `knowledge_bases` rows with name matching `UAT-Phase26-%` and their cascaded `kb_documents` / chunks are deleted from the prod DB; pre/post `SELECT count(*)` evidence captured in SUMMARY (T4)
   6. Post-deploy verification on prod (T5): Upstash dashboard LRANGE rate drops from ~14K/hr to <1K/hr after opening a KB detail page idle for 5 min; a real ingest still transitions `queued → processing → indexed` badges via SSE; closing & reopening a tab mid-ingest still resumes via `Last-Event-ID` and the badge catches up
   7. Zero functional regression: every existing test passes; no changes to inline-executor.ts or to BullMQ worker config tuned in Phase 25.1
-**Plans:** 2/4 plans executed
+**Plans:** 3/4 plans executed
 
 Plans:
 - [x] 28.1-01-PLAN.md — T1 tiered setTimeout backoff in both SSE routes (executions stream + KB events) + test extension (wave 1, autonomous)
-- [ ] 28.1-02-PLAN.md — T2 KB SSE short-circuit on zero active docs (wave 2, depends on 28.1-01)
+- [x] 28.1-02-PLAN.md — T2 KB SSE short-circuit on zero active docs (wave 2, depends on 28.1-01)
 - [x] 28.1-03-PLAN.md — T3 worker heartbeat removal + Next.js /api/health rewrite (wave 1, autonomous, parallel with 28.1-01)
 - [ ] 28.1-04-PLAN.md — T4 UAT-Phase26-* SQL cleanup script + T5 post-deploy UAT (wave 3, autonomous:false, depends on 28.1-01/02/03)
 
