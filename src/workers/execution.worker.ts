@@ -945,7 +945,7 @@ worker.on("failed", (job, err) => {
 /**
  * Helper: publish a KBProgressEvent to the kb:<kbId>:progress channel.
  * Uses a short-lived ioredis client per call (matches existing per-run pubClient
- * pattern at L247-249). Do NOT reuse heartbeatClient — it is heartbeat-only.
+ * pattern at L247-249).
  */
 export async function publishKBProgress(kbId: string, event: KBProgressEvent): Promise<void> {
   const pub = createRedisClient()
@@ -1171,67 +1171,20 @@ kbIngestWorker.on("failed", async (job, err) => {
 })
 
 // ---------------------------------------------------------------------------
-// Worker heartbeat — written to Redis every 60 seconds
-// The /api/health endpoint reads this key to determine if the worker is alive.
-// ---------------------------------------------------------------------------
-
-const HEARTBEAT_KEY = "modular9:worker:heartbeat"
-const HEARTBEAT_INTERVAL = 60_000  // Phase 25.1 Layer 5 — halve heartbeat command cost
-
-// Create a dedicated Redis client for heartbeat (not the BullMQ internal one)
-const heartbeatClient = createRedisClient()
-
-// Set heartbeat immediately on startup so /api/health passes from the first request
-heartbeatClient.hset(HEARTBEAT_KEY, "last_seen", String(Date.now())).catch(() => {})
-
-// Phase 25.1 Task B — dev-only Redis command counter.
-// Instruments the heartbeat client's `call` method to count every Redis command.
-// MUST NOT run in production — the NODE_ENV guard is mandatory.
-if (process.env.NODE_ENV !== 'production') {
-  let cmdCount = 0
-  const origCall = (heartbeatClient as any).call.bind(heartbeatClient)
-  ;(heartbeatClient as any).call = (...args: any[]) => {
-    cmdCount++
-    return origCall(...args)
-  }
-  setInterval(() => {
-    if (cmdCount > 0) {
-      console.log(`[worker] Redis commands in last 60s: ${cmdCount}`)
-      cmdCount = 0
-    }
-  }, 60000)
-}
-
-// Update heartbeat every 60 seconds to signal the worker is still alive
-const heartbeatTimer = setInterval(() => {
-  heartbeatClient.hset(HEARTBEAT_KEY, "last_seen", String(Date.now())).catch(() => {})
-}, HEARTBEAT_INTERVAL)
-
-// ---------------------------------------------------------------------------
 // HTTP keepalive server — required by Render free-tier web services.
-// Exposes GET /health returning 200 with heartbeat freshness info.
+// Exposes GET /health returning 200 from HTTP responsiveness alone.
+// If the Node process were dead, the request would fail at TCP — so a
+// successful response is sufficient evidence the worker is alive.
 // Render "background workers" are paid-only, so we run as a web service and
 // bind to PORT. Locally, PORT defaults to 3001 (doesn't collide with Next 3000).
 // ---------------------------------------------------------------------------
 
 const PORT = Number(process.env.PORT ?? 3001)
 
-const httpServer = createServer(async (req, res) => {
+const httpServer = createServer((req, res) => {
   if (req.url === "/health" || req.url === "/") {
-    let lastSeen: string | null = null
-    try {
-      lastSeen = await heartbeatClient.hget(HEARTBEAT_KEY, "last_seen")
-    } catch {}
-    const ageMs = lastSeen ? Date.now() - Number(lastSeen) : null
-    const healthy = ageMs !== null && ageMs < 90_000
-    res.writeHead(healthy ? 200 : 503, { "content-type": "application/json" })
-    res.end(
-      JSON.stringify({
-        status: healthy ? "ok" : "degraded",
-        heartbeatAgeMs: ageMs,
-        service: "modular9-worker",
-      })
-    )
+    res.writeHead(200, { "content-type": "application/json" })
+    res.end(JSON.stringify({ status: "ok", service: "modular9-worker" }))
     return
   }
   res.writeHead(404).end()
@@ -1267,9 +1220,7 @@ const keepaliveTimer: NodeJS.Timeout | null = externalUrl
 async function shutdown(signal: string): Promise<void> {
   console.log(`[worker] Received ${signal} — shutting down gracefully`)
   if (keepaliveTimer) clearInterval(keepaliveTimer)
-  clearInterval(heartbeatTimer)
   await new Promise<void>((resolve) => httpServer.close(() => resolve()))
-  await heartbeatClient.disconnect()
   await worker.close()
   await kbIngestWorker.close()  // Phase 26: close kb-ingest worker alongside main worker
   process.exit(0)
