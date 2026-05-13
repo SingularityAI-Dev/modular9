@@ -271,6 +271,21 @@ Plans:
 **Plans**: TBD
 **UI hint**: yes
 
+### Phase 28.1: SSE Polling Efficiency + Worker Quota Cleanup (INSERTED)
+
+**Goal:** Cut Upstash Redis command burn ~95% by ending the structural LRANGE leak from the two SSE polling loops (KB events + executions stream) and the worker heartbeat HSET. Today: LRANGE is climbing at ~14K/hr (~9.4M/month projected) against a 500K/day free-tier cap with the Render worker offline — proving the leak is on the Next.js SSE routes, not the BullMQ worker (already neutralised in Phase 25.1). Two routes get tiered idle backoff (500ms → 2s → 10s → 30s) plus a KB short-circuit when no documents are queued/processing; the worker drops its Redis heartbeat in favour of an HTTP-only liveness check. Promotes BACKLOG Phase 999.6 (Upstash burn) and 999.7 (stale UAT KB cleanup). Out of scope: paid Upstash upgrade, ioredis connection-pool refactor, further BullMQ tuning.
+**Requirements**: TBD — inserted hotfix; CONTEXT.md acceptance criteria (Tasks T1–T5) act as the requirement set. See `.planning/phases/28.1-sse-polling-efficiency-worker-quota-cleanup/28.1-CONTEXT.md`.
+**Depends on:** Phase 27 (SSE routes shipped) + Phase 28 (KB detail UI consumes the SSE endpoint)
+**Success Criteria** (what must be TRUE):
+  1. Both SSE routes use tiered `setTimeout`-driven polling instead of `setInterval(POLL_INTERVAL_MS=500)` — schedule: 500ms while events flow → 2s after 5s idle → 10s after 30s idle → 30s after 2min idle (T1)
+  2. Both routes preserve existing semantics: `Last-Event-ID` resume replay, terminal-event auto-close (`workflow:complete`/`workflow:failed`/`kb:complete`), 10-minute safety timeout (T1)
+  3. `src/app/api/knowledge-bases/[id]/events/route.ts` short-circuits after the IDOR ownership check: if zero `kb_documents` rows match `kbId` AND `status IN ('queued','processing')`, replay any historical list events once via a single `LRANGE`, emit them, then `cleanup()` and close the stream (T2)
+  4. `src/workers/execution.worker.ts` no longer creates `heartbeatClient` and no longer writes `modular9:worker:heartbeat`; `HEARTBEAT_KEY`, `heartbeatClient`, and `heartbeatTimer` are removed. `GET /health` returns 200 from HTTP responsiveness alone (process liveness ≡ HTTP responsiveness), and `process.env.NODE_ENV !== 'production'` Redis command counter is migrated off `heartbeatClient` (or removed) (T3)
+  5. The 10 production `knowledge_bases` rows with name matching `UAT-Phase26-%` and their cascaded `kb_documents` / chunks are deleted from the prod DB; pre/post `SELECT count(*)` evidence captured in SUMMARY (T4)
+  6. Post-deploy verification on prod (T5): Upstash dashboard LRANGE rate drops from ~14K/hr to <1K/hr after opening a KB detail page idle for 5 min; a real ingest still transitions `queued → processing → indexed` badges via SSE; closing & reopening a tab mid-ingest still resumes via `Last-Event-ID` and the badge catches up
+  7. Zero functional regression: every existing test passes; no changes to inline-executor.ts or to BullMQ worker config tuned in Phase 25.1
+**Plans:** TBD
+
 ### Phase 29: Template + Hardening + Launch
 **Goal**: The KB feature ships behind a staged feature flag with two discoverable templates that sell the capability, documented rate limits that protect Neon + NIM spend, retrieval observability for tuning, a regression check confirming existing templates are untouched, and a setup guide. Rollout sequence is own-account → 48h dogfood → global flip.
 **Depends on**: Phase 28 (templates reference the KB canvas node and settings UI shipped in Phase 28)
@@ -444,21 +459,21 @@ Plans:
 Plans:
 - [ ] TBD (promote with /gsd:review-backlog when ready)
 
-### Phase 999.6: Intermittent 503s on RSC prefetches in production (BACKLOG)
-**Goal:** Phase 28 UAT (2026-05-11) observed ~25% 503 rate on `_rsc=*` GET prefetches against the production deployment. Not phase-scoped — this is deployment health / Render service capacity. May be exacerbated by stale test data (see 999.7). Investigation: review Render service metrics around the UAT window (CPU, memory, restarts), check for cold-start patterns on the Next.js RSC route handlers, evaluate keepalive / connection-pool settings.
+### Phase 999.6: Intermittent 503s on RSC prefetches in production (BACKLOG → PROMOTED to 28.1)
+**Status:** Re-scoped and promoted into Phase 28.1 on 2026-05-13 — Upstash dashboard pinned the root cause as LRANGE burn from the two SSE polling loops, not Render service capacity. RSC 503s are a downstream symptom of the same quota exhaustion.
 **Requirements:** TBD
 **Plans:** 0 plans
 
 Plans:
-- [ ] TBD (promote with /gsd:review-backlog when ready)
+- [x] Promoted to Phase 28.1 (T1 tiered backoff + T2 KB short-circuit + T3 heartbeat drop)
 
-### Phase 999.7: Clean up stale UAT-Phase26-* KBs from production DB (BACKLOG)
-**Goal:** Phase 28 UAT (2026-05-11) found 12 dead `UAT-Phase26-*` test KBs in the production database. They amplify load on RSC queries (list + count operations scan more rows) and clutter the UI. One-shot cleanup script or admin endpoint to delete UAT-prefixed KBs older than N days.
+### Phase 999.7: Clean up stale UAT-Phase26-* KBs from production DB (BACKLOG → PROMOTED to 28.1)
+**Status:** Promoted into Phase 28.1 on 2026-05-13 as task T4 — bundled with the SSE quota fix to shrink RSC payload + LIST query surface in the same deploy.
 **Requirements:** TBD
 **Plans:** 0 plans
 
 Plans:
-- [ ] TBD (promote with /gsd:review-backlog when ready)
+- [x] Promoted to Phase 28.1 (T4 UAT-Phase26-* cleanup)
 
 ---
-*Last updated: 2026-05-11 — Phase 28 UAT identified two bugs (GAP-28-01, GAP-28-02); fix plan 28-06 created. Backlog 999.5–999.7 seeded for cross-phase / ops follow-ups.*
+*Last updated: 2026-05-13 — Phase 28.1 inserted (SSE polling efficiency + worker quota cleanup). Promotes backlog 999.6 + 999.7 after Upstash dashboard pinned LRANGE in SSE routes as the structural source of command-burn.*
