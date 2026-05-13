@@ -4,7 +4,7 @@
  * Returns JSON with the status of the three critical subsystems:
  *   - db: PostgreSQL connectivity (SELECT 1)
  *   - redis: Redis connectivity (PING)
- *   - worker: Worker process heartbeat (last seen within 60 seconds)
+ *   - worker: Worker process liveness (HTTP probe of worker /health, or no-op locally)
  *
  * Responds with HTTP 200 if all checks pass, 503 if any fail.
  *
@@ -18,12 +18,6 @@ import { db } from "@/lib/db"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
-
-/** Heartbeat key written by the execution worker every 30 seconds */
-const WORKER_HEARTBEAT_KEY = "modular9:worker:heartbeat"
-
-/** Maximum age (ms) for a worker heartbeat before it is considered stale */
-const WORKER_HEARTBEAT_MAX_AGE_MS = 60_000
 
 /**
  * Creates a short-lived ioredis client for health check use.
@@ -45,6 +39,7 @@ function createHealthRedisClient(): Redis {
 interface CheckResult {
   ok: boolean
   error?: string
+  url?: string
 }
 
 async function checkDatabase(): Promise<CheckResult> {
@@ -70,23 +65,27 @@ async function checkRedis(): Promise<CheckResult> {
 }
 
 async function checkWorker(): Promise<CheckResult> {
-  const client = createHealthRedisClient()
-  try {
-    await client.connect()
-    const lastSeenRaw = await client.hget(WORKER_HEARTBEAT_KEY, "last_seen")
-    if (!lastSeenRaw) {
-      return { ok: false, error: "No heartbeat found — worker may not be running" }
-    }
-    const lastSeen = Number(lastSeenRaw)
-    const age = Date.now() - lastSeen
-    if (age > WORKER_HEARTBEAT_MAX_AGE_MS) {
-      return { ok: false, error: `Worker heartbeat is stale (${Math.round(age / 1000)}s ago)` }
-    }
+  const url = process.env.RENDER_EXTERNAL_URL
+  if (!url) {
+    // Local/self-host without a remote worker — no-op (worker liveness is
+    // implicit when the BullMQ worker runs in-process on the same host).
     return { ok: true }
+  }
+  try {
+    const res = await fetch(`${url.replace(/\/$/, "")}/health`, {
+      method: "GET",
+      signal: AbortSignal.timeout(5_000),
+    })
+    if (!res.ok) {
+      return { ok: false, error: `Worker /health returned ${res.status}`, url }
+    }
+    return { ok: true, url }
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : "Unknown error" }
-  } finally {
-    client.disconnect()
+    return {
+      ok: false,
+      error: `Worker /health unreachable: ${err instanceof Error ? err.message : String(err)}`,
+      url,
+    }
   }
 }
 
