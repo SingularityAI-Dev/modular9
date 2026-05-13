@@ -29,6 +29,7 @@ Users can build sophisticated multi-agent AI workflows by wiring together specia
 ## Current State
 
 **Latest shipped:** v1.4 Connector Hardening (2026-04-17)
+**Latest hotfix:** Phase 28.1 SSE Polling Efficiency + Worker Quota Cleanup (2026-05-13) — tiered SSE backoff (500ms→2s→10s→30s) + KB short-circuit + worker heartbeat removal + SSE `retry: 60000` directive on idle-close. Server-side LRANGE burn fix verified live; full Upstash dashboard delta tracking in HUMAN-UAT (quota-window gated).
 
 - Two MCP servers shipped: `@logic-md/mcp` (7 tools, local-only) and `@modular9/mcp` (8 tools, live in Claude Code via `.claude/settings.json`)
 - API-key auth system with `apiKeys` table, `/settings/api-keys` UI, dual Bearer+session auth on API routes
@@ -209,4 +210,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-04-19 after v1.5 Knowledge Base milestone started*
+*Last updated: 2026-05-13 after Phase 28.1 (SSE polling efficiency hotfix) closed*
