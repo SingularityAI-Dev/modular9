@@ -107,3 +107,29 @@ None — both changes are static textual replacements at trust boundaries alread
 - `src/app/(platform)/settings/page.tsx` — `redirect("/login")` at line 23
 - `.planning/phases/28-canvas-integration-settings-ui/28-HUMAN-UAT.md` — pending: 9, passed_pending_reverify: 3, 2 gaps logged
 - Commits 011b836, 75533a1, 4ece1a0 all present in git log
+
+## Addendum — Incomplete GAP-28-01 diagnosis caught on prod re-verification
+
+After the gap-closure commits landed and Vercel redeployed, Cowork ran live verification against prod:
+
+```js
+fetch('/api/plugins').then(r => r.json()).then(p => ({ total: p.length, hasKB: !!p.find(x => x.id === 'knowledge-base') }))
+// → { total: 161, hasKB: false }
+```
+
+The `version` fix landed but the registry still skipped the KB plugin. Adding `version` only un-blocked the first of two Zod constraints — parse then hit `category: z.enum(PLUGIN_CATEGORIES).optional()` at `src/types/plugin.ts:89`, and `"category": "build"` is not a member of `PLUGIN_CATEGORIES` (valid: `knowledge-work`, `financial-services`, `frontend-design`, `code-quality`, `backend-devops`, `integrations`, `content`, `social`, `agency`, `media`, `creator`, `security`, `data`, `web-development`).
+
+Sample of sibling connector manifests (outlook, twitter, claude-code, upstash, webhook, semrush-connector) all use `"category": "integrations"`. KB falls in the same class.
+
+**Fix:** changed `"category": "build"` → `"category": "integrations"` in `src/plugins/knowledge-base/plugin.json`.
+
+**Lesson logged:** GAP-28-01 originally identified the proximate Zod failure (missing `version`) without walking the rest of the schema chain. When fixing manifest validation, every field in the manifest needs to be checked against the schema, not just the first one that errored. Future gap-closure diagnoses should grep `PluginManifestSchema` end-to-end before declaring root cause.
+
+**Verify (post-redeploy):**
+
+```bash
+grep -F '"category": "integrations"' src/plugins/knowledge-base/plugin.json
+# → "category": "integrations",  (exits 0)
+```
+
+Live prod check after Vercel redeploys: `/api/plugins` should return `total: 162` and include `id: "knowledge-base"`. UAT items #3 and #4 then unblock for end-to-end browser verification.

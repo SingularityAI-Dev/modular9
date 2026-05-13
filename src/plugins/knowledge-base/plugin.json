@@ -5,6 +5,6 @@
   "description": "Ingest documents and inject relevant context into downstream nodes via pgvector RAG",
   "color": "#06b6d4",
   "icon": "database",
-  "category": "build",
+  "category": "integrations",
   "skills": ["rag-retrieval"]
 }
