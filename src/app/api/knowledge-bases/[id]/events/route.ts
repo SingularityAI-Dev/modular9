@@ -353,6 +353,18 @@ async function buildShortCircuitStream(kbId: string, lastIndex: number): Promise
         send(event.type, event, eventId)
       }
 
+      // Phase 28.1 T2 follow-up (Wave 4): tell the EventSource client to wait
+      // 60s before reconnecting after we close. Without this directive the
+      // browser default of ~3s causes the short-circuit close path to
+      // partially defeat its own LRANGE savings (~1,200/hr/tab instead of
+      // the projected ~240/hr/tab). SSE spec: `retry: <ms>\n\n` sets
+      // EventSource.retry until the connection is replaced.
+      try {
+        controller.enqueue(encoder.encode("retry: 60000\n\n"))
+      } catch {
+        // Controller may already be closed
+      }
+
       try {
         controller.close()
       } catch {

@@ -3,9 +3,9 @@ gsd_state_version: 1.0
 milestone: v1.5
 milestone_name: Knowledge Base
 status: executing
-stopped_at: Phase 28 context gathered
-last_updated: "2026-05-13T09:02:44.357Z"
-last_activity: 2026-05-13 -- Phase 28.1 planning complete
+stopped_at: Phase 28.1 closed
+last_updated: "2026-05-13T12:00:00.000Z"
+last_activity: 2026-05-13 -- Phase 28.1 complete (T4 SQL cleanup executed, T2 retry: 60000 directive shipped, phase closed)
 progress:
   total_phases: 13
   completed_phases: 7
@@ -21,15 +21,15 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-19)
 
 **Core value:** Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
-**Current focus:** Phase 27 — rest-api-mcp-slash-command
+**Current focus:** Phase 28.1 closed; awaiting next phase selection
 
 ## Current Position
 
 Milestone: v1.5 Knowledge Base
-Phase: 27 (rest-api-mcp-slash-command) — EXECUTING
-Plan: 1 of 10
-Status: Ready to execute
-Last activity: 2026-05-13 -- Phase 28.1 planning complete
+Phase: 28.1 (sse-polling-efficiency-worker-quota-cleanup) — COMPLETE (closed 2026-05-13)
+Plan: 5 of 5
+Status: Phase closed; awaiting next phase selection (Phase 27 plans 2-10 remain queued)
+Last activity: 2026-05-13 -- Phase 28.1 complete (T4 SQL cleanup executed, T2 retry: 60000 directive shipped, phase closed)
 
 Progress: [░░░░░░░░░░] 0% (v1.5, 0 of 6 phases complete)
 
