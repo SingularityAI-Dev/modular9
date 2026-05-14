@@ -13,11 +13,11 @@ import 'server-only'
  * Consumers (locked across Phase 29):
  *   - src/workers/execution.worker.ts (KB branch guard)
  *   - src/lib/execution/inline-executor.ts (KB branch guard)
- *   - src/app/api/knowledge-bases/** route handlers (404 gate)
- *   - src/app/(platform)/settings/knowledge-bases/**/page.tsx (notFound() gate)
- *   - src/app/api/plugins/route.ts + src/actions/agent.ts + src/actions/demo-agent.ts (plugin registry filter)
+ *   - src/app/api/knowledge-bases route handlers (404 gate)
+ *   - src/app/(platform)/settings/knowledge-bases pages (notFound() gate)
+ *   - src/app/api/plugins/route.ts, src/actions/agent.ts, src/actions/demo-agent.ts (plugin registry filter)
  *   - src/lib/templates/index.ts (getEnabledTemplates() filter)
- *   - packages/modular9-mcp/src/tools/list-knowledge-bases.ts + get-knowledge-base.ts (defensive gate)
+ *   - packages/modular9-mcp/src/tools/list-knowledge-bases.ts, get-knowledge-base.ts (defensive gate)
  */
 export function isKnowledgeBaseEnabled(): boolean {
   return process.env.ENABLE_KNOWLEDGE_BASE === 'true'
