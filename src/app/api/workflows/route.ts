@@ -11,7 +11,7 @@ import { eq } from "drizzle-orm"
 import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
 import { db } from "@/lib/db"
 import { workflows } from "@/lib/db/schema"
-import { WORKFLOW_TEMPLATES } from "@/lib/templates"
+import { getEnabledTemplates } from "@/lib/templates"
 
 export const dynamic = "force-dynamic"
 
@@ -57,7 +57,7 @@ export async function POST(request: Request) {
     )
   }
 
-  const template = WORKFLOW_TEMPLATES.find((t) => t.id === parsed.data.templateId)
+  const template = getEnabledTemplates().find((t) => t.id === parsed.data.templateId)
   if (!template) {
     return NextResponse.json({ error: "Template not found" }, { status: 404 })
   }

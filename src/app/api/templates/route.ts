@@ -5,12 +5,12 @@
  * No auth required — templates are static content like plugins.
  */
 import { NextResponse } from "next/server"
-import { WORKFLOW_TEMPLATES } from "@/lib/templates"
+import { getEnabledTemplates } from "@/lib/templates"
 
 export const dynamic = "force-dynamic"
 
 export async function GET() {
-  const templates = WORKFLOW_TEMPLATES.map(
+  const templates = getEnabledTemplates().map(
     ({ id, name, description, triggerType, pluginIds }) => ({
       id,
       name,
