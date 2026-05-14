@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { resolveApiKeyUserId } from "@/lib/api-key-auth"
-import { loadPlugins } from "@/lib/plugins/registry"
+import { loadEnabledPlugins } from "@/lib/plugins/registry"
 
 /**
  * GET /api/plugins
@@ -29,6 +29,6 @@ export async function GET(request: Request) {
     }
   }
 
-  const plugins = await loadPlugins()
+  const plugins = await loadEnabledPlugins()
   return NextResponse.json(plugins)
 }
