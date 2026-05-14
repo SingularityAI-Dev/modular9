@@ -16,6 +16,7 @@ import { checkKBRateLimit } from "@/lib/knowledge-base/rate-limit"
 import { db } from "@/lib/db"
 import { knowledgeBases } from "@/lib/db/schema"
 import { enqueueIngest } from "@/lib/queue/kb-ingest"
+import { isKnowledgeBaseEnabled } from "@/lib/feature-flags"
 
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024 // 4_194_304
 
@@ -36,6 +37,9 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  if (!isKnowledgeBaseEnabled()) {
+    return new Response(null, { status: 404 })
+  }
   const auth = await resolveAuthenticatedUserId(request)
   if ("response" in auth) return auth.response
   const { userId } = auth

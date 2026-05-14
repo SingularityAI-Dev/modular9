@@ -11,11 +11,15 @@ import { NextResponse } from "next/server"
 import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
 import { db } from "@/lib/db"
 import { kbDocuments } from "@/lib/db/schema"
+import { isKnowledgeBaseEnabled } from "@/lib/feature-flags"
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string; docId: string }> },
 ) {
+  if (!isKnowledgeBaseEnabled()) {
+    return new Response(null, { status: 404 })
+  }
   const auth = await resolveAuthenticatedUserId(request)
   if ("response" in auth) return auth.response
   const { userId } = auth

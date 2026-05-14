@@ -16,8 +16,12 @@ import { NextResponse } from "next/server"
 import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
 import { db } from "@/lib/db"
 import { knowledgeBases, kbDocuments, knowledgeChunks } from "@/lib/db/schema"
+import { isKnowledgeBaseEnabled } from "@/lib/feature-flags"
 
 export async function GET(request: Request) {
+  if (!isKnowledgeBaseEnabled()) {
+    return new Response(null, { status: 404 })
+  }
   const auth = await resolveAuthenticatedUserId(request)
   if ("response" in auth) return auth.response
   const { userId } = auth
@@ -44,6 +48,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  if (!isKnowledgeBaseEnabled()) {
+    return new Response(null, { status: 404 })
+  }
   const auth = await resolveAuthenticatedUserId(request)
   if ("response" in auth) return auth.response
   const { userId } = auth
