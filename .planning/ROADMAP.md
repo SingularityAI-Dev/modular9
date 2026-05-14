@@ -316,7 +316,7 @@ Plans:
 - [x] 29-03-PLAN.md — Rate-limit helper + upload/url-ingest route enforcement (KB-LAUNCH-03, D-09..D-15, wave 1)
 - [x] 29-04-PLAN.md — Feature-flag enforcement on 9 API routes + 2 RSC pages + 3 plugin consumers + 2 MCP tools (KB-LAUNCH-06, D-17.1..D-17.6, wave 2, depends on 29-01)
 - [x] 29-05-PLAN.md — Two new templates (Q&A Assistant, Research with Memory) + `knowledgeBaseNode()` helper + `getEnabledTemplates()` filter + KB node empty-state banner (KB-LAUNCH-01/02, D-17.4 templates filter, D-01..D-08, wave 2, depends on 29-01)
-- [ ] 29-06-PLAN.md — `docs/knowledge-base.md` setup guide + README "Knowledge Base (RAG)" expansion (KB-LAUNCH-07, D-29/D-30, wave 3, depends on 29-03/04/05)
+- [x] 29-06-PLAN.md — `docs/knowledge-base.md` setup guide + README "Knowledge Base (RAG)" expansion (KB-LAUNCH-07, D-29/D-30, wave 3, depends on 29-03/04/05)
 - [ ] 29-07-PLAN.md — `29-ROLLOUT-RUNBOOK.md` + `29-UAT.md` evidence ledger + human-verify checkpoint for staged rollout (KB-LAUNCH-03/04/05/06, D-24..D-28, wave 3, autonomous:false, depends on all)
 **Autonomous**: Partial — Plans 01–06 are autonomous code/doc work; Plan 07 includes the human-verify checkpoint that captures the staged-rollout EVIDENCE_1..EVIDENCE_6 against deployed prod.
 
@@ -427,7 +427,7 @@ Phases 25 → 26 → 27 → 28 → 29 execute in strict linear order. Phase 30 (
 | 26 | v1.5 | 3/3 | Complete    | 2026-05-07 |
 | 27 | v1.5 | 11/11 | Complete    | 2026-05-13 |
 | 28 | v1.5 | 6/6 | Complete   | 2026-05-11 |
-| 29 | v1.5 | 5/7 | In Progress|  |
+| 29 | v1.5 | 6/7 | In Progress|  |
 | 30 (parallel) | v1.5 | 0/TBD | Not started | -- |
 | 31 | v1.6 | 0/4 | Planned | -- |
 | 32 | v1.6 | 4/4 | Complete    | 2026-04-24 |
@@ -443,7 +443,7 @@ Backlog items live outside the active phase sequence (999.x numbering). Promote 
 ### Phase 999.1: Composer escalation hint on conversational replies (BACKLOG)
 **Goal:** When the Composer responds conversationally to a one-shot prompt (e.g. "Translate this paragraph to French" with no paragraph attached), append an escalation hint — "Want me to build a workflow for this?" — so users have an explicit on-ramp from chat-style replies into DAG creation. Surfaced by Phase 33 UAT prompt #4 (`.planning/phases/33-composer-catalog-skill-aware-dag/UAT-RESULTS.md` "Open items" #1).
 **Requirements:** TBD
-**Plans:** 5/7 plans executed
+**Plans:** 6/7 plans executed
 
 Plans:
 - [ ] TBD (promote with /gsd:review-backlog when ready)
