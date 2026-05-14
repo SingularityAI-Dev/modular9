@@ -41,6 +41,7 @@ import { MissingCredentialError, CredentialDecryptionError } from "@/lib/executi
 import type { ExecutionJobData, ExecutionEvent, NodeLog, EdgeFilterLog } from "@/types/execution"
 import { CONNECTOR_PLUGIN_IDS, executeConnector, type ConnectorConfig } from "@/lib/execution/connector-executor"
 import { retrieveKnowledgeContext, type KBRetrievalConfig } from "@/lib/knowledge-base/retriever"
+import { isKnowledgeBaseEnabled } from "@/lib/feature-flags"
 import { ingestDocument } from "@/lib/knowledge-base/ingest"
 import { DocumentExtractionError } from "@/lib/knowledge-base/extract/errors"
 import { kbProgressChannel, KB_INGEST_QUEUE_NAME, type KBIngestJobData, type KBProgressEvent } from "@/types/kb-ingest"
@@ -592,6 +593,10 @@ const worker = new Worker<ExecutionJobData>(
 
         // ---- Knowledge Base: skip LLM, run pgvector retrieval ----
         if (nodePluginId === "knowledge-base") {
+          if (!isKnowledgeBaseEnabled()) {
+            console.error("[execution.worker] KB_FEATURE_DISABLED — node failed:", { runId, nodeId: node.id, userId })
+            throw new Error("Knowledge Base feature is disabled. Contact your administrator or run this workflow with ENABLE_KNOWLEDGE_BASE=true.")
+          }
           const kbStart = Date.now()
           try {
             const kbConfig = (node.data as { kbConfig?: KBRetrievalConfig }).kbConfig
