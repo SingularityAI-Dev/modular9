@@ -9,7 +9,6 @@
 import type { Node, Edge } from '@xyflow/react'
 import type { LogicSpec } from '@logic-md/core'
 import type { KBRetrievalConfig } from '@/lib/knowledge-base/retriever'
-import { isKnowledgeBaseEnabled } from '@/lib/feature-flags'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -1417,14 +1416,7 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
 
 /**
  * Phase 29 D-17.4 — feature-flag filter for templates registry.
- * Returns the full WORKFLOW_TEMPLATES list when ENABLE_KNOWLEDGE_BASE=true.
- * Filters out templates whose pluginIds include 'knowledge-base' when OFF.
- *
- * Both consumers MUST use this getter, not the raw array (RESEARCH Pitfall 5):
- *   - src/app/api/templates/route.ts (template discovery list)
- *   - src/app/api/workflows/route.ts (template-load on workflow create)
+ * NOTE: getEnabledTemplates() lives in `./server.ts` so this index module
+ * stays client-safe (template-list.tsx imports WORKFLOW_TEMPLATES directly).
+ * Server consumers must import { getEnabledTemplates } from '@/lib/templates/server'.
  */
-export function getEnabledTemplates(): WorkflowTemplate[] {
-  if (isKnowledgeBaseEnabled()) return WORKFLOW_TEMPLATES
-  return WORKFLOW_TEMPLATES.filter((t) => !t.pluginIds.includes('knowledge-base'))
-}
