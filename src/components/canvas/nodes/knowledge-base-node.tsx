@@ -3,6 +3,7 @@
 import { memo } from 'react'
 import { Handle, Position, NodeToolbar, type NodeProps } from '@xyflow/react'
 import { Database } from 'lucide-react'
+import Link from 'next/link'
 import type { KBRetrievalConfig } from '@/lib/knowledge-base/retriever'
 import { DEFAULT_KB_TOP_K, DEFAULT_KB_SIMILARITY_THRESHOLD } from '@/lib/knowledge-base/constants'
 import { KnowledgeBaseConfigPanel } from './knowledge-base-config-panel'
@@ -40,6 +41,17 @@ function KnowledgeBaseNodeInner({ id, data: rawData, selected }: NodeProps) {
       </div>
       <div className="mt-1 text-xs text-muted-foreground truncate">{kbLabel}</div>
       <div className="mt-0.5 text-[10px] text-muted-foreground">topK {topK} · threshold {threshold}</div>
+      {!data.kbConfig?.knowledgeBaseId && (
+        <div className="px-3 py-2 text-xs text-muted-foreground border-t border-border/40">
+          Pick a knowledge base or{' '}
+          <Link
+            href="/settings/knowledge-bases"
+            className="underline underline-offset-2 hover:text-foreground"
+          >
+            create one in Settings
+          </Link>
+        </div>
+      )}
       <Handle type="source" position={Position.Bottom} id="output" />
     </div>
   )
