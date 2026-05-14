@@ -5,6 +5,7 @@ import { auth } from "@/lib/auth"
 import { Separator } from "@/components/ui/separator"
 import { getKnowledgeBaseDetail } from "@/lib/knowledge-base/detail"
 import { KbDetailView } from "@/components/settings/kb/kb-detail-view"
+import { isKnowledgeBaseEnabled } from "@/lib/feature-flags"
 
 export const dynamic = "force-dynamic"
 
@@ -14,6 +15,7 @@ export default async function KnowledgeBaseDetailPage({
 }: {
   params: Promise<{ id: string }>
 }) {
+  if (!isKnowledgeBaseEnabled()) notFound()
   const session = await auth()
   if (!session?.user?.id) redirect("/login")
 

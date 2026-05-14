@@ -1,6 +1,6 @@
 'use server'
 
-import { loadPlugins } from "@/lib/plugins/registry"
+import { loadEnabledPlugins } from "@/lib/plugins/registry"
 import { DEFAULT_NVIDIA_MODEL } from "@/lib/execution/default-model"
 import type { AgentResponse } from "@/actions/agent"
 import { cookies } from "next/headers"
@@ -52,7 +52,7 @@ export async function chatWithDemoAgent(
   }
 
   // ── Build prompt ──────────────────────────────────────────
-  const plugins = await loadPlugins()
+  const plugins = await loadEnabledPlugins()
   const pluginContexts = plugins.map((p) => ({
     id: p.id,
     name: p.name,

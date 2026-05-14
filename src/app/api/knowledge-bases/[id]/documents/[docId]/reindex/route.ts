@@ -21,11 +21,15 @@ import {
 import { decryptApiKey } from "@/lib/crypto"
 import { getIngestQueue } from "@/lib/queue/kb-ingest"
 import { isPublicHttpUrl } from "@/lib/knowledge-base/url-validation"
+import { isKnowledgeBaseEnabled } from "@/lib/feature-flags"
 
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string; docId: string }> },
 ) {
+  if (!isKnowledgeBaseEnabled()) {
+    return new Response(null, { status: 404 })
+  }
   const auth = await resolveAuthenticatedUserId(request)
   if ("response" in auth) return auth.response
   const { userId } = auth

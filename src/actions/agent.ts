@@ -1,7 +1,7 @@
 'use server'
 
 import { getSessionUserId } from "@/lib/auth"
-import { loadPlugins } from "@/lib/plugins/registry"
+import { loadEnabledPlugins } from "@/lib/plugins/registry"
 import { callLLM } from "@/lib/execution/llm-gateway"
 import { DEFAULT_NVIDIA_MODEL } from "@/lib/execution/default-model"
 import { CUSTOM_SKILLS } from "@/lib/custom-skills"
@@ -50,7 +50,7 @@ export async function chatWithAgent(
   try {
     const userId = await getSessionUserId()
 
-    const plugins = await loadPlugins()
+    const plugins = await loadEnabledPlugins()
     const pluginContexts = plugins.map((p) => ({
       id: p.id,
       name: p.name,

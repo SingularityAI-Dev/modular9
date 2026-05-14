@@ -10,6 +10,19 @@ export function registerListKnowledgeBasesTool(server: McpServer): void {
       inputSchema: {},
       annotations: { readOnlyHint: true },
     },
-    async () => apiFetch('/api/knowledge-bases'),
+    async () => {
+      if (process.env.ENABLE_KNOWLEDGE_BASE !== 'true') {
+        return {
+          content: [
+            {
+              type: 'text' as const,
+              text: 'Knowledge Base feature is currently disabled on this Modular9 instance.',
+            },
+          ],
+          isError: true,
+        }
+      }
+      return apiFetch('/api/knowledge-bases')
+    },
   )
 }

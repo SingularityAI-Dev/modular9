@@ -1,14 +1,16 @@
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
-import { redirect } from "next/navigation"
+import { redirect, notFound } from "next/navigation"
 import { auth } from "@/lib/auth"
 import { Separator } from "@/components/ui/separator"
 import { listKnowledgeBasesForUser } from "@/lib/knowledge-base/list"
 import { KbList } from "@/components/settings/kb/kb-list"
+import { isKnowledgeBaseEnabled } from "@/lib/feature-flags"
 
 export const dynamic = "force-dynamic"
 
 export default async function KnowledgeBasesPage() {
+  if (!isKnowledgeBaseEnabled()) notFound()
   const session = await auth()
   if (!session?.user?.id) redirect("/login")
 

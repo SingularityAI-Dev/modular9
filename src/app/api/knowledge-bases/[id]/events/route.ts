@@ -32,6 +32,7 @@ import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
 import { db } from "@/lib/db"
 import { knowledgeBases, kbDocuments } from "@/lib/db/schema"
 import type { KBProgressEvent } from "@/types/kb-ingest"
+import { isKnowledgeBaseEnabled } from "@/lib/feature-flags"
 
 const SSE_TIMEOUT_MS = 10 * 60 * 1000 // 10 minutes safety timeout
 // Tier backoff (Phase 28.1 T1): replaces the fixed 500ms setInterval driver.
@@ -56,6 +57,9 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  if (!isKnowledgeBaseEnabled()) {
+    return new Response(null, { status: 404 })
+  }
   const auth = await resolveAuthenticatedUserId(request)
   if ('response' in auth) return auth.response
   const { userId } = auth
