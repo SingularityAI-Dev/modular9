@@ -55,7 +55,9 @@ The core differentiator. Every specialist node accepts stackable custom skills t
 14 native connectors: GitHub, Slack, Notion, HubSpot, Zendesk, Google Drive, Gmail, Outlook, Mailchimp, SendGrid, Mailerlite, Klaviyo, Webhook, Knowledge Base. The Webhook connector sends workflow output to any HTTP endpoint — integrate with any service that accepts webhooks.
 
 ### Knowledge Base (RAG)
-Upload internal documents (PDF, TXT, MD). The Knowledge Base node embeds them via pgvector, retrieves relevant chunks at execution time, and injects them as context into downstream nodes. Workflows become company-aware, not just task-aware.
+Upload PDFs, DOCX, Markdown, or plain text. The Knowledge Base node embeds your documents via NVIDIA NIM (1024-dim, pgvector cosine search), retrieves the top-K most relevant chunks at run time, and injects them as `---KNOWLEDGE CONTEXT---` ahead of any downstream specialist. Your specialists answer from YOUR content, not the model's training data.
+
+Two pre-wired templates ship out of the box: **Knowledge Q&A Assistant** (chat → KB → Specialist) and **Research with Memory** (chat → Firecrawl → KB → Specialist). Per-user rate limits (20 uploads/hour, 100 ingests/day) protect your Neon + NIM spend; the feature is gated by the `ENABLE_KNOWLEDGE_BASE` env var for staged rollout. See [docs/knowledge-base.md](docs/knowledge-base.md) for the full setup guide.
 
 ### Look-Ahead Filters
 Plain-English conditional logic on every edge. "Only continue if risk score is RED." "Skip if severity is LOW." No code. No rule builder.
