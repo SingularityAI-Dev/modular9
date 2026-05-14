@@ -11,7 +11,7 @@ import { eq } from "drizzle-orm"
 import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
 import { db } from "@/lib/db"
 import { workflows } from "@/lib/db/schema"
-import { getEnabledTemplates } from "@/lib/templates"
+import { getEnabledTemplates } from "@/lib/templates/server"
 
 export const dynamic = "force-dynamic"
 

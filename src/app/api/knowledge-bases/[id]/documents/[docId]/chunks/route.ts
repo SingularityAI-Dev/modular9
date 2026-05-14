@@ -12,11 +12,15 @@ export const dynamic = "force-dynamic"
 import { NextResponse } from "next/server"
 import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
 import { getChunksForDocument } from "@/lib/knowledge-base/chunks"
+import { isKnowledgeBaseEnabled } from "@/lib/feature-flags"
 
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string; docId: string }> },
 ) {
+  if (!isKnowledgeBaseEnabled()) {
+    return new Response(null, { status: 404 })
+  }
   const auth = await resolveAuthenticatedUserId(request)
   if ("response" in auth) return auth.response
   const { userId } = auth

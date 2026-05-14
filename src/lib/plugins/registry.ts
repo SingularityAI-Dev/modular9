@@ -10,6 +10,7 @@ import {
   type SkillDefinition,
   type CommandDefinition,
 } from "@/types/plugin"
+import { isKnowledgeBaseEnabled } from "@/lib/feature-flags"
 
 const PLUGINS_DIR = path.join(process.cwd(), "src/plugins")
 
@@ -58,6 +59,20 @@ export async function loadPlugins(): Promise<PluginManifest[]> {
   }
 
   return plugins
+}
+
+/**
+ * Returns the validated plugin manifests with the Knowledge Base feature-flag
+ * filter applied. When ENABLE_KNOWLEDGE_BASE=false, the `knowledge-base` plugin
+ * is excluded from the returned array.
+ *
+ * Future loadPlugins() consumers should use loadEnabledPlugins() to inherit the
+ * feature-flag filter (D-17.3 — registry-level filter, not per-call-site).
+ */
+export async function loadEnabledPlugins(): Promise<PluginManifest[]> {
+  const all = await loadPlugins()
+  if (isKnowledgeBaseEnabled()) return all
+  return all.filter((p) => p.id !== "knowledge-base")
 }
 
 // ---------------------------------------------------------------------------

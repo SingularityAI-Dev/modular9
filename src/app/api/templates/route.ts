@@ -5,7 +5,7 @@
  * No auth required — templates are static content like plugins.
  */
 import { NextResponse } from "next/server"
-import { getEnabledTemplates } from "@/lib/templates"
+import { getEnabledTemplates } from "@/lib/templates/server"
 
 export const dynamic = "force-dynamic"
 

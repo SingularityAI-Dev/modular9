@@ -7,6 +7,13 @@ export default defineConfig({
     include: ["src/__tests__/**/*.test.ts"],
     globals: true,
     testTimeout: 10000,
+    env: {
+      // Enable all feature-gated surfaces in the test suite so unit tests
+      // can exercise auth, validation, and handler logic normally.
+      // Flag-OFF behaviour is tested via the acceptance_criteria curl checks
+      // in the UAT plan (29-07) against the deployed environment.
+      ENABLE_KNOWLEDGE_BASE: "true",
+    },
   },
   resolve: {
     alias: {
