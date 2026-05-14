@@ -1,27 +1,29 @@
 # Progress
 
-> Last updated: 2026-05-13
+> Last updated: 2026-05-14
 
 ## Current Status
 
-Phase 28 (Canvas Integration + Settings UI) **closed in code** — 6/6 plans complete across 3 waves, all 9 automated must-haves verified, gap closure shipped for two UAT-caught bugs. Status `human_needed`: 3/12 UAT items resolved-pending-reverify-on-prod, 9/12 still pending live browser testing post-deploy. v1.5 critical path moves to Phase 29 (Template + Hardening + Launch).
+Phase 29 (Template + Hardening + Launch) **closed in code** — 7/7 plans complete across 4 waves. PR #1 squash-merged to main (`3056e45`), prod build succeeded (first clean prod deploy in 10h — fixed a `server-only` Turbopack break that had been silently failing builds since the 29-05 continuation push). EVIDENCE_5 (flag-OFF pre-flight) captured against prod with 13/14 surfaces ✅; MCP tool gate deferred to manual UAT. Awaiting `ENABLE_KNOWLEDGE_BASE=true` flip to start the 48h dogfood clock.
 
 ## Recently Completed
 
-- **Phase 28 Waves 1–2** — 5 plans (KB canvas node + D-06 worker `queryOverride` patch; `/settings/knowledge-bases` list page with Create modal + Delete AlertDialog; Composer Q&A example chip; KB node config panel via NodeToolbar + `DEFAULT_KB_TOP_K`/`DEFAULT_KB_SIMILARITY_THRESHOLD` SSOT; KB detail page with upload Tabs, SSE consumer mirroring `useExecutionStream`, chunk drawer, inline rename via PATCH, chunks endpoint)
-- **Phase 28 Wave 3 gap closure (28-06)** — GAP-28-01 added `"version": "1.0.0"` to KB plugin.json (`011b836`); GAP-28-02 redirected signed-out `/settings/*` users to `/login` instead of 404'd `/auth/signin` at 3 call sites (`75533a1`); UAT items #3/#4/#11 logged as resolved-pending-reverify (`4ece1a0`)
-- **GAP-28-01 follow-up** — KB plugin `category: "build"` is not in `PLUGIN_CATEGORIES` enum; flipped to `"integrations"` matching other connector plugins (`f65963d`). Version fix alone was insufficient — Zod advanced past version check and failed category check next
-- **3 backlog items seeded** from Phase 28 UAT — KB doc-count discrepancy (list card vs detail page query divergence, 999.5); intermittent 503s on RSC prefetches (999.6, deployment health); stale `UAT-Phase26-*` test KB cleanup (999.7)
+- **Phase 29 Waves 1–4** — `isKnowledgeBaseEnabled()` helper + worker/inline-executor guards; `kb.retrieve` structured observability log; per-user ingest rate limits (20/h, 100/d) via `@upstash/ratelimit`; bare-404 flag gates across 9 KB API routes + 2 RSC settings pages + plugin registry (`loadEnabledPlugins()`, D-17.3 LOCKED) + MCP tools; two KB-grounded templates (`knowledge-qa-assistant`, `research-with-memory`) + `knowledgeBaseNode()` helper + KB canvas node empty-state banner; `docs/knowledge-base.md` (121-line setup guide) + README teaser; `29-ROLLOUT-RUNBOOK.md` + `29-UAT.md` evidence ledger scaffold
+- **Phase 29 forensic recovery** — Code review caught 5 Wave-1 source changes silently clobbered by 29-05's stale-base worktree merge (commit `262c5f5`); restored from original SHAs in `bc85b21` (`@upstash/ratelimit` dep) and `9e8ea54` (worker guard, inline-executor guard, retriever observability log, two rate-limit gates)
+- **Server-only RSC boundary fix (`d209764`)** — `templates/index.ts` had a module-level `isKnowledgeBaseEnabled` import, leaking `server-only` into the client bundle through `template-list.tsx`. Split into `templates/server.ts` for the gated getter; index module now client-safe. Caught only by Vercel Turbopack build, not by `tsc`/`vitest`/`eslint`
+- **PR #1 opened, reviewed, merged** — feature branch `gsd/phase-29-template-hardening-launch` → `main` via squash; 35 files, +1,135/-117. CodeRabbit + Vercel preview checks green pre-merge
+- **EVIDENCE_5 captured (`84ac14d`)** — Vercel Automation Bypass token generated, prod curl matrix run: 9 KB API routes → 404, 2 RSC settings pages → 404, `/api/plugins` excludes `knowledge-base` (0/161), `/api/templates` excludes both KB templates (0/20)
 
 ## In Progress
 
-- (none — awaiting prod deploy for live UAT re-verification)
+- (none — awaiting user to flip `ENABLE_KNOWLEDGE_BASE=true` in Vercel to start Stage 1 + 48h clock)
 
 ## Up Next
 
-- **Live UAT re-verify on redeployed prod** — 12 items in `28-HUMAN-UAT.md`; #3, #4, #11 expected to flip green after deploy; #1, #2, #5–#10, #12 still need first-touch browser/worker testing (KB create/delete, file upload + SSE badges, URL ingest, chunk drawer, rename, composer chip, D-06 worker queryOverride live execution)
-- **Phase 29 — Template + Hardening + Launch** — v1.5 closure; KB-grounded templates, rate limits, observability, `ENABLE_KNOWLEDGE_BASE` staged rollout (own account → 48h dogfood → global)
+- **Stage 1 (T0)** — User flips `ENABLE_KNOWLEDGE_BASE=true` in Vercel env, redeploys. Then EVIDENCE_1 (own-account smoke of both new templates), EVIDENCE_2 (21-upload rate-limit 429), EVIDENCE_3 (`event:"kb.retrieve"` log grep). Requires either a Modular9 API key for autonomous driving or user-driven browser testing
+- **Stage 2 (T0..T0+48h)** — Regression UAT: 3 pre-existing templates (`support-triage-responder`, `sales-intelligence-daily`, `content-to-publish-pipeline`) expect 0 `kb.retrieve` hits, `knowledge-qa-assistant` contrast expects 1. Watch D-27.2 rollback signals (>1/10 retrieval errors, >5% ingest fail/6h, user-tagged incident)
+- **Stage 3 (T0+48h)** — EVIDENCE_6 capture, verifier sign-off in `29-UAT.md`, resume `/gsd:execute-phase 29` for `29-07-SUMMARY.md` and phase completion → v1.5 milestone gate
 
 ## Blocked
 
-- (none)
+- (none — all blocking work landed; remaining gates are wall-clock + user-side flag flip)
