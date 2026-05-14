@@ -308,8 +308,17 @@ Plans:
   3. Every `retrieveKnowledgeContext()` call writes a log line with `kbId, topK, chunksReturned, durationMs` — verifiable in the worker logs and usable for threshold tuning (KB-LAUNCH-04)
   4. A regression run of every pre-existing template completes unchanged — the KB branch in `execution.worker.ts` fires only when `pluginId === "knowledge-base"`, confirmed by log inspection and per-template UAT (KB-LAUNCH-05)
   5. With `ENABLE_KNOWLEDGE_BASE=false`, the `/settings/knowledge-bases` pages return 404, the `/api/knowledge-bases*` routes return 404, and the `knowledge-base` plugin is hidden from the sidebar; flipping the flag to `true` surfaces the full experience — staged rollout sequence (own account → 48h dogfood → global) is documented in `docs/knowledge-base.md` with the README "Knowledge Base" section published (KB-LAUNCH-06, KB-LAUNCH-07)
-**Plans**: TBD
-**UI hint**: yes
+**Plans**: 7 plans
+
+Plans:
+- [ ] 29-01-PLAN.md — Feature-flag helper (`isKnowledgeBaseEnabled()`) + worker/inline-executor gates (KB-LAUNCH-06, D-16/D-18/D-19, wave 1)
+- [ ] 29-02-PLAN.md — Observability log (`event:"kb.retrieve"`) inside `retrieveKnowledgeContext()` (KB-LAUNCH-04, D-20..D-23, wave 1)
+- [ ] 29-03-PLAN.md — Rate-limit helper + upload/url-ingest route enforcement (KB-LAUNCH-03, D-09..D-15, wave 1)
+- [ ] 29-04-PLAN.md — Feature-flag enforcement on 9 API routes + 2 RSC pages + 3 plugin consumers + 2 MCP tools (KB-LAUNCH-06, D-17.1..D-17.6, wave 2, depends on 29-01)
+- [ ] 29-05-PLAN.md — Two new templates (Q&A Assistant, Research with Memory) + `knowledgeBaseNode()` helper + `getEnabledTemplates()` filter + KB node empty-state banner (KB-LAUNCH-01/02, D-17.4 templates filter, D-01..D-08, wave 2, depends on 29-01)
+- [ ] 29-06-PLAN.md — `docs/knowledge-base.md` setup guide + README "Knowledge Base (RAG)" expansion (KB-LAUNCH-07, D-29/D-30, wave 3, depends on 29-03/04/05)
+- [ ] 29-07-PLAN.md — `29-ROLLOUT-RUNBOOK.md` + `29-UAT.md` evidence ledger + human-verify checkpoint for staged rollout (KB-LAUNCH-03/04/05/06, D-24..D-28, wave 3, autonomous:false, depends on all)
+**Autonomous**: Partial — Plans 01–06 are autonomous code/doc work; Plan 07 includes the human-verify checkpoint that captures the staged-rollout EVIDENCE_1..EVIDENCE_6 against deployed prod.
 
 ### Phase 31: Workflow-Level Summary (v1.6)
 **Goal**: After every workflow DAG reaches `complete`, a 3-5 sentence plain-English summary is generated from all node outputs and persisted to `execution_history.summary`. The Output tab in the Execution Monitor renders it as a top card (hidden when NULL). Summary generation is non-blocking — failures leave `summary=NULL`, workflow status stays `complete`, UI hides the card silently.
