@@ -12,6 +12,7 @@ export const dynamic = "force-dynamic"
 import { and, eq } from "drizzle-orm"
 import { NextResponse } from "next/server"
 import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
+import { checkKBRateLimit } from "@/lib/knowledge-base/rate-limit"
 import { db } from "@/lib/db"
 import { knowledgeBases } from "@/lib/db/schema"
 import { enqueueIngest } from "@/lib/queue/kb-ingest"
@@ -38,6 +39,12 @@ export async function POST(
   const auth = await resolveAuthenticatedUserId(request)
   if ("response" in auth) return auth.response
   const { userId } = auth
+
+  const rl = await checkKBRateLimit(userId, "upload")
+  if (!rl.ok) {
+    return NextResponse.json(rl.body, { status: rl.status, headers: rl.headers })
+  }
+
   const { id } = await params
 
   // IDOR — verify KB ownership before reading body
