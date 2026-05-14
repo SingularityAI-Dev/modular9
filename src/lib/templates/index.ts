@@ -8,6 +8,8 @@
 
 import type { Node, Edge } from '@xyflow/react'
 import type { LogicSpec } from '@logic-md/core'
+import type { KBRetrievalConfig } from '@/lib/knowledge-base/retriever'
+import { isKnowledgeBaseEnabled } from '@/lib/feature-flags'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -122,6 +124,42 @@ function logic(
     spec.quality_gates = { pre_output: opts.gates }
   }
   return spec
+}
+
+/**
+ * Phase 29 D-03 — produces a Node of type 'knowledgeBase' with a Phase-28-compatible
+ * kbConfig data shape. Used only by the two KB templates (knowledge-qa-assistant,
+ * research-with-memory). Default contextPosition = 'before' per Phase 28 D-04.
+ *
+ * RESEARCH Pitfall 1: contextPosition is REQUIRED in KBRetrievalConfig — must default it.
+ */
+function knowledgeBaseNode(
+  id: string,
+  x: number,
+  y: number,
+  kbConfigOverrides?: Partial<KBRetrievalConfig>,
+): Node {
+  return {
+    id,
+    type: 'knowledgeBase',
+    position: { x, y },
+    data: {
+      pluginId: 'knowledge-base',
+      pluginName: 'Knowledge Base',
+      pluginColor: '#06b6d4',
+      pluginIcon: 'database',
+      status: 'idle',
+      selectedKbName: null,
+      kbConfig: {
+        knowledgeBaseId: '',
+        topK: 5,
+        similarityThreshold: 0.7,
+        contextPosition: 'before' as const,
+        queryOverride: '',
+        ...kbConfigOverrides,
+      },
+    },
+  }
 }
 
 function edge(source: string, target: string, filter?: string): Edge {
@@ -1275,6 +1313,83 @@ const componentLibraryGenerator: WorkflowTemplate = {
 // Registry
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Template — Knowledge Q&A Assistant (Phase 29 D-01, KB-LAUNCH-01)
+// chat trigger → Knowledge Base → Enterprise Search specialist
+// ---------------------------------------------------------------------------
+
+const knowledgeQAAssistant: WorkflowTemplate = {
+  id: 'knowledge-qa-assistant',
+  name: 'Knowledge Q&A Assistant',
+  description: 'Ask questions and get answers grounded in your uploaded documents.',
+  triggerType: 'chat',
+  pluginIds: ['knowledge-base', 'enterprise-search'],
+  canvas: {
+    nodes: [
+      trigger('t1', 'chat', TX, Y),
+      knowledgeBaseNode('kb1', S1, Y),
+      specialist(
+        's1',
+        'enterprise-search',
+        'Enterprise Search',
+        '#f59e0b',
+        'search',
+        S1 + GAP,
+        Y,
+        {
+          systemPrompt:
+            "Answer the user’s question using only the provided knowledge context. Cite source chunks by their position in the context block. If the context does not cover the question, say so plainly rather than inventing facts.",
+        },
+      ),
+    ],
+    edges: [
+      edge('t1', 'kb1'),
+      edge('kb1', 's1'),
+    ],
+  },
+}
+
+// ---------------------------------------------------------------------------
+// Template — Research with Memory (Phase 29 D-01, KB-LAUNCH-02)
+// chat trigger → Firecrawl → Knowledge Base → Enterprise Search specialist
+// Firecrawl output becomes the KB retrieval query (D-06: KB read-only, no auto-ingest)
+// ---------------------------------------------------------------------------
+
+const researchWithMemory: WorkflowTemplate = {
+  id: 'research-with-memory',
+  name: 'Research with Memory',
+  description: 'Scrape a URL, then check what your knowledge base already knows about it.',
+  triggerType: 'chat',
+  pluginIds: ['firecrawl', 'knowledge-base', 'enterprise-search'],
+  canvas: {
+    nodes: [
+      trigger('t1', 'chat', TX, Y),
+      specialist('fc1', 'firecrawl', 'Firecrawl', '#FF6B35', 'flame', S1, Y, {
+        systemPrompt: 'Scrape the provided URL and return the cleaned page content.',
+      }),
+      knowledgeBaseNode('kb1', S1 + GAP, Y),
+      specialist(
+        's1',
+        'enterprise-search',
+        'Enterprise Search',
+        '#f59e0b',
+        'search',
+        S1 + GAP * 2,
+        Y,
+        {
+          systemPrompt:
+            'Synthesize a brief based on the scraped source and the prior knowledge context. Distinguish what came from the new source vs. what came from memory. Keep it under 200 words unless the user asks for more.',
+        },
+      ),
+    ],
+    edges: [
+      edge('t1', 'fc1'),
+      edge('fc1', 'kb1'),
+      edge('kb1', 's1'),
+    ],
+  },
+}
+
 export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
   codeReviewPipeline,
   supportTriageResponder,
@@ -1296,4 +1411,20 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
   personalBrandSite,
   seoRescue,
   componentLibraryGenerator,
+  knowledgeQAAssistant,
+  researchWithMemory,
 ]
+
+/**
+ * Phase 29 D-17.4 — feature-flag filter for templates registry.
+ * Returns the full WORKFLOW_TEMPLATES list when ENABLE_KNOWLEDGE_BASE=true.
+ * Filters out templates whose pluginIds include 'knowledge-base' when OFF.
+ *
+ * Both consumers MUST use this getter, not the raw array (RESEARCH Pitfall 5):
+ *   - src/app/api/templates/route.ts (template discovery list)
+ *   - src/app/api/workflows/route.ts (template-load on workflow create)
+ */
+export function getEnabledTemplates(): WorkflowTemplate[] {
+  if (isKnowledgeBaseEnabled()) return WORKFLOW_TEMPLATES
+  return WORKFLOW_TEMPLATES.filter((t) => !t.pluginIds.includes('knowledge-base'))
+}

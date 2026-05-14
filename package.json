@@ -35,7 +35,6 @@
     "@radix-ui/react-tooltip": "^1.2.8",
     "@supabase/supabase-js": "^2.103.0",
     "@types/qrcode": "^1.5.6",
-    "@upstash/ratelimit": "2.0.8",
     "@upstash/redis": "^1.37.0",
     "@whiskeysockets/baileys": "7.0.0-rc.9",
     "@xyflow/react": "^12.10.1",

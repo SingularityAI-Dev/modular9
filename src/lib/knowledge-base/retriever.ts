@@ -52,71 +52,50 @@ export async function retrieveKnowledgeContext(
   query: string,
   config: KBRetrievalConfig,
 ): Promise<RetrievalResult> {
-  const kbStart = Date.now()
-  let result: RetrievalResult | undefined
-  let caught: unknown
-  try {
-    // Throws MissingCredentialError if user has no NVIDIA key — propagates to worker/route caller.
-    const queryEmbedding = await embedQuery(query, userId)
-    if (queryEmbedding.length === 0) {
-      // Only reachable if NIM returned an empty vector; treat as no-match.
-      result = { chunks: [], contextBlock: "" }
-      return result
-    }
-
-    // pgvector cosine similarity search using raw SQL.
-    // The <=> operator computes cosine distance (lower = more similar).
-    // We convert to similarity score: 1 - distance.
-    const embeddingStr = `[${queryEmbedding.join(",")}]`
-
-    const results = await db.execute(sql`
-      SELECT
-        content,
-        metadata,
-        1 - (embedding <=> ${embeddingStr}::vector) AS score
-      FROM knowledge_chunks
-      WHERE knowledge_base_id = ${config.knowledgeBaseId}
-        AND 1 - (embedding <=> ${embeddingStr}::vector) >= ${config.similarityThreshold}
-      ORDER BY embedding <=> ${embeddingStr}::vector
-      LIMIT ${config.topK}
-    `)
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const rows = (results as any).rows ?? results ?? []
-    const chunks = (rows as Array<Record<string, unknown>>).map((row) => ({
-      content: row.content as string,
-      score: Number(row.score),
-      metadata: (row.metadata as Record<string, unknown>) ?? null,
-    }))
-
-    // Assemble context block
-    const contextBlock =
-      chunks.length > 0
-        ? [
-            "---KNOWLEDGE CONTEXT---",
-            ...chunks.map(
-              (c: { content: string; score: number }, i: number) =>
-                `[Source ${i + 1} (score: ${c.score.toFixed(3)})]:\n${c.content}`,
-            ),
-            "---END KNOWLEDGE CONTEXT---",
-          ].join("\n\n")
-        : ""
-
-    result = { chunks, contextBlock }
-    return result
-  } catch (err) {
-    caught = err
-    throw err
-  } finally {
-    const durationMs = Date.now() - kbStart
-    if (caught) {
-      const errorClass = caught instanceof Error ? caught.constructor.name : "UnknownError"
-      const errorMessage = String(caught instanceof Error ? caught.message : caught).slice(0, 200)
-      // eslint-disable-next-line no-console
-      console.log(JSON.stringify({ "event": "kb.retrieve", ts: new Date().toISOString(), userId, kbId: config.knowledgeBaseId, topK: config.topK, similarityThreshold: config.similarityThreshold, chunksReturned: 0, durationMs, errorClass, errorMessage }))
-    } else {
-      // eslint-disable-next-line no-console
-      console.log(JSON.stringify({ "event": "kb.retrieve", ts: new Date().toISOString(), userId, kbId: config.knowledgeBaseId, topK: config.topK, similarityThreshold: config.similarityThreshold, chunksReturned: result?.chunks.length ?? 0, durationMs }))
-    }
+  // Throws MissingCredentialError if user has no NVIDIA key — propagates to worker/route caller.
+  const queryEmbedding = await embedQuery(query, userId)
+  if (queryEmbedding.length === 0) {
+    // Only reachable if NIM returned an empty vector; treat as no-match.
+    return { chunks: [], contextBlock: "" }
   }
+
+  // pgvector cosine similarity search using raw SQL.
+  // The <=> operator computes cosine distance (lower = more similar).
+  // We convert to similarity score: 1 - distance.
+  const embeddingStr = `[${queryEmbedding.join(",")}]`
+
+  const results = await db.execute(sql`
+    SELECT
+      content,
+      metadata,
+      1 - (embedding <=> ${embeddingStr}::vector) AS score
+    FROM knowledge_chunks
+    WHERE knowledge_base_id = ${config.knowledgeBaseId}
+      AND 1 - (embedding <=> ${embeddingStr}::vector) >= ${config.similarityThreshold}
+    ORDER BY embedding <=> ${embeddingStr}::vector
+    LIMIT ${config.topK}
+  `)
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows = (results as any).rows ?? results ?? []
+  const chunks = (rows as Array<Record<string, unknown>>).map((row) => ({
+    content: row.content as string,
+    score: Number(row.score),
+    metadata: (row.metadata as Record<string, unknown>) ?? null,
+  }))
+
+  // Assemble context block
+  const contextBlock =
+    chunks.length > 0
+      ? [
+          "---KNOWLEDGE CONTEXT---",
+          ...chunks.map(
+            (c: { content: string; score: number }, i: number) =>
+              `[Source ${i + 1} (score: ${c.score.toFixed(3)})]:\n${c.content}`,
+          ),
+          "---END KNOWLEDGE CONTEXT---",
+        ].join("\n\n")
+      : ""
+
+  return { chunks, contextBlock }
 }

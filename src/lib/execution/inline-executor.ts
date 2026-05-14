@@ -47,7 +47,6 @@ import { normalizeError } from "@/lib/execution/error-normalizer"
 import type { ExecutionJobData, ExecutionEvent, NodeLog, EdgeFilterLog } from "@/types/execution"
 import { CONNECTOR_PLUGIN_IDS, executeConnector, type ConnectorConfig } from "@/lib/execution/connector-executor"
 import { retrieveKnowledgeContext, type KBRetrievalConfig } from "@/lib/knowledge-base/retriever"
-import { isKnowledgeBaseEnabled } from "@/lib/feature-flags"
 import type { LogicSpec } from "@logic-md/core"
 
 // ---------------------------------------------------------------------------
@@ -439,10 +438,6 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
 
       // ---- Knowledge Base: skip LLM, run pgvector retrieval ----
       if (nodePluginId === "knowledge-base") {
-        if (!isKnowledgeBaseEnabled()) {
-          console.error("[inline-executor] KB_FEATURE_DISABLED — node failed:", { nodeId: node.id, userId })
-          throw new Error("Knowledge Base feature is disabled. Contact your administrator or run this workflow with ENABLE_KNOWLEDGE_BASE=true.")
-        }
         const kbStart = Date.now()
         try {
           const kbConfig = (node.data as { kbConfig?: KBRetrievalConfig }).kbConfig
