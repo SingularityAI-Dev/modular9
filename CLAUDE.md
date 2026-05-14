@@ -6,6 +6,8 @@
 
 **When the user describes a problem or idea, DIAGNOSE first** — do not start coding until the user confirms the approach or explicitly asks for a fix. Present analysis, then wait. Feature suggestions embedded in bug reports ("it would be great if...") are NOT requests to implement — acknowledge and move on.
 
+**After every GSD worktree-merge commit, spot-check for stealth reverts.** The orchestrator's `worktree_branch_check` step uses `git reset --soft` when a worktree is on a stale base — this preserves the stale tree, so the next commit can silently revert work already merged on main. Run `git show <merge-sha> --stat` after any `chore: merge executor worktree` commit and inspect for `-` lines on source files the merged SUMMARY.md claims to modify. If any such file shows deletions, recover from the original commit SHAs which are still in the object database (look them up via `git log --all --oneline --grep="<plan-id>"`). Hit twice in Phase 29 (`bc85b21`, `9e8ea54`). See memory `project_gsd_worktree_soft_reset_stealth_revert.md`.
+
 ## Verification Protocol
 
 **NEVER declare a phase PASS based on green unit tests alone.** Before marking any phase verified, run the same curl/browser checks the user would against the deployed URL — include the exact commands + status codes in SUMMARY.md's verification section. Why: on 2026-04-17 three UAT failures (auth middleware not applied, key revocation broken, /settings 500 after migration) passed unit tests but broke in deployed envs — the user caught all three, not me.
