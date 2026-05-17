@@ -14,12 +14,12 @@
   ],
   "scripts": {
     "build": "tsup",
-    "postbuild": "chmod +x dist/index.js && cp ../logic-md-core/dist/schema.json dist/schema.json",
+    "postbuild": "chmod +x dist/index.js && cp ../../node_modules/@logic-md/core/dist/schema.json dist/schema.json",
     "dev": "tsup --watch",
     "test": "node --test tests/server.test.mjs"
   },
   "dependencies": {
-    "@logic-md/core": "*",
+    "@logic-md/core": "^1.5.0",
     "@modelcontextprotocol/sdk": "^1.29.0",
     "zod": "^4.3.6"
   },
