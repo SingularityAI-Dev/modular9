@@ -38,6 +38,7 @@ import { resolveSessionUserId } from "@/lib/api-key-auth"
 import { db } from "@/lib/db"
 import { executionHistory } from "@/lib/db/schema"
 import type { ExecutionEvent } from "@/types/execution"
+import { subscribeLocal, isLocalInlineMode } from "@/lib/execution/local-event-bus"
 
 const SSE_TIMEOUT_MS = 10 * 60 * 1000 // 10 minutes safety timeout
 // Tier backoff (Phase 28.1 T1): replaces the fixed 500ms setInterval driver.
@@ -93,12 +94,16 @@ export async function GET(
   const parsedLastEventId = rawLastEventId != null ? parseInt(rawLastEventId, 10) : NaN
   const lastEventId = Number.isFinite(parsedLastEventId) ? parsedLastEventId : -1
 
-  // Step 4: Choose event source based on environment
-  const useUpstashPolling = isVercelEnvironment()
-
-  const stream = useUpstashPolling
-    ? buildUpstashPollingStream(request, runId, lastEventId)
-    : await buildRedisStream(request, runId, lastEventId)
+  // Step 4: Choose event source based on environment.
+  // Localhost-inline (FORCE_INLINE_EXECUTION && !VERCEL) uses an in-process
+  // EventEmitter bus — executor and stream share memory, no Upstash needed.
+  // Vercel cloud uses Upstash REST list polling (cross-function-instance).
+  // Docker self-host uses ioredis pub/sub (cross-process BullMQ worker).
+  const stream = isLocalInlineMode()
+    ? buildLocalBusStream(request, runId, lastEventId)
+    : isVercelEnvironment()
+      ? buildUpstashPollingStream(request, runId, lastEventId)
+      : await buildRedisStream(request, runId, lastEventId)
 
   // Step 4: Return Response immediately with stream — do NOT await
   return new Response(stream, {
@@ -266,6 +271,72 @@ function buildUpstashPollingStream(request: Request, runId: string, lastEventId:
       request.signal.addEventListener("abort", () => {
         cleanup()
       })
+    },
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Localhost-inline path: in-process EventEmitter bus
+// ---------------------------------------------------------------------------
+
+/**
+ * Builds an SSE stream backed by the in-process local event bus. Used only
+ * when FORCE_INLINE_EXECUTION is set and VERCEL is not — i.e. localhost dev
+ * where the executor and stream run in the same Node process. Replays any
+ * events that fired before this subscriber attached, then forwards live.
+ */
+function buildLocalBusStream(request: Request, runId: string, lastEventId: number): ReadableStream {
+  return new ReadableStream({
+    start(controller) {
+      const encoder = new TextEncoder()
+      let closed = false
+      let subscription: { unsubscribe: () => void } | null = null
+
+      const send = (event: string, data: unknown, id?: number) => {
+        if (closed) return
+        const idLine = typeof id === "number" ? `id: ${id}\n` : ""
+        const msg = `${idLine}event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
+        try {
+          controller.enqueue(encoder.encode(msg))
+        } catch {
+          // Controller may be closed if client disconnected mid-enqueue
+        }
+      }
+
+      const cleanup = () => {
+        if (closed) return
+        closed = true
+        if (subscription) subscription.unsubscribe()
+        clearTimeout(timeout)
+        try {
+          controller.close()
+        } catch {
+          // Controller may already be closed
+        }
+      }
+
+      send("connected", { runId })
+
+      const handler = (event: string, data: unknown) => {
+        const eventId = (data as { _eventId?: number })?._eventId
+        if (typeof eventId === "number" && eventId <= lastEventId) return
+        send(event, data, typeof eventId === "number" ? eventId : undefined)
+        if (event === "run:complete" || event === "run:error" || event === "run:cancelled") {
+          setTimeout(cleanup, 100)
+        }
+      }
+
+      const sub = subscribeLocal(runId, handler)
+      subscription = sub
+
+      // Replay any events that fired before we attached.
+      for (const { event, data } of sub.buffered) {
+        if (closed) break
+        handler(event, data)
+      }
+
+      const timeout = setTimeout(cleanup, SSE_TIMEOUT_MS)
+      request.signal.addEventListener("abort", cleanup)
     },
   })
 }

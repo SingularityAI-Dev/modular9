@@ -48,6 +48,7 @@ import type { ExecutionJobData, ExecutionEvent, NodeLog, EdgeFilterLog } from "@
 import { CONNECTOR_PLUGIN_IDS, executeConnector, type ConnectorConfig } from "@/lib/execution/connector-executor"
 import { retrieveKnowledgeContext, type KBRetrievalConfig } from "@/lib/knowledge-base/retriever"
 import { isKnowledgeBaseEnabled } from "@/lib/feature-flags"
+import { publishLocal, isLocalInlineMode } from "@/lib/execution/local-event-bus"
 import type { LogicSpec } from "@logic-md/core"
 
 // ---------------------------------------------------------------------------
@@ -185,7 +186,8 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
   // Upstash REST client — used for event publishing (RPUSH) and cancel polling (GET).
   // This is the primary cross-instance communication channel on Vercel.
   const upstash = createUpstashClient()
-  if (!upstash) {
+  const localBus = isLocalInlineMode()
+  if (!upstash && !localBus) {
     console.error("[inline-executor] Upstash REST client unavailable — cannot publish events")
   }
 
@@ -214,6 +216,9 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
     const eventId = nextEventId++
     const tagged = { ...(event as unknown as Record<string, unknown>), _eventId: eventId }
     send(event.event, tagged)
+    if (localBus) {
+      publishLocal(runId, event.event, tagged)
+    }
     if (upstash) {
       try {
         const listKey = EVENT_LIST_KEY(runId)
