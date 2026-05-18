@@ -401,6 +401,7 @@ function ChatSettings({
 }) {
   const [improving, setImproving] = useState(false)
   const [improveError, setImproveError] = useState<string | null>(null)
+  const localClaude = process.env.NEXT_PUBLIC_LOCAL_CLAUDE_IMPROVE === 'true'
 
   async function handleImprovePrompt() {
     const prompt = config.chatPrompt?.trim()
@@ -439,12 +440,17 @@ function ChatSettings({
           disabled={!config.chatPrompt?.trim() || improving}
           onClick={handleImprovePrompt}
           className="flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-          title="Use AI to enhance and structure your prompt"
+          title={localClaude ? 'Improving with Claude Code (local)' : 'Use AI to enhance and structure your prompt'}
         >
           {improving ? (
             <>
               <span className="size-3 rounded-full border-2 border-current border-t-transparent animate-spin" />
               Improving…
+            </>
+          ) : localClaude ? (
+            <>
+              <ClaudeGlyph className="size-3 text-[#cc785c]" />
+              Improve Prompt
             </>
           ) : (
             <>
@@ -460,5 +466,18 @@ function ChatSettings({
         This text is sent as input to the first specialist node when you click Run.
       </p>
     </div>
+  )
+}
+
+function ClaudeGlyph({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+      className={className}
+    >
+      <path d="M12 2 13.6 9.2 20.8 10.8 13.6 12.4 12 22 10.4 12.4 3.2 10.8 10.4 9.2Z" />
+    </svg>
   )
 }

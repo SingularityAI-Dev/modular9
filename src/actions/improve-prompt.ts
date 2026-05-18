@@ -7,6 +7,11 @@
  * version using the user's default LLM model.
  *
  * Phase 32: Improve Prompt feature for Chat Trigger input.
+ *
+ * Localhost mode: when NEXT_PUBLIC_LOCAL_CLAUDE_IMPROVE=true (typically set in
+ * .env.local), the action shells out to the local `claude` CLI instead of
+ * hitting the NVIDIA-served default model. Cloud Vercel never sets the flag,
+ * so the production path stays bit-identical.
  */
 
 import { auth } from '@/lib/auth'
@@ -25,16 +30,66 @@ Rules:
 7. Output ONLY the improved prompt text — no meta-commentary, no "Here's your improved prompt", no markdown wrappers
 8. If the original prompt is already detailed and well-structured, make only minor refinements`
 
+function isLocalClaudeImproveEnabled(): boolean {
+  return process.env.NEXT_PUBLIC_LOCAL_CLAUDE_IMPROVE === 'true'
+}
+
+async function improveViaClaudeCli(prompt: string): Promise<string> {
+  const { execFile } = await import('child_process')
+  const { execSync } = await import('child_process')
+  const { promisify } = await import('util')
+  const execFileAsync = promisify(execFile)
+
+  let claudeBin = process.env.CLAUDE_CLI_PATH?.trim() || ''
+  if (!claudeBin) {
+    try {
+      claudeBin = execSync('/bin/zsh -l -c "which claude"', { encoding: 'utf8' }).trim()
+    } catch {
+      try {
+        claudeBin = execSync('which claude', { shell: '/bin/sh', encoding: 'utf8' }).trim()
+      } catch {
+        claudeBin = ''
+      }
+    }
+  }
+  if (!claudeBin) claudeBin = 'claude'
+
+  const composed = `${IMPROVE_SYSTEM_PROMPT}\n\nImprove this prompt:\n\n${prompt}`
+  const { stdout } = await execFileAsync(
+    claudeBin,
+    ['-p', composed, '--output-format', 'json'],
+    { timeout: 120_000, maxBuffer: 10 * 1024 * 1024, env: { ...process.env } },
+  )
+
+  const raw = stdout || ''
+  let text = raw
+  try {
+    const parsed = JSON.parse(raw)
+    if (parsed && typeof parsed === 'object' && 'result' in parsed) {
+      text = String((parsed as Record<string, unknown>).result)
+    }
+  } catch {
+    // not JSON — use raw stdout
+  }
+  return text.trim()
+}
+
 export async function improvePrompt(prompt: string): Promise<{ improved: string; error?: string }> {
   try {
-    // Authenticate
     const session = await auth()
     if (!session?.user?.id) {
       return { improved: prompt, error: 'Not authenticated' }
     }
 
-    const userId = session.user.id
+    if (isLocalClaudeImproveEnabled()) {
+      const improved = await improveViaClaudeCli(prompt)
+      if (!improved) {
+        return { improved: prompt, error: 'Claude CLI returned no output' }
+      }
+      return { improved }
+    }
 
+    const userId = session.user.id
     const result = await callLLM({
       userId,
       model: DEFAULT_SUMMARIZER_MODEL,
