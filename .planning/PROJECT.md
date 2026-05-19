@@ -29,7 +29,7 @@ Users can build sophisticated multi-agent AI workflows by wiring together specia
 ## Current State
 
 **Latest shipped:** v1.4 Connector Hardening (2026-04-17)
-**Latest hotfix:** Phase 28.1 SSE Polling Efficiency + Worker Quota Cleanup (2026-05-13) — tiered SSE backoff (500ms→2s→10s→30s) + KB short-circuit + worker heartbeat removal + SSE `retry: 60000` directive on idle-close. Server-side LRANGE burn fix verified live; full Upstash dashboard delta tracking in HUMAN-UAT (quota-window gated).
+**Latest hotfix:** Phase 28.1 SSE Polling Efficiency + Worker Quota Cleanup (closed 2026-05-19) — tiered SSE backoff (500ms→2s→10s→30s) + KB short-circuit + worker heartbeat removal + SSE `retry: 60000` directive on idle-close. Server-side LRANGE burn fix verified live; full Upstash dashboard delta tracking in HUMAN-UAT (quota-window gated).
 **Latest gap closure:** Phase 27 verified PASSED 5/5 (2026-05-13) — Plan 27-11 closed two open gaps: EVIDENCE_1_6 psql zero-orphan cascade proof for SC #1 captured against Neon prod, and `advanced-settings-dialog.tsx` migrated from deleted singular `/api/knowledge-base` to plural `/api/knowledge-bases` endpoint (lines 1237 + 1250).
 
 - Two MCP servers shipped: `@logic-md/mcp` (7 tools, local-only) and `@modular9/mcp` (8 tools, live in Claude Code via `.claude/settings.json`)
@@ -211,4 +211,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-05-13 after Phase 27 verified passed 5/5 via gap-closure plan 27-11*
+*Last updated: 2026-05-19 after Phase 28.1 closed via gap-closure plan 28.1-05; HUMAN-UAT items (T5 Upstash dashboard delta) deferred to post-quota-reset evidence capture*
