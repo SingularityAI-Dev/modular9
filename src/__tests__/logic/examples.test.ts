@@ -11,17 +11,17 @@ describe('bundled logic examples', () => {
         expect(spec.reasoning?.strategy).toBe(example.strategy)
       })
 
+      it('declares at least one step', async () => {
+        const spec = await example.load()
+        const steps = spec.steps ?? {}
+        expect(Object.keys(steps).length).toBeGreaterThan(0)
+      })
+
       it('compileStep() produces a non-empty systemPromptSegment', async () => {
         const spec = await example.load()
-        const stepName = spec.steps ? Object.keys(spec.steps)[0]! : '__synthetic__'
-        if (!spec.steps) {
-          spec.steps = {
-            [stepName]: {
-              description: spec.description ?? spec.name,
-              instructions: `Apply ${spec.reasoning!.strategy} reasoning strategy.`,
-            },
-          }
-        }
+        expect(spec.steps).toBeTruthy()
+        expect(Object.keys(spec.steps!).length).toBeGreaterThan(0)
+        const stepName = Object.keys(spec.steps!)[0]!
         const ctx: ExecutionContext = {
           currentStep: stepName,
           previousOutputs: {},
@@ -42,15 +42,7 @@ describe('bundled logic examples', () => {
 
       it('snapshot of compiled systemPromptSegment', async () => {
         const spec = await example.load()
-        const stepName = spec.steps ? Object.keys(spec.steps)[0]! : '__synthetic__'
-        if (!spec.steps) {
-          spec.steps = {
-            [stepName]: {
-              description: spec.description ?? spec.name,
-              instructions: `Apply ${spec.reasoning!.strategy} reasoning strategy.`,
-            },
-          }
-        }
+        const stepName = Object.keys(spec.steps!)[0]!
         const ctx: ExecutionContext = {
           currentStep: stepName,
           previousOutputs: {},

@@ -45,7 +45,7 @@ export const EXAMPLES: readonly LogicExample[] = [
   {
     id: 'code-review',
     name: 'Code Review',
-    description: 'Iteratively review code, request more context when needed, produce findings list.',
+    description: 'Iteratively review code, request more context when needed, produce a findings list.',
     strategy: 'react',
     complexity: 'intermediate',
     tags: ['code-review', 'iterative'],
@@ -86,7 +86,7 @@ export const EXAMPLES: readonly LogicExample[] = [
     source: 'core',
     load: fromGenerated('summarizer-with-retry'),
   },
-] as const
+]
 
 export function getExampleById(id: string): LogicExample | undefined {
   return EXAMPLES.find((e) => e.id === id)
