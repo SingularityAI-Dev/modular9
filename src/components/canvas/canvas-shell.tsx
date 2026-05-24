@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useCallback, useEffect, useRef, useMemo } from 'react'
+import { UserIdProvider } from '@/lib/canvas/user-id-context'
 import { useSearchParams } from 'next/navigation'
 import { ReactFlow, Background, Controls, BackgroundVariant, useReactFlow, reconnectEdge } from '@xyflow/react'
 import type { Edge, Connection } from '@xyflow/react'
@@ -510,7 +511,7 @@ const MIN_MONITOR_HEIGHT = 80
 const MAX_MONITOR_RATIO = 0.75
 const DEFAULT_MONITOR_HEIGHT = 280
 
-export function CanvasShell({ initialShowComposer = false }: { initialShowComposer?: boolean }) {
+export function CanvasShell({ initialShowComposer = false, userId }: { initialShowComposer?: boolean; userId: string }) {
   const searchParams = useSearchParams()
   const sidebarParam = searchParams.get('sidebar')
   const viewParam = searchParams.get('view')
@@ -798,10 +799,15 @@ export function CanvasShell({ initialShowComposer = false }: { initialShowCompos
 
   // Composer view — fullscreen entry point for new/empty-state users
   if (showComposer) {
-    return <ComposerView onSubmit={handleComposerSubmit} onSkip={handleComposerSkip} />
+    return (
+      <UserIdProvider value={userId}>
+        <ComposerView onSubmit={handleComposerSubmit} onSkip={handleComposerSkip} />
+      </UserIdProvider>
+    )
   }
 
   return (
+    <UserIdProvider value={userId}>
     <div ref={shellRef} className="flex h-full flex-col overflow-hidden">
       {/* Onboarding modal — first-time visitors only */}
       {showOnboarding && (
@@ -848,5 +854,6 @@ export function CanvasShell({ initialShowComposer = false }: { initialShowCompos
         </>
       )}
     </div>
+    </UserIdProvider>
   )
 }

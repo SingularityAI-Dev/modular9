@@ -8,10 +8,12 @@ import { QualityGateBuilder } from './quality-gate-builder'
 import { RawYamlTab } from './raw-yaml-tab'
 import { ImportExportBar } from './import-export'
 import { LoadExampleDropdown } from '@/components/logic/load-example-dropdown'
+import { useUserId } from '@/lib/canvas/user-id-context'
 import type { LogicEditorProps } from './types'
 import type { LogicSpec } from '@logic-md/core'
 
 export function LogicTab({ nodeId, logicConfig, onConfigChange }: LogicEditorProps) {
+  const userId = useUserId()
   const defaultConfig: LogicSpec = {
     spec_version: '1.0',
     name: logicConfig?.name || `node-${nodeId}-logic`,
@@ -39,13 +41,9 @@ export function LogicTab({ nodeId, logicConfig, onConfigChange }: LogicEditorPro
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Load example — userId is 'anonymous': the canvas is a pure client component tree
-          with no SessionProvider and no prop chain from the Server Component page. The
-          next-auth session is server-only. Wire a real userId when a Task 7.5 adds
-          SessionProvider to the canvas layout or passes userId down from CanvasPage. */}
       <LoadExampleDropdown
         nodeId={nodeId}
-        userId="anonymous"
+        userId={userId}
         currentSpec={logicConfig ?? null}
         onApply={(spec) => updateConfig(spec)}
       />
