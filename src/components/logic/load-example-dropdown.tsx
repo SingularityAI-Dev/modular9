@@ -20,17 +20,22 @@ interface PendingApply {
   example: LogicExample
   spec: LogicSpec
   diff: LogicDiff
+  hadPriorConfig: boolean
 }
 
 function renderDiff(d: LogicDiff): string {
   return d.changes
-    .map((c) => {
+    .map((c): string => {
       switch (c.kind) {
         case 'strategy': return `Strategy: ${c.from} → ${c.to}`
         case 'contracts': return `Contracts: ${c.fromCount} → ${c.toCount}`
         case 'gates': return `Gates: ${c.fromCount} → ${c.toCount}`
         case 'introduce': return `Introduce ${c.strategy} reasoning`
         case 'remove': return `Remove ${c.strategy} reasoning`
+        default: {
+          const _exhaustive: never = c
+          return _exhaustive
+        }
       }
     })
     .join(' · ')
@@ -54,20 +59,20 @@ export function LoadExampleDropdown({ nodeId, userId, currentSpec, onApply }: Lo
     }
     const d = diff(currentSpec, spec)
     if (currentSpec && !d.isNoOp) {
-      setPending({ example, spec, diff: d })
+      setPending({ example, spec, diff: d, hadPriorConfig: true })
       return
     }
-    applyNow(example, spec)
+    applyNow(example, spec, false)
   }
 
-  function applyNow(example: LogicExample, spec: LogicSpec) {
+  function applyNow(example: LogicExample, spec: LogicSpec, hadPriorConfig: boolean) {
     onApply(spec)
     emitExampleLoaded({
       userId,
       nodeId,
       exampleId: example.id,
       strategy: getStrategy(spec) ?? 'unknown',
-      hadPriorConfig: currentSpec != null,
+      hadPriorConfig,
     })
     const cc = spec.contracts ? (spec.contracts.inputs?.length ?? 0) + (spec.contracts.outputs?.length ?? 0) : 0
     const strat = getStrategy(spec) ?? example.strategy
@@ -86,6 +91,8 @@ export function LoadExampleDropdown({ nodeId, userId, currentSpec, onApply }: Lo
         aria-label="Load example"
         className="w-full rounded border border-border bg-card px-2 py-1 text-xs"
         defaultValue=""
+        // Uncontrolled reset: keeps the "Select an example…" placeholder visible
+        // after each selection without needing a separate selectedIndex state.
         onChange={(e) => {
           const v = e.target.value
           if (v) void handleSelect(v)
@@ -106,7 +113,7 @@ export function LoadExampleDropdown({ nodeId, userId, currentSpec, onApply }: Lo
             <button
               type="button"
               className="rounded bg-primary text-primary-foreground px-2 py-1 text-xs"
-              onClick={() => applyNow(pending.example, pending.spec)}
+              onClick={() => applyNow(pending.example, pending.spec, pending.hadPriorConfig)}
             >
               Apply
             </button>
