@@ -70,6 +70,7 @@
     "resend": "^6.9.2",
     "server-only": "^0.0.1",
     "shiki": "^4.0.2",
+    "sonner": "^2.0.7",
     "stitch-root": "github:google-labs-code/stitch-sdk",
     "tailwind-merge": "^3.5.0",
     "tsx": "^4.21.0",
@@ -81,12 +82,16 @@
   "devDependencies": {
     "@eslint/js": "^9.39.3",
     "@tailwindcss/postcss": "^4.2.1",
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.2",
+    "@testing-library/user-event": "^14.6.1",
     "@types/bcrypt": "^6.0.0",
     "@types/mdx": "^2.0.13",
     "@types/node": "^25.3.0",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.4",
+    "axe-core": "^4.11.4",
     "dotenv": "^17.4.1",
     "drizzle-kit": "^0.31.9",
     "eslint": "^9.39.3",
@@ -100,6 +105,7 @@
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.56.1",
     "vite-tsconfig-paths": "^6.1.1",
-    "vitest": "^3.2.4"
+    "vitest": "^3.2.4",
+    "vitest-axe": "^0.1.0"
   }
 }

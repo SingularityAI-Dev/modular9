@@ -4,9 +4,10 @@ import path from "path"
 export default defineConfig({
   test: {
     environment: "node",
-    include: ["src/__tests__/**/*.test.ts"],
+    include: ["src/__tests__/**/*.test.ts", "src/**/*.test.tsx"],
     globals: true,
     testTimeout: 10000,
+    setupFiles: ['src/__tests__/_setup/dom-setup.ts'],
     env: {
       // Enable all feature-gated surfaces in the test suite so unit tests
       // can exercise auth, validation, and handler logic normally.
