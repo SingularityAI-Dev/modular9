@@ -9,7 +9,7 @@
 
 ## Where we are
 
-**v1.5 Knowledge Base** is implementation-complete and shipping behind `ENABLE_KNOWLEDGE_BASE` flag (off in prod). **v1.6 work** (workflow-summary, design-systems, composer skill-aware DAG) is mostly shipped. **LogicMD product surface** (badge + bundled examples to make the existing-but-invisible LogicMD execution discoverable) is the next initiative, in a fresh Superpowers session.
+**v1.5 Knowledge Base** is implementation-complete and shipping behind `ENABLE_KNOWLEDGE_BASE` flag (off in prod). **v1.6 work** (workflow-summary, design-systems, composer skill-aware DAG) is mostly shipped. **LogicMD product surface** spec is **written and awaiting user review** at `docs/superpowers/specs/2026-05-24-logicmd-visibility-surface-design.md`; all 3 design caveats resolved upstream (5 strategies compile, TraceInspector already exists, Vitest instead of Playwright). Next: user reviews spec → `superpowers:writing-plans` builds the implementation plan.
 
 Two milestone-PASS human UATs are deferred (29-07 rollout, 31-04 workflow-summary verification) — implementation is done, gates are advisory not blocking now that GSD is deprecated.
 
@@ -25,7 +25,7 @@ Two milestone-PASS human UATs are deferred (29-07 rollout, 31-04 workflow-summar
 
 ## Next
 
-- **LogicMD product surface** — Make existing LogicMD execution VISIBLE in the canvas UI. Infrastructure ships and runs (logic-middleware, agent-runner scaffold injection, contracts, quality gates, `node:trace` SSE), 18+ templates inject `logicConfig` via `src/lib/templates/index.ts:103-126`, full editor at `src/components/canvas/nodes/logic-editor/`. Gap is purely UX visibility. Scope locked 2026-05-21 to production-grade Option 2: `LogicBadge` on `specialist-node.tsx` (4-state, a11y-complete, click jumps to Logic tab) + `LoadExampleDropdown` in Logic tab (5 bundled `.logic.md` examples, one per shipped reasoning strategy, preview pane + diff). New topic folders: `src/lib/logic/` + `src/components/logic/`. Full test posture (unit + integration + Playwright/Vitest E2E), `docs/logic.md`, README mention. Out-of-scope (explicit): plugin-level `logic:` manifest discovery, workflow-level `canvas.logicConfig`, trace explorer UI, marketplace. **Three caveats to resolve during `superpowers:writing-plans`:** (1) verify all 5 reasoning strategies (`cot, react, tot, got, plan-execute`) actually `compileStep()` in `@logic-md/core@1.5.0`; (2) decide whether `node:trace` events are visible anywhere today, or scope a minimal trace expander; (3) confirm Playwright infra exists, else fall back to Vitest integration test
+- **LogicMD product surface** — Spec written at `docs/superpowers/specs/2026-05-24-logicmd-visibility-surface-design.md`. Production-grade Option 2: `LogicBadge` on `specialist-node.tsx` (4-state, a11y-complete) + `LoadExampleDropdown` in Logic tab (5 bundled `.logic.md` examples, one per shipped reasoning strategy, preview + diff). New topic folders `src/lib/logic/` + `src/components/logic/`. Vitest unit + integration tests, `docs/logic.md`, README mention. **All 3 caveats resolved 2026-05-24:** (1) ✅ all 5 strategies compile in `@logic-md/core@1.5.0` (runtime spike confirmed); (2) ✅ `TraceInspector` already exists at `src/components/canvas/trace-inspector.tsx:63` mounted in `execution-card.tsx:253` — no new trace UI needed; (3) ✅ no Playwright infra → Vitest integration instead. Estimate revised to ~5-7 days (down from 8-10). **Next:** user reviews spec → `superpowers:writing-plans` → `executing-plans`
 - **Phase 28 live UAT re-verify** — 12 items in `28-HUMAN-UAT.md`; #3, #4, #11 should flip green post-deploy after GAP-28-01/02 fixes (now live); remainder still need first-touch browser/worker testing
 - **MCP tool live UAT** — `modular9_list_knowledge_bases` flag-OFF curl-verify pending (needs Claude Desktop session with `MODULAR9_API_KEY`)
 
@@ -55,6 +55,7 @@ Two milestone-PASS human UATs are deferred (29-07 rollout, 31-04 workflow-summar
 
 - **2026-05-24** — **GSD soft-deprecated for modular9.** Superpowers default for new work. `.planning/` is historical archive. STATE.md was rewound this session by `/gsd:execute-phase 29` → restored to truth + deprecation banner added. See `feedback_gsd_soft_deprecated.md`
 - **2026-05-24** — **Push back harder rule adopted** — voice doubt with reasoning even past pushback. See `feedback_push_back_harder.md`
+- **2026-05-24** — **LogicMD spec written** at `docs/superpowers/specs/2026-05-24-logicmd-visibility-surface-design.md`. All 3 caveats resolved (5 strategies compile, TraceInspector exists, Vitest > Playwright). Awaiting user review → `superpowers:writing-plans`
 - **2026-05-21** — **LogicMD product surface scope: production-grade Option 2** (badge + bundled examples). Awaiting fresh-session execution via Superpowers
 - **2026-05-19** — Phase 28.1 closeout: T5 deferred to HUMAN-UAT, autonomous gap plan 28.1-05 closed remaining work
 - **2026-05-16** — Localhost services adopted (`.env.local` override-only, app code untouched). Claude Code connector + trigger validated. Modular9 MCP key rotated. Hermes + OpenClaw paused
