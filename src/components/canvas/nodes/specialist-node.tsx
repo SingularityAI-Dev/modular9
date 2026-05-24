@@ -1,6 +1,5 @@
 'use client'
 
-import type { LogicSpec } from '@logic-md/core'
 import { memo, useState, useEffect, useMemo, useCallback } from 'react'
 import { Handle, Position, type NodeProps } from '@xyflow/react'
 import { Code, Settings, Layers, Plug, CheckCircle2, AlertCircle, Pin } from 'lucide-react'
@@ -30,31 +29,18 @@ import type { LookAheadEdgeData } from '@/lib/execution/look-ahead-filter'
 import { getSkillsForPlugin, SKILL_BY_ID } from '@/lib/custom-skills'
 import type { ConnectorConfig } from '@/lib/execution/connector-executor'
 import type { KBRetrievalConfig } from '@/lib/knowledge-base/retriever'
+import { LogicBadge } from '@/components/logic/logic-badge'
+import { useLogicConfig } from '@/components/logic/use-logic-config'
+import { useLogicExecutionState } from '@/components/logic/use-logic-execution-state'
 
 // ---- Types ----
 
-export interface SpecialistNodeData {
-  pluginId: string | null
-  pluginName: string | null
-  pluginColor: string
-  pluginIcon: string
-  skills: string[]         // available skill names for the selected plugin
-  selectedSkill: string | null
-  selectedModel: string | null
-  status: 'idle' | 'pending' | 'running' | 'complete' | 'error'
-  customPayload: string | null
-  advancedSettings: AdvancedSettings
-  /** Ordered list of active custom skill IDs — injection order into prompt */
-  activeCustomSkills?: string[]
-  /** Native connector config — only used for connector plugins */
-  connectorConfig?: ConnectorConfig
-  /** Knowledge Base retrieval config — only used when pluginId is 'knowledge-base' */
-  kbConfig?: KBRetrievalConfig
-  /** Per-node LOGIC.md override — written by the visual editor (Phase 10), read by middleware (Phase 8 Plan 02) */
-  logicConfig?: LogicSpec
-  /** Phase 32: Pinned output — when set, the worker skips LLM and uses this value */
-  pinnedOutput?: string | null
-}
+// SpecialistNodeData lives in @/types/canvas to avoid a circular dependency:
+// use-logic-execution-state imports SpecialistNodeData; specialist-node imports
+// use-logic-execution-state. Re-exported here for backward compatibility with
+// canvas-shell.tsx, agent-runner.ts, and other consumers that import from this module.
+import type { SpecialistNodeData } from '@/types/canvas'
+export type { SpecialistNodeData } from '@/types/canvas'
 
 // ---- Constants ----
 
@@ -269,9 +255,16 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // Logic visibility surface
+  const logicSummary = useLogicConfig(nodeData.logicConfig)
+  const logicExecState = useLogicExecutionState(id, nodeData.status)
+
   // Dialog state
   const [contentEditorOpen, setContentEditorOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  // Controls which section of AdvancedSettingsDialog is scrolled into view on open.
+  // 'logic' when the LogicBadge is clicked; 'general' for normal settings-icon entry.
+  const [settingsInitialSection, setSettingsInitialSection] = useState<'general' | 'logic'>('general')
 
   // Subscribe to edges for look-ahead indicators
   const edges = useCanvasStore(useShallow((s) => s.edges))
@@ -381,6 +374,19 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
                   {activeSkillCount}S
                 </span>
               )}
+              {/* Logic badge — opens Advanced Settings scrolled to the Logic section */}
+              <LogicBadge
+                hasLogic={logicSummary.hasLogic}
+                strategy={logicSummary.strategy}
+                contractCount={logicSummary.contractCount}
+                gateCount={logicSummary.gateCount}
+                executionState={logicExecState.state}
+                failedGateName={logicExecState.failedGateName}
+                onClick={() => {
+                  setSettingsInitialSection('logic')
+                  setSettingsOpen(true)
+                }}
+              />
               {/* Content editor button */}
               <button
                 className="nodrag p-0.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
@@ -393,7 +399,10 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
               {/* Advanced settings button */}
               <button
                 className="nodrag p-0.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                onClick={() => setSettingsOpen(true)}
+                onClick={() => {
+                  setSettingsInitialSection('general')
+                  setSettingsOpen(true)
+                }}
                 title="Advanced settings"
                 type="button"
               >
@@ -541,7 +550,10 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
                 <button
                   type="button"
                   className="nodrag flex items-center gap-1.5 rounded-md border border-border hover:border-muted-foreground/50 px-2 h-7 w-full text-left transition-colors"
-                  onClick={() => setSettingsOpen(true)}
+                  onClick={() => {
+                    setSettingsInitialSection('general')
+                    setSettingsOpen(true)
+                  }}
                 >
                   <Layers className="size-3 text-muted-foreground shrink-0" />
                   {activeSkillCount > 0 ? (
@@ -650,6 +662,7 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
         initialConnectorConfig={nodeData.connectorConfig}
         initialKBConfig={nodeData.kbConfig}
         initialLogicConfig={nodeData.logicConfig}
+        scrollToSection={settingsInitialSection}
       />
     </>
   )

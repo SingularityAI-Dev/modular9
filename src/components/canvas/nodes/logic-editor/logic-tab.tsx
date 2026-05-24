@@ -7,6 +7,7 @@ import { ContractEditor } from './contract-editor'
 import { QualityGateBuilder } from './quality-gate-builder'
 import { RawYamlTab } from './raw-yaml-tab'
 import { ImportExportBar } from './import-export'
+import { LoadExampleDropdown } from '@/components/logic/load-example-dropdown'
 import type { LogicEditorProps } from './types'
 import type { LogicSpec } from '@logic-md/core'
 
@@ -38,6 +39,13 @@ export function LogicTab({ nodeId, logicConfig, onConfigChange }: LogicEditorPro
 
   return (
     <div className="flex flex-col gap-3">
+      {/* Load example — userId falls back to 'anonymous'; Task 7 will wire the real session source */}
+      <LoadExampleDropdown
+        nodeId={nodeId}
+        userId="anonymous"
+        currentSpec={logicConfig ?? null}
+        onApply={(spec) => updateConfig(spec)}
+      />
       <ImportExportBar
         config={config}
         onImport={(imported) => updateConfig(imported)}

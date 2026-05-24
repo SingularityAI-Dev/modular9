@@ -1,7 +1,7 @@
 'use client'
 
 import { useCanvasStore } from '@/lib/canvas/store'
-import type { SpecialistNodeData } from '@/components/canvas/nodes/specialist-node'
+import type { SpecialistNodeData } from '@/types/canvas'
 
 export type LogicExecutionState = 'idle' | 'running' | 'failed'
 

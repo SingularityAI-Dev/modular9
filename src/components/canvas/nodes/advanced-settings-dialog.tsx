@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { GitBranch, Lock, Plug, Plus, Trash2, Loader2, CheckCircle, AlertCircle, Database, Upload, Brain } from 'lucide-react'
 import { CustomSkillSelector } from './custom-skill-selector'
 import { LogicTab } from './logic-editor/logic-tab'
@@ -1033,6 +1033,11 @@ interface AdvancedSettingsDialogProps {
   initialKBConfig?: KBRetrievalConfig
   /** Logic configuration (LOGIC.md spec) */
   initialLogicConfig?: LogicSpec
+  /**
+   * When 'logic', the dialog scrolls to the Logic Configuration section on open.
+   * Defaults to 'general' (no scroll — dialog opens at the top).
+   */
+  scrollToSection?: 'general' | 'logic'
 }
 
 // ---- WhatsApp QR Component ----
@@ -1168,7 +1173,10 @@ export function AdvancedSettingsDialog({
   initialConnectorConfig,
   initialKBConfig,
   initialLogicConfig,
+  scrollToSection = 'general',
 }: AdvancedSettingsDialogProps) {
+  // Ref for scroll-to-logic behaviour when badge is clicked
+  const logicSectionRef = useRef<HTMLElement | null>(null)
   const isKnowledgeBase = pluginId === 'knowledge-base'
   const connectorMeta = pluginId ? CONNECTOR_META[pluginId] : null
   const isConnector = !!connectorMeta
@@ -1230,6 +1238,16 @@ export function AdvancedSettingsDialog({
       }
     }
   }, [open, initialSettings, initialCustomSkills, initialConnectorConfig, initialKBConfig, initialLogicConfig, pluginId])
+
+  // Scroll to Logic Configuration section when dialog opens via badge click
+  useEffect(() => {
+    if (!open || scrollToSection !== 'logic') return
+    // The section renders after state sync; a short rAF ensures the DOM is painted
+    const id = requestAnimationFrame(() => {
+      logicSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+    return () => cancelAnimationFrame(id)
+  }, [open, scrollToSection])
 
   async function fetchKnowledgeBases() {
     setKbLoading(true)
@@ -1783,7 +1801,7 @@ export function AdvancedSettingsDialog({
               <hr className="border-border" />
 
               {/* ---- Logic Configuration Section ---- */}
-              <section className="space-y-3">
+              <section ref={logicSectionRef} className="space-y-3">
                 <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                   <Brain className="size-3 text-violet-400" />
                   Logic Configuration
