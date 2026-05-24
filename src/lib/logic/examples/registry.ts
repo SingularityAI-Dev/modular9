@@ -1,7 +1,5 @@
 import type { LogicSpec } from '@logic-md/core'
-import { parse } from '@logic-md/core'
-import fs from 'node:fs'
-import path from 'node:path'
+import { SPECS } from './specs.generated'
 
 export type Strategy = 'cot' | 'react' | 'tot' | 'got' | 'plan-execute'
 
@@ -17,23 +15,18 @@ export interface LogicExample {
   version: string
   source: ExampleSource
   /**
-   * Async loader returning the parsed LogicSpec. Reads from the bundled
-   * .logic.md files at runtime using fs (Node.js server context only —
-   * never called on the Edge runtime or in the browser).
+   * Async loader returning the pre-parsed LogicSpec. Specs are inlined as JS
+   * objects in specs.generated.ts (built by scripts/build-logic-examples.ts),
+   * so this is isomorphic -- safe to call from both server and client components.
    */
   load: () => Promise<LogicSpec>
 }
 
-function loadFromMarkdown(filename: string): () => Promise<LogicSpec> {
-  return async () => {
-    const filePath = path.join(__dirname, filename)
-    const source = fs.readFileSync(filePath, 'utf-8')
-    const result = parse(source)
-    if (!result.ok) {
-      const msg = result.errors.map((e) => e.message).join('; ')
-      throw new Error(`Failed to parse ${filename}: ${msg}`)
-    }
-    return result.data
+function fromGenerated(id: string): () => Promise<LogicSpec> {
+  return () => {
+    const spec = SPECS[id]
+    if (!spec) throw new Error(`No pre-parsed spec found for example id: ${id}`)
+    return Promise.resolve(spec)
   }
 }
 
@@ -47,7 +40,7 @@ export const EXAMPLES: readonly LogicExample[] = [
     tags: ['classification', 'confidence'],
     version: '1.0',
     source: 'core',
-    load: loadFromMarkdown('classifier.logic.md'),
+    load: fromGenerated('classifier'),
   },
   {
     id: 'code-review',
@@ -58,7 +51,7 @@ export const EXAMPLES: readonly LogicExample[] = [
     tags: ['code-review', 'iterative'],
     version: '1.0',
     source: 'core',
-    load: loadFromMarkdown('code-review.logic.md'),
+    load: fromGenerated('code-review'),
   },
   {
     id: 'tree-of-thoughts-planner',
@@ -69,7 +62,7 @@ export const EXAMPLES: readonly LogicExample[] = [
     tags: ['planning', 'branching'],
     version: '1.0',
     source: 'core',
-    load: loadFromMarkdown('tree-of-thoughts-planner.logic.md'),
+    load: fromGenerated('tree-of-thoughts-planner'),
   },
   {
     id: 'dependency-graph-resolver',
@@ -80,7 +73,7 @@ export const EXAMPLES: readonly LogicExample[] = [
     tags: ['graphs', 'topo-sort'],
     version: '1.0',
     source: 'core',
-    load: loadFromMarkdown('dependency-graph-resolver.logic.md'),
+    load: fromGenerated('dependency-graph-resolver'),
   },
   {
     id: 'summarizer-with-retry',
@@ -91,7 +84,7 @@ export const EXAMPLES: readonly LogicExample[] = [
     tags: ['summarization', 'retry'],
     version: '1.0',
     source: 'core',
-    load: loadFromMarkdown('summarizer-with-retry.logic.md'),
+    load: fromGenerated('summarizer-with-retry'),
   },
 ] as const
 
