@@ -127,11 +127,13 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
   },
 
   recordGateFailure: (nodeId, gateName) => {
+    if (get().lastGateFailures.get(nodeId) === gateName) return
     const next = new Map(get().lastGateFailures)
     next.set(nodeId, gateName)
     set({ lastGateFailures: next })
   },
   clearGateFailure: (nodeId) => {
+    if (!get().lastGateFailures.has(nodeId)) return
     const next = new Map(get().lastGateFailures)
     next.delete(nodeId)
     set({ lastGateFailures: next })
@@ -182,14 +184,12 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
   },
 
   reset: () => {
+    // Spread INITIAL_STATE so future slice additions are automatically reset,
+    // then override nodes with a fresh trigger node (INITIAL_STATE.nodes is
+    // created once at module load; createDefaultTriggerNode() gives a new UUID).
     set({
+      ...INITIAL_STATE,
       nodes: [createDefaultTriggerNode()],
-      edges: [],
-      workflow: {
-        id: null,
-        name: 'Untitled Workflow',
-        isDirty: false,
-      },
     })
   },
 }))

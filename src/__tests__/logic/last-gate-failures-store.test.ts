@@ -36,4 +36,19 @@ describe('canvasStore.lastGateFailures', () => {
     useCanvasStore.getState().clearLastGateFailures()
     expect(useCanvasStore.getState().lastGateFailures.size).toBe(0)
   })
+
+  it('clearGateFailure is a no-op when nodeId is not present (Map reference unchanged)', () => {
+    const before = useCanvasStore.getState().lastGateFailures
+    useCanvasStore.getState().clearGateFailure('nonexistent')
+    const after = useCanvasStore.getState().lastGateFailures
+    expect(after).toBe(before) // same reference, no re-render trigger
+  })
+
+  it('recordGateFailure is a no-op when the same nodeId+gateName is set again (Map reference unchanged)', () => {
+    useCanvasStore.getState().recordGateFailure('node-a', 'g1')
+    const before = useCanvasStore.getState().lastGateFailures
+    useCanvasStore.getState().recordGateFailure('node-a', 'g1')
+    const after = useCanvasStore.getState().lastGateFailures
+    expect(after).toBe(before)
+  })
 })
