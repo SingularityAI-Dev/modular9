@@ -5,6 +5,17 @@
 **Updated:** 2026-05-24
 **Active workflow:** Superpowers (`brainstorming` → `writing-plans` → `executing-plans` / `subagent-driven-development`). GSD soft-deprecated; `.planning/` is historical archive. See `~/.claude/projects/-Users-rainierpotgieter-development-modular9/memory/feedback_gsd_soft_deprecated.md`.
 
+## ▶ Next action (user-approved, pending session resume)
+
+Spec is **approved for planning**. Resume sequence after `/clear`:
+
+1. Read this `STATUS.md` + `~/.claude/projects/-Users-rainierpotgieter-development-modular9/memory/brain.md` "WAKE-UP" section
+2. Read `docs/superpowers/specs/2026-05-24-logicmd-visibility-surface-design.md`
+3. Invoke `superpowers:writing-plans` with the spec as input — build implementation plan
+4. Then `superpowers:executing-plans` or `subagent-driven-development`
+
+Do not re-run brainstorming; design is locked.
+
 ---
 
 ## Where we are

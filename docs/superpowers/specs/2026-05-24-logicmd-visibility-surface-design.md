@@ -1,5 +1,6 @@
 ---
-status: draft
+status: approved-for-planning
+approval_note: User approved 2026-05-24 before running /sync + /clear; fresh session should proceed directly to writing-plans without re-running brainstorming.
 date: 2026-05-24
 topic: logicmd-visibility-surface
 workflow: superpowers
