@@ -36,10 +36,13 @@ describe('LogicBadge', () => {
     expect(btn.getAttribute('aria-label')).toMatch(/1 gate/)
   })
 
-  it('renders the "running" state with aria-live=polite', () => {
+  it('renders the "running" state with aria-live=polite on the status wrapper', () => {
     render(<LogicBadge {...summary({ hasLogic: true, strategy: 'react', executionState: 'running' })} />)
+    const status = screen.getByRole('status')
+    expect(status).toHaveAttribute('aria-live', 'polite')
+    // Button still queryable, no aria-live on it
     const btn = screen.getByRole('button')
-    expect(btn).toHaveAttribute('aria-live', 'polite')
+    expect(btn).not.toHaveAttribute('aria-live')
     expect(btn.getAttribute('aria-label')).toMatch(/logic active/i)
   })
 

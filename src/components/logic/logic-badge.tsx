@@ -48,26 +48,21 @@ function stateClasses(p: LogicBadgeProps): string {
 export function LogicBadge(props: LogicBadgeProps) {
   const label = ariaLabelFor(props)
   return (
-    <button
-      type="button"
-      onClick={props.onClick}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          props.onClick()
-        }
-      }}
-      aria-label={label}
-      title={label}
-      aria-live={props.executionState === 'running' ? 'polite' : undefined}
-      className={cn(
-        'inline-flex items-center gap-0.5 rounded-full px-1.5 py-px text-[8px] font-bold leading-none',
-        'focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
-        stateClasses(props),
-      )}
-    >
-      <Brain className="size-2.5" aria-hidden />
-      {props.hasLogic && props.strategy ? <span>{props.strategy}</span> : null}
-    </button>
+    <span role="status" aria-live={props.executionState === 'running' ? 'polite' : 'off'}>
+      <button
+        type="button"
+        onClick={props.onClick}
+        aria-label={label}
+        title={label}
+        className={cn(
+          'inline-flex items-center gap-0.5 rounded-full px-1.5 py-px text-[8px] font-bold leading-none',
+          'focus:outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]',
+          stateClasses(props),
+        )}
+      >
+        <Brain className="size-2.5" aria-hidden />
+        {props.hasLogic && props.strategy ? <span>{props.strategy}</span> : null}
+      </button>
+    </span>
   )
 }

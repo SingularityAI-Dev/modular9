@@ -15,6 +15,9 @@ export interface LogicExecutionSummary {
  * - 'running' when the node's status is currently 'running'
  * - 'failed' when a gate failed during the most recent trace and the node isn't currently running
  * - 'idle' otherwise
+ *
+ * Return value is a fresh object on every call (not reference-stable).
+ * Consumers should not rely on referential equality for memoization.
  */
 export function useLogicExecutionState(
   nodeId: string,
