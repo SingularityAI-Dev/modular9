@@ -40,6 +40,12 @@ export interface CanvasStore {
 
   // Reset to empty state (for new workflow)
   reset: () => void
+
+  /** Per-node last quality-gate failure name. Cleared on new run. Powers LogicBadge 'failed' state. */
+  lastGateFailures: Map<string, string>
+  recordGateFailure: (nodeId: string, gateName: string) => void
+  clearGateFailure: (nodeId: string) => void
+  clearLastGateFailures: () => void
 }
 
 /** Default trigger node placed at canvas origin for every new workflow */
@@ -60,6 +66,7 @@ const INITIAL_STATE = {
     name: 'Untitled Workflow',
     isDirty: false,
   },
+  lastGateFailures: new Map<string, string>(),
 }
 
 export const useCanvasStore = create<CanvasStore>((set, get) => ({
@@ -117,6 +124,20 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
       ),
       workflow: { ...get().workflow, isDirty: true },
     })
+  },
+
+  recordGateFailure: (nodeId, gateName) => {
+    const next = new Map(get().lastGateFailures)
+    next.set(nodeId, gateName)
+    set({ lastGateFailures: next })
+  },
+  clearGateFailure: (nodeId) => {
+    const next = new Map(get().lastGateFailures)
+    next.delete(nodeId)
+    set({ lastGateFailures: next })
+  },
+  clearLastGateFailures: () => {
+    set({ lastGateFailures: new Map() })
   },
 
   updateEdgeData: (id, data) => {

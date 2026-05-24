@@ -539,6 +539,43 @@ export function CanvasShell({ initialShowComposer = false }: { initialShowCompos
   // and LivePreviewDrawer (workflow output renderer) share the same data
   const stream = useExecutionStream(activeRunId)
 
+  // --- LogicBadge gate-failure signal ---
+  // Reads failures from traceData and writes them into the canvas store so the
+  // LogicBadge badge component can subscribe without prop drilling.
+  const recordGateFailure = useCanvasStore((s) => s.recordGateFailure)
+  const clearGateFailure = useCanvasStore((s) => s.clearGateFailure)
+  const clearLastGateFailures = useCanvasStore((s) => s.clearLastGateFailures)
+
+  // New run starting: reset all prior gate failures.
+  // Placed separately from handleRun (which is a callback, not an effect) so
+  // the clear fires synchronously when activeRunId changes, before traceData
+  // arrives, with no race against the traceData effect below.
+  useEffect(() => {
+    clearLastGateFailures()
+  }, [activeRunId, clearLastGateFailures])
+
+  // Scan traceData on every update: find the most-recent failed gate per node.
+  // Iterates steps newest-to-oldest and records the first (latest) failure found.
+  // If a node has no failing gate, clears its entry so stale badges don't persist.
+  useEffect(() => {
+    for (const [nodeId, td] of stream.traceData) {
+      let lastFailedGate: string | null = null
+      for (let i = td.steps.length - 1; i >= 0; i--) {
+        const step = td.steps[i]!
+        const failed = step.gateResults.find((g) => !g.passed)
+        if (failed) {
+          lastFailedGate = failed.gateName
+          break
+        }
+      }
+      if (lastFailedGate) {
+        recordGateFailure(nodeId, lastFailedGate)
+      } else {
+        clearGateFailure(nodeId)
+      }
+    }
+  }, [stream.traceData, recordGateFailure, clearGateFailure])
+
   // Build WorkflowOutputData from the execution stream for the output renderer.
   // Extract ordered node IDs from timeline items of type 'node'.
   const executionOutput = useMemo((): WorkflowOutputData | null => {
