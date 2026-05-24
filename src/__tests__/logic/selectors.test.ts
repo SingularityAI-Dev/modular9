@@ -39,6 +39,9 @@ describe('logic selectors', () => {
   it('hasLogic returns false for null', () => {
     expect(hasLogic(empty)).toBe(false)
   })
+  it('hasLogic returns false for undefined', () => {
+    expect(hasLogic(undefined)).toBe(false)
+  })
   it('hasLogic returns true for any non-null LogicSpec', () => {
     expect(hasLogic(minimal)).toBe(true)
     expect(hasLogic(full)).toBe(true)

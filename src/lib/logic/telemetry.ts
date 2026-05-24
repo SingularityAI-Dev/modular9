@@ -14,6 +14,12 @@ export function emitExampleLoaded(p: BaseFields & { exampleId: string; strategy:
   console.log(JSON.stringify({ event: 'logic.example.loaded', ts: new Date().toISOString(), ...p }))
 }
 
+/**
+ * Badge state is the display state, NOT the raw execution state.
+ * Call site (specialist-node onClick) must map LogicExecutionState 'idle'
+ * to 'none' (no logicConfig) or 'enabled' (logicConfig present) before
+ * emitting. 'running' and 'failed' pass through unchanged.
+ */
 export function emitBadgeClicked(p: BaseFields & { state: 'none' | 'enabled' | 'running' | 'failed' }) {
   console.log(JSON.stringify({ event: 'logic.badge.clicked', ts: new Date().toISOString(), ...p }))
 }
