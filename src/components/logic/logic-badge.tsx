@@ -44,6 +44,13 @@ function stateClasses(p: LogicBadgeProps): string {
  *
  * States: none (dim) · enabled (accent) · running (pulse) · failed (amber).
  * Always renders as a button so keyboard users can open the Logic tab.
+ *
+ * @example
+ * <LogicBadge
+ *   hasLogic={true} strategy="cot" contractCount={2} gateCount={1}
+ *   executionState="idle" failedGateName={null}
+ *   onClick={() => openLogicTab()}
+ * />
  */
 export function LogicBadge(props: LogicBadgeProps) {
   const label = ariaLabelFor(props)

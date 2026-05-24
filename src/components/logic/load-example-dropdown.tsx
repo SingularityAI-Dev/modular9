@@ -41,6 +41,17 @@ function renderDiff(d: LogicDiff): string {
     .join(' · ')
 }
 
+/**
+ * Dropdown that lets users load a bundled LogicMD example onto a Specialist node.
+ * When the node already has a `logicConfig`, a preview/diff pane appears before applying.
+ *
+ * @example
+ * <LoadExampleDropdown
+ *   nodeId={node.id} userId={user.id}
+ *   currentSpec={nodeData.logicConfig ?? null}
+ *   onApply={(spec) => updateNodeLogicConfig(node.id, spec)}
+ * />
+ */
 export function LoadExampleDropdown({ nodeId, userId, currentSpec, onApply }: LoadExampleDropdownProps) {
   const [pending, setPending] = useState<PendingApply | null>(null)
   const sorted = useMemo(() => [...EXAMPLES].sort((a, b) => a.name.localeCompare(b.name)), [])

@@ -95,6 +95,10 @@ function deepMerge(
  *   const compiled = await middleware.compile(pluginId, nodeLogicConfig)
  *   if (compiled) systemPrompt += '\n\n' + compiled.systemPromptSegment
  */
+// Canonical example scaffolds live at src/lib/logic/examples/ and are surfaced
+// to users via LoadExampleDropdown in the Logic Configuration section of the
+// node Advanced Settings dialog. Server pipeline below is independent of those
+// examples — they produce identical LogicSpec objects.
 export class LogicMiddleware {
   private readonly workflowLogicConfig: LogicSpec | undefined
   /** Cache of merged specs keyed by pluginId — avoids redundant merges within a run */

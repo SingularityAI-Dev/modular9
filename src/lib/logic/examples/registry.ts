@@ -22,6 +22,15 @@ export interface LogicExample {
   load: () => Promise<LogicSpec>
 }
 
+/**
+ * Returns an async loader that resolves the pre-parsed LogicSpec for a bundled
+ * example from specs.generated.ts. Safe to call from server and client.
+ *
+ * @example
+ * const load = fromGenerated('classifier')
+ * const spec = await load()
+ * // spec.reasoning.strategy === 'cot'
+ */
 function fromGenerated(id: string): () => Promise<LogicSpec> {
   return () => {
     const spec = SPECS[id]

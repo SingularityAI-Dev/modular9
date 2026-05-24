@@ -13,6 +13,15 @@ export interface LogicDiff {
   changes: LogicDiffChange[]
 }
 
+/**
+ * Computes a human-readable diff between two LogicSpecs.
+ * Returns `isNoOp: true` when the specs are functionally identical.
+ *
+ * @example
+ * const d = diff(currentSpec, candidateSpec)
+ * // d.changes => [{ kind: 'strategy', from: 'cot', to: 'react' }, { kind: 'gates', fromCount: 0, toCount: 2 }]
+ * // d.isNoOp  => false
+ */
 export function diff(
   current: LogicSpec | null | undefined,
   candidate: LogicSpec | null | undefined,

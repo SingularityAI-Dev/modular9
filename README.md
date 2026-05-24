@@ -59,6 +59,10 @@ Upload PDFs, DOCX, Markdown, or plain text. The Knowledge Base node embeds your 
 
 Two pre-wired templates ship out of the box: **Knowledge Q&A Assistant** (chat → KB → Specialist) and **Research with Memory** (chat → Firecrawl → KB → Specialist). Per-user rate limits (20 uploads/hour, 100 ingests/day) protect your Neon + NIM spend; the feature is gated by the `ENABLE_KNOWLEDGE_BASE` env var for staged rollout. See [docs/knowledge-base.md](docs/knowledge-base.md) for the full setup guide.
 
+### Logic-aware specialists
+
+Every Specialist node can attach a `LogicSpec` describing reasoning strategy, input/output contracts, and quality gates. The canvas surfaces a 4-state `LogicBadge` on each node and a "Load example" dropdown inside Advanced Settings, Logic Configuration. See [docs/logic.md](docs/logic.md) for the full operator guide.
+
 ### Look-Ahead Filters
 Plain-English conditional logic on every edge. "Only continue if risk score is RED." "Skip if severity is LOW." No code. No rule builder.
 

@@ -11,6 +11,13 @@ export interface LogicConfigSummary {
   gateCount: number
 }
 
+/**
+ * Derives a memoized summary of a LogicSpec for badge and tooltip rendering.
+ * Returns stable values via `useMemo`; re-computes only when `spec` changes.
+ *
+ * @example
+ * const { hasLogic, strategy, contractCount, gateCount } = useLogicConfig(node.logicConfig)
+ */
 export function useLogicConfig(spec: LogicSpec | null | undefined): LogicConfigSummary {
   return useMemo(
     () => ({
