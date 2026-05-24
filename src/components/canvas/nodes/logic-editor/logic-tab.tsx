@@ -39,7 +39,10 @@ export function LogicTab({ nodeId, logicConfig, onConfigChange }: LogicEditorPro
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Load example — userId falls back to 'anonymous'; Task 7 will wire the real session source */}
+      {/* Load example — userId is 'anonymous': the canvas is a pure client component tree
+          with no SessionProvider and no prop chain from the Server Component page. The
+          next-auth session is server-only. Wire a real userId when a Task 7.5 adds
+          SessionProvider to the canvas layout or passes userId down from CanvasPage. */}
       <LoadExampleDropdown
         nodeId={nodeId}
         userId="anonymous"

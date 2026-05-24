@@ -32,6 +32,7 @@ import type { KBRetrievalConfig } from '@/lib/knowledge-base/retriever'
 import { LogicBadge } from '@/components/logic/logic-badge'
 import { useLogicConfig } from '@/components/logic/use-logic-config'
 import { useLogicExecutionState } from '@/components/logic/use-logic-execution-state'
+import { emitBadgeClicked, emitTabOpened } from '@/lib/logic/telemetry'
 
 // ---- Types ----
 
@@ -383,6 +384,18 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
                 executionState={logicExecState.state}
                 failedGateName={logicExecState.failedGateName}
                 onClick={() => {
+                  // userId: the canvas is a pure client component tree with no SessionProvider.
+                  // next-auth's getSessionUserId() is server-only (async, uses auth()).
+                  // There is no Zustand user slice and no prop chain from CanvasPage.
+                  // 'anonymous' is the correct fallback until a Task 7.5 wires SessionProvider
+                  // into the canvas layout or passes userId down from the Server Component.
+                  const userId = 'anonymous'
+                  const displayState =
+                    logicExecState.state === 'idle'
+                      ? (logicSummary.hasLogic ? 'enabled' : 'none')
+                      : logicExecState.state
+                  emitBadgeClicked({ userId, nodeId: id, state: displayState })
+                  emitTabOpened({ userId, nodeId: id, source: 'badge' })
                   setSettingsInitialSection('logic')
                   setSettingsOpen(true)
                 }}
