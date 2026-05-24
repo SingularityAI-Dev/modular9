@@ -1,0 +1,83 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`bundled logic examples > classifier (cot) > snapshot of compiled systemPromptSegment 1`] = `
+"## Reasoning Strategy
+You are using cot reasoning.
+Max iterations: 3
+
+## Current Step: classify
+Read the input, identify distinguishing signals, and map to one category.
+
+Apply chain-of-thought reasoning. First enumerate the candidate categories from the input context. For each category, list evidence for and against assignment. Select the category with the strongest evidence. Estimate your confidence as a number between 0.0 and 1.0. Produce output as JSON with fields \`category\` (string) and \`confidence\` (number).
+
+
+## Pre-Response Checklist
+Before responding, verify:
+- [ ] Confidence below threshold; re-examine category signals.
+- [ ] Classification confidence is below 0.6; retry with more deliberate reasoning."
+`;
+
+exports[`bundled logic examples > code-review (react) > snapshot of compiled systemPromptSegment 1`] = `
+"## Reasoning Strategy
+You are using react reasoning.
+Max iterations: 5
+
+## Current Step: review
+Iteratively analyse the code diff, fetch context via tools, and produce findings.
+
+Follow the ReAct loop. Observe the code provided. Reason about potential issues: correctness, security, performance, style, and maintainability. If critical context is missing (e.g. callers, tests, types), use tool calls to request it before finalising your analysis. When you have sufficient context, produce a findings array. Each finding must include \`severity\` (error|warning|info), \`line\` (nullable number), and \`message\` (string).
+
+
+## Pre-Response Checklist
+Before responding, verify:
+- [ ] No findings produced; escalate for human review.
+- [ ] Review produced zero findings; escalate to human reviewer."
+`;
+
+exports[`bundled logic examples > dependency-graph-resolver (got) > snapshot of compiled systemPromptSegment 1`] = `
+"## Reasoning Strategy
+You are using got reasoning.
+Max iterations: 4
+
+## Current Step: build
+Construct the adjacency list from the provided nodes and edges.
+
+Read the \`nodes\` array (each node has an \`id\`) and \`edges\` array (each edge has \`from\` and \`to\` fields). Build an adjacency list representing the dependency graph. Validate that all edge endpoints reference valid node ids.
+
+
+## Pre-Response Checklist
+Before responding, verify:
+- [ ] Dependency cycle detected; human intervention required before execution."
+`;
+
+exports[`bundled logic examples > summarizer-with-retry (plan-execute) > snapshot of compiled systemPromptSegment 1`] = `
+"## Reasoning Strategy
+You are using plan-execute reasoning.
+Max iterations: 3
+
+## Current Step: plan
+Plan the summary structure before writing.
+
+Analyse the input text. Identify the main topic, key supporting points, and any critical conclusions. Outline a two- to four-section structure for the summary: introduction, key points, and conclusion. Keep the plan itself brief (one sentence per section).
+
+
+## Pre-Response Checklist
+Before responding, verify:
+- [ ] Summary violates the 100-800 character length constraint; retry with tighter editing."
+`;
+
+exports[`bundled logic examples > tree-of-thoughts-planner (tot) > snapshot of compiled systemPromptSegment 1`] = `
+"## Reasoning Strategy
+You are using tot reasoning.
+Max iterations: 6
+
+## Current Step: branch
+Generate three distinct candidate plans for the given goal.
+
+Generate exactly three candidate plans. Each plan should take a meaningfully different approach to achieving the stated goal. Summarise each plan in 2-4 sentences. Label them Plan A, Plan B, and Plan C.
+
+
+## Pre-Response Checklist
+Before responding, verify:
+- [ ] No plan scored above 0.7; re-generate branches with broader exploration."
+`;
