@@ -2,10 +2,10 @@
 gsd_state_version: 1.0
 milestone: v1.5
 milestone_name: Knowledge Base
-status: executing
-stopped_at: Phase 29 context gathered
-last_updated: "2026-05-19T21:31:16.310Z"
-last_activity: 2026-05-19
+status: archived
+stopped_at: GSD soft-deprecated 2026-05-24 — see /STATUS.md
+last_updated: "2026-05-24T00:00:00.000Z"
+last_activity: 2026-05-24 -- GSD soft-deprecated; STATE.md frozen as historical archive
 progress:
   total_phases: 14
   completed_phases: 9
@@ -14,24 +14,28 @@ progress:
   percent: 98
 ---
 
-# Project State
+> **⚠ FROZEN ARCHIVE — Read /STATUS.md for current state.**
+>
+> GSD framework soft-deprecated for modular9 as of 2026-05-24. This file is preserved as historical context but no longer maintained. Canonical project state lives at `/STATUS.md` (repo root). Do NOT run new `/gsd:*` commands against this project. See `~/.claude/projects/-Users-rainierpotgieter-development-modular9/memory/feedback_gsd_soft_deprecated.md` for rationale.
+>
+> **History fix:** The body below was rewound by `/gsd:execute-phase 29`'s `state begin-phase` step in the 2026-05-24 session ("0 of 6 phases complete"). Truth restored here: v1.5 implementation 6 of 7 phases complete (25, 25.1, 26, 27, 28, 28.1 done; 29 implementation done, rollout UAT deferred). v1.6 mostly complete (31 implementation done UAT deferred; 32, 32.1, 33 done). Phase 30 (`@logic-md/mcp` npm publish) shipped out-of-band as `@logic-md/mcp@1.5.0`.
+
+# Project State (FROZEN HISTORICAL ARCHIVE — see /STATUS.md for live)
 
 ## Project Reference
 
 See: .planning/PROJECT.md (updated 2026-04-19)
 
 **Core value:** Users can build sophisticated multi-agent AI workflows by wiring together specialist nodes on a visual canvas — each node is a complete AI agent with domain skills, commands, and tool connections — without touching code.
-**Current focus:** Phase 27 complete (verified passed 5/5 via gap closure 27-11) — next incomplete: Phase 29 Template + Hardening + Launch
 
-## Current Position
+## Final Position (at deprecation)
 
-Milestone: v1.5 Knowledge Base
-Phase: 29
-Plan: Not started
-Status: Ready to execute
-Last activity: 2026-05-19
+Milestone: v1.5 Knowledge Base — implementation complete, production rollout flag-gated
+v1.6 in flight — Phase 31 implementation done (UAT deferred); 32, 32.1, 33 complete
+Phase 30 — `@logic-md/mcp@1.5.0` published to npm (out-of-band, not GSD-tracked)
+Deferred (advisory gates, not blocking): 29-07 rollout UAT, 31-04 workflow-summary UAT
 
-Progress: [░░░░░░░░░░] 0% (v1.5, 0 of 6 phases complete)
+Progress at deprecation: 54/55 plans (98%). Live status: `/STATUS.md`.
 
 ## v1.5 Phase Structure
 

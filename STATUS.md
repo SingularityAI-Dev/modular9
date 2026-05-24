@@ -1,37 +1,45 @@
-# Status
+# Modular9 — Project Status
 
-> Updated: 2026-05-16
+> Single source of truth. Plain English, no framework. Replaces split GSD `.planning/STATE.md` + `.planning/ROADMAP.md` as of 2026-05-24.
+
+**Updated:** 2026-05-24
+**Active workflow:** Superpowers (`brainstorming` → `writing-plans` → `executing-plans` / `subagent-driven-development`). GSD soft-deprecated; `.planning/` is historical archive. See `~/.claude/projects/-Users-rainierpotgieter-development-modular9/memory/feedback_gsd_soft_deprecated.md`.
+
+---
 
 ## Where we are
 
-Phase 29 (Template + Hardening + Launch) closed in code; awaiting `ENABLE_KNOWLEDGE_BASE=true` flag flip. Claude Code connector validated as both **connector** (M9 → CC CLI, `0a5e575`) and **trigger** (CC MCP → M9 cloud via direct curl with rotated key). Trigger formal end-to-end via `modular9_list_workflows` MCP call pending one Claude Code restart so the MCP server picks up the new env.
+**v1.5 Knowledge Base** is implementation-complete and shipping behind `ENABLE_KNOWLEDGE_BASE` flag (off in prod). **v1.6 work** (workflow-summary, design-systems, composer skill-aware DAG) is mostly shipped. **LogicMD product surface** (badge + bundled examples to make the existing-but-invisible LogicMD execution discoverable) is the next initiative, in a fresh Superpowers session.
 
-## Recent
+Two milestone-PASS human UATs are deferred (29-07 rollout, 31-04 workflow-summary verification) — implementation is done, gates are advisory not blocking now that GSD is deprecated.
 
-- **Claude Code connector validated on localhost (`0a5e575`)** — hermetic smoke script: `success:true`, `raw:"OK"` against CLI v2.1.143. Connector spawns local `claude -p ... --output-format json` via Node `execFile`, parses `.result`, returns canonical `{success,data,raw}`
-- **Modular9 MCP key rotated** — old `m9_b0b54e06...` returned 401 (revoked or DB-mismatched); user issued fresh key, updated `~/.claude.json` line 3233, direct-curl proves auth works. Memory wired so future sessions check the file before asking
-- **Phase 29 closure** — `isKnowledgeBaseEnabled()` + worker/inline-executor guards, `kb.retrieve` observability log, ingest rate limits (20/h, 100/d), 9 API routes + 2 RSC pages + MCP tools gated, two KB-grounded templates shipped, operator doc + rollout runbook
-- **Forensic recovery** — `gsd-code-reviewer` caught 5 Wave-1 source changes silently clobbered by stale-base worktree merge `262c5f5`; restored from original SHAs in `bc85b21` + `9e8ea54`. Post-worktree-merge spot-check rule added to CLAUDE.md
-- **logic-md v1.5.0 shipped to npm (2026-05-16, separate session)** — modular9's vendored `@logic-md/core` dist is now **behind** npm (no longer at parity). v1.5.0 adds executor, tightened schema bounds, tier-1 canaries. Future swap to `@logic-md/core: "^1.5.0"` npm dep is now timely
+## Recently shipped
+
+- **2026-05-19** — Phase 28.1 closed (SSE polling efficiency, worker quota cleanup, autonomous gap-closure plan 28.1-05). `cleanup-uat-phase26-kbs.sql` idempotent re-run confirmed prod state intact
+- **2026-05-18** — Localhost Improve-Prompt routes through `claude` CLI behind `NEXT_PUBLIC_LOCAL_CLAUDE_IMPROVE=true` (`75f541c`). NVIDIA default model untouched on cloud
+- **2026-05-17** — In-process event bus for localhost-inline SSE (`6860de9`). `@logic-md/core` swapped vendored → npm `^1.5.0` (`875cfe1`, −11,494 lines)
+- **2026-05-16** — Modular9 MCP key rotated; `~/.claude.json` line 3234. Local services adopted via `.env.local` overrides (`REDIS_URL=redis://localhost:6379` + `FORCE_INLINE_EXECUTION=true`)
+- **2026-05-14** — Phase 29 implementation closed (PR #1, `3056e45`): `isKnowledgeBaseEnabled()` + worker/inline-executor guards, `kb.retrieve` observability log, ingest rate limits (20/h, 100/d), 9 API routes + 2 RSC pages + MCP tools gated, two KB-grounded templates, operator doc, rollout runbook. EVIDENCE_5 captured (`84ac14d`). Forensic recovery of 5 Wave-1 source files clobbered by stale-base worktree merge (`bc85b21` + `9e8ea54`). Post-worktree-merge stealth-revert spot-check rule added to CLAUDE.md
+- **2026-05-13** — Phase 28 closed (KB canvas node, Settings UI, chunk drawer, inline rename, SSE status badges)
+- **2026-05-10** — Phase 27 closed (REST API, MCP tools, slash command, UAT PASS)
 
 ## Next
 
-- **Post-restart trigger validation** — after user relaunches Claude Code, call `modular9_list_workflows` from the new session; should return the same list direct curl produced. Closes the formal Claude Code connector + trigger validation
-- **Stage 1 (T0)** — User flips `ENABLE_KNOWLEDGE_BASE=true` in Vercel env + redeploys. Then EVIDENCE_1 (own-account smoke of both new templates), EVIDENCE_2 (21-upload rate-limit 429), EVIDENCE_3 (`event:"kb.retrieve"` log grep). Needs Modular9 API key for autonomous driving or user-driven browser testing
-- **Stage 2 (T0..T0+48h)** — Regression UAT: 3 pre-existing templates expect 0 `kb.retrieve` hits, `knowledge-qa-assistant` contrast expects 1. Watch D-27.2 rollback signals (>1/10 retrieval errors, >5% ingest fail/6h, user-tagged incident)
-- **Stage 3 (T0+48h)** — EVIDENCE_6 capture, verifier sign-off in `29-UAT.md`, resume `/gsd:execute-phase 29` for `29-07-SUMMARY.md` → v1.5 milestone gate
+- **LogicMD product surface** — Make existing LogicMD execution VISIBLE in the canvas UI. Infrastructure ships and runs (logic-middleware, agent-runner scaffold injection, contracts, quality gates, `node:trace` SSE), 18+ templates inject `logicConfig` via `src/lib/templates/index.ts:103-126`, full editor at `src/components/canvas/nodes/logic-editor/`. Gap is purely UX visibility. Scope locked 2026-05-21 to production-grade Option 2: `LogicBadge` on `specialist-node.tsx` (4-state, a11y-complete, click jumps to Logic tab) + `LoadExampleDropdown` in Logic tab (5 bundled `.logic.md` examples, one per shipped reasoning strategy, preview pane + diff). New topic folders: `src/lib/logic/` + `src/components/logic/`. Full test posture (unit + integration + Playwright/Vitest E2E), `docs/logic.md`, README mention. Out-of-scope (explicit): plugin-level `logic:` manifest discovery, workflow-level `canvas.logicConfig`, trace explorer UI, marketplace. **Three caveats to resolve during `superpowers:writing-plans`:** (1) verify all 5 reasoning strategies (`cot, react, tot, got, plan-execute`) actually `compileStep()` in `@logic-md/core@1.5.0`; (2) decide whether `node:trace` events are visible anywhere today, or scope a minimal trace expander; (3) confirm Playwright infra exists, else fall back to Vitest integration test
 - **Phase 28 live UAT re-verify** — 12 items in `28-HUMAN-UAT.md`; #3, #4, #11 should flip green post-deploy after GAP-28-01/02 fixes (now live); remainder still need first-touch browser/worker testing
 - **MCP tool live UAT** — `modular9_list_knowledge_bases` flag-OFF curl-verify pending (needs Claude Desktop session with `MODULAR9_API_KEY`)
 
+## Deferred (implementation done, advisory gates only)
+
+- **Phase 29 production rollout (29-07)** — Feature flag-gated off in prod. Flip `ENABLE_KNOWLEDGE_BASE=true` in Vercel env to enable. Runbook lives at `.planning/phases/29-template-hardening-launch/29-ROLLOUT-RUNBOOK.md` with EVIDENCE_1..6 capture template
+- **Phase 31 workflow-summary human UAT (31-04)** — Implementation shipped (migration 0008, summarizer, worker hook, API, UI card); needs human verification of the summary appearing post-execution
+
 ## Backlog (tracked decisions, not wishes)
 
-- **Swap `@logic-md/core` to npm dep** — v1.5.0 is live (shipped 2026-05-16). Replace vendored workspace package with `^1.5.0` npm dep; surfaces stricter schema validation against existing LOGIC.md fixtures in modular9 templates
 - **Hermes connector + trigger** — paused per user; CLI installed at `~/.local/bin/hermes` (v0.7.0, has `chat -q` + built-in `mcp serve/add`). Connector is a one-case mirror of `claude-code` in `connector-executor.ts`; trigger is config-only if Hermes registers `@modular9/mcp` via `hermes mcp add`
 - **OpenClaw trigger** — deferred (`hermes claw` migration tooling exists). Plan when production scope opens
-- **Phase 30** — `@logic-md/mcp` npm publish (parallel, non-blocking on v1.5)
-- **Phase 31** — v1.6 Workflow Summary
-- **GSD framework bug** — `worktree_branch_check` stealth revert (`git reset --soft` preserves stale tree). Fix: replace `--soft` with `--hard` + re-apply, or hard-fail and re-spawn from correct base
-- **Post-wave SUMMARY ↔ HEAD spot-check** — verify SUMMARY.md's claimed identifiers still exist in HEAD's files; would have caught Phase 29 stealth-revert pre-review
+- **GSD framework bug** — `worktree_branch_check` stealth revert (`git reset --soft` preserves stale tree). Fix: replace `--soft` with `--hard` + re-apply, or hard-fail and re-spawn from correct base. (Lower priority now — GSD soft-deprecated for this project, but useful if any GSD project re-engages)
+- **Post-wave SUMMARY ↔ HEAD spot-check** — verify SUMMARY.md's claimed identifiers still exist in HEAD's files; would have caught Phase 29 stealth-revert pre-review. (Same GSD-tooling caveat as above)
 - **Vercel build as pre-merge gate** — CI check or pre-push hook for `pnpm build`; current 4-tool battery misses RSC boundary breaks
 - **ESLint rule** for `import 'server-only'` in worker/client import chain — prevents the `d209764` regression class
 - **999.5** KB doc-count list/detail divergence (`list.ts` vs `detail.ts` filter contract)
@@ -39,5 +47,18 @@ Phase 29 (Template + Hardening + Launch) closed in code; awaiting `ENABLE_KNOWLE
 - **999.7** Clean up 12 stale `UAT-Phase26-*` KBs in prod DB
 - **999.8** `/api/plugins` unescaped control chars (plugin description has raw `\n`)
 - **SEED-001** Token-aware chunker with HF tokenizer for `nv-embedqa-e5-v5`
-- **v1.5 backlog** — thin integration test layer for KB pipeline (happy-path roundtrip per route × consumer)
+- **Composer/chat polish** — Escalation hint on conversational replies; "AI response formatting error." prefix; sync `awesome-design-md` repo to upstream 70+ entries; BullMQ + Upstash worker connection stability
+- **Test coverage** — thin integration test layer for KB pipeline (happy-path roundtrip per route × consumer)
 - **Misc** — GSD agent worktree GC, sidebar white-block regression watch, optimize `public/logo.png` (713 KB), Vercel Pro for sub-daily cron
+
+## Decisions log
+
+- **2026-05-24** — **GSD soft-deprecated for modular9.** Superpowers default for new work. `.planning/` is historical archive. STATE.md was rewound this session by `/gsd:execute-phase 29` → restored to truth + deprecation banner added. See `feedback_gsd_soft_deprecated.md`
+- **2026-05-24** — **Push back harder rule adopted** — voice doubt with reasoning even past pushback. See `feedback_push_back_harder.md`
+- **2026-05-21** — **LogicMD product surface scope: production-grade Option 2** (badge + bundled examples). Awaiting fresh-session execution via Superpowers
+- **2026-05-19** — Phase 28.1 closeout: T5 deferred to HUMAN-UAT, autonomous gap plan 28.1-05 closed remaining work
+- **2026-05-16** — Localhost services adopted (`.env.local` override-only, app code untouched). Claude Code connector + trigger validated. Modular9 MCP key rotated. Hermes + OpenClaw paused
+
+## How to read this file
+
+If `STATUS.md` and `.planning/STATE.md` ever disagree, **`STATUS.md` is canonical**. `.planning/*` files are frozen as of 2026-05-24. To audit shipped work: `git log --since="2026-04-19" --no-merges --oneline`.
