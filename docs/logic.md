@@ -17,11 +17,11 @@ Click the badge at any time to jump straight to the Logic Configuration section 
 
 `@logic-md/core` ships five strategies; one bundled example for each lives in `src/lib/logic/examples/`:
 
-- `cot` — Chain-of-thought. Linear reasoning, ideal for classification and direct transformations. Example: `classifier`.
-- `react` — Reason + act. Iterates with tool calls. Example: `code-review`.
-- `tot` — Tree-of-thoughts. Branches into candidate plans, scores, picks. Example: `tree-of-thoughts-planner`.
-- `got` — Graph-of-thoughts. Builds an explicit reasoning graph. Example: `dependency-graph-resolver`.
-- `plan-execute` — Plan first, then execute. Useful when output structure must be predictable. Example: `summarizer-with-retry`.
+- `cot`: chain-of-thought. Linear reasoning, ideal for classification and direct transformations. Example: `classifier`.
+- `react`: reason + act. Iterates with tool calls. Example: `code-review`.
+- `tot`: tree-of-thoughts. Branches into candidate plans, scores, picks. Example: `tree-of-thoughts-planner`.
+- `got`: graph-of-thoughts. Builds an explicit reasoning graph. Example: `dependency-graph-resolver`.
+- `plan-execute`: plan first, then execute. Useful when output structure must be predictable. Example: `summarizer-with-retry`.
 
 ## Contracts
 
@@ -31,11 +31,11 @@ Contracts declare the input and output shape the LLM must honour. Inputs are pas
 
 Quality gates run after the contract check. Each gate is a boolean expression over `output` (or the wider execution context) with an `on_fail` action:
 
-- `retry` — re-prompt the LLM, optionally with the failure message as feedback.
-- `escalate` — propagate the gate failure to the workflow runner.
-- `skip` — accept the output and move on.
-- `abort` — halt the workflow.
-- `revise` — ask the LLM to revise its answer with explicit feedback.
+- `retry`: re-prompt the LLM, optionally with the failure message as feedback.
+- `escalate`: propagate the gate failure to the workflow runner.
+- `skip`: accept the output and move on.
+- `abort`: halt the workflow.
+- `revise`: ask the LLM to revise its answer with explicit feedback.
 
 The `failed` badge state hydrates from the most recent gate result on the latest trace step, so the canvas shows you which gate tripped without opening the execution panel.
 
