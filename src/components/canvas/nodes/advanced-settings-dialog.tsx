@@ -1809,7 +1809,16 @@ export function AdvancedSettingsDialog({
                 <LogicTab
                   nodeId={nodeId}
                   logicConfig={logicConfig}
-                  onConfigChange={(cfg) => setLogicConfig(cfg)}
+                  onConfigChange={(cfg) => {
+                    setLogicConfig(cfg)
+                    // Auto-commit logicConfig to the store so the node badge
+                    // reflects edits immediately and Cancel/close-without-Save
+                    // does not discard loaded examples. Other fields (settings,
+                    // skills, connector/kb) still require Save.
+                    if (!isConnectorNode) {
+                      useCanvasStore.getState().updateNodeData(nodeId, { logicConfig: cfg })
+                    }
+                  }}
                 />
               </section>
 
