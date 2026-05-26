@@ -2,17 +2,18 @@
 
 > Single source of truth. Plain English, no framework. Replaces split GSD `.planning/STATE.md` + `.planning/ROADMAP.md` as of 2026-05-24.
 
-**Updated:** 2026-05-24
+**Updated:** 2026-05-26
 **Active workflow:** Superpowers (`brainstorming` → `writing-plans` → `executing-plans` / `subagent-driven-development`). GSD soft-deprecated; `.planning/` is historical archive. See `~/.claude/projects/-Users-rainierpotgieter-development-modular9/memory/feedback_gsd_soft_deprecated.md`.
 
 ## Where we are
 
-**v1.5 Knowledge Base** is implementation-complete and shipping behind `ENABLE_KNOWLEDGE_BASE` flag (off in prod). **v1.6 work** (workflow-summary, design-systems, composer skill-aware DAG) is mostly shipped. **LogicMD visibility surface SHIPPED 2026-05-24** via Superpowers subagent-driven-development: 17 commits in a clean train on `main` from `b0c99b4` to `4e5bffe`, plan executed task-by-task with two-stage review after each. Browser smoke-test still pending from the user (no automated visual coverage).
+**v1.5 Knowledge Base** is implementation-complete and shipping behind `ENABLE_KNOWLEDGE_BASE` flag (off in prod). **v1.6 work** (workflow-summary, design-systems, composer skill-aware DAG) is mostly shipped. **LogicMD visibility surface SHIPPED 2026-05-24** via Superpowers subagent-driven-development: 17 commits in a clean train on `main` from `b0c99b4` to `4e5bffe`. **2026-05-26 UAT pass 1** caught two state-layering bugs (badge dim after example load, diff banner missing on reopen); fixed at `d934e23` by auto-committing `logicConfig` from the dialog to the canvas store. Full smoke (badge transitions through `running`/`failed` during execution; badge-click scroll) still pending.
 
 Two milestone-PASS human UATs are deferred (29-07 rollout, 31-04 workflow-summary verification) — implementation is done, gates are advisory not blocking now that GSD is deprecated.
 
 ## Recently shipped
 
+- **2026-05-26** — **LogicMD UAT fix** (`d934e23`): `AdvancedSettingsDialog.LogicTab.onConfigChange` auto-commits `logicConfig` to the canvas store via `updateNodeData` so the on-node `LogicBadge` reflects loaded examples immediately and close-without-Save no longer discards them. Other dialog fields keep the Save-button persist model. See `project_settings_dialog_save_model.md` for the rationale.
 - **2026-05-24** — **LogicMD visibility surface shipped.** 4-state `LogicBadge` on every Specialist node, `LoadExampleDropdown` (5 bundled `.logic.md` scaffolds, one per reasoning strategy) in the Advanced Settings Logic Configuration section, `lastGateFailures` Zustand slice + canvas-shell wiring for the badge's `failed` state, real `userId` threaded from the Server Component page through a `UserIdContext` to all telemetry call sites, build-time pre-parsed examples (no `node:fs` in client bundle), 47 new tests passing (5+5+5+25 logic + 7 badge + 3 dropdown + 2 telemetry pipeline). Operator guide at `docs/logic.md`. Plan at `docs/superpowers/plans/2026-05-24-logicmd-visibility-surface.md`. **Surface 3 (TraceInspector deep-link) cut** — TraceInspector is stateless/always-expanded, no meaningful deep-link target. Browser smoke test pending.
 - **2026-05-19** — Phase 28.1 closed (SSE polling efficiency, worker quota cleanup, autonomous gap-closure plan 28.1-05). `cleanup-uat-phase26-kbs.sql` idempotent re-run confirmed prod state intact
 - **2026-05-18** — Localhost Improve-Prompt routes through `claude` CLI behind `NEXT_PUBLIC_LOCAL_CLAUDE_IMPROVE=true` (`75f541c`). NVIDIA default model untouched on cloud
@@ -24,7 +25,7 @@ Two milestone-PASS human UATs are deferred (29-07 rollout, 31-04 workflow-summar
 
 ## Next
 
-- **LogicMD browser smoke test** — Test the shipped visibility surface in a real browser at `localhost:3004`: confirm badge renders on every Specialist node, badge click scrolls the Advanced Settings dialog to the Logic Configuration section, dropdown loads each of the 5 examples cleanly, diff prompt appears on overwrite, badge transitions through `running` and `failed` states during execution. No automated visual coverage exists for this surface.
+- **LogicMD browser smoke test (continue)** — UAT pass 1 (2026-05-26) verified dropdown + diff banner + apply, found and fixed two state-layering bugs. Still to verify post-`d934e23`: badge now shows strategy text after example load, diff banner reappears on reopen (no Save required), badge-click reopens dialog scrolled to Logic Configuration, badge transitions through `running` + `failed` during execution.
 - **LogicMD walkthrough screenshots** — `docs/logic.md` has a "Walkthrough screenshots" placeholder; capture badge in each of the 4 states, dropdown open, preview/diff prompt, TraceInspector expanded.
 - **Phase 28 live UAT re-verify** — 12 items in `28-HUMAN-UAT.md`; #3, #4, #11 should flip green post-deploy after GAP-28-01/02 fixes (now live); remainder still need first-touch browser/worker testing
 - **MCP tool live UAT** — `modular9_list_knowledge_bases` flag-OFF curl-verify pending (needs Claude Desktop session with `MODULAR9_API_KEY`)
