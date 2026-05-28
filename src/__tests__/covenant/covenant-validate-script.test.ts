@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest"
+import { describe, it, expect, afterEach } from "vitest"
 import { execFileSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
@@ -30,8 +30,17 @@ name: tmp-invalid
 `
 
 describe("covenant-validate.ts gating behavior", () => {
+  const tempDirs: string[] = []
+
+  afterEach(() => {
+    for (const dir of tempDirs.splice(0)) {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it("exits 0 for a valid COVENANT.md", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cov-"))
+    tempDirs.push(dir)
     const f = path.join(dir, "COVENANT.md")
     fs.writeFileSync(f, VALID)
     expect(runOn(f).code).toBe(0)
@@ -39,6 +48,7 @@ describe("covenant-validate.ts gating behavior", () => {
 
   it("exits 1 for a COVENANT.md missing covenant_version", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cov-"))
+    tempDirs.push(dir)
     const f = path.join(dir, "COVENANT.md")
     fs.writeFileSync(f, INVALID)
     const { code } = runOn(f)

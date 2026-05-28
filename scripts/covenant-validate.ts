@@ -46,8 +46,9 @@ function silenced<T>(fn: () => T): T {
 }
 
 function main(): void {
-  const explicit = process.argv.slice(2).filter((a) => a.endsWith("COVENANT.md"))
-  const targets = explicit.length > 0 ? explicit : discoverCovenants()
+  const rawArgs = process.argv.slice(2)
+  const explicit = rawArgs.filter((a) => a.endsWith("COVENANT.md"))
+  const targets = rawArgs.length > 0 ? explicit : discoverCovenants()
 
   if (targets.length === 0) {
     console.log("covenant-validate: no COVENANT.md files found")
