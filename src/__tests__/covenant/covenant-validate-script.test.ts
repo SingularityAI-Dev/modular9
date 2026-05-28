@@ -1,0 +1,47 @@
+import { describe, it, expect } from "vitest"
+import { execFileSync } from "node:child_process"
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+
+const SCRIPT = path.resolve(process.cwd(), "scripts/covenant-validate.ts")
+
+function runOn(file: string): { code: number; out: string } {
+  try {
+    const out = execFileSync("pnpm", ["tsx", SCRIPT, file], { encoding: "utf8" })
+    return { code: 0, out }
+  } catch (e) {
+    const err = e as { status: number; stdout?: string; stderr?: string }
+    return { code: err.status ?? 1, out: `${err.stdout ?? ""}${err.stderr ?? ""}` }
+  }
+}
+
+const VALID = `---
+covenant_version: "1.0"
+name: tmp-valid
+domain:
+  purpose: a valid minimal covenant
+---
+`
+
+const INVALID = `---
+name: tmp-invalid
+---
+`
+
+describe("covenant-validate.ts gating behavior", () => {
+  it("exits 0 for a valid COVENANT.md", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cov-"))
+    const f = path.join(dir, "COVENANT.md")
+    fs.writeFileSync(f, VALID)
+    expect(runOn(f).code).toBe(0)
+  })
+
+  it("exits 1 for a COVENANT.md missing covenant_version", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cov-"))
+    const f = path.join(dir, "COVENANT.md")
+    fs.writeFileSync(f, INVALID)
+    const { code } = runOn(f)
+    expect(code).toBe(1)
+  })
+})
