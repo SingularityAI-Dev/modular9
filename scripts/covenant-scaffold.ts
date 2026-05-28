@@ -43,7 +43,7 @@ function render(p: PluginJson): string {
   return `---
 covenant_version: "1.0"
 name: ${p.id}
-version: ${version}
+version: "${version}"
 stability: stable
 domain:
   purpose: ${yamlQuote(purpose)}
@@ -67,6 +67,7 @@ function main(): void {
 
   let created = 0
   let skipped = 0
+  let failed = 0
   for (const id of dirs) {
     const manifestPath = path.join(PLUGINS_DIR, id, "plugin.json")
     if (!fs.existsSync(manifestPath)) continue
@@ -75,11 +76,17 @@ function main(): void {
       skipped++
       continue
     }
-    const p = JSON.parse(fs.readFileSync(manifestPath, "utf8")) as PluginJson
-    fs.writeFileSync(out, render({ ...p, id }))
-    created++
+    try {
+      const p = JSON.parse(fs.readFileSync(manifestPath, "utf8")) as PluginJson
+      // id from the directory name is the source of truth, overriding any id field in plugin.json
+      fs.writeFileSync(out, render({ ...p, id }))
+      created++
+    } catch (e) {
+      failed++
+      console.error(`covenant-scaffold: failed ${id}: ${(e as Error).message}`)
+    }
   }
-  console.log(`covenant-scaffold: created ${created}, skipped ${skipped} (existing)`)
+  console.log(`covenant-scaffold: created ${created}, skipped ${skipped} (existing), failed ${failed}`)
 }
 
 main()
