@@ -102,6 +102,9 @@ export const PluginManifestSchema = z.object({
   commands: z.array(CommandDefinitionSchema).optional(),
   // Logic-MD — optional relative path to LOGIC.md within the plugin directory
   logic: z.string().optional(),
+  // Covenant — optional relative path to COVENANT.md within the plugin directory.
+  // Defaults to ./COVENANT.md when omitted. CI-only in Phase 1; no runtime parse yet.
+  covenant: z.string().optional(),
   // logicSpec — parsed LogicSpec, populated by registry at load time when `logic` is set.
   // Uses z.any() because LogicSpec is validated by @logic-md/core's own parser, not Zod.
   logicSpec: z.any().optional(),
