@@ -51,6 +51,15 @@ Describe a workflow in plain English. The AI agent (Llama 3.3 70B via NVIDIA NIM
 ### Modifier Injection Stack
 The core differentiator. Every specialist node accepts stackable custom skills that change how it thinks without replacing its base expertise. Skills inject as ordered behavioural blocks between the base plugin prompt and incoming content. Apply "OWASP Top 10 Deep Focus" to a Code Review node. Apply "Executive Summary Mode" to any node. Stack multiple skills, drag to reorder — execution order matters and is user-controlled.
 
+### Plugin contracts
+
+Every plugin in `src/plugins/` publishes a `COVENANT.md` — its public design
+contract (operations, typed I/O, invariants, dependencies, fixtures). Validation
+and fixtures are gated in CI and pre-commit. See
+[docs/covenant.md](docs/covenant.md) for the author guide and
+[docs/adr/0001-covenant-md-adoption.md](docs/adr/0001-covenant-md-adoption.md)
+for the decision record.
+
 ### Native Connectors + Webhook Bridge
 14 native connectors: GitHub, Slack, Notion, HubSpot, Zendesk, Google Drive, Gmail, Outlook, Mailchimp, SendGrid, Mailerlite, Klaviyo, Webhook, Knowledge Base. The Webhook connector sends workflow output to any HTTP endpoint — integrate with any service that accepts webhooks.
 
