@@ -661,17 +661,34 @@ covenant-test: ✓ 1 plugin(s) passed fixtures
 
 - [ ] **Step 4: Prove the gate fails on a bad fixture (temporary)**
 
+> **Failure lever (corrected during execution):** `covenant test` does NOT compare a fixture's `expect` output against the simulator result — `@covenant-md/core` `test.js:377` gates the comparison on an instance property `this.expect` that is never populated from per-fixture data, and `executeFixture` never destructures `expect`. A fixture passes/fails purely on `success === expectedPass`. The simulator always returns `success: true`, so the reliable way to force a failure is a fixture with `expect_failure: true` (expected outcome `fail`, actual `success: true` → fails). Mutating `expect` would NOT fail anything. Verified empirically.
+
 Run:
 
 ```bash
-# Temporarily break the expectation
-sed -i.bak 's/expect: { query: "" }/expect: { query: "SELECT 1" }/' src/plugins/data-analyst/COVENANT.md
+# Temporarily add an expect_failure fixture the simulator will not satisfy
+cp src/plugins/data-analyst/COVENANT.md /tmp/data-analyst-cov.bak
+# Insert a second fixture with expect_failure: true under quality.fixtures
+python3 - <<'PY'
+import re, pathlib
+p = pathlib.Path("src/plugins/data-analyst/COVENANT.md")
+s = p.read_text()
+inject = """    - id: forced-failure
+      name: forced failure (expect_failure)
+      operation: query-writing
+      input: { request: "anything" }
+      expect_failure: true
+"""
+# append after the existing minimal fixture block (before the closing --- of frontmatter)
+s = s.replace("---\n\n# Data Analyst", inject + "---\n\n# Data Analyst", 1)
+p.write_text(s)
+PY
 pnpm covenant:test; echo "exit=$?"
 # Restore
-mv src/plugins/data-analyst/COVENANT.md.bak src/plugins/data-analyst/COVENANT.md
+cp /tmp/data-analyst-cov.bak src/plugins/data-analyst/COVENANT.md
 ```
 
-Expected: the run prints `✗ src/plugins/data-analyst` and `exit=1`, then the file is restored. Confirm `git status` shows no change to the covenant after restore.
+Expected: the run prints `✗ src/plugins/data-analyst` and `exit=1` (the `forced-failure` fixture reports `Execution failed: success=true`), then the file is restored. Confirm `git status` shows no change to the covenant after restore.
 
 - [ ] **Step 5: Commit**
 
@@ -887,8 +904,17 @@ for a worked example whose fixture asserts the deterministic simulator output.
 ## Fixtures and the simulator
 
 Fixtures run against a deterministic simulator by default (no network, no API
-key): string→`""`, number→`1`, boolean→`true`. Your fixture `expect` must match
-that simulated output, or use operators (`>`, `>=`, partial object matching).
+key): string→`""`, number→`1`, boolean→`true`. Declare a fixture's expected
+output in `expect` for documentation and forward-compatibility, and set
+`expect_failure: true` for fixtures whose operation is expected to fail.
+
+> Note: the upstream `@covenant-md/core@1.0.0` test runner does not currently
+> compare `expect` against the simulator output (`test.js:377` gates on an
+> unset instance property). Today `covenant test` verifies that the covenant
+> parses, the skill runner constructs, and each fixture's run outcome matches
+> `expect_failure`. Keep `expect` accurate anyway — it is the contract intent
+> and will be enforced once the runner is fixed. Tracked in ADR 0001.
+
 The `process` runner strategy (spawning a real command) is opt-in via a
 top-level `runner` block; not used in Phase 1.
 
@@ -969,14 +995,26 @@ Pin `@covenant-md/core` and `@covenant-md/cli` to `^1.0.0`. Minor/major bumps
 require a deliberate PR with a verification block. COVENANT.md `covenant_version`
 tracks the spec major (`1.0`).
 
-## Known upstream issue (worked around)
+## Known upstream issues (worked around)
 
-`@covenant-md/cli@1.0.0`'s `covenant validate <file>` ignores the validator's
-return value and always exits 0 (`src/cli.js:25-27`; `@covenant-md/core`
-`src/validator.js` returns `{valid, errors}` and never throws/exits). Our gate
-is `scripts/covenant-validate.ts`, which imports `validateCovenant` directly and
-owns the exit code. `lint` and `test` CLI commands exit correctly and are used as
-shipped. File upstream; revisit the wrapper if a fixed CLI ships.
+1. **`covenant validate` never gates.** `@covenant-md/cli@1.0.0`'s
+   `covenant validate <file>` ignores the validator's return value and always
+   exits 0 (`src/cli.js:25-27`; `@covenant-md/core` `src/validator.js` returns
+   `{valid, errors}` and never throws/exits). Our gate is
+   `scripts/covenant-validate.ts`, which imports `validateCovenant` directly and
+   owns the exit code. `lint` and `test` CLI commands exit correctly and are
+   used as shipped.
+2. **Fixture `expect` output is never compared.** `@covenant-md/core`
+   `src/test.js:377` gates output validation on `this.expect` (an instance
+   property never populated from per-fixture data); `executeFixture` does not
+   destructure `expect`. So `covenant test` checks only `success === expectedPass`,
+   not output equality. A fixture's `expect` block documents intent and is
+   forward-compatible with a fixed runner, but today the gate verifies that the
+   covenant parses, the skill runner constructs, and each fixture's run outcome
+   matches `expect_failure`. The reliable failure lever is `expect_failure: true`
+   (the deterministic simulator always returns `success: true`).
+
+File both upstream; revisit the validate wrapper if a fixed CLI ships.
 
 ## Migration path
 
@@ -1090,7 +1128,20 @@ Run:
 
 ```bash
 git checkout -b demo/covenant-bad-fixture
-sed -i.bak 's/expect: { query: "" }/expect: { query: "SELECT 1" }/' src/plugins/data-analyst/COVENANT.md && rm src/plugins/data-analyst/COVENANT.md.bak
+# Add a fixture with expect_failure: true (the real failure lever — see Task 7 Step 4).
+python3 - <<'PY'
+import pathlib
+p = pathlib.Path("src/plugins/data-analyst/COVENANT.md")
+s = p.read_text()
+inject = """    - id: forced-failure
+      name: forced failure (expect_failure)
+      operation: query-writing
+      input: { request: "anything" }
+      expect_failure: true
+"""
+s = s.replace("---\n\n# Data Analyst", inject + "---\n\n# Data Analyst", 1)
+p.write_text(s)
+PY
 git add src/plugins/data-analyst/COVENANT.md
 git commit --no-verify -m "demo: failing fixture (expect CI fail)"
 git push -u origin demo/covenant-bad-fixture

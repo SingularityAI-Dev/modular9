@@ -35,5 +35,7 @@ quality:
 # Data Analyst
 
 Public design contract for the `data-analyst` plugin. The `minimal` fixture
-asserts the simulator's deterministic default output (string→"") so the
-contract is exercised headlessly in CI.
+exercises the `query-writing` operation against the deterministic simulator
+headlessly in CI. Its `expect` records the simulator's default output
+(string→"") as the contract's intent; note the upstream runner does not yet
+compare `expect` (see `docs/adr/0001-covenant-md-adoption.md`).
