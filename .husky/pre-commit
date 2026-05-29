@@ -1,0 +1,5 @@
+staged=$(git diff --cached --name-only --diff-filter=ACM | grep 'COVENANT\.md$' || true)
+if [ -n "$staged" ]; then
+  echo "covenant pre-commit: validating staged COVENANT.md files"
+  pnpm tsx scripts/covenant-validate.ts $staged
+fi

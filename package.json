@@ -22,7 +22,8 @@
     "uat:phase-26": "KB_INGEST_QUEUE_NAME=kb-ingest-uat tsx --env-file=.env.local .planning/phases/26-document-ingestion-queue-worker-handler/uat/run-uat.mjs",
     "audit:defaults": "tsx scripts/audit-user-default-models.ts",
     "audit:nodes": "tsx scripts/audit-node-models.ts",
-    "skills:refresh": "tsx scripts/fetch-design-md.ts"
+    "skills:refresh": "tsx scripts/fetch-design-md.ts",
+    "prepare": "husky"
   },
   "keywords": [],
   "author": "",
@@ -103,6 +104,7 @@
     "eslint": "^9.39.3",
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-security": "^4.0.0",
+    "husky": "^9.1.7",
     "jsdom": "^27.0.1",
     "postcss": "^8.5.6",
     "shadcn": "^3.8.5",
