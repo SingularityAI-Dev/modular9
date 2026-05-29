@@ -7,6 +7,8 @@
     "prebuild": "tsx scripts/build-logic-examples.ts",
     "build": "next build",
     "build:logic-examples": "tsx scripts/build-logic-examples.ts",
+    "covenant:generate": "covenant generate",
+    "covenant:lint": "covenant lint",
     "covenant:scaffold": "tsx scripts/covenant-scaffold.ts",
     "covenant:test": "tsx scripts/covenant-test.ts",
     "covenant:validate": "tsx scripts/covenant-validate.ts",
