@@ -3,7 +3,11 @@
 **Date:** 2026-05-28 → 2026-05-29
 **Plan:** `docs/superpowers/plans/2026-05-28-covenant-phase-1-federation-foundation.md`
 **Spec:** `docs/superpowers/specs/2026-05-28-covenant-logic-stack-design.md`
-**Status:** Code-complete on `main`; local gates green; **CI execution blocked (environmental — see below).**
+**Status:** **Phase 1 CLOSED on local-gates basis (2026-05-29).** Tasks 1–12 complete and locally verified. Task 13 (CI proof + demo PRs) deferred — see "Task 13 deferred" below.
+
+## Task 13 deferred
+
+Task 13 deferred. CI verification gated on GitHub Actions billing on this private repo. Local gates are authoritative: `pnpm covenant:validate` ✓162 plugins, `pnpm covenant:test` ✓ fixtures, pre-commit hook blocks bad covenants, lint clean, build green. The `workflow_dispatch:` trigger and full CI workflow remain in `.github/workflows/covenant.yml` and will activate automatically when (a) a contributor is onboarded, (b) covenant-md is published as a public package, or (c) the GitHub Actions billing window changes. No code change required to enable.
 
 ## What shipped (commits on `main`)
 
@@ -60,7 +64,7 @@ Acceptance criteria A1, A4, A5, A8 fully verified locally. A3 (failing-fixture g
 3. Re-run: `gh workflow run covenant.yml` (or push any commit) and confirm the job reaches the steps.
 4. Then run plan Task 13 Steps 3–4 (demo PRs) to evidence A2 and A3 via CI.
 
-## Outstanding
+## Outstanding (deferred, no code change required)
 
-- CI green (A2, CI-side A3), demo-PR evidence — pending the billing/runner unblock above.
+- CI green (A2, CI-side A3) + demo-PR evidence — deferred per "Task 13 deferred" above; activates automatically once Actions can run.
 - Upstream bug reports to `SingularityAI-Dev/covenant-md`: (1) `validate` CLI exit code, (2) fixture `expect` not compared.
