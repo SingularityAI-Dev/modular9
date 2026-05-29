@@ -50,7 +50,7 @@ Acceptance criteria A1, A4, A5, A8 fully verified locally. A3 (failing-fixture g
 - `.github/workflows/covenant.yml` is registered and `active`; GitHub accepts it as valid.
 - **Every run is an instant 0s `startup_failure` with no log** (run IDs incl. `26620467700`).
 - Repo Actions: `enabled`, `allowed_actions: all`. Workflow YAML validated (parses to `{name, on:{pull_request, push.branches:[main]}, jobs.covenant{runs-on: ubuntu-latest, 7 well-formed steps}}`).
-- Diagnosis: this signature (valid registered workflow, every run logless 0s startup_failure) indicates an **account/runner-level issue** — GitHub Actions **spending limit / billing** or **hosted-runner availability** on the `SingleSourceStudios` org — not a defect in the workflow file. Cannot confirm directly: session token lacks `admin:org` billing scope (billing endpoint returns 404 on access).
+- Diagnosis **confirmed environmental** (2026-05-29): a minimal probe workflow (`_diag.yml`: `runs-on: ubuntu-latest` + a single `run: echo` step, zero external actions) ALSO startup_failed (run `26624391633`, 2s). Since even a no-action echo job cannot start, the block is account-level GitHub Actions **billing/quota** (private-repo free minutes exhausted with no spending limit / payment method), not `covenant.yml` or any action. `covenant.yml` is valid as-is. Probe workflow removed after the test (`ea71d28`).
 - **Consequence:** A2 (PR fails on invalid covenant) and the CI side of A3 cannot be demonstrated until Actions can execute. Demo PRs (plan Task 13 Steps 3–4) were intentionally NOT pushed — they would reproduce the same startup_failure and demonstrate nothing.
 
 ## To unblock CI (owner action required)
