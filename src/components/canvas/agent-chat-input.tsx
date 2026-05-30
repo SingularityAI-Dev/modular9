@@ -13,18 +13,21 @@ export function AgentChatInput({
   previewOpen = false,
   onResponse,
   pendingPrompt,
+  onPendingConsumed,
 }: {
   sidebarOpen?: boolean
   previewOpen?: boolean
   onResponse?: (response: AgentResponse) => void
   /** Prompt from Composer view — auto-submitted on mount */
   pendingPrompt?: string | null
+  /** Called once the pending prompt is consumed, so the parent can null it out (prevents re-fire on remount) */
+  onPendingConsumed?: () => void
 }) {
   const [prompt, setPrompt] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [lastResponse, setLastResponse] = useState<AgentResponse | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
-  const pendingHandled = useRef(false)
+  const lastSubmittedPrompt = useRef<string | null>(null)
 
   const { nodes, edges, setNodes, setEdges } = useCanvasStore(
     useShallow((s) => ({
@@ -160,13 +163,17 @@ export function AgentChatInput({
     }
   }
 
-  // Auto-submit pending prompt from Composer view
+  // Auto-submit pending prompt from Composer view.
+  // Fire immediately on mount — no artificial delay. Guard double-fire by the
+  // prompt VALUE, not a boolean ref: a boolean resets on remount and the old
+  // blind 600ms setTimeout was cleared by any remount inside its window, both of
+  // which silently dropped the submit so no server call ever happened. After
+  // consuming, ask the parent to null pendingPrompt so a later remount sees null.
   useEffect(() => {
-    if (pendingPrompt && !pendingHandled.current) {
-      pendingHandled.current = true
-      // Delay briefly to allow canvas to mount and render
-      const timer = setTimeout(() => handleSubmit(pendingPrompt), 600)
-      return () => clearTimeout(timer)
+    if (pendingPrompt && lastSubmittedPrompt.current !== pendingPrompt) {
+      lastSubmittedPrompt.current = pendingPrompt
+      void handleSubmit(pendingPrompt)
+      onPendingConsumed?.()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingPrompt])

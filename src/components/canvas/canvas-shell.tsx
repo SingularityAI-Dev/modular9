@@ -48,6 +48,7 @@ function CanvasFlowArea({
   currentNodeId,
   initialSidebarTab,
   pendingPrompt,
+  onPendingConsumed,
   onLoadTemplate,
   executionOutput,
   runJustCompleted,
@@ -65,6 +66,8 @@ function CanvasFlowArea({
   initialSidebarTab?: string | null
   /** Prompt from Composer — auto-submitted by AgentChatInput on mount */
   pendingPrompt?: string | null
+  /** Clear the pending prompt in the parent once consumed (prevents re-fire on remount) */
+  onPendingConsumed?: () => void
   /** Template load handler — passed through to CanvasSidebar */
   onLoadTemplate?: (template: WorkflowTemplate) => void
   /** Execution output data for the right drawer */
@@ -447,6 +450,7 @@ function CanvasFlowArea({
             previewOpen={previewOpen}
             onResponse={handleAgentResponse}
             pendingPrompt={pendingPrompt}
+            onPendingConsumed={onPendingConsumed}
           />
         )}
         <LivePreviewDrawer
@@ -770,6 +774,10 @@ export function CanvasShell({ initialShowComposer = false, userId }: { initialSh
     }
   }, [viewParam])
 
+  // Null out the pending prompt once AgentChatInput consumes it, so a remount
+  // (e.g. hydration regeneration) sees null and does not re-fire the agent.
+  const handlePendingConsumed = useCallback(() => setPendingPrompt(null), [])
+
   const handleComposerSkip = useCallback(() => {
     setShowComposer(false)
     if (viewParam === 'composer') {
@@ -830,6 +838,7 @@ export function CanvasShell({ initialShowComposer = false, userId }: { initialSh
           currentNodeId={currentNodeId}
           initialSidebarTab={sidebarTab}
           pendingPrompt={pendingPrompt}
+          onPendingConsumed={handlePendingConsumed}
           onLoadTemplate={handleLoadTemplate}
           executionOutput={executionOutput}
           runJustCompleted={runJustCompleted}
