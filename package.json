@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Multi-agent AI workflow builder",
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -p 3001",
     "prebuild": "tsx scripts/build-logic-examples.ts",
     "build": "next build",
     "build:logic-examples": "tsx scripts/build-logic-examples.ts",
