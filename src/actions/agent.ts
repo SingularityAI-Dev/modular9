@@ -3,7 +3,7 @@
 import { getSessionUserId } from "@/lib/auth"
 import { loadEnabledPlugins } from "@/lib/plugins/registry"
 import { callLLM } from "@/lib/execution/llm-gateway"
-import { DEFAULT_SUMMARIZER_MODEL } from "@/lib/execution/default-model"
+import { DEFAULT_COMPOSER_MODEL } from "@/lib/execution/default-model"
 import { CUSTOM_SKILLS } from "@/lib/custom-skills"
 import type { Node, Edge } from "@xyflow/react"
 
@@ -16,7 +16,7 @@ export interface AgentResponse {
   }
 }
 
-const AGENT_MODEL = DEFAULT_SUMMARIZER_MODEL
+const AGENT_MODEL = DEFAULT_COMPOSER_MODEL
 
 /** Compressed node shape sent from client — stripped of advancedSettings, skills, status, etc. */
 interface CompressedNode {
