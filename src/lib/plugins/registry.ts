@@ -15,6 +15,36 @@ import { isKnowledgeBaseEnabled } from "@/lib/feature-flags"
 const PLUGINS_DIR = path.join(process.cwd(), "src/plugins")
 
 // ---------------------------------------------------------------------------
+// Registry cache
+// ---------------------------------------------------------------------------
+//
+// loadPluginsUncached() walks all plugin dirs (Zod validation + LOGIC.md +
+// command markdown parsing), ~60-80s in dev. The validated result is
+// deterministic per process, so cache it in a module-level singleton: the first
+// call pays the cost, later calls are near-instant. A process restart reloads
+// (module state resets). In dev, adding or removing a plugin directory bumps
+// PLUGINS_DIR's mtime and busts the cache automatically; resetPluginCache()
+// busts it explicitly (tests, programmatic reloads).
+
+let pluginCache: Promise<PluginManifest[]> | null = null
+let pluginCacheMtimeMs: number | null = null
+
+async function pluginsDirMtimeMs(): Promise<number> {
+  try {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- PLUGINS_DIR is a server-side constant
+    return (await fs.promises.stat(PLUGINS_DIR)).mtimeMs
+  } catch {
+    return 0
+  }
+}
+
+/** Clears the cached registry so the next loadPlugins() rebuilds from disk. */
+export function resetPluginCache(): void {
+  pluginCache = null
+  pluginCacheMtimeMs = null
+}
+
+// ---------------------------------------------------------------------------
 // Plugin loading — supports both new (Anthropic-aligned) and legacy formats
 // ---------------------------------------------------------------------------
 
@@ -26,9 +56,32 @@ const PLUGINS_DIR = path.join(process.cwd(), "src/plugins")
  *
  * Invalid plugins are logged and skipped — they do not crash the registry.
  *
+ * Cached: returns the module-level singleton after the first call.
+ * See resetPluginCache() to force a rebuild.
+ *
  * NOTE: Server-only module. Never import in 'use client' files.
  */
 export async function loadPlugins(): Promise<PluginManifest[]> {
+  // Dev-only: rebuild when a plugin dir is added/removed (changes PLUGINS_DIR
+  // mtime). In production the registry is immutable at runtime, so always serve
+  // the cache and skip the stat.
+  if (pluginCache && process.env.NODE_ENV !== "production") {
+    if ((await pluginsDirMtimeMs()) !== pluginCacheMtimeMs) pluginCache = null
+  }
+
+  if (!pluginCache) {
+    pluginCacheMtimeMs = await pluginsDirMtimeMs()
+    pluginCache = loadPluginsUncached().catch((err) => {
+      pluginCache = null // never cache a failed load
+      throw err
+    })
+  }
+
+  return pluginCache
+}
+
+/** Uncached worker: walks and validates every plugin directory from disk. */
+async function loadPluginsUncached(): Promise<PluginManifest[]> {
   let entries: fs.Dirent[]
 
   try {
