@@ -2,6 +2,10 @@
 
 > Last 20 changes. Full history in git.
 
+- 2026-05-31: Memoized plugin registry (module-level singleton); warm plugin-load ~70s to ~0, the real cause of 2-3 min Composer gens. Dev mtime-bust on PLUGINS_DIR + exported resetPluginCache(); validation and return shape unchanged.
+- 2026-05-31: Composer pre-filters + slims the plugin/skill catalog per request (`system-prompt.ts`); system prompt ~72KB to ~85% smaller via lexical top-N selection, no extra LLM call.
+- 2026-05-31: Auth guard enforced on /canvas + /settings; relocated middleware to `src/middleware.ts` (root copy was silently ignored because the app uses src/). Public routes (/demo, /pricing, /security, /api/*) unaffected.
+- 2026-05-31: /security page DPA + SOC 2 claims reconciled to honest roadmap language (no held-certification assertions).
 - 2026-05-30 — Local dev pinned to port 3001 (`75a3145`, `next dev -p 3001`) so modular9 runs alongside another project on :3000. `.env.local` `AUTH_URL` + `~/.claude.json` `MODULAR9_BASE_URL` → :3001 (not committed). Session cookie carried over with no GitHub re-login (cookies are port-agnostic), so the OAuth callback addition was not needed. Verified: `:3001` serves, `:3000` other project untouched.
 - 2026-05-30 — Composer example-card race fixed (`1c399f4`): card clicks now reliably fire `chatWithAgent`. Removed the blind 600ms auto-submit `setTimeout` in `agent-chat-input.tsx` (any remount inside the window dropped the submit; the boolean `pendingHandled` guard then blocked the re-fire, so no server call ever happened). Now submits on mount, guards double-fire by prompt value, and clears `pendingPrompt` via a new `onPendingConsumed` callback. Verified on :3001 — two cards generated DAGs (18.4s, 24.2s).
 - 2026-05-30 — Local Postgres cutover for offline dev (`6621713`): `docker compose up -d postgres` (pgvector/pgvector:pg16) + host brew Redis; `.env.local` `DATABASE_URL` → local (not committed; Neon line commented for one-line revert). Added `docker/postgres-init/01-enable-pgvector.sql` (`CREATE EXTENSION IF NOT EXISTS vector`) because no Drizzle migration enables pgvector and a fresh volume dies at migration 0003. `pnpm db:migrate` applied all 11 migrations clean; `/canvas` warm-loads ~47ms vs 25-47s on Neon us-east-1. Cloud untouched.
@@ -17,9 +21,3 @@
 - 2026-05-14 — Phase 29 closed in code (PR #1, `3056e45`): template hardening + KB launch readiness, 7 plans across 4 waves
 - 2026-05-14 — `isKnowledgeBaseEnabled()` flag + worker/inline-executor guards + bare-404 gates on 9 KB routes, 2 RSC settings pages, MCP tools, plugin registry
 - 2026-05-14 — `@upstash/ratelimit` ingest gates: 20 uploads/h, 100 ingests/d, fail-OPEN on Redis error, canonical 429 body shape
-- 2026-05-14 — `kb.retrieve` structured observability log (single JSON line per call, try/finally captures `durationMs` on throw)
-- 2026-05-14 — Two KB-grounded templates (`knowledge-qa-assistant`, `research-with-memory`) + `knowledgeBaseNode()` helper + empty-KB banner on canvas node
-- 2026-05-14 — `docs/knowledge-base.md` operator guide (121 lines) + README KB teaser
-- 2026-05-14 — `29-ROLLOUT-RUNBOOK.md` + `29-UAT.md` evidence ledger scaffold
-- 2026-05-14 — EVIDENCE_5 captured (`84ac14d`): prod curl matrix via Vercel Automation Bypass, 13/14 surfaces pass flag-OFF
-- 2026-05-14 — Fix: `templates/index.ts` server-only RSC boundary leak split into `templates/server.ts` (`d209764`) — first clean prod build in 10h
