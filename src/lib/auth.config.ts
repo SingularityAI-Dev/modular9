@@ -8,7 +8,7 @@ export const authConfig: NextAuthConfig = {
   callbacks: {
     authorized({ auth, request: { nextUrl } }) {
       const isLoggedIn = !!auth?.user
-      const _isPlatformRoute =
+      const isPlatformRoute =
         nextUrl.pathname.startsWith("/canvas") ||
         nextUrl.pathname.startsWith("/settings")
       const isAuthRoute =
@@ -16,10 +16,13 @@ export const authConfig: NextAuthConfig = {
         nextUrl.pathname.startsWith("/register") ||
         nextUrl.pathname.startsWith("/verify-email")
 
-      // Auth guard disabled — re-enable when auth is required
-      // if (_isPlatformRoute && !isLoggedIn) {
-      //   return Response.redirect(new URL("/login", nextUrl))
-      // }
+      // Platform routes (/canvas, /settings) require an authenticated session.
+      // All other page routes stay public by default (/demo, marketing pages,
+      // /pricing, /security); /api/* is excluded from middleware by the matcher
+      // in middleware.ts, so the listed public API routes are unaffected.
+      if (isPlatformRoute && !isLoggedIn) {
+        return Response.redirect(new URL("/login", nextUrl))
+      }
       if (isAuthRoute && isLoggedIn) {
         return Response.redirect(new URL("/canvas", nextUrl))
       }
