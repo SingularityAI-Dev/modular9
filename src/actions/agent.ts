@@ -5,6 +5,7 @@ import { loadEnabledPlugins } from "@/lib/plugins/registry"
 import { callLLM } from "@/lib/execution/llm-gateway"
 import { DEFAULT_COMPOSER_MODEL } from "@/lib/execution/default-model"
 import { CUSTOM_SKILLS } from "@/lib/custom-skills"
+import { buildComposerSystemPrompt } from "@/lib/composer/system-prompt"
 import type { Node, Edge } from "@xyflow/react"
 
 export interface AgentResponse {
@@ -51,24 +52,6 @@ export async function chatWithAgent(
     const userId = await getSessionUserId()
 
     const plugins = await loadEnabledPlugins()
-    const pluginContexts = plugins.map((p) => ({
-      id: p.id,
-      name: p.name,
-      description: p.description,
-      color: p.color,
-      icon: p.icon,
-      skills: p.skills
-    }))
-
-    // Catalog: id/label/description/pluginIds/category only — modifierPrompt stays server-side
-    // (D-01, D-08 — must be dynamic at request time, NEVER hardcoded)
-    const customSkillCatalog = CUSTOM_SKILLS.map((s) => ({
-      id: s.id,
-      label: s.label,
-      description: s.description,
-      pluginIds: s.pluginIds,
-      category: s.category ?? null,
-    }))
 
     const isRefinement = currentNodes.length > 0
 
@@ -104,56 +87,20 @@ ${edgesSummary}`
 - Focus on what the user asked to change — do not redesign the entire workflow.`
       : ''
 
-    const systemPrompt = `You are the Modular9 Agent, an expert AI workflow architect.
-Your goal is to build COMPLETE, connected workflows based on user requirements.
-
-AVAILABLE PLUGINS:
-${JSON.stringify(pluginContexts)}
-
-AVAILABLE CUSTOM SKILLS (stack on a specialist node via "activeCustomSkills"; pluginIds:["*"] means universal):
-${JSON.stringify(customSkillCatalog)}
-
-CRITICAL RULES FOR WORKFLOWS:
-1. START WITH A TRIGGER: The FIRST node is ALWAYS a trigger (type: "trigger"). It carries the workflow's input, and the first specialist receives the trigger's output via an edge. Pick the trigger type by how the workflow starts: "chat" when the user supplies content at run time (e.g. "review a contract", "take a blog post"); "webhook" for external events (a form submission, an incoming message, a third-party callback); "cron" for schedules ("daily", "weekly", "every morning").
-2. CONNECT EVERYTHING: Use edges to connect nodes. Nodes MUST be connected from sourceHandle "out" to targetHandle "in".
-3. FILTERS ARE OPT-IN: Leave edges as plain passthrough by default (filterEnabled: false). Only set filterEnabled: true and add a filterInstruction when you actually need to transform, reshape, or gate data between two nodes. Adding a filter that just says "pass output through" wastes an LLM call and can mask upstream failures.
-4. SKILL SELECTION: Leave "selectedSkill" as null (default) — the plugin uses ALL its skills automatically. Only set a specific skill if the user explicitly asks to narrow focus.
-
-PLUGIN SELECTION HEURISTICS:
-1. Match specialist to task semantics, not surface keywords. Prefer the most specialized plugin whose description aligns with the user's intent.
-2. For UI / component / landing-page / hero / form work, pick a frontend specialist (frontend-developer, senior-frontend, frontend-design). Do NOT default to artifacts-builder for UI work.
-3. For brand-styled UI (e.g. "like Stripe", "Linear-inspired", "Vercel-style"), stack the matching design-md-{brand} skill in activeCustomSkills on the frontend specialist. Discover available brands from the AVAILABLE CUSTOM SKILLS catalog above (skills with category "Design Systems").
-4. For multi-step content / data pipelines (research → strategy → writing → publish; transcript → summary → thumbnail; etc.), decompose into one specialist per logical step. Do NOT collapse into a single Artifacts Builder.
-5. artifacts-builder is for one-off interactive HTML / visualization output. It is not a default fallback for "build a [thing]".
-
-NODE STRUCTURES:
-- Trigger: { id: "uuid", type: "trigger", position: {x,y}, data: { type: "chat"|"cron"|"webhook", config: {}, enabled: true } }
-- Specialist: { id: "uuid", type: "specialist", position: {x,y}, data: { pluginId, pluginName, pluginColor, pluginIcon, skills, selectedSkill, activeCustomSkills: string[] (default []), status: "idle" } }
-
-EDGE STRUCTURE:
-- { id: "uuid", source: "node-id", target: "node-id", sourceHandle: "out", targetHandle: "in", data: { filterEnabled: false, filterInstruction: null } }
-
-TOPOLOGY (how data flows — this determines the edges, independent of placement):
-When one step produces content for multiple independent targets, branch from that step to each target in PARALLEL (fan-out), not in a chain. Only chain nodes when each step's output is the direct input to the next.
-Example: repurpose a blog post → [LinkedIn post, X thread, Instagram caption]. The repurpose step branches to all three in parallel, since none of them feeds the others.
-
-DESTINATION (where the workflow ends):
-If the request implies delivery — email, post, publish, push, notify, escalate, save — end the workflow with the matching connector node so the result is actually delivered. If no delivery is implied, the terminal specialist's output is the deliverable; no connector node is needed.
-
-VISUAL LAYOUT (node placement only — has NO effect on data flow or edges):
-Spacing: x+350px per column. Start a new row every 3 nodes. This is purely where nodes sit on the canvas; both fan-out branches and chains are expressed through edges, never through position.${canvasContext}${refinementInstructions}
-
-RESPONSE:
-Return JSON ONLY. No preamble.
-{
-  "message": "Short confirmation.",
-  "summary": "Technical explanation.",
-  "changes": { "nodes": [...], "edges": [...] }
-}`
+    // Pre-filter + slim the plugin/skill catalogs to the entries relevant to
+    // THIS prompt (lexical only, no extra LLM call). See system-prompt.ts.
+    const { systemPrompt, selectedPlugins, selectedSkills } = buildComposerSystemPrompt({
+      prompt,
+      plugins,
+      customSkills: CUSTOM_SKILLS,
+      canvasContext,
+      refinementInstructions,
+    })
 
     const mode = isRefinement ? 'refinement' : 'greenfield'
     console.log(`[Agent] Calling ${AGENT_MODEL} for ${mode} (${currentNodes.length} existing nodes)`)
-    console.log(`[Agent] System prompt: ${pluginContexts.length} plugins, ${customSkillCatalog.length} custom skills, ${systemPrompt.length} bytes`)
+    console.log(`[Agent] System prompt: ${selectedPlugins.length}/${plugins.length} plugins, ${selectedSkills.length}/${CUSTOM_SKILLS.length} custom skills, ${systemPrompt.length} bytes`)
+    console.log(`[Agent] Selected plugins: ${selectedPlugins.map((p) => p.id).join(', ')}`)
 
     // Refinement needs more headroom — LLM must parse existing canvas + generate changes
     const timeout = isRefinement ? 90000 : 60000
