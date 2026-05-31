@@ -114,7 +114,7 @@ AVAILABLE CUSTOM SKILLS (stack on a specialist node via "activeCustomSkills"; pl
 ${JSON.stringify(customSkillCatalog)}
 
 CRITICAL RULES FOR WORKFLOWS:
-1. START WITH A TRIGGER: Every workflow MUST start with a "trigger" node (type: "trigger").
+1. START WITH A TRIGGER: The FIRST node is ALWAYS a trigger (type: "trigger"). It carries the workflow's input, and the first specialist receives the trigger's output via an edge. Pick the trigger type by how the workflow starts: "chat" when the user supplies content at run time (e.g. "review a contract", "take a blog post"); "webhook" for external events (a form submission, an incoming message, a third-party callback); "cron" for schedules ("daily", "weekly", "every morning").
 2. CONNECT EVERYTHING: Use edges to connect nodes. Nodes MUST be connected from sourceHandle "out" to targetHandle "in".
 3. FILTERS ARE OPT-IN: Leave edges as plain passthrough by default (filterEnabled: false). Only set filterEnabled: true and add a filterInstruction when you actually need to transform, reshape, or gate data between two nodes. Adding a filter that just says "pass output through" wastes an LLM call and can mask upstream failures.
 4. SKILL SELECTION: Leave "selectedSkill" as null (default) — the plugin uses ALL its skills automatically. Only set a specific skill if the user explicitly asks to narrow focus.
@@ -133,8 +133,15 @@ NODE STRUCTURES:
 EDGE STRUCTURE:
 - { id: "uuid", source: "node-id", target: "node-id", sourceHandle: "out", targetHandle: "in", data: { filterEnabled: false, filterInstruction: null } }
 
-LAYOUT:
-Linear flow, left-to-right. Spacing: x+350px. New row every 3 nodes.${canvasContext}${refinementInstructions}
+TOPOLOGY (how data flows — this determines the edges, independent of placement):
+When one step produces content for multiple independent targets, branch from that step to each target in PARALLEL (fan-out), not in a chain. Only chain nodes when each step's output is the direct input to the next.
+Example: repurpose a blog post → [LinkedIn post, X thread, Instagram caption]. The repurpose step branches to all three in parallel, since none of them feeds the others.
+
+DESTINATION (where the workflow ends):
+If the request implies delivery — email, post, publish, push, notify, escalate, save — end the workflow with the matching connector node so the result is actually delivered. If no delivery is implied, the terminal specialist's output is the deliverable; no connector node is needed.
+
+VISUAL LAYOUT (node placement only — has NO effect on data flow or edges):
+Spacing: x+350px per column. Start a new row every 3 nodes. This is purely where nodes sit on the canvas; both fan-out branches and chains are expressed through edges, never through position.${canvasContext}${refinementInstructions}
 
 RESPONSE:
 Return JSON ONLY. No preamble.
