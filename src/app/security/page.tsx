@@ -158,18 +158,18 @@ export default function SecurityPage() {
               <div className="rounded-xl bg-white/5 border border-white/10 p-4 space-y-1.5">
                 <div className="flex items-center gap-2">
                   <Clock className="size-3.5 text-yellow-400" />
-                  <span className="text-xs font-semibold text-yellow-400 uppercase tracking-wider">In Progress</span>
+                  <span className="text-xs font-semibold text-yellow-400 uppercase tracking-wider">Planned</span>
                 </div>
                 <p className="text-sm font-medium text-foreground">SOC 2 Type II</p>
-                <p className="text-xs text-muted-foreground">Targeting Q4 2026</p>
+                <p className="text-xs text-muted-foreground">On our roadmap; not yet certified</p>
               </div>
               <div className="rounded-xl bg-white/5 border border-white/10 p-4 space-y-1.5">
                 <div className="flex items-center gap-2">
                   <FileCheck className="size-3.5 text-blue-400" />
-                  <span className="text-xs font-semibold text-blue-400 uppercase tracking-wider">Available</span>
+                  <span className="text-xs font-semibold text-blue-400 uppercase tracking-wider">In Preparation</span>
                 </div>
                 <p className="text-sm font-medium text-foreground">GDPR</p>
-                <p className="text-xs text-muted-foreground">DPA available on request</p>
+                <p className="text-xs text-muted-foreground">DPA in preparation</p>
               </div>
               <div className="rounded-xl bg-white/5 border border-white/10 p-4 space-y-1.5">
                 <div className="flex items-center gap-2">
