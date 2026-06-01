@@ -116,6 +116,10 @@ ${edgesSummary}`
         model: AGENT_MODEL,
         system: systemPrompt,
         prompt,
+        // Composer graphs for complex cards exceed the 4096 gateway default and
+        // truncate mid-JSON. Raise the ceiling for the agent path only — the
+        // gateway default is unchanged for all other callers.
+        maxOutputTokens: 8192,
         signal: controller.signal
       })
     } catch (llmError: any) {

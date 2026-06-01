@@ -273,7 +273,8 @@ PLUGIN SELECTION HEURISTICS:
 
 NODE STRUCTURES:
 - Trigger: { id: "uuid", type: "trigger", position: {x,y}, data: { type: "chat"|"cron"|"webhook", config: {}, enabled: true } }
-- Specialist: { id: "uuid", type: "specialist", position: {x,y}, data: { pluginId, pluginName, pluginColor, pluginIcon, skills, selectedSkill, activeCustomSkills: string[] (default []), status: "idle" } }
+- Specialist: { id: "uuid", type: "specialist", position: {x,y}, data: { pluginId, pluginName, selectedSkill, activeCustomSkills: string[] (default []) } }
+  Emit ONLY those four data fields. Do NOT emit pluginColor, pluginIcon, or skills — the canvas fills those from pluginId. Emitting them wastes output tokens and is ignored.
 
 EDGE STRUCTURE:
 - { id: "uuid", source: "node-id", target: "node-id", sourceHandle: "out", targetHandle: "in", data: { filterEnabled: false, filterInstruction: null } }

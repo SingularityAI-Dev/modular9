@@ -238,7 +238,11 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
   const jurisdiction = useJurisdiction()
   const updateNodeData = useCanvasStore.getState().updateNodeData
 
-  const pluginColor = nodeData.pluginColor || '#6366f1'
+  // Resolve color from the plugin registry by pluginId — the Composer no longer
+  // emits pluginColor (slimmed to save output tokens), and registry colors are
+  // authoritative anyway. Fall back to any stored value, then the default.
+  const pluginColor =
+    plugins.find((p) => p.id === nodeData.pluginId)?.color || nodeData.pluginColor || '#6366f1'
   const status = nodeData.status || 'idle'
   const isConnectorNode = !!nodeData.pluginId && CONNECTOR_IDS.includes(nodeData.pluginId)
 
