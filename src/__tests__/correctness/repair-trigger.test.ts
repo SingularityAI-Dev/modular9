@@ -112,6 +112,75 @@ describe("repairTriggerInvariant", () => {
     expect(out.nodes!.slice(1).map((n) => n.id)).toEqual(["a", "b"])
   })
 
+  it("wires an orphan root to an EXISTING but disconnected trigger (card 6 / contract failure)", () => {
+    // LLM emitted a trigger wired to nothing; the Legal root dangles.
+    const nodes = [
+      { id: "trig", type: "trigger", position: { x: 0, y: 0 }, data: { type: "chat", config: {}, enabled: true } } as Node,
+      specialist("legal", 350),
+      specialist("email", 700),
+      specialist("gmail", 1050),
+    ]
+    const edges = [edge("legal", "email"), edge("email", "gmail")] // trigger wired to nothing
+
+    const out = repairTriggerInvariant({ nodes, edges })!
+    const newWires = out.edges!.filter((e) => e.source === "trig")
+    expect(newWires).toHaveLength(1)
+    expect(newWires[0].target).toBe("legal") // the only non-trigger root
+    expect(newWires[0].data).toEqual({ filterEnabled: false, filterInstruction: null })
+    // No new trigger injected; pre-existing edges preserved.
+    expect(out.nodes!.filter((n) => n.type === "trigger")).toHaveLength(1)
+    expect(out.edges!.filter((e) => e.source !== "trig")).toHaveLength(2)
+  })
+
+  it("does NOT add spurious edges when the trigger is already wired to the sole root (card 1 fan-out)", () => {
+    // trigger → writer, writer fans out to three platform nodes. Only writer is a root,
+    // and it is already wired — the platform nodes must NOT get trigger edges.
+    const changes = {
+      nodes: [
+        { id: "trig", type: "trigger", position: { x: 0, y: 0 }, data: { type: "chat", config: {}, enabled: true } } as Node,
+        specialist("writer", 350),
+        specialist("linkedin", 700, -200),
+        specialist("x", 700),
+        specialist("instagram", 700, 200),
+      ],
+      edges: [edge("trig", "writer"), edge("writer", "linkedin"), edge("writer", "x"), edge("writer", "instagram")],
+    }
+    const out = repairTriggerInvariant(changes)
+    expect(out).toBe(changes) // same reference — nothing added
+  })
+
+  it("wires multiple orphan roots to the FIRST trigger when several triggers exist", () => {
+    const nodes = [
+      { id: "t1", type: "trigger", position: { x: 0, y: 0 }, data: { type: "chat", config: {}, enabled: true } } as Node,
+      { id: "t2", type: "trigger", position: { x: 0, y: 300 }, data: { type: "chat", config: {}, enabled: true } } as Node,
+      specialist("a", 350),
+      specialist("b", 350, 300),
+    ]
+    const out = repairTriggerInvariant({ nodes, edges: [] })!
+    const wiredByT1 = out.edges!.filter((e) => e.source === "t1").map((e) => e.target).sort()
+    expect(wiredByT1).toEqual(["a", "b"])
+    expect(out.edges!.some((e) => e.source === "t2")).toBe(false) // never the second trigger
+    // Triggers are not wired to each other.
+    expect(out.edges!.some((e) => e.target === "t1" || e.target === "t2")).toBe(false)
+  })
+
+  it("does not duplicate an existing trigger→root edge", () => {
+    // Root has an edge from the trigger already, plus a second root that is orphaned.
+    const changes = {
+      nodes: [
+        { id: "trig", type: "trigger", position: { x: 0, y: 0 }, data: { type: "chat", config: {}, enabled: true } } as Node,
+        specialist("wired", 350),
+        specialist("orphan", 350, 300),
+      ],
+      edges: [edge("trig", "wired")],
+    }
+    const out = repairTriggerInvariant(changes)!
+    const toWired = out.edges!.filter((e) => e.source === "trig" && e.target === "wired")
+    const toOrphan = out.edges!.filter((e) => e.source === "trig" && e.target === "orphan")
+    expect(toWired).toHaveLength(1) // not duplicated
+    expect(toOrphan).toHaveLength(1) // orphan now wired
+  })
+
   it("returns undefined/empty graphs unchanged (no spurious trigger)", () => {
     expect(repairTriggerInvariant(undefined)).toBeUndefined()
     const empty = { nodes: [], edges: [] }
