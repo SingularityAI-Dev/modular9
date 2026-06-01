@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useRef, useEffect } from 'react'
-import { PanelLeft, Save, Play, Square, Download, Upload, Zap } from 'lucide-react'
+import { PanelLeft, Save, Play, Square, Download, Upload, Zap, FilePlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -34,6 +34,8 @@ interface CanvasToolbarProps {
   activeRunId?: string | null
   /** Callback to add a trigger node to the canvas */
   onAddTrigger?: () => void
+  /** Callback to start a new, empty workflow (clears canvas + workflow identity) */
+  onNewWorkflow?: () => void
 }
 
 export function CanvasToolbar({
@@ -43,6 +45,7 @@ export function CanvasToolbar({
   isExecuting = false,
   activeRunId = null,
   onAddTrigger,
+  onNewWorkflow,
 }: CanvasToolbarProps) {
   const { nodes, edges, workflow, setWorkflow, setWorkflowName, markClean } = useCanvasStore(
     useShallow((s) => ({
@@ -222,6 +225,18 @@ export function CanvasToolbar({
         >
           <PanelLeft className="size-4" />
           <span className="sr-only">Toggle sidebar</span>
+        </Button>
+
+        {/* New workflow — clears canvas + workflow identity for a deliberate fresh start */}
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-7 gap-1.5 text-xs text-muted-foreground"
+          onClick={() => onNewWorkflow?.()}
+          title="Start a new, empty workflow"
+        >
+          <FilePlus className="size-3.5" />
+          New
         </Button>
 
         {/* Workflow name — inline editable */}

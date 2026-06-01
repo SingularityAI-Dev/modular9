@@ -338,6 +338,21 @@ function CanvasFlowArea({
     setPreviewOpen(true)
   }, [])
 
+  // "New workflow" — deliberate fresh start. reset() clears nodes/edges and the
+  // workflow identity (INITIAL_STATE.workflow.id is null), so the next Save creates
+  // a new record instead of overwriting. Guards unsaved work, matching handleLoadTemplate.
+  const handleNewWorkflow = useCallback(() => {
+    const store = useCanvasStore.getState()
+    const hasContent = store.nodes.length > 0
+    if (hasContent && store.workflow.isDirty) {
+      const confirmed = window.confirm(
+        'Start a new workflow? Unsaved changes will be lost.\n\nContinue?'
+      )
+      if (!confirmed) return
+    }
+    store.reset()
+  }, [])
+
   return (
     <div className="flex h-full w-full flex-col">
       <CanvasToolbar
@@ -347,6 +362,7 @@ function CanvasFlowArea({
         isExecuting={isExecuting}
         activeRunId={activeRunId}
         onAddTrigger={handleAddTrigger}
+        onNewWorkflow={handleNewWorkflow}
       />
       <div className="relative flex-1">
         <CanvasSidebar isOpen={sidebarOpen} onClose={onToggleSidebar} initialTab={initialSidebarTab} onLoadTemplate={handleLoadTemplateWithFit} />
@@ -766,6 +782,21 @@ export function CanvasShell({ initialShowComposer = false, userId }: { initialSh
 
   // Composer handlers
   const handleComposerSubmit = useCallback((prompt: string) => {
+    // Composer cards / view build a NEW workflow. Reset the workflow identity so
+    // the next Save CREATES a fresh record instead of overwriting whatever saved
+    // workflow was previously open (the in-canvas AI bar handles refinement and
+    // intentionally keeps the current id). Mirror handleLoadTemplate's guard +
+    // id:null reset.
+    const store = useCanvasStore.getState()
+    const hasContent = store.nodes.length > 0
+    if (hasContent && store.workflow.isDirty) {
+      const confirmed = window.confirm(
+        'Generating a new workflow will replace your current canvas. Unsaved changes will be lost.\n\nContinue?'
+      )
+      if (!confirmed) return
+    }
+    store.setWorkflow({ id: null, name: 'Untitled Workflow' })
+
     setShowComposer(false)
     setPendingPrompt(prompt)
     // Clean up URL if it had ?view=composer
