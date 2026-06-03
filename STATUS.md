@@ -1,21 +1,21 @@
 # Status
 
-> Updated: 2026-05-31
+> Updated: 2026-06-03
 
 ## Where we are
 
-Modular9 is a Next.js 15 visual workflow orchestrator (canvas + plugins + execution engine). The Composer (AI workflow builder) perf saga is resolved: both root causes of the 2-3 min / OOM generations are fixed. The full 162-plugin/90-skill catalog is no longer serialized into every system prompt, and the plugin registry is now memoized instead of re-read on every call. Auth is now actually enforced on platform routes. Local dev runs against dockerized Postgres+Redis on port 3001; cloud untouched.
+Modular9 is a Next.js 15 visual workflow orchestrator (canvas + plugins + execution engine). Composer (AI workflow builder) correctness pass is shipped and stable: trigger invariant enforced in code, new-workflow overwrite data-loss fixed, complex-card truncation fixed. Latest session shipped the brand refresh (new m9 grid-mark logo as favicon + sidebar mark), including a Vercel image-optimizer cache bust via asset rename. Build green throughout.
 
 ## Recent
 
-- 2026-05-31: Registry memoized (module-level singleton, dev mtime-bust + resetPluginCache); warm plugin-load ~70s to ~0.
-- 2026-05-31: Composer pre-filters + slims catalog per request; system prompt ~72KB to ~85% smaller (avg).
-- 2026-05-31: Auth guard re-enabled on /canvas + /settings; middleware relocated to src/middleware.ts (root copy was ignored by Next 16).
-- 2026-05-31: /security DPA + SOC 2 copy reconciled to roadmap language (no held-cert claims).
-- 2026-05-29: Local-infra cutover (.env.local local services, FORCE_INLINE_EXECUTION=true).
+- 2026-06-03: Brand refresh: new m9 grid-mark logo live as favicon + sidebar brand; asset renamed to `m9-logo.png` to bust Vercel's cross-deploy image-optimizer cache. User confirmed live.
+- 2026-06-01: `repairTriggerInvariant` post-parse repair (trigger invariant: one trigger + all roots wired). Live 7-card UAT caught an orphan-trigger case unit tests missed.
+- 2026-06-01: New-workflow overwrite data-loss fixed (Composer resets workflow id → Save creates; AI bar refines current id) + "New workflow" toolbar button.
+- 2026-06-01: Composer output slimmed (drop pluginColor/icon/skills) + agent `maxOutputTokens:8192`; pluginColor now resolved from registry by pluginId.
+- 2026-05-31: Plugin registry memoized; Composer catalog pre-filtered/slimmed per request; auth enforced on /canvas + /settings.
 
 ## Next
 
-- Composer live-generation UAT (trigger/fan-out/destination/JSON across all 7 example cards) still needs the local stack up + a guest NIM key; blocked on that, not code.
-- Follow-up: rename src/middleware.ts to src/proxy.ts (Next 16 deprecates the "middleware" convention; works with a warning today).
-- Minor: logged-in /login does not always bounce to /canvas (pre-existing isAuthRoute branch); low priority.
+- In-browser 7-card Composer UAT for the truncation fix (`413e179`): confirm first-attempt JSON parse (no truncation/retry) per card and correct node colors. Regression target: 4-email nurture. User runs this (has a login; `/canvas` is auth-guarded with no dev bypass).
+- Follow-up: rename `src/middleware.ts` to `src/proxy.ts` (Next 16 deprecates the "middleware" convention; works with a warning today).
+- Minor: logged-in `/login` does not always bounce to `/canvas` (pre-existing isAuthRoute branch); low priority.
