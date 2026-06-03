@@ -89,7 +89,7 @@ export function Sidebar() {
           collapsed ? "justify-center px-0" : "px-4 gap-2"
         )}>
           <Image
-            src="/logo.png"
+            src="/m9-logo.png"
             alt="Modular9"
             width={24}
             height={24}

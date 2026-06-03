@@ -10,8 +10,8 @@ export const metadata: Metadata = {
   title: "Modular9",
   description: "Multi-agent AI workflow builder",
   icons: {
-    icon: "/logo.png",
-    apple: "/logo.png",
+    icon: "/m9-logo.png",
+    apple: "/m9-logo.png",
   },
 }
 
