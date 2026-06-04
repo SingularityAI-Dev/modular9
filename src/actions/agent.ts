@@ -103,11 +103,14 @@ ${edgesSummary}`
     console.log(`[Agent] System prompt: ${selectedPlugins.length}/${plugins.length} plugins, ${selectedSkills.length}/${CUSTOM_SKILLS.length} custom skills, ${systemPrompt.length} bytes`)
     console.log(`[Agent] Selected plugins: ${selectedPlugins.map((p) => p.id).join(', ')}`)
 
-    // Refinement needs more headroom — LLM must parse existing canvas + generate changes
-    const timeout = isRefinement ? 90000 : 60000
+    // Refinement needs more headroom — the model must parse the existing canvas
+    // AND re-emit the complete graph. A 15-node canvas legitimately exceeds 90s
+    // when NIM is under load (observed 2026-06-04: two back-to-back aborts at
+    // 90s on a 15-node refinement). 180s fits Vercel's 300s function ceiling.
+    const timeout = isRefinement ? 180000 : 60000
     const controller = new AbortController()
     const timeoutId = setTimeout(() => controller.abort(), timeout)
-    const timeoutLabel = isRefinement ? '90' : '60'
+    const timeoutLabel = String(timeout / 1000)
 
     let result
     try {
