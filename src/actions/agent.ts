@@ -144,15 +144,28 @@ ${edgesSummary}`
         }
       }
 
-      // Detect NVIDIA API error with status code
+      // Detect NVIDIA API error — classify by the HTTP status the gateway
+      // attaches to the error object, never by parsing the response body.
       if (msg.includes("NVIDIA API Error")) {
         console.error("[Agent] NVIDIA API error:", msg)
-        const statusMatch = msg.match(/\((\d+)\)/)
-        const status = statusMatch?.[1]
-        if (status === "401" || status === "403") {
+        const status: number | undefined =
+          typeof llmError?.status === "number" ? llmError.status : undefined
+        if (status === 401 || status === 403) {
           return {
             message: "NVIDIA API key is invalid or expired. Update it in Settings → API Keys.",
             summary: "### Invalid API Key\nYour NVIDIA NIM API key was rejected (HTTP " + status + ").\n\nGo to **Settings → API Keys**, delete the current key, and add a valid one.\n\nGet a free key at [build.nvidia.com](https://build.nvidia.com)."
+          }
+        }
+        if (status === 429) {
+          return {
+            message: "NVIDIA rate limit hit. Wait a moment and try again — your API key is fine.",
+            summary: "### NVIDIA Rate Limit (HTTP 429)\nYour NVIDIA NIM key hit its request rate limit. This is temporary and **not an API key problem**.\n\nWait a minute and run the prompt again. If it keeps happening, the workflow may be making too many parallel calls for your key tier."
+          }
+        }
+        if (status != null && status >= 500) {
+          return {
+            message: "NVIDIA NIM is at capacity or having issues. Retry in a few minutes — your API key is fine.",
+            summary: `### NVIDIA NIM Unavailable (HTTP ${status})\nNVIDIA's servers refused the request — usually the model endpoint is at capacity. This is transient and **not an API key problem**.\n\nRetry in a few minutes, or switch the workflow to a different NIM model if it persists.`
           }
         }
         return {

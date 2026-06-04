@@ -38,6 +38,64 @@ export function inferProvider(model: string): "openai" | "anthropic" | "nvidia" 
 }
 
 // ---------------------------------------------------------------------------
+// NVIDIA transient-error handling
+// ---------------------------------------------------------------------------
+
+// build.nvidia.com keys allow very low concurrency; shared NIM endpoints also
+// return 503 ResourceExhausted under load. Cap in-flight NVIDIA requests
+// per process and retry transient statuses with exponential backoff.
+// Note: the cap is per-process (Next server and the BullMQ worker each get
+// their own), which is sufficient to stop parallel fan-outs from slamming
+// the key's concurrency limit.
+const NVIDIA_MAX_CONCURRENT = 2
+const NVIDIA_MAX_ATTEMPTS = 3
+const NVIDIA_RETRY_BASE_DELAY_MS = 2000
+const RETRYABLE_STATUSES = new Set([429, 502, 503, 504])
+
+class Semaphore {
+  private waiters: Array<() => void> = []
+  private active = 0
+  constructor(private readonly limit: number) {}
+
+  async acquire(): Promise<void> {
+    if (this.active < this.limit) {
+      this.active++
+      return
+    }
+    // release() hands the slot directly to the next waiter without
+    // decrementing, so active stays correct across the handoff.
+    await new Promise<void>((resolve) => this.waiters.push(resolve))
+  }
+
+  release(): void {
+    const next = this.waiters.shift()
+    if (next) next()
+    else this.active--
+  }
+}
+
+const nvidiaSemaphore = new Semaphore(NVIDIA_MAX_CONCURRENT)
+
+/** Abortable sleep — rejects with AbortError if the signal fires mid-wait. */
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException("Aborted", "AbortError"))
+      return
+    }
+    const onAbort = () => {
+      clearTimeout(timer)
+      reject(new DOMException("Aborted", "AbortError"))
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort)
+      resolve()
+    }, ms)
+    signal?.addEventListener("abort", onAbort, { once: true })
+  })
+}
+
+// ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
 
@@ -97,49 +155,64 @@ export async function callLLM({
   // --- NVIDIA SPECIAL HANDLING (Direct Fetch for Precision) ---
   if (provider === "nvidia") {
     console.log(`[LLMGateway] Direct call to NVIDIA NIM for ${model}`)
-    
+
+    await nvidiaSemaphore.acquire()
     try {
-      const response = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify({
-          model: model,
-          messages: [
-            { role: "system", content: system },
-            { role: "user", content: prompt },
-          ],
-          max_tokens: maxOutputTokens,
-          temperature: 0.1,
-          stream: false, // Agent logic prefers non-streaming for JSON stability
-        }),
-        signal,
-      })
+      for (let attempt = 1; attempt <= NVIDIA_MAX_ATTEMPTS; attempt++) {
+        const response = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${apiKey}`,
+          },
+          body: JSON.stringify({
+            model: model,
+            messages: [
+              { role: "system", content: system },
+              { role: "user", content: prompt },
+            ],
+            max_tokens: maxOutputTokens,
+            temperature: 0.1,
+            stream: false, // Agent logic prefers non-streaming for JSON stability
+          }),
+          signal,
+        })
 
-      if (!response.ok) {
-        const errorText = await response.text()
-        console.error("[LLMGateway] NVIDIA API Error:", errorText)
-        const err = new Error(`NVIDIA API Error (${response.status}): ${errorText}`) as Error & { status: number; provider: string; model: string }
-        err.status = response.status
-        err.provider = "nvidia"
-        err.model = model
-        throw err
+        if (!response.ok) {
+          const errorText = await response.text()
+          if (RETRYABLE_STATUSES.has(response.status) && attempt < NVIDIA_MAX_ATTEMPTS) {
+            const delay = NVIDIA_RETRY_BASE_DELAY_MS * 2 ** (attempt - 1)
+            console.warn(
+              `[LLMGateway] NVIDIA ${response.status} (attempt ${attempt}/${NVIDIA_MAX_ATTEMPTS}), retrying in ${delay}ms`
+            )
+            await sleep(delay, signal)
+            continue
+          }
+          console.error("[LLMGateway] NVIDIA API Error:", errorText)
+          const err = new Error(`NVIDIA API Error (${response.status}): ${errorText}`) as Error & { status: number; provider: string; model: string }
+          err.status = response.status
+          err.provider = "nvidia"
+          err.model = model
+          throw err
+        }
+
+        const data = await response.json()
+        const text = data.choices?.[0]?.message?.content || ""
+        const usage = {
+          promptTokens: data.usage?.prompt_tokens || 0,
+          completionTokens: data.usage?.completion_tokens || 0,
+        }
+
+        onFinish?.(usage)
+        return { text, usage }
       }
-
-      const data = await response.json()
-      const text = data.choices?.[0]?.message?.content || ""
-      const usage = {
-        promptTokens: data.usage?.prompt_tokens || 0,
-        completionTokens: data.usage?.completion_tokens || 0,
-      }
-
-      onFinish?.(usage)
-      return { text, usage }
+      // Unreachable: the loop always returns or throws on the final attempt
+      throw new Error("NVIDIA retry loop exited unexpectedly")
     } catch (error: any) {
       console.error("[LLMGateway] NVIDIA Fetch Error:", error)
       throw error
+    } finally {
+      nvidiaSemaphore.release()
     }
   }
 
