@@ -1,21 +1,23 @@
 # Status
 
-> Updated: 2026-06-04
+> Updated: 2026-06-05
 
 ## Where we are
 
-Modular9 is a Next.js 15 visual workflow orchestrator (canvas + plugins + execution engine). Composer correctness pass is stable (trigger invariant, overwrite data-loss, truncation all fixed). Latest session hardened the NVIDIA path: llm-gateway now retries transient 429/5xx with backoff and caps in-flight NVIDIA calls at 2 per process, and Composer error cards classify by HTTP status so 503s no longer blame the API key. Current user focus is localhost (:3001) working end-to-end; cloud deploy is secondary for now.
+Modular9 is a Next.js 15 visual workflow orchestrator (canvas + plugins + execution engine). This session closed three capability gaps and one parity bug: the GitHub connector can now READ repos (get_contents/get_tree) so audit workflows ground in real source, it can comment on issues, retry-resume now works on localhost (inline executor mirrored the worker's cached-replay logic), and the canvas gained a full execution-visualization layer (flowing edges, terminal edge colors, node status rings, first-class flags with click-to-pan). Localhost (:3001) remains the primary focus; cloud secondary.
 
 ## Recent
 
-- 2026-06-04: NVIDIA resilience (`cc02547`): gateway retry (429/502/503/504, 3 attempts, 2s/4s) + per-process concurrency cap of 2; status-aware agent error cards (429/5xx = "key is fine, retry", only 401/403 point at Settings). Root cause of the parallel security-sweep 503 while the Settings key test passed.
-- 2026-06-03: Brand refresh: new m9 grid-mark logo live as favicon + sidebar brand; asset renamed to `m9-logo.png` to bust Vercel's cross-deploy image-optimizer cache. User confirmed live.
-- 2026-06-01: `repairTriggerInvariant` post-parse repair; new-workflow overwrite data-loss fixed; Composer output slimmed + `maxOutputTokens:8192`.
-- 2026-05-31: Plugin registry memoized; Composer catalog pre-filtered/slimmed per request; auth enforced on /canvas + /settings.
+- 2026-06-05: Execution visualizations shipped (4 commits, subagent-driven dev): blue dash flow, green/red terminal edges with one-shot pulse, node rings, Flag chips + monitor flags strip. Severity SSOT in `src/lib/canvas/execution-flags.ts` keyed to the CONFIRMED gate vocabulary (pass/retry/escalate/fallback/circuit-open only). Reduced-motion respected throughout.
+- 2026-06-05: Inline executor retry-resume parity (`c110b3b`): localhost Retry now replays cached upstream nodes instantly and re-executes only from the failed node.
+- 2026-06-05: GitHub connector grew read actions (`3f82659`) + comment_issue (`155c2b0`); Composer SOURCE GROUNDING section makes "audit my repo" workflows insert a source-read step after the trigger.
+- 2026-06-04: NVIDIA resilience (`cc02547`): gateway retry + per-process concurrency cap 2; status-aware error cards.
 
 ## Next
 
-- User re-runs the parallel security-sweep prompt on localhost :3001 to confirm 503s self-heal under the retry + concurrency cap. If the new "NIM Unavailable" card still appears, the endpoint is saturated: wait or switch model, not a key problem.
-- In-browser 7-card Composer UAT for the truncation fix (`413e179`): confirm first-attempt JSON parse per card and correct node colors. Regression target: 4-email nurture. User runs this.
-- Follow-up: rename `src/middleware.ts` to `src/proxy.ts` (Next 16 deprecates the "middleware" convention; works with a warning today).
-- Minor: logged-in `/login` does not always bounce to `/canvas` (pre-existing isAuthRoute branch); low priority.
+- User browser UAT for the visualization layer: run a multi-node workflow, watch blue dashes travel, terminal green/red settle with one pulse, flag chip + strip rows pan to nodes. Also verify reduced-motion via OS toggle.
+- User browser UAT: localhost Retry on a mid-chain failure (upstream nodes should flash complete instantly, only failed node onward re-runs).
+- User canvas UAT: Trigger → github get_contents → security-auditor → github create_issue against a real repo; confirm the issue cites actual code.
+- Follow-up (parity gaps found, deliberately not fixed in the retry pass): inline executor lacks the worker's pinned-output block; inline executor emits run:complete even after a node error (UI may rely on run:error). Both worker-only behaviors today.
+- Still open from 06-04: re-run parallel security-sweep on :3001 to confirm 503 self-heal; 7-card Composer truncation UAT.
+- Follow-up: rename `src/middleware.ts` to `src/proxy.ts` (Next 16 deprecation); logged-in `/login` bounce (low priority).
