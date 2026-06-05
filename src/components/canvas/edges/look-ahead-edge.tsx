@@ -97,13 +97,22 @@ export function LookAheadEdge({
   const activeStyle = useMemo((): CSSProperties | undefined => {
     if (edgeState === 'idle') return style
     const base = style ?? {}
-    // flowing carries the animated dash overlay on top; complete is the same
-    // solid blue without it — a finished hop stays visibly part of the run path
-    if (edgeState === 'flowing' || edgeState === 'complete') {
+    // flowing carries the animated dash overlay on top at full strength;
+    // settled states (complete blue, terminal green/red) render at half
+    // opacity so the at-rest record of the run reads quieter than live flow
+    if (edgeState === 'flowing') {
       return {
         ...base,
         stroke: EXECUTION_FLAG_COLORS.flow,
         strokeWidth: 2.4,
+      }
+    }
+    if (edgeState === 'complete') {
+      return {
+        ...base,
+        stroke: EXECUTION_FLAG_COLORS.flow,
+        strokeWidth: 2.4,
+        strokeOpacity: 0.5,
       }
     }
     if (edgeState === 'success') {
@@ -111,6 +120,7 @@ export function LookAheadEdge({
         ...base,
         stroke: EXECUTION_FLAG_COLORS.success,
         strokeWidth: 2.4,
+        strokeOpacity: 0.5,
       }
     }
     // error
@@ -118,6 +128,7 @@ export function LookAheadEdge({
       ...base,
       stroke: EXECUTION_FLAG_COLORS.error,
       strokeWidth: 2.4,
+      strokeOpacity: 0.5,
     }
   }, [edgeState, style])
 
