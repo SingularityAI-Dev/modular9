@@ -250,6 +250,40 @@
   }
 }
 
+/* ── Execution-time node status rings ── */
+
+/* Keyframe for running-state breathing pulse */
+@keyframes node-ring-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 1.5px #60a5fa, 0 0 12px #60a5fa66, 0 4px 6px -1px rgb(0 0 0 / 0.3);
+  }
+  50% {
+    box-shadow: 0 0 0 1.5px #60a5fa, 0 0 20px #60a5fa99, 0 4px 6px -1px rgb(0 0 0 / 0.3);
+  }
+}
+
+/* running: static blue ring (visible even under reduced motion) */
+.node-ring-running {
+  box-shadow: 0 0 0 1.5px #60a5fa, 0 0 12px #60a5fa66, 0 4px 6px -1px rgb(0 0 0 / 0.3);
+}
+
+/* running: add breathing pulse when motion is OK */
+@media (prefers-reduced-motion: no-preference) {
+  .node-ring-running {
+    animation: node-ring-pulse 1.6s ease-in-out infinite;
+  }
+}
+
+/* complete: static green ring */
+.node-ring-complete {
+  box-shadow: 0 0 0 1.5px #4ade80, 0 0 10px #4ade8055, 0 4px 6px -1px rgb(0 0 0 / 0.3);
+}
+
+/* error / escalated: static red ring */
+.node-ring-error {
+  box-shadow: 0 0 0 1.5px #ef4444, 0 0 12px #ef444466, 0 4px 6px -1px rgb(0 0 0 / 0.3);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

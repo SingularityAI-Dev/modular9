@@ -162,13 +162,28 @@ const STATUS_COLORS: Record<SpecialistNodeData['status'], string> = {
 }
 
 /**
- * Returns container className based on execution status.
- * Adds glowing border animations to provide visual feedback during execution:
- *   - blue + animate-pulse = running
- *   - green glow = complete
- *   - red glow = error
- *   - default = idle/pending with optional selection ring
+ * Returns the execution-status ring CSS class for a node.
+ *
+ * Ring logic:
+ *   running                       → node-ring-running  (blue pulse)
+ *   error  OR  hasCritical flag   → node-ring-error    (red)
+ *   complete (no critical flags)  → node-ring-complete (green)
+ *   idle / pending / undefined    → '' (no ring)
+ *
+ * The box-shadow classes in globals.css override Tailwind's shadow-md/shadow-lg
+ * while a ring is active, and include a depth shadow in the stack so the card
+ * does not lose its resting elevation.
  */
+function getNodeRingClass(
+  status: SpecialistNodeData['status'],
+  hasCritical: boolean
+): string {
+  if (status === 'running') return 'node-ring-running'
+  if (status === 'error' || hasCritical) return 'node-ring-error'
+  if (status === 'complete') return 'node-ring-complete'
+  return ''
+}
+
 function getStatusClasses(status: SpecialistNodeData['status']): string {
   const base = 'relative w-52 rounded-lg border border-border bg-card shadow-md transition-all duration-300'
   // Status is conveyed via the header status dot, not the card border
@@ -261,6 +276,10 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // Narrow flag subscription — referentially stable when the flags array is unchanged
+  const flags = useCanvasStore((s) => s.nodeFlags.get(id))
+  const hasCritical = flags?.some((f) => f.severity === 'critical') ?? false
+
   // Logic visibility surface
   const logicSummary = useLogicConfig(nodeData.logicConfig)
   const logicExecState = useLogicExecutionState(id, nodeData.status)
@@ -326,11 +345,13 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
     })
   }
 
+  const ringClass = getNodeRingClass(status, hasCritical)
+
   return (
     <>
       <div
-        className={getStatusClasses(status)}
-        style={selected ? {
+        className={[getStatusClasses(status), ringClass].filter(Boolean).join(' ')}
+        style={selected && !ringClass ? {
           boxShadow: `0 0 0 1.5px ${pluginColor}44, 0 0 8px 0 ${pluginColor}22`,
         } : undefined}
       >

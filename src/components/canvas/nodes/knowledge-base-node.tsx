@@ -7,6 +7,7 @@ import Link from 'next/link'
 import type { KBRetrievalConfig } from '@/lib/knowledge-base/retriever'
 import { DEFAULT_KB_TOP_K, DEFAULT_KB_SIMILARITY_THRESHOLD } from '@/lib/knowledge-base/constants'
 import { KnowledgeBaseConfigPanel } from './knowledge-base-config-panel'
+import { useCanvasStore } from '@/lib/canvas/store'
 
 export interface KnowledgeBaseNodeData {
   pluginId: 'knowledge-base'
@@ -19,6 +20,16 @@ export interface KnowledgeBaseNodeData {
   selectedKbName?: string
 }
 
+function getKBRingClass(
+  status: KnowledgeBaseNodeData['status'],
+  hasCritical: boolean
+): string {
+  if (status === 'running') return 'node-ring-running'
+  if (status === 'error' || hasCritical) return 'node-ring-error'
+  if (status === 'complete') return 'node-ring-complete'
+  return ''
+}
+
 function KnowledgeBaseNodeInner({ id, data: rawData, selected }: NodeProps) {
   const data = rawData as unknown as KnowledgeBaseNodeData
   // SSOT per CLAUDE.md — defaults imported from src/lib/knowledge-base/constants.ts.
@@ -26,9 +37,14 @@ function KnowledgeBaseNodeInner({ id, data: rawData, selected }: NodeProps) {
   const topK = data.kbConfig?.topK ?? DEFAULT_KB_TOP_K
   const threshold = data.kbConfig?.similarityThreshold ?? DEFAULT_KB_SIMILARITY_THRESHOLD
   const kbLabel = data.selectedKbName ?? (data.kbConfig?.knowledgeBaseId ? 'Knowledge base' : 'Pick a KB')
+
+  const flags = useCanvasStore((s) => s.nodeFlags.get(id))
+  const hasCritical = flags?.some((f) => f.severity === 'critical') ?? false
+  const ringClass = getKBRingClass(data.status, hasCritical)
+
   return (
     <div
-      className={`rounded-lg bg-muted border ${selected ? 'border-foreground' : 'border-border'} px-3 py-2 min-w-[220px] text-foreground`}
+      className={[`rounded-lg bg-muted border ${selected ? 'border-foreground' : 'border-border'} px-3 py-2 min-w-[220px] text-foreground`, ringClass].filter(Boolean).join(' ')}
       data-testid="knowledge-base-node"
     >
       <NodeToolbar isVisible={selected} position={Position.Right}>
