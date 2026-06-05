@@ -172,7 +172,7 @@ function getIncomingEdges(nodeId: string, edges: Edge[]): Edge[] {
  * @param params.send - SSE write callback: send(eventName, dataObject)
  */
 export async function executeInline({ jobData, send }: InlineExecutorParams): Promise<void> {
-  const { runId, userId, nodes, edges, tokenCeiling, timeoutMinutes, payload, jurisdiction } = jobData
+  const { runId, userId, nodes, edges, tokenCeiling, timeoutMinutes, payload, jurisdiction, retryFromNodeId, cachedOutputs } = jobData
   console.log(`[inline-executor] processing run ${runId}`)
 
   // Instantiate LogicMiddleware once per run. The middleware holds the workflow-level
@@ -335,6 +335,44 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
       }
 
       const nodeName = (node.data as { pluginName?: string }).pluginName ?? "Unknown"
+
+      // -----------------------------------------------------------------
+      // Phase 32: Retry — skip nodes that already completed in the
+      // original run (their outputs are in cachedOutputs). We replay
+      // them as instant node:start + node:complete so the monitor shows
+      // them, but no LLM call is made. Mirrors execution.worker.ts.
+      // -----------------------------------------------------------------
+      if (retryFromNodeId && cachedOutputs && node.id !== retryFromNodeId) {
+        const cached = cachedOutputs[node.id]
+        if (cached !== undefined) {
+          nodeOutputs.set(node.id, cached)
+          await publish({ event: "node:start", nodeId: node.id, nodeName, input: null })
+          await publish({
+            event: "node:complete",
+            nodeId: node.id,
+            input: null,
+            output: cached,
+            tokens: { prompt: 0, completion: 0 },
+            durationMs: 0,
+          })
+          nodeLogs.push({
+            nodeId: node.id,
+            nodeName,
+            status: "complete",
+            input: null,
+            output: cached,
+            tokens: { prompt: 0, completion: 0 },
+            durationMs: 0,
+            error: null,
+          })
+          // Set downstream inputs from cached output (keyed by edge id)
+          const cachedOutEdges = getOutgoingEdges(node.id, typedEdges)
+          for (const outEdge of cachedOutEdges) {
+            filteredInputs.set(outEdge.id, cached)
+          }
+          continue
+        }
+      }
 
       // Resolve node input
       const incomingEdges = getIncomingEdges(node.id, typedEdges)
