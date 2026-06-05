@@ -7,7 +7,7 @@ import { ReactFlow, Background, Controls, BackgroundVariant, useReactFlow, recon
 import type { Edge, Connection } from '@xyflow/react'
 import { useShallow } from 'zustand/react/shallow'
 import { GripHorizontal } from 'lucide-react'
-import { useCanvasStore } from '@/lib/canvas/store'
+import { useCanvasStore, stripRuntimeNodeState } from '@/lib/canvas/store'
 import { actionSeverity } from '@/lib/canvas/execution-flags'
 import type { NodeFlag } from '@/lib/canvas/execution-flags'
 import { useExecutionStream } from '@/hooks/use-execution-stream'
@@ -829,8 +829,11 @@ export function CanvasShell({ initialShowComposer = false, userId }: { initialSh
       if (!confirmed) return
     }
 
-    store.setNodes(template.canvas.nodes)
+    // Execution state is runtime-only: templates load neutral
+    store.setNodes(stripRuntimeNodeState(template.canvas.nodes))
     store.setEdges(template.canvas.edges)
+    store.clearNodeFlags()
+    store.clearLastGateFailures()
     store.setWorkflow({ id: null, name: template.name })
     store.markDirty()
 

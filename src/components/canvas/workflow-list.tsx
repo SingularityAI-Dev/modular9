@@ -12,7 +12,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { loadWorkflow, duplicateWorkflow, deleteWorkflow, renameWorkflow } from '@/actions/workflows'
-import { useCanvasStore } from '@/lib/canvas/store'
+import { useCanvasStore, stripRuntimeNodeState } from '@/lib/canvas/store'
 import type { Node, Edge } from '@xyflow/react'
 import { cn } from '@/lib/utils'
 
@@ -41,8 +41,16 @@ function formatRelativeTime(date: Date): string {
 }
 
 export function WorkflowList({ workflows, onRefresh }: WorkflowListProps) {
-  const { workflow: currentWorkflow, setNodes, setEdges, setWorkflow, markClean, reset } =
-    useCanvasStore()
+  const {
+    workflow: currentWorkflow,
+    setNodes,
+    setEdges,
+    setWorkflow,
+    markClean,
+    reset,
+    clearNodeFlags,
+    clearLastGateFailures,
+  } = useCanvasStore()
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [renameValue, setRenameValue] = useState('')
 
@@ -50,8 +58,11 @@ export function WorkflowList({ workflows, onRefresh }: WorkflowListProps) {
     try {
       const result = await loadWorkflow(id)
       const canvas = result.canvas as { nodes: Node[]; edges: Edge[] } | null
-      setNodes(canvas?.nodes ?? [])
+      // Execution state is runtime-only: open saved workflows neutral
+      setNodes(stripRuntimeNodeState(canvas?.nodes ?? []))
       setEdges(canvas?.edges ?? [])
+      clearNodeFlags()
+      clearLastGateFailures()
       setWorkflow({ id: result.id, name: result.name })
       markClean()
     } catch (err) {

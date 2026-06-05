@@ -14,7 +14,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { useCanvasStore } from '@/lib/canvas/store'
+import { useCanvasStore, stripRuntimeNodeState } from '@/lib/canvas/store'
 import { useShallow } from 'zustand/react/shallow'
 import { saveWorkflow, exportWorkflow } from '@/actions/workflows'
 import { WorkflowImportDialog } from './workflow-import-dialog'
@@ -92,7 +92,8 @@ export function CanvasToolbar({
     if (saving) return workflow.id
     setSaving(true)
     try {
-      const id = await saveWorkflow(workflow.id, workflow.name, { nodes, edges })
+      // Runtime execution state never persists into the workflow definition
+      const id = await saveWorkflow(workflow.id, workflow.name, { nodes: stripRuntimeNodeState(nodes), edges })
       if (!workflow.id) {
         setWorkflow({ id, name: workflow.name })
       }

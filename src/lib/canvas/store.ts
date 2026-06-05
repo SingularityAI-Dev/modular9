@@ -57,6 +57,22 @@ export interface CanvasStore {
   clearNodeFlags: () => void
 }
 
+/**
+ * Strips runtime execution state from nodes. node.data.status
+ * (running/complete/error) is RUNTIME, not part of the workflow definition —
+ * apply this on save (so stale state is never persisted) and on load (so
+ * previously-saved workflows open neutral: grey edges, brand-color dots).
+ * Per-node flag state lives in the store (nodeFlags / lastGateFailures), not
+ * on nodes — clear those separately at load sites.
+ */
+export function stripRuntimeNodeState(nodes: Node[]): Node[] {
+  return nodes.map((node) => {
+    const data = node.data as Record<string, unknown> | undefined
+    if (!data || data.status === undefined || data.status === 'idle') return node
+    return { ...node, data: { ...data, status: 'idle' } }
+  })
+}
+
 /** Default trigger node placed at canvas origin for every new workflow */
 function createDefaultTriggerNode(): Node {
   return {
