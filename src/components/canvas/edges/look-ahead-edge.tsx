@@ -13,7 +13,7 @@ import { EXECUTION_FLAG_COLORS, EDGE_ERROR_ACTIONS } from '@/lib/canvas/executio
 import { CONNECTOR_IDS } from '@/lib/plugins/packs'
 
 /** Execution-time visual state for this edge. */
-type EdgeState = 'idle' | 'flowing' | 'success' | 'error'
+type EdgeState = 'idle' | 'flowing' | 'complete' | 'success' | 'error'
 
 export function LookAheadEdge({
   id,
@@ -70,11 +70,13 @@ export function LookAheadEdge({
   })
 
   // Derive execution-time edge state.
-  // Precedence: error > success > flowing > idle.
+  // Precedence: error > success > flowing > complete > idle.
   // success/error are reserved for terminal edges — those whose target is an
-  // output connector with no outgoing edges (a sink). Source/intermediate
-  // connectors and all specialist edges only ever show idle or flowing, so
-  // they return to neutral grey once their handoff moment has passed.
+  // output connector with no outgoing edges (a sink), resolved per-connector
+  // so one sink can be green while another is red. Source/intermediate
+  // connectors and all specialist edges settle to SOLID blue once both ends
+  // complete ('complete'), so the traversed path stays visible after the run;
+  // strip-on-load resets statuses to 'idle', returning everything to grey.
   const edgeState: EdgeState = useMemo((): EdgeState => {
     if (targetIsTerminalConnector) {
       const hasErrorAction =
@@ -87,6 +89,7 @@ export function LookAheadEdge({
       if (targetStatus === 'complete') return 'success'
     }
     if (sourceStatus === 'complete' && targetStatus === 'running') return 'flowing'
+    if (sourceStatus === 'complete' && targetStatus === 'complete') return 'complete'
     return 'idle'
   }, [sourceStatus, targetStatus, targetFlags, targetIsTerminalConnector])
 
@@ -94,7 +97,9 @@ export function LookAheadEdge({
   const activeStyle = useMemo((): CSSProperties | undefined => {
     if (edgeState === 'idle') return style
     const base = style ?? {}
-    if (edgeState === 'flowing') {
+    // flowing carries the animated dash overlay on top; complete is the same
+    // solid blue without it — a finished hop stays visibly part of the run path
+    if (edgeState === 'flowing' || edgeState === 'complete') {
       return {
         ...base,
         stroke: EXECUTION_FLAG_COLORS.flow,
