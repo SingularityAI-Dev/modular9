@@ -214,6 +214,42 @@
   border-radius: 4px;
 }
 
+/* ── Execution-time edge animations ── */
+
+/* Flowing dash: travels source->target (dashoffset 16->0, period = dasharray sum 16) */
+@keyframes edge-dash-travel {
+  from { stroke-dashoffset: 16; }
+  to   { stroke-dashoffset: 0; }
+}
+
+/* One-shot glow pulse for success/error state entry */
+@keyframes edge-pulse {
+  0%   { filter: drop-shadow(0 0 2px currentColor); }
+  40%  { filter: drop-shadow(0 0 10px currentColor); }
+  100% { filter: drop-shadow(0 0 5px currentColor); }
+}
+
+/* Animated flowing dash overlay — runs only when motion is OK */
+@media (prefers-reduced-motion: no-preference) {
+  .edge-flow-dash {
+    animation: edge-dash-travel 0.9s linear infinite;
+  }
+}
+
+/* Under reduced motion: hide the overlay entirely (solid blue glow BaseEdge still shows) */
+@media (prefers-reduced-motion: reduce) {
+  .edge-flow-dash {
+    display: none;
+  }
+}
+
+/* One-shot pulse on success/error state entry — hidden under reduced motion */
+@media (prefers-reduced-motion: no-preference) {
+  .edge-state-pulse {
+    animation: edge-pulse 400ms ease-out forwards;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
