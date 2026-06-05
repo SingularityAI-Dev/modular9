@@ -6,7 +6,7 @@
 
 **When the user describes a problem or idea, DIAGNOSE first** — do not start coding until the user confirms the approach or explicitly asks for a fix. Present analysis, then wait. Feature suggestions embedded in bug reports ("it would be great if...") are NOT requests to implement — acknowledge and move on.
 
-**After every GSD worktree-merge commit, spot-check for stealth reverts.** The orchestrator's `worktree_branch_check` step uses `git reset --soft` when a worktree is on a stale base — this preserves the stale tree, so the next commit can silently revert work already merged on main. Run `git show <merge-sha> --stat` after any `chore: merge executor worktree` commit and inspect for `-` lines on source files the merged SUMMARY.md claims to modify. If any such file shows deletions, recover from the original commit SHAs which are still in the object database (look them up via `git log --all --oneline --grep="<plan-id>"`). Hit twice in Phase 29 (`bc85b21`, `9e8ea54`). See memory `project_gsd_worktree_soft_reset_stealth_revert.md`.
+**After any worktree-merge commit, spot-check for stealth reverts.** A worktree on a stale base merged with `git reset --soft` preserves the stale tree, so the next commit can silently revert work already merged on main. Run `git show <merge-sha> --stat` after any worktree-merge commit and inspect for `-` lines on source files the merge is meant to modify. If any show unexpected deletions, recover from the original commit SHAs, which remain in the object database and reflog (find them via `git log --all --oneline --grep="<plan-id>"` or `git reflog`). See memory `project_worktree_reflog_recovery.md`.
 
 ## Verification Protocol
 
