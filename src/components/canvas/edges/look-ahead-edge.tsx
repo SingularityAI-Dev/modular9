@@ -10,6 +10,7 @@ import { useCanvasStore } from '@/lib/canvas/store'
 import { useShallow } from 'zustand/react/shallow'
 import { EdgeFilterPopover } from './edge-filter-popover'
 import { EXECUTION_FLAG_COLORS, EDGE_ERROR_ACTIONS } from '@/lib/canvas/execution-flags'
+import { CONNECTOR_IDS } from '@/lib/plugins/packs'
 
 /** Execution-time visual state for this edge. */
 type EdgeState = 'idle' | 'flowing' | 'success' | 'error'
@@ -31,15 +32,19 @@ export function LookAheadEdge({
   const [popoverOpen, setPopoverOpen] = useState(false)
 
   // Narrow selector — rerenders only when this edge's own endpoint fields change
-  const { sourceStatus, targetStatus, sourcePluginName, targetPluginName } = useCanvasStore(
+  const { sourceStatus, targetStatus, sourcePluginName, targetPluginName, targetIsConnector } = useCanvasStore(
     useShallow((s) => {
       const src = s.nodes.find((n) => n.id === source)
       const tgt = s.nodes.find((n) => n.id === target)
+      const targetPluginId = ((tgt?.data as Record<string, unknown> | undefined)?.pluginId as string | undefined) ?? null
       return {
         sourceStatus: (src?.data as Record<string, unknown> | undefined)?.status as string | undefined,
         targetStatus: (tgt?.data as Record<string, unknown> | undefined)?.status as string | undefined,
         sourcePluginName: ((src?.data as Record<string, unknown> | undefined)?.pluginName as string | null) ?? null,
         targetPluginName: ((tgt?.data as Record<string, unknown> | undefined)?.pluginName as string | null) ?? null,
+        // Same identification specialist-node.tsx uses for isConnectorNode —
+        // connectors are specialist nodes whose pluginId is in CONNECTOR_IDS.
+        targetIsConnector: !!targetPluginId && CONNECTOR_IDS.includes(targetPluginId),
       }
     })
   )
@@ -58,24 +63,26 @@ export function LookAheadEdge({
   })
 
   // Derive execution-time edge state.
-  // Precedence: error > success > flowing > idle
+  // Precedence: error > success > flowing > idle.
+  // success/error are reserved for terminal edges — those whose target is an
+  // output connector. Intermediate edges only ever show idle or flowing, so
+  // they return to neutral grey once their handoff moment has passed.
   const edgeState: EdgeState = useMemo((): EdgeState => {
-    const hasErrorAction =
-      targetFlags !== undefined &&
-      targetFlags.some(
-        (f) => f.actionTaken !== null && EDGE_ERROR_ACTIONS.has(f.actionTaken)
-      )
+    if (targetIsConnector) {
+      const hasErrorAction =
+        targetFlags !== undefined &&
+        targetFlags.some(
+          (f) => f.actionTaken !== null && EDGE_ERROR_ACTIONS.has(f.actionTaken)
+        )
 
-    if (targetStatus === 'error' || hasErrorAction) return 'error'
-    if (
-      targetStatus === 'complete' &&
-      !hasErrorAction
-    ) return 'success'
+      if (targetStatus === 'error' || hasErrorAction) return 'error'
+      if (targetStatus === 'complete') return 'success'
+    }
     if (sourceStatus === 'complete' && targetStatus === 'running') return 'flowing'
     return 'idle'
-  }, [sourceStatus, targetStatus, targetFlags])
+  }, [sourceStatus, targetStatus, targetFlags, targetIsConnector])
 
-  // Merge incoming style with execution-time overrides
+  // Merge incoming style with execution-time overrides — flat solid strokes, no glow
   const activeStyle = useMemo((): CSSProperties | undefined => {
     if (edgeState === 'idle') return style
     const base = style ?? {}
@@ -84,7 +91,6 @@ export function LookAheadEdge({
         ...base,
         stroke: EXECUTION_FLAG_COLORS.flow,
         strokeWidth: 2.4,
-        filter: 'drop-shadow(0 0 4px #60a5faaa)',
       }
     }
     if (edgeState === 'success') {
@@ -92,7 +98,6 @@ export function LookAheadEdge({
         ...base,
         stroke: EXECUTION_FLAG_COLORS.success,
         strokeWidth: 2.4,
-        filter: 'drop-shadow(0 0 5px #4ade8088)',
       }
     }
     // error
@@ -100,7 +105,6 @@ export function LookAheadEdge({
       ...base,
       stroke: EXECUTION_FLAG_COLORS.error,
       strokeWidth: 2.4,
-      filter: 'drop-shadow(0 0 6px #ef444499)',
     }
   }, [edgeState, style])
 
@@ -113,29 +117,10 @@ export function LookAheadEdge({
 
   const togglePopover = () => setPopoverOpen((prev) => !prev)
 
-  // Terminal states (success/error) trigger the one-shot pulse animation
-  const isTerminal = edgeState === 'success' || edgeState === 'error'
-
-  // Resolve the state color so currentColor in the drop-shadow keyframe is correct
-  const stateColor =
-    edgeState === 'success' ? EXECUTION_FLAG_COLORS.success
-    : edgeState === 'error' ? EXECUTION_FLAG_COLORS.error
-    : undefined
-
   return (
     <>
-      {/* Visible edge path — group keyed by terminal edgeState so React remounts on
-          success/error transition, allowing the one-shot .edge-state-pulse CSS
-          animation to fire. Idle/flowing share 'static' to avoid needless remounts.
-          color is set so currentColor in the drop-shadow keyframe resolves to the
-          correct state color rather than inheriting body foreground (white). */}
-      <g
-        key={isTerminal ? edgeState : 'static'}
-        className={isTerminal ? 'edge-state-pulse' : undefined}
-        style={isTerminal ? { color: stateColor } : undefined}
-      >
-        <BaseEdge path={edgePath} markerEnd={markerEnd} style={activeStyle} />
-      </g>
+      {/* Visible edge path — flat solid stroke, state color via activeStyle, no glow */}
+      <BaseEdge path={edgePath} markerEnd={markerEnd} style={activeStyle} />
 
       {/* Flowing dash overlay — only rendered during 'flowing' state.
           The .edge-flow-dash class carries the animation; prefers-reduced-motion
