@@ -43,6 +43,9 @@ const GENERALIST_PLUGIN_IDS = [
   'artifacts-builder',
   'gmail',
   'slack',
+  // Source-grounding connector: "audit my repo" must always be able to
+  // resolve a github read step even when lexical overlap is weak.
+  'github',
 ]
 
 /**
@@ -275,6 +278,7 @@ NODE STRUCTURES:
 - Trigger: { id: "uuid", type: "trigger", position: {x,y}, data: { type: "chat"|"cron"|"webhook", config: {}, enabled: true } }
 - Specialist: { id: "uuid", type: "specialist", position: {x,y}, data: { pluginId, pluginName, selectedSkill, activeCustomSkills: string[] (default []) } }
   Emit ONLY those four data fields. Do NOT emit pluginColor, pluginIcon, or skills — the canvas fills those from pluginId. Emitting them wastes output tokens and is ignored.
+- Connector node (github, slack, firecrawl, ...): same shape as Specialist, plus a fifth data field connectorConfig: { "action": "<action-id>", "auth": {}, "params": {} } so the action is pre-selected on the canvas. Leave auth and params empty — the user fills them in.
 
 EDGE STRUCTURE:
 - { id: "uuid", source: "node-id", target: "node-id", sourceHandle: "out", targetHandle: "in", data: { filterEnabled: false, filterInstruction: null } }
@@ -282,6 +286,9 @@ EDGE STRUCTURE:
 TOPOLOGY (how data flows — this determines the edges, independent of placement):
 When one step produces content for multiple independent targets, branch from that step to each target in PARALLEL (fan-out), not in a chain. Only chain nodes when each step's output is the direct input to the next.
 Example: repurpose a blog post → [LinkedIn post, X thread, Instagram caption]. The repurpose step branches to all three in parallel, since none of them feeds the others.
+
+SOURCE GROUNDING (where the workflow starts):
+If the request analyzes existing material the model cannot see — audit, review, analyze, or scan "my repo", "my code", a pull request, or a website — insert a source-read connector node IMMEDIATELY after the trigger, BEFORE any analysis specialists: github (action "get_contents" to read files, "get_tree" for repo structure, "get_pr_diff" for a PR) or firecrawl (action "scrape") for a URL. Give that connector node data.connectorConfig: { "action": "<action-id>", "auth": {}, "params": {} } so the action is pre-selected; the user fills in credentials and the repo/path. Analysis specialists must receive real source content as their input — never let them generate findings from the request text alone.
 
 DESTINATION (where the workflow ends):
 If the request implies delivery — email, post, publish, push, notify, escalate, save — end the workflow with the matching connector node so the result is actually delivered. If no delivery is implied, the terminal specialist's output is the deliverable; no connector node is needed.

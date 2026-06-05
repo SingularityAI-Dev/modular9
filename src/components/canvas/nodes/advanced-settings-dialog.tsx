@@ -104,6 +104,15 @@ export const CONNECTOR_META: Record<string, ConnectorMeta> = {
         { key: 'repo', label: 'Repository', placeholder: 'owner/repo' },
         { key: 'pr_number', label: 'PR Number', placeholder: '123' },
       ]},
+      { value: 'get_contents', label: 'Read Files', params: [
+        { key: 'repo', label: 'Repository', placeholder: 'owner/repo' },
+        { key: 'path', label: 'Path(s)', placeholder: 'src/index.ts, src/lib (comma-sep; blank = root)' },
+        { key: 'ref', label: 'Branch / Ref (optional)', placeholder: 'main' },
+      ]},
+      { value: 'get_tree', label: 'Get Repo Tree', params: [
+        { key: 'repo', label: 'Repository', placeholder: 'owner/repo' },
+        { key: 'ref', label: 'Branch / Ref (optional)', placeholder: 'main' },
+      ]},
     ],
   },
   slack: {
