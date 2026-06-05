@@ -38,13 +38,6 @@ const HANDLE_COLORS: Record<string, string> = {
   chat: '#22c55e',
 }
 
-function getTriggerRingClass(status: TriggerNodeData['status']): string {
-  if (status === 'running') return 'node-ring-running'
-  if (status === 'error') return 'node-ring-error'
-  if (status === 'complete') return 'node-ring-complete'
-  return ''
-}
-
 export const TriggerNode = memo(({ id, data, selected }: NodeProps) => {
   const nodeData = data as unknown as TriggerNodeData
   const { setNodes } = useReactFlow()
@@ -82,13 +75,12 @@ export const TriggerNode = memo(({ id, data, selected }: NodeProps) => {
   // Show a brief summary of the config below the type selector
   const configSummary = getConfigSummary(nodeData.type, triggerConfig)
   const triggerColor = HANDLE_COLORS[nodeData.type] ?? '#22c55e'
-  const ringClass = getTriggerRingClass(nodeData.status)
 
   return (
     <>
       <div
-        className={['relative w-52 rounded-xl border border-border bg-background shadow-lg transition-all duration-300', ringClass].filter(Boolean).join(' ')}
-        style={selected && !ringClass ? {
+        className="relative w-52 rounded-xl border border-border bg-background shadow-lg transition-all duration-300"
+        style={selected ? {
           boxShadow: `0 0 0 1.5px ${triggerColor}44, 0 0 8px 0 ${triggerColor}22`,
         } : undefined}
       >
