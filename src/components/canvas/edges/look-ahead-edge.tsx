@@ -32,7 +32,7 @@ export function LookAheadEdge({
   const [popoverOpen, setPopoverOpen] = useState(false)
 
   // Narrow selector — rerenders only when this edge's own endpoint fields change
-  const { sourceStatus, targetStatus, sourcePluginName, targetPluginName, targetIsConnector } = useCanvasStore(
+  const { sourceStatus, targetStatus, sourcePluginName, targetPluginName, targetIsTerminalConnector } = useCanvasStore(
     useShallow((s) => {
       const src = s.nodes.find((n) => n.id === source)
       const tgt = s.nodes.find((n) => n.id === target)
@@ -44,7 +44,14 @@ export function LookAheadEdge({
         targetPluginName: ((tgt?.data as Record<string, unknown> | undefined)?.pluginName as string | null) ?? null,
         // Same identification specialist-node.tsx uses for isConnectorNode —
         // connectors are specialist nodes whose pluginId is in CONNECTOR_IDS.
-        targetIsConnector: !!targetPluginId && CONNECTOR_IDS.includes(targetPluginId),
+        // TERMINAL additionally requires the node to be a sink (no outgoing
+        // edges): a source connector (e.g. GitHub Read Files feeding the
+        // pipeline) must not get a green completion edge — green/red marks
+        // the final output only.
+        targetIsTerminalConnector:
+          !!targetPluginId &&
+          CONNECTOR_IDS.includes(targetPluginId) &&
+          !s.edges.some((e) => e.source === target),
       }
     })
   )
@@ -65,10 +72,11 @@ export function LookAheadEdge({
   // Derive execution-time edge state.
   // Precedence: error > success > flowing > idle.
   // success/error are reserved for terminal edges — those whose target is an
-  // output connector. Intermediate edges only ever show idle or flowing, so
+  // output connector with no outgoing edges (a sink). Source/intermediate
+  // connectors and all specialist edges only ever show idle or flowing, so
   // they return to neutral grey once their handoff moment has passed.
   const edgeState: EdgeState = useMemo((): EdgeState => {
-    if (targetIsConnector) {
+    if (targetIsTerminalConnector) {
       const hasErrorAction =
         targetFlags !== undefined &&
         targetFlags.some(
@@ -80,7 +88,7 @@ export function LookAheadEdge({
     }
     if (sourceStatus === 'complete' && targetStatus === 'running') return 'flowing'
     return 'idle'
-  }, [sourceStatus, targetStatus, targetFlags, targetIsConnector])
+  }, [sourceStatus, targetStatus, targetFlags, targetIsTerminalConnector])
 
   // Merge incoming style with execution-time overrides — flat solid strokes, no glow
   const activeStyle = useMemo((): CSSProperties | undefined => {
