@@ -8,6 +8,8 @@ import type { Edge, Connection } from '@xyflow/react'
 import { useShallow } from 'zustand/react/shallow'
 import { GripHorizontal } from 'lucide-react'
 import { useCanvasStore } from '@/lib/canvas/store'
+import { actionSeverity } from '@/lib/canvas/execution-flags'
+import type { NodeFlag } from '@/lib/canvas/execution-flags'
 import { useExecutionStream } from '@/hooks/use-execution-stream'
 import { SpecialistNode } from './nodes/specialist-node'
 import { TriggerNode } from './nodes/trigger-node'
@@ -566,20 +568,30 @@ export function CanvasShell({ initialShowComposer = false, userId }: { initialSh
   const recordGateFailure = useCanvasStore((s) => s.recordGateFailure)
   const clearGateFailure = useCanvasStore((s) => s.clearGateFailure)
   const clearLastGateFailures = useCanvasStore((s) => s.clearLastGateFailures)
+  const setNodeFlags = useCanvasStore((s) => s.setNodeFlags)
+  const clearNodeFlags = useCanvasStore((s) => s.clearNodeFlags)
 
-  // New run starting: reset all prior gate failures.
+  // New run starting: reset all prior gate failures and node flags.
   // Placed separately from handleRun (which is a callback, not an effect) so
   // the clear fires synchronously when activeRunId changes, before traceData
   // arrives, with no race against the traceData effect below.
   useEffect(() => {
     clearLastGateFailures()
-  }, [activeRunId, clearLastGateFailures])
+    clearNodeFlags()
+  }, [activeRunId, clearLastGateFailures, clearNodeFlags])
 
   // Scan traceData on every update: find the most-recent failed gate per node.
   // Iterates steps newest-to-oldest and records the first (latest) failure found.
   // If a node has no failing gate, clears its entry so stale badges don't persist.
+  // Also derives NodeFlag arrays from all failed gate results across all steps,
+  // plus node-level error logs, and writes them into the store for Tasks B/C/D.
   useEffect(() => {
+    // Build a working map of flags keyed by nodeId so error-log nodes that have
+    // no traceData entry are also covered.
+    const flagsMap = new Map<string, NodeFlag[]>()
+
     for (const [nodeId, td] of stream.traceData) {
+      // --- Existing LogicBadge logic (unchanged) ---
       let lastFailedGate: string | null = null
       for (let i = td.steps.length - 1; i >= 0; i--) {
         const step = td.steps[i]!
@@ -594,8 +606,56 @@ export function CanvasShell({ initialShowComposer = false, userId }: { initialSh
       } else {
         clearGateFailure(nodeId)
       }
+
+      // --- NodeFlag derivation: collect every failed gate result across all steps ---
+      const flags: NodeFlag[] = []
+      for (const step of td.steps) {
+        for (const gr of step.gateResults) {
+          if (!gr.passed) {
+            flags.push({
+              gateName: gr.gateName,
+              failureMessage: gr.failureMessage,
+              actionTaken: gr.actionTaken,
+              severity: actionSeverity(gr.actionTaken),
+            })
+          }
+        }
+      }
+      flagsMap.set(nodeId, flags)
     }
-  }, [stream.traceData, recordGateFailure, clearGateFailure])
+
+    // Execution-error flags are appended after gate failures deliberately:
+    // a node can have both gate failures and a terminal execution error.
+    for (const log of stream.nodeLogsArray) {
+      if (log.status === 'error') {
+        const existing = flagsMap.get(log.nodeId) ?? []
+        flagsMap.set(log.nodeId, [
+          ...existing,
+          {
+            gateName: 'execution',
+            failureMessage: log.error ?? 'Node execution failed',
+            actionTaken: null,
+            severity: 'critical' as const,
+          },
+        ])
+      }
+    }
+
+    // Clear flags for nodes no longer represented in this stream snapshot
+    const { nodeFlags } = useCanvasStore.getState()
+    for (const nodeId of nodeFlags.keys()) {
+      if (!flagsMap.has(nodeId)) {
+        flagsMap.set(nodeId, [])
+      }
+    }
+
+    // Write the complete desired state: one setNodeFlags call per node that
+    // appears in traceData or has an error log (including empty arrays so
+    // cleared states propagate and stale flags are removed).
+    for (const [nodeId, flags] of flagsMap) {
+      setNodeFlags(nodeId, flags)
+    }
+  }, [stream.traceData, stream.nodeLogsArray, recordGateFailure, clearGateFailure, setNodeFlags])
 
   // Build WorkflowOutputData from the execution stream for the output renderer.
   // Extract ordered node IDs from timeline items of type 'node'.

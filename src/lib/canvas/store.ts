@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { applyNodeChanges, applyEdgeChanges, addEdge } from '@xyflow/react'
 import type { Node, Edge, OnNodesChange, OnEdgesChange, OnConnect } from '@xyflow/react'
+import type { NodeFlag } from './execution-flags'
 
 interface WorkflowMeta {
   id: string | null
@@ -46,6 +47,14 @@ export interface CanvasStore {
   recordGateFailure: (nodeId: string, gateName: string) => void
   clearGateFailure: (nodeId: string) => void
   clearLastGateFailures: () => void
+
+  /** Per-node execution-time flags derived from traceData and node error logs.
+   *  Cleared on new run. Powers flag chips (Task D) and node rings (Task C). */
+  nodeFlags: Map<string, NodeFlag[]>
+  /** Replaces flags for one node. No-op (no new Map) if flags are shallow-equal. */
+  setNodeFlags: (nodeId: string, flags: NodeFlag[]) => void
+  /** Resets the entire map to empty. No-op if already empty. */
+  clearNodeFlags: () => void
 }
 
 /** Default trigger node placed at canvas origin for every new workflow */
@@ -67,6 +76,7 @@ const INITIAL_STATE = {
     isDirty: false,
   },
   lastGateFailures: new Map<string, string>(),
+  nodeFlags: new Map<string, NodeFlag[]>(),
 }
 
 export const useCanvasStore = create<CanvasStore>((set, get) => ({
@@ -140,6 +150,31 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
   },
   clearLastGateFailures: () => {
     set({ lastGateFailures: new Map() })
+  },
+
+  setNodeFlags: (nodeId, flags) => {
+    const existing = get().nodeFlags.get(nodeId)
+    // Shallow-equal check: same length and each flag matches by identity fields.
+    if (
+      existing !== undefined &&
+      existing.length === flags.length &&
+      existing.every(
+        (f, i) =>
+          f.gateName === flags[i]!.gateName &&
+          f.severity === flags[i]!.severity &&
+          f.failureMessage === flags[i]!.failureMessage &&
+          f.actionTaken === flags[i]!.actionTaken
+      )
+    ) {
+      return
+    }
+    const next = new Map(get().nodeFlags)
+    next.set(nodeId, flags)
+    set({ nodeFlags: next })
+  },
+  clearNodeFlags: () => {
+    if (get().nodeFlags.size === 0) return
+    set({ nodeFlags: new Map() })
   },
 
   updateEdgeData: (id, data) => {
