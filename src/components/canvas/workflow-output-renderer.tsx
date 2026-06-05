@@ -20,9 +20,11 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { cn } from '@/lib/utils'
 import { useCanvasStore } from '@/lib/canvas/store'
+import { executionStateColor } from '@/lib/canvas/execution-flags'
 import type { NodeLogWithStreaming } from '@/hooks/use-execution-stream'
 import { ShikiCodeBlock } from './shiki-code-block'
 import { WorkflowSummaryCard } from './workflow-summary-card'
+import { usePlugins } from './nodes/specialist-node'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -57,12 +59,11 @@ interface WorkflowOutputRendererProps {
 const ARTIFACTS_BUILDER_ID = 'artifacts-builder'
 const TRIGGER_NODE_TYPE = 'trigger'
 
-function getNodeMeta(nodeId: string): { color: string; icon: string; type: string } {
+function getNodeMeta(nodeId: string): { icon: string; type: string } {
   const node = useCanvasStore.getState().nodes.find((n) => n.id === nodeId)
-  if (!node) return { color: '#6366f1', icon: 'bot', type: 'specialist' }
-  const data = node.data as { pluginColor?: string; pluginIcon?: string }
+  if (!node) return { icon: 'bot', type: 'specialist' }
+  const data = node.data as { pluginIcon?: string }
   return {
-    color: data.pluginColor ?? '#6366f1',
     icon: data.pluginIcon ?? 'bot',
     type: node.type ?? 'specialist',
   }
@@ -225,7 +226,6 @@ function OutputAccordionItem({
   const [expanded, setExpanded] = useState(defaultExpanded)
   const [copied, setCopied] = useState(false)
 
-  const { color } = getNodeMeta(log.nodeId)
   const totalTokens = log.tokens.prompt + log.tokens.completion
   const displayOutput = log.output ?? log.streamingOutput ?? ''
   const hasOutput = displayOutput.length > 0
@@ -235,6 +235,19 @@ function OutputAccordionItem({
   // Phase 32: Pin state — read from canvas store
   const node = useCanvasStore.getState().nodes.find((n) => n.id === log.nodeId)
   const isPinned = !!(node?.data as { pinnedOutput?: string | null } | undefined)?.pinnedOutput
+
+  // Brand color at rest — resolve from the plugin registry by pluginId, mirroring
+  // specialist-node.tsx (the Composer no longer emits pluginColor).
+  const plugins = usePlugins()
+  const nodeData = node?.data as { pluginId?: string; pluginColor?: string } | undefined
+  const brandColor =
+    plugins.find((p) => p.id === nodeData?.pluginId)?.color || nodeData?.pluginColor || '#6366f1'
+
+  // Execution-state override (worst severity wins) — same SSOT as rings and edges.
+  // Narrow subscriptions: referentially stable when this node's entries are unchanged.
+  const flags = useCanvasStore((s) => s.nodeFlags.get(log.nodeId))
+  const hasLiveGateFailure = useCanvasStore((s) => s.lastGateFailures.has(log.nodeId))
+  const color = executionStateColor(log.status, flags, hasLiveGateFailure) ?? brandColor
 
   const handleCopy = useCallback(async () => {
     if (!displayOutput) return

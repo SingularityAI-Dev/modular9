@@ -79,3 +79,28 @@ export const EXECUTION_FLAG_COLORS = {
   warning: '#fbbf24',
   idle: '#565656',
 } as const
+
+/**
+ * Resolves the execution-state colour for a node indicator (worst severity wins).
+ * Shared by the sidebar output rows so they never disagree with the node rings:
+ *
+ *   error    : status 'error' OR any critical flag (escalate / circuit-open)
+ *   warning  : any non-critical flag (retry / fallback) or a live gate failure
+ *   flow     : status 'running'
+ *   success  : status 'complete' with no flags
+ *   null     : no execution state — caller falls back to the brand colour
+ */
+export function executionStateColor(
+  status: string | undefined,
+  flags: NodeFlag[] | undefined,
+  hasLiveGateFailure: boolean
+): string | null {
+  const hasCritical = flags?.some((f) => f.severity === 'critical') ?? false
+  if (status === 'error' || hasCritical) return EXECUTION_FLAG_COLORS.error
+  if ((flags !== undefined && flags.length > 0) || hasLiveGateFailure) {
+    return EXECUTION_FLAG_COLORS.warning
+  }
+  if (status === 'running') return EXECUTION_FLAG_COLORS.flow
+  if (status === 'complete') return EXECUTION_FLAG_COLORS.success
+  return null
+}

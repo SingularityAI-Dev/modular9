@@ -204,7 +204,9 @@ const STATUS_LABELS: Record<SpecialistNodeData['status'], string> = {
 
 let pluginCache: PluginManifest[] | null = null
 
-function usePlugins() {
+// Exported so workflow-output-renderer shares the same module-level cache —
+// registry colors are authoritative now that the Composer no longer emits pluginColor.
+export function usePlugins() {
   const [plugins, setPlugins] = useState<PluginManifest[]>(pluginCache || [])
 
   useEffect(() => {
