@@ -2,7 +2,7 @@
 
 import { memo, useState, useEffect, useMemo, useCallback } from 'react'
 import { Handle, Position, type NodeProps } from '@xyflow/react'
-import { Code, Settings, Layers, Plug, CheckCircle2, AlertCircle, Pin } from 'lucide-react'
+import { Code, Settings, Layers, Plug, CheckCircle2, AlertCircle, Pin, Flag } from 'lucide-react'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import {
   Select,
@@ -14,6 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { cn } from '@/lib/utils'
 import { useCanvasStore } from '@/lib/canvas/store'
 import { useShallow } from 'zustand/react/shallow'
 import type { PluginManifest } from '@/types/plugin'
@@ -30,6 +31,7 @@ import { getSkillsForPlugin, SKILL_BY_ID } from '@/lib/custom-skills'
 import type { ConnectorConfig } from '@/lib/execution/connector-executor'
 import type { KBRetrievalConfig } from '@/lib/knowledge-base/retriever'
 import { LogicBadge } from '@/components/logic/logic-badge'
+import { EXECUTION_FLAG_COLORS } from '@/lib/canvas/execution-flags'
 import { useLogicConfig } from '@/components/logic/use-logic-config'
 import { useLogicExecutionState } from '@/components/logic/use-logic-execution-state'
 import { emitBadgeClicked, emitTabOpened } from '@/lib/logic/telemetry'
@@ -402,6 +404,33 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
                   {activeSkillCount}S
                 </span>
               )}
+              {/* Execution flag chip — shows count + worst severity when flags are present */}
+              {flags && flags.length > 0 && (() => {
+                const isCritical = flags.some((f) => f.severity === 'critical')
+                const tooltipText = flags
+                  .map((f) => {
+                    const msg = f.failureMessage
+                      ? f.failureMessage.length > 80
+                        ? f.failureMessage.slice(0, 80) + '…'
+                        : f.failureMessage
+                      : f.gateName
+                    return `${f.gateName}: ${msg}`
+                  })
+                  .join(', ')
+                const chipColor = isCritical ? EXECUTION_FLAG_COLORS.error : EXECUTION_FLAG_COLORS.warning
+                const bgClass = isCritical ? 'bg-red-500/15' : 'bg-amber-500/15'
+                return (
+                  <span
+                    className={cn('inline-flex items-center gap-0.5 rounded-full px-1.5 py-px text-[8px] font-bold leading-none', bgClass)}
+                    style={{ color: chipColor }}
+                    aria-label={tooltipText}
+                    title={tooltipText}
+                  >
+                    <Flag className="size-3" aria-hidden />
+                    {flags.length}
+                  </span>
+                )
+              })()}
               {/* Logic badge — opens Advanced Settings scrolled to the Logic section */}
               <LogicBadge
                 hasLogic={logicSummary.hasLogic}

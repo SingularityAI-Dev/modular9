@@ -1,8 +1,11 @@
 'use client'
 
-import { useEffect } from 'react'
-import { X, RotateCcw } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { X, RotateCcw, Flag } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useCanvasStore } from '@/lib/canvas/store'
+import { EXECUTION_FLAG_COLORS } from '@/lib/canvas/execution-flags'
+import type { NodeFlag } from '@/lib/canvas/execution-flags'
 import type { ExecutionStreamResult } from '@/hooks/use-execution-stream'
 import { ExecutionCard } from './execution-card'
 import { EdgeFilterCard } from './edges/edge-filter-card'
@@ -36,6 +39,131 @@ const STATUS_BADGE: Record<string, { label: string; className: string }> = {
   complete: { label: 'Complete', className: 'bg-green-500/20 text-green-300' },
   error: { label: 'Error', className: 'bg-red-500/20 text-red-300' },
   cancelled: { label: 'Cancelled', className: 'bg-muted text-muted-foreground' },
+}
+
+// ---------------------------------------------------------------------------
+// Flags strip
+// ---------------------------------------------------------------------------
+
+interface FlagRow {
+  nodeId: string
+  nodeName: string
+  gateName: string
+  failureMessage: string | null
+  actionTaken: string | null
+  severity: NodeFlag['severity']
+}
+
+interface FlagsStripProps {
+  rows: FlagRow[]
+  onFocusNode?: (nodeId: string) => void
+}
+
+function FlagsStrip({ rows, onFocusNode }: FlagsStripProps) {
+  if (rows.length === 0) return null
+
+  const criticalCount = rows.filter((r) => r.severity === 'critical').length
+  const warningCount = rows.length - criticalCount
+  const hasCritical = criticalCount > 0
+
+  const summaryColor = hasCritical ? EXECUTION_FLAG_COLORS.error : EXECUTION_FLAG_COLORS.warning
+  const summaryBg = hasCritical ? 'bg-red-500/10' : 'bg-amber-500/10'
+  const summaryBorder = hasCritical ? 'border-red-800/30' : 'border-amber-800/30'
+
+  const summaryParts: string[] = []
+  if (criticalCount > 0) summaryParts.push(`${criticalCount} critical`)
+  if (warningCount > 0) summaryParts.push(`${warningCount} warning${warningCount !== 1 ? 's' : ''}`)
+
+  // Default: expanded when any critical, collapsed otherwise
+  const [expanded, setExpanded] = useState(hasCritical)
+
+  // Auto-expand when a critical flag arrives after mount (flags stream in mid-run)
+  const prevHasCritical = useRef(hasCritical)
+  useEffect(() => {
+    if (hasCritical && !prevHasCritical.current) setExpanded(true)
+    prevHasCritical.current = hasCritical
+  }, [hasCritical])
+
+  // Sort: critical-first
+  const sorted = useMemo(
+    () =>
+      [...rows].sort((a, b) => {
+        if (a.severity === b.severity) return 0
+        return a.severity === 'critical' ? -1 : 1
+      }),
+    [rows]
+  )
+
+  return (
+    <div className={cn('shrink-0 border-b border-border text-xs', summaryBg, summaryBorder)}>
+      {/* Summary toggle row */}
+      <button
+        type="button"
+        className="flex w-full items-center gap-1.5 px-3 py-1 hover:bg-muted/40 transition-colors text-left"
+        onClick={() => setExpanded((v) => !v)}
+        aria-expanded={expanded}
+      >
+        <Flag className="size-3 shrink-0" style={{ color: summaryColor }} aria-hidden />
+        <span className="font-medium" style={{ color: summaryColor }}>
+          {rows.length} flag{rows.length !== 1 ? 's' : ''}
+        </span>
+        <span className="text-muted-foreground">({summaryParts.join(', ')})</span>
+        <span className="ml-auto text-muted-foreground">{expanded ? '▲' : '▼'}</span>
+      </button>
+
+      {/* Expanded list */}
+      {expanded && (
+        <div className="max-h-[160px] overflow-y-auto border-t border-border/50">
+          {sorted.map((row, i) => {
+            const dotColor = row.severity === 'critical' ? EXECUTION_FLAG_COLORS.error : EXECUTION_FLAG_COLORS.warning
+            const displayMessage = row.failureMessage
+              ? row.failureMessage.length > 80
+                ? row.failureMessage.slice(0, 80) + '…'
+                : row.failureMessage
+              : null
+            return (
+              <button
+                key={`${row.nodeId}-${row.gateName}-${i}`}
+                type="button"
+                className="flex w-full items-center gap-2 px-3 py-1.5 hover:bg-muted/40 transition-colors text-left"
+                onClick={() => onFocusNode?.(row.nodeId)}
+                aria-label={`Focus node ${row.nodeName}: ${row.gateName} ${row.severity}`}
+              >
+                {/* Severity dot */}
+                <span
+                  className="size-1.5 rounded-full shrink-0"
+                  style={{ backgroundColor: dotColor }}
+                />
+                {/* Node name */}
+                <span className="font-medium text-foreground truncate shrink-0 max-w-[80px]">
+                  {row.nodeName}
+                </span>
+                {/* Gate name */}
+                <span className="text-muted-foreground truncate shrink-0 max-w-[80px]">
+                  {row.gateName}
+                </span>
+                {/* Failure message */}
+                {displayMessage && (
+                  <span
+                    className="text-muted-foreground truncate flex-1"
+                    title={row.failureMessage ?? undefined}
+                  >
+                    {displayMessage}
+                  </span>
+                )}
+                {/* actionTaken badge */}
+                {row.actionTaken && (
+                  <span className="shrink-0 rounded bg-muted px-1 py-px font-mono text-[9px] text-muted-foreground">
+                    {row.actionTaken}
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -126,6 +254,28 @@ export function ExecutionMonitor({
     }
   }, [status, onRunEnd])
 
+  // Subscribe to nodeFlags from the canvas store
+  const nodeFlags = useCanvasStore((s) => s.nodeFlags)
+
+  // Flatten nodeFlags → FlagRow[], resolving nodeName from stream.nodeLogs
+  const flagRows = useMemo<FlagRow[]>(() => {
+    const rows: FlagRow[] = []
+    nodeFlags.forEach((flags, nodeId) => {
+      const nodeName = nodeLogs.get(nodeId)?.nodeName ?? nodeId
+      for (const flag of flags) {
+        rows.push({
+          nodeId,
+          nodeName,
+          gateName: flag.gateName,
+          failureMessage: flag.failureMessage,
+          actionTaken: flag.actionTaken,
+          severity: flag.severity,
+        })
+      }
+    })
+    return rows
+  }, [nodeFlags, nodeLogs])
+
   // eslint-disable-next-line security/detect-object-injection -- status is a typed string from server events, not user-controlled
   const badge = STATUS_BADGE[status] ?? STATUS_BADGE.idle
 
@@ -195,6 +345,9 @@ export function ExecutionMonitor({
           <X className="size-3.5" />
         </button>
       </div>
+
+      {/* Flags strip — between header and timeline, only when flags exist */}
+      <FlagsStrip rows={flagRows} onFocusNode={onCurrentNodeChange} />
 
       {/* Timeline body */}
       <div className="flex-1 overflow-y-auto p-2 space-y-1">
