@@ -293,6 +293,14 @@ async function executeGitHub(
         body: JSON.stringify({ body: upstream || config.params.body || '' }),
       }, signal, timeout)
 
+    case 'comment_issue':
+      // Same endpoint family as add_pr_comment — GitHub treats PRs as issues
+      return apiCall(`${base}/issues/${config.params.issue_number}/comments`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ body: upstream || config.params.body || '' }),
+      }, signal, timeout)
+
     case 'create_pr':
       return apiCall(`${base}/pulls`, {
         method: 'POST',

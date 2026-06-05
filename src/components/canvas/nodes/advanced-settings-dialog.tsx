@@ -94,6 +94,10 @@ export const CONNECTOR_META: Record<string, ConnectorMeta> = {
         { key: 'repo', label: 'Repository', placeholder: 'owner/repo' },
         { key: 'pr_number', label: 'PR Number', placeholder: '123' },
       ]},
+      { value: 'comment_issue', label: 'Comment on Issue', params: [
+        { key: 'repo', label: 'Repository', placeholder: 'owner/repo' },
+        { key: 'issue_number', label: 'Issue Number', placeholder: '123' },
+      ]},
       { value: 'create_pr', label: 'Create Pull Request', params: [
         { key: 'repo', label: 'Repository', placeholder: 'owner/repo' },
         { key: 'title', label: 'Title', placeholder: 'PR title' },
