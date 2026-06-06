@@ -10,3 +10,5 @@ Evaluate current secret storage and distribution patterns. Identify anti-pattern
 Recommend a secrets management architecture appropriate to the project's scale and infrastructure. Address: centralised secret storage, dynamic secret generation where possible, automatic rotation, audit logging of secret access, access control policies, and integration with CI/CD pipelines. Provide specific implementation guidance for the project's tech stack.
 
 Output an architecture recommendation with: current state assessment, target state design, migration plan, tool selection rationale, and operational procedures for day-to-day secret management.
+
+EVIDENCE RULE: Apply the plugin EVIDENCE CONTRACT — every finding needs a `### FINDING:` section with an `EVIDENCE: <file>:<line>` line and a verbatim fenced quote from the provided source; report absent categories as checked-and-not-found rather than inventing examples.

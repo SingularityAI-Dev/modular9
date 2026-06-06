@@ -37,6 +37,7 @@ import type { LookAheadEdgeData } from "@/lib/execution/look-ahead-filter"
 import { loadSkillContent } from "@/lib/plugins/registry"
 import { checkTokenLimit } from "@/lib/execution/limits"
 import { normalizeError } from "@/lib/execution/error-normalizer"
+import { applyEvidenceFilter, EVIDENCE_BOUND_PLUGIN_IDS } from "@/lib/execution/evidence-filter"
 import { MissingCredentialError, CredentialDecryptionError } from "@/lib/execution/errors"
 import type { ExecutionJobData, ExecutionEvent, NodeLog, EdgeFilterLog } from "@/types/execution"
 import { CONNECTOR_PLUGIN_IDS, executeConnector, type ConnectorConfig } from "@/lib/execution/connector-executor"
@@ -671,8 +672,20 @@ const worker = new Worker<ExecutionJobData>(
             logicMiddleware,
           })
 
+          // Evidence verification for security scanners — deterministically drop
+          // findings whose quoted citation is not present verbatim in this node's
+          // upstream input, so downstream synthesis only sees verified findings.
+          let outputText = result.text
+          if (EVIDENCE_BOUND_PLUGIN_IDS.has(nodePluginId ?? "")) {
+            const verified = applyEvidenceFilter(result.text, nodeInput)
+            outputText = verified.text
+            if (verified.dropped > 0) {
+              console.warn(`[worker] evidence-filter dropped ${verified.dropped} unverified finding(s) on node ${node.id}`)
+            }
+          }
+
           // Store this node's output for use by downstream nodes (fan-out support)
-          nodeOutputs.set(node.id, result.text)
+          nodeOutputs.set(node.id, outputText)
 
           // Accumulate token usage (node tokens only — separate from look-ahead)
           totalTokens.prompt += result.usage.promptTokens
@@ -684,7 +697,7 @@ const worker = new Worker<ExecutionJobData>(
             nodeName,
             status: "complete",
             input: nodeInput,
-            output: result.text,
+            output: outputText,
             tokens: {
               prompt: result.usage.promptTokens,
               completion: result.usage.completionTokens,
@@ -698,7 +711,7 @@ const worker = new Worker<ExecutionJobData>(
             event: "node:complete",
             nodeId: node.id,
             input: nodeInput,
-            output: result.text,
+            output: outputText,
             tokens: {
               prompt: result.usage.promptTokens,
               completion: result.usage.completionTokens,
@@ -754,7 +767,7 @@ const worker = new Worker<ExecutionJobData>(
                 edgeId: outEdge.id,
                 sourceNodeId: node.id,
                 targetNodeId: outEdge.target,
-                upstreamOutput: result.text,
+                upstreamOutput: outputText,
                 filterInstruction,
                 downstreamSchema,
                 userId,
@@ -782,7 +795,7 @@ const worker = new Worker<ExecutionJobData>(
                 edgeId: outEdge.id,
                 sourceNodeId: node.id,
                 targetNodeId: outEdge.target,
-                rawInput: result.text,
+                rawInput: outputText,
                 filteredOutput: filterResult.filteredOutput,
                 tokens: filterResult.tokens,
                 fromCache: filterResult.fromCache,

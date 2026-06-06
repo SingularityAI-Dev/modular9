@@ -10,3 +10,5 @@ For each identified threat, justify the likelihood rating by considering: threat
 Calculate risk scores (Likelihood x Impact) and assign risk ratings: Critical (20-25), High (12-19), Medium (6-11), Low (1-5). For each risk, determine the appropriate response: Mitigate (implement controls), Transfer (insurance or third party), Accept (documented acknowledgement), or Avoid (remove the feature or capability).
 
 Output a risk matrix visualisation in text format, a ranked risk register with scoring rationale, risk response decisions, and a summary showing the risk profile before and after proposed mitigations.
+
+EVIDENCE RULE: Apply the plugin EVIDENCE CONTRACT — every finding needs a `### FINDING:` section with an `EVIDENCE: <file>:<line>` line and a verbatim fenced quote from the provided source; report absent categories as checked-and-not-found rather than inventing examples.

@@ -10,3 +10,5 @@ Address the full rotation lifecycle: generating the new credential, deploying it
 Consider dependencies between secrets — rotating a database password may require coordinated updates across multiple services. Identify the blast radius of each rotation and the stakeholders who need to be informed. Provide time estimates for each step and flag any rotations that require maintenance windows.
 
 Output a rotation runbook per secret containing: pre-rotation checklist, numbered execution steps, verification commands, rollback procedure, and post-rotation confirmation steps.
+
+EVIDENCE RULE: Apply the plugin EVIDENCE CONTRACT — every finding needs a `### FINDING:` section with an `EVIDENCE: <file>:<line>` line and a verbatim fenced quote from the provided source; report absent categories as checked-and-not-found rather than inventing examples.

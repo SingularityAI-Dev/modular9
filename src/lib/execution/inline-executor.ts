@@ -44,6 +44,7 @@ import type { LookAheadEdgeData } from "@/lib/execution/look-ahead-filter"
 import { loadSkillContent } from "@/lib/plugins/registry"
 import { checkTokenLimit } from "@/lib/execution/limits"
 import { normalizeError } from "@/lib/execution/error-normalizer"
+import { applyEvidenceFilter, EVIDENCE_BOUND_PLUGIN_IDS } from "@/lib/execution/evidence-filter"
 import type { ExecutionJobData, ExecutionEvent, NodeLog, EdgeFilterLog } from "@/types/execution"
 import { CONNECTOR_PLUGIN_IDS, executeConnector, type ConnectorConfig } from "@/lib/execution/connector-executor"
 import { retrieveKnowledgeContext, type KBRetrievalConfig } from "@/lib/knowledge-base/retriever"
@@ -558,7 +559,19 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
           logicMiddleware,
         })
 
-        nodeOutputs.set(node.id, result.text)
+        // Evidence verification for security scanners — deterministically drop
+        // findings whose quoted citation is not present verbatim in this node's
+        // upstream input, so downstream synthesis only sees verified findings.
+        let outputText = result.text
+        if (EVIDENCE_BOUND_PLUGIN_IDS.has(nodePluginId ?? "")) {
+          const verified = applyEvidenceFilter(result.text, nodeInput)
+          outputText = verified.text
+          if (verified.dropped > 0) {
+            console.warn(`[inline-executor] evidence-filter dropped ${verified.dropped} unverified finding(s) on node ${node.id}`)
+          }
+        }
+
+        nodeOutputs.set(node.id, outputText)
 
         totalTokens.prompt += result.usage.promptTokens
         totalTokens.completion += result.usage.completionTokens
@@ -568,7 +581,7 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
           nodeName,
           status: "complete",
           input: nodeInput,
-          output: result.text,
+          output: outputText,
           tokens: {
             prompt: result.usage.promptTokens,
             completion: result.usage.completionTokens,
@@ -581,7 +594,7 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
           event: "node:complete",
           nodeId: node.id,
           input: nodeInput,
-          output: result.text,
+          output: outputText,
           tokens: {
             prompt: result.usage.promptTokens,
             completion: result.usage.completionTokens,
@@ -635,7 +648,7 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
                 edgeId: outEdge.id,
                 sourceNodeId: node.id,
                 targetNodeId: outEdge.target,
-                upstreamOutput: result.text,
+                upstreamOutput: outputText,
                 filterInstruction,
                 downstreamSchema,
                 userId,
@@ -662,7 +675,7 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
                 edgeId: outEdge.id,
                 sourceNodeId: node.id,
                 targetNodeId: outEdge.target,
-                rawInput: result.text,
+                rawInput: outputText,
                 filteredOutput: filterResult.filteredOutput,
                 tokens: filterResult.tokens,
                 fromCache: filterResult.fromCache,
@@ -672,7 +685,7 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
         } else {
           // No ioredis — pass through raw output without filtering
           for (const outEdge of outgoingEdges) {
-            filteredInputs.set(outEdge.id, result.text)
+            filteredInputs.set(outEdge.id, outputText)
           }
         }
       } catch (nodeErr) {

@@ -10,3 +10,5 @@ Prioritise mitigations by: risk reduction achieved, implementation cost and comp
 For each mitigation, specify: the specific threat or threats it addresses, the control type (preventive, detective, corrective, deterrent), implementation requirements (technology, process, training), estimated effort, residual risk after implementation, and how to verify the control is working.
 
 Output a mitigation plan with: prioritised control list, implementation roadmap (immediate, short-term, long-term), resource requirements, residual risk projection, and key performance indicators for measuring security posture improvement over time.
+
+EVIDENCE RULE: Apply the plugin EVIDENCE CONTRACT — every finding needs a `### FINDING:` section with an `EVIDENCE: <file>:<line>` line and a verbatim fenced quote from the provided source; report absent categories as checked-and-not-found rather than inventing examples.
