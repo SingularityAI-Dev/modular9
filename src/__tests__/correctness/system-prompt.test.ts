@@ -3,8 +3,10 @@ import {
   selectRelevantPlugins,
   detectPlatformConnectors,
   buildComposerSystemPrompt,
+  PLATFORM_CONNECTOR_ALIASES,
   type SourcePlugin,
 } from "@/lib/composer/system-prompt"
+import { CONNECTOR_PLUGIN_IDS } from "@/lib/execution/connector-executor"
 
 /**
  * Composer connector-terminal tests.
@@ -68,6 +70,21 @@ describe("detectPlatformConnectors", () => {
 
   it("returns nothing for prompts with no platform mention", () => {
     expect(detectPlatformConnectors("summarize my quarterly report")).toEqual([])
+  })
+
+  it("fans out to multiple connectors when the prompt names multiple platforms", () => {
+    const matched = detectPlatformConnectors("post to X and LinkedIn")
+    expect(matched).toContain("twitter")
+    expect(matched).toContain("linkedin-connector")
+  })
+
+  it("drift guard: every alias connectorId exists in the executor SSOT", () => {
+    // If a connector id is renamed in CONNECTOR_PLUGIN_IDS, the alias
+    // force-include would silently no-op. Make that loud.
+    const ssot = new Set<string>(CONNECTOR_PLUGIN_IDS)
+    for (const { connectorId } of PLATFORM_CONNECTOR_ALIASES) {
+      expect(ssot.has(connectorId), `alias connectorId "${connectorId}" missing from CONNECTOR_PLUGIN_IDS`).toBe(true)
+    }
   })
 })
 
@@ -136,5 +153,35 @@ describe("buildComposerSystemPrompt catalog partition", () => {
     const destSection = systemPrompt.slice(destIdx, systemPrompt.indexOf("VISUAL LAYOUT"))
     expect(destSection).toContain("AVAILABLE CONNECTORS")
     expect(destSection).toContain("youtube-connector")
+  })
+})
+
+describe("buildComposerSystemPrompt legacy full catalog (filter: false)", () => {
+  it("partitions the unfiltered catalog into SPECIALISTS and CONNECTORS too", () => {
+    const { systemPrompt } = buildComposerSystemPrompt({
+      prompt: "write a post about Modular9 and publish it to X",
+      plugins: fixtures,
+      customSkills: [],
+      filter: false,
+    })
+
+    const specIdx = systemPrompt.indexOf("AVAILABLE SPECIALISTS")
+    const connIdx = systemPrompt.indexOf("AVAILABLE CONNECTORS")
+    const skillsIdx = systemPrompt.indexOf("AVAILABLE CUSTOM SKILLS")
+    expect(specIdx).toBeGreaterThan(-1)
+    expect(connIdx).toBeGreaterThan(specIdx)
+    expect(skillsIdx).toBeGreaterThan(connIdx)
+
+    const specialistsSection = systemPrompt.slice(specIdx, connIdx)
+    const connectorsSection = systemPrompt.slice(connIdx, skillsIdx)
+
+    // Same split as the filtered path: SSOT connectors land in CONNECTORS,
+    // everything else in SPECIALISTS, full legacy entry shape preserved.
+    expect(connectorsSection).toContain('"id":"twitter"')
+    expect(connectorsSection).toContain('"id":"gmail"')
+    expect(connectorsSection).toContain('"id":"slack"')
+    expect(specialistsSection).toContain('"id":"twitter-copy"')
+    expect(specialistsSection).toContain('"id":"article-writer"')
+    expect(specialistsSection).not.toContain('"id":"twitter",')
   })
 })

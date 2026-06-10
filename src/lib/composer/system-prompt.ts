@@ -33,8 +33,11 @@ const CONNECTOR_ID_SET = new Set<string>(CONNECTOR_PLUGIN_IDS)
  * are force-included into the catalog, bypassing MAX_PLUGINS/HARD_CAP, same
  * mechanism as detectNamedPacks. False positives are harmless: the cost is
  * one extra catalog entry, not a node in the generated workflow.
+ *
+ * Aliases MUST stay alphanumeric (regex-safe): they are interpolated into a
+ * RegExp unescaped below.
  */
-const PLATFORM_CONNECTOR_ALIASES: ReadonlyArray<{
+export const PLATFORM_CONNECTOR_ALIASES: ReadonlyArray<{
   aliases: readonly string[]
   connectorId: string
 }> = [
@@ -49,14 +52,26 @@ const PLATFORM_CONNECTOR_ALIASES: ReadonlyArray<{
 ]
 
 /**
+ * Precompiled once at module load: the alias list is a module constant, so
+ * rebuilding the RegExp per call is pure waste. No `g` flag, so there is no
+ * lastIndex state to worry about across calls.
+ */
+const PLATFORM_CONNECTOR_PATTERNS: ReadonlyArray<{
+  pattern: RegExp
+  connectorId: string
+}> = PLATFORM_CONNECTOR_ALIASES.map(({ aliases, connectorId }) => ({
+  pattern: new RegExp(`\\b(?:${aliases.join("|")})\\b`, "i"),
+  connectorId,
+}))
+
+/**
  * Connector ids whose platform the prompt names explicitly. Word-boundary
  * regex on the raw prompt, so single-char "X" matches "post to x" but not
  * "explain xenon".
  */
 export function detectPlatformConnectors(prompt: string): string[] {
   const matched: string[] = []
-  for (const { aliases, connectorId } of PLATFORM_CONNECTOR_ALIASES) {
-    const pattern = new RegExp(`\\b(?:${aliases.join("|")})\\b`, "i")
+  for (const { pattern, connectorId } of PLATFORM_CONNECTOR_PATTERNS) {
     if (pattern.test(prompt)) matched.push(connectorId)
   }
   return matched
