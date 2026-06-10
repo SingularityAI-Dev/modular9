@@ -6,7 +6,7 @@ import { callLLM } from "@/lib/execution/llm-gateway"
 import { DEFAULT_COMPOSER_MODEL } from "@/lib/execution/default-model"
 import { CUSTOM_SKILLS } from "@/lib/custom-skills"
 import { buildComposerSystemPrompt } from "@/lib/composer/system-prompt"
-import { repairTriggerInvariant } from "@/lib/composer/repair-trigger"
+import { repairTriggerInvariant, normalizeGraphChanges } from "@/lib/composer/repair-trigger"
 import type { Node, Edge } from "@xyflow/react"
 
 export interface AgentResponse {
@@ -211,7 +211,10 @@ ${edgesSummary}`
 
       try {
         const parsed = JSON.parse(raw) as AgentResponse
-        parsed.changes = repairTriggerInvariant(parsed.changes)
+        // Coerce unknown node types + repair edge handles FIRST (so trigger
+        // wiring sees registered types and canonical handles), then enforce the
+        // trigger invariant.
+        parsed.changes = repairTriggerInvariant(normalizeGraphChanges(parsed.changes))
         return parsed
       } catch (parseErr) {
         console.error("[Agent] JSON parse failed after repair:", parseErr)

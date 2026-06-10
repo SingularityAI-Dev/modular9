@@ -7,6 +7,7 @@ import { chatWithAgent, type AgentResponse } from '@/actions/agent'
 import { useCanvasStore } from '@/lib/canvas/store'
 import { useShallow } from 'zustand/react/shallow'
 import { DEFAULT_ADVANCED_SETTINGS } from './nodes/advanced-settings-dialog'
+import { canonicalNodeType, repairEdgeHandles } from '@/lib/composer/repair-trigger'
 
 export function AgentChatInput({
   sidebarOpen = false,
@@ -95,18 +96,21 @@ export function AgentChatInput({
 
       // 1. DEEP SANITIZATION: Prevent any property-access crashes
       if (response.changes) {
-        const validNodeIds = new Set((response.changes.nodes || []).map(n => n.id))
-
         const sanitizedNodes = (response.changes.nodes || []).map((node, index) => {
+          // Coerce unknown node types (e.g. "connector") to a registered type so
+          // they render as real nodes, not bare default ghost bars. Mirrors the
+          // server repair pass — defense-in-depth if a graph reaches here unnormalized.
+          const nodeType = canonicalNodeType(node.type)
           const baseNode = {
             ...node,
+            type: nodeType,
             position: node.position && typeof node.position.x === 'number'
               ? node.position
               : { x: (index % 3) * 350 + 100, y: Math.floor(index / 3) * 250 + 100 },
           }
 
-          // Force valid data structure for specialist nodes
-          if (node.type === 'specialist') {
+          // Force valid data structure for specialist nodes (connectors included)
+          if (nodeType === 'specialist') {
             return {
               ...baseNode,
               data: {
@@ -129,9 +133,11 @@ export function AgentChatInput({
           return { ...baseNode, data: node.data || {} }
         })
 
-        const sanitizedEdges = (response.changes.edges || []).filter(
-          edge => validNodeIds.has(edge.source) && validNodeIds.has(edge.target)
-        )
+        // Drop edges with a missing endpoint AND repair handle ids to the ones
+        // the target/source node actually exposes — a handle that doesn't exist
+        // on the node is what produces React Flow's "couldn't create edge" spam.
+        const typeById = new Map(sanitizedNodes.map(n => [n.id, n.type as string]))
+        const sanitizedEdges = repairEdgeHandles(response.changes.edges || [], typeById)
 
         setNodes(sanitizedNodes)
         setEdges(sanitizedEdges)

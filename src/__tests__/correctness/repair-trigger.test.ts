@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest"
 import type { Node, Edge } from "@xyflow/react"
-import { repairTriggerInvariant } from "@/lib/composer/repair-trigger"
+import { repairTriggerInvariant, normalizeGraphChanges } from "@/lib/composer/repair-trigger"
+import { detectNamedPacks } from "@/lib/composer/system-prompt"
 
 /**
  * Composer trigger-invariant repair tests.
@@ -187,5 +188,67 @@ describe("repairTriggerInvariant", () => {
     expect(repairTriggerInvariant(empty)).toBe(empty)
     const noNodes = { edges: [] }
     expect(repairTriggerInvariant(noNodes)).toBe(noNodes)
+  })
+})
+
+describe("normalizeGraphChanges", () => {
+  it('coerces an invalid type:"connector" node to a registered specialist type', () => {
+    const nodes: Node[] = [
+      specialist("n1", 0),
+      { id: "n2", type: "connector", position: { x: 350, y: 0 }, data: { pluginId: "youtube-connector" } },
+    ]
+    const out = normalizeGraphChanges({ nodes, edges: [edge("n1", "n2")] })!
+    expect(out.nodes!.find((n) => n.id === "n2")!.type).toBe("specialist")
+  })
+
+  it("remaps edge handles into a knowledgeBase node from in/out to input/output", () => {
+    const nodes: Node[] = [
+      specialist("n1", 0),
+      { id: "kb", type: "knowledgeBase", position: { x: 350, y: 0 }, data: {} },
+    ]
+    // Composer always emits targetHandle "in" — wrong for a KB node (expects "input").
+    const out = normalizeGraphChanges({ nodes, edges: [edge("n1", "kb")] })!
+    const e = out.edges![0]
+    expect(e.targetHandle).toBe("input")
+    expect(e.sourceHandle).toBe("out")
+  })
+
+  it("uses output as the source handle when a knowledgeBase node feeds a specialist", () => {
+    const nodes: Node[] = [
+      { id: "kb", type: "knowledgeBase", position: { x: 0, y: 0 }, data: {} },
+      specialist("n1", 350),
+    ]
+    const out = normalizeGraphChanges({ nodes, edges: [edge("kb", "n1")] })!
+    const e = out.edges![0]
+    expect(e.sourceHandle).toBe("output")
+    expect(e.targetHandle).toBe("in")
+  })
+
+  it("drops dangling edges and edges that target a trigger (no target handle)", () => {
+    const nodes: Node[] = [
+      { id: "t", type: "trigger", position: { x: 0, y: 0 }, data: {} },
+      specialist("n1", 350),
+    ]
+    const edges = [edge("n1", "t"), edge("n1", "ghost")] // into-trigger + dangling
+    const out = normalizeGraphChanges({ nodes, edges })!
+    expect(out.edges).toHaveLength(0)
+  })
+
+  it("returns the same reference when types and handles are already canonical", () => {
+    const changes = { nodes: [specialist("n1", 0), specialist("n2", 350)], edges: [edge("n1", "n2")] }
+    expect(normalizeGraphChanges(changes)).toBe(changes)
+  })
+})
+
+describe("detectNamedPacks", () => {
+  it("matches a pack tolerant of spacing, casing, and the id hyphen", () => {
+    for (const phrase of ["from the agency pack", "AgencyPack please", "use agency-pack", "agencypack"]) {
+      const packs = detectNamedPacks(phrase)
+      expect(packs.map((p) => p.id)).toContain("agency-pack")
+    }
+  })
+
+  it("does not match when no pack is named", () => {
+    expect(detectNamedPacks("write me a blog post about agency life")).toHaveLength(0)
   })
 })

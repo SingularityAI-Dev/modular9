@@ -19,6 +19,8 @@
  * route import this, so the prompt rules can never drift between them.
  */
 
+import { PLUGIN_PACKS, type PluginPack } from "@/lib/plugins/packs"
+
 const MAX_PLUGINS = 20
 const MAX_SKILLS = 15
 // Ceiling for tie-expansion: a single broad token (e.g. the verb "design")
@@ -112,6 +114,26 @@ function overlapScore(promptTokens: Set<string>, text: string): number {
   return score
 }
 
+/** Strip everything but lowercase alphanumerics so "Agency Pack" / "agency-pack" / "AgencyPack" all collapse to "agencypack". */
+function squash(text: string): string {
+  return text.toLowerCase().replace(/[^a-z0-9]/g, "")
+}
+
+/**
+ * Packs the user named explicitly in the prompt — tolerant of spacing, casing,
+ * and the hyphen in the pack id ("agency pack", "agencypack", "the AgencyPack"
+ * all match the agency-pack). Lexical overlap alone can't satisfy "from the
+ * agency pack" because pack membership isn't in any plugin description, so the
+ * caller force-includes these packs' plugins and tells the model which plugins
+ * belong to them.
+ */
+export function detectNamedPacks(prompt: string): PluginPack[] {
+  const squashed = squash(prompt)
+  return PLUGIN_PACKS.filter(
+    (pack) => squashed.includes(squash(pack.id)) || squashed.includes(squash(pack.label))
+  )
+}
+
 /**
  * Top ~MAX_PLUGINS plugins by lexical overlap with the prompt, including ties
  * at the cutoff (ambiguous → include more, not fewer), unioned with the
@@ -141,6 +163,16 @@ export function selectRelevantPlugins(
     if (picked.size >= MAX_PLUGINS && s.score < minScore) break
     if (picked.size >= HARD_CAP_PLUGINS) break
     picked.set(s.p.id, slim(s.p))
+  }
+
+  // Force-include every plugin of a pack the user named ("from the agency
+  // pack"). These bypass MAX/HARD_CAP — the user asked for the pack by name, so
+  // its members must reach the model even when lexical overlap is zero.
+  for (const pack of detectNamedPacks(prompt)) {
+    for (const pid of pack.pluginIds) {
+      const p = plugins.find((x) => x.id === pid)
+      if (p) picked.set(p.id, slim(p))
+    }
   }
 
   for (const id of GENERALIST_PLUGIN_IDS) {
@@ -252,6 +284,26 @@ export function buildComposerSystemPrompt(
     skillCatalog = selectedSkills
   }
 
+  // PACK FOCUS — when the user names a pack, tell the model exactly which
+  // plugins belong to it so it BUILDS from them, not merely has them available.
+  const namedPacks = filter ? detectNamedPacks(prompt) : []
+  let packFocus = ""
+  if (namedPacks.length > 0) {
+    const byPack = namedPacks
+      .map((pack) => {
+        const members = pack.pluginIds
+          .map((pid) => plugins.find((p) => p.id === pid))
+          .filter((p): p is SourcePlugin => !!p)
+          .map((p) => `  - ${p.id} (${p.name})`)
+          .join("\n")
+        return `${pack.label} plugins:\n${members}`
+      })
+      .join("\n\n")
+    packFocus = `\n\nPACK FOCUS — the user explicitly named ${namedPacks
+      .map((p) => p.label)
+      .join(", ")}. Build the workflow PRIMARILY from these plugins, referencing each by its exact pluginId. Reach outside the pack only when the request needs a capability it lacks (e.g. a delivery connector to actually publish the result).\n${byPack}\n`
+  }
+
   const systemPrompt = `You are the Modular9 Agent, an expert AI workflow architect.
 Your goal is to build COMPLETE, connected workflows based on user requirements.
 
@@ -260,6 +312,7 @@ ${JSON.stringify(pluginCatalog)}
 
 AVAILABLE CUSTOM SKILLS (stack on a specialist node via "activeCustomSkills"; pluginIds:["*"] means universal):
 ${JSON.stringify(skillCatalog)}
+${packFocus}
 
 CRITICAL RULES FOR WORKFLOWS:
 1. START WITH A TRIGGER: The FIRST node is ALWAYS a trigger (type: "trigger"). It carries the workflow's input, and the first specialist receives the trigger's output via an edge. Pick the trigger type by how the workflow starts: "chat" when the user supplies content at run time (e.g. "review a contract", "take a blog post"); "webhook" for external events (a form submission, an incoming message, a third-party callback); "cron" for schedules ("daily", "weekly", "every morning").
