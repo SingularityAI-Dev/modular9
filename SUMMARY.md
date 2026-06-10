@@ -44,19 +44,16 @@ curl -s -X POST http://localhost:3001/api/dev-uat-composer \
 # the dev-UAT harness has no seeded NIM key in the local DB.
 ```
 
-## Open item: model-output UAT (blocked on guest key)
+## Model-output UAT: PASSED (browser Composer, authed Anthropic path)
 
-The final end-to-end check (generated graph terminates in the `twitter` connector with `connectorConfig.action` pre-selected, fed by a content specialist) needs a guest NIM key in the local DB. Seeding it requires the key value, which the agent is not authorized to extract from credential stores. To finish, run:
+Run by Rainier in the browser Composer on :3001 against the authed Anthropic path (credential-aware resolver routed to Sonnet 4.6). The guest-harness NIM seeding was skipped as unnecessary.
 
-```
-GUEST_NVIDIA_KEY=<nim key> node --env-file=.env.local --import tsx scripts/seed-guest-nvidia-key.ts
-curl -s -X POST http://localhost:3001/api/dev-uat-composer \
-  -H "Content-Type: application/json" \
-  -d '{"prompt":"write a post about Modular9 and publish it to X"}'
-```
+Greenfield prompt: "Write a short post about Modular9 and publish it to X"
 
-then paste the resulting node list below.
+### Node list (generated graph)
 
-### Node list (pending)
+1. Chat Trigger (`type: "trigger"`, `data.type: "chat"`)
+2. Twitter Copy specialist (`pluginId: "twitter-copy"`) receiving the trigger output
+3. Twitter / X connector (`pluginId: "twitter"`) as the TERMINAL node, `connectorConfig.action` pre-selected ("Post Tweet"), fed by the copy specialist
 
-To be filled after the seeded re-run.
+Result: the graph terminates in the real `twitter` connector fed by the content specialist; it does not terminate in `twitter-copy` and does not duplicate it alongside the connector. This is exactly the behavior the fix targets. Task COMPLETE.
