@@ -15,25 +15,44 @@ export async function saveWorkflow(
 ): Promise<string> {
   const userId = await getSessionUserId()
 
-  if (workflowId) {
-    await db
-      .update(workflows)
-      .set({ name, canvas, updatedAt: new Date() })
-      .where(
-        and(
-          eq(workflows.id, workflowId),
-          eq(workflows.userId, userId)
-        )
-      )
-    return workflowId
+  // DIAG (PHASE 1): surface the real failure the client masks as "Failed to save".
+  const payloadBytes = JSON.stringify(canvas).length
+  const meta = {
+    workflowId,
+    payloadBytes,
+    nodeCount: canvas.nodes.length,
+    edgeCount: canvas.edges.length,
   }
 
-  const [inserted] = await db
-    .insert(workflows)
-    .values({ userId, name, canvas })
-    .returning({ id: workflows.id })
+  try {
+    if (workflowId) {
+      await db
+        .update(workflows)
+        .set({ name, canvas, updatedAt: new Date() })
+        .where(
+          and(
+            eq(workflows.id, workflowId),
+            eq(workflows.userId, userId)
+          )
+        )
+      return workflowId
+    }
 
-  return inserted.id
+    const [inserted] = await db
+      .insert(workflows)
+      .values({ userId, name, canvas })
+      .returning({ id: workflows.id })
+
+    return inserted.id
+  } catch (err) {
+    console.error(
+      "[saveWorkflow] DB write failed",
+      meta,
+      err instanceof Error ? `${err.name}: ${err.message}` : String(err),
+      err instanceof Error ? err.stack : undefined
+    )
+    throw err
+  }
 }
 
 /**
