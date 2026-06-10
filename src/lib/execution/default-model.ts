@@ -7,7 +7,21 @@
 
 export const DEFAULT_NVIDIA_MODEL = "nvidia/llama-3.3-nemotron-super-49b-v1"
 export const DEFAULT_OPENAI_MODEL = "gpt-4o-mini"
-export const DEFAULT_ANTHROPIC_MODEL = "claude-3-5-haiku-20241022"
+export const DEFAULT_ANTHROPIC_MODEL = "claude-haiku-4-5-20251001"
+
+/**
+ * Anthropic models offered in every model picker (specialist node + settings).
+ * SSOT — when Anthropic retires a model, change it HERE only. Pinning model
+ * strings in pickers or the key-test probe is exactly what let the retired
+ * claude-3-5-* IDs rot silently into 404s. The key test no longer references a
+ * model at all (it probes GET /v1/models), so this list is the only place a
+ * model string lives.
+ */
+export const ANTHROPIC_MODELS: ReadonlyArray<{ value: string; label: string }> = [
+  { value: "claude-opus-4-8", label: "Claude Opus 4.8" },
+  { value: "claude-sonnet-4-6", label: "Claude Sonnet 4.6" },
+  { value: "claude-haiku-4-5-20251001", label: "Claude Haiku 4.5" },
+]
 
 /** Primary platform default — used as the fallback when no user/node model is set. */
 export const DEFAULT_MODEL = DEFAULT_NVIDIA_MODEL

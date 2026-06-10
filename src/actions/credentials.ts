@@ -4,16 +4,17 @@ import { db } from "@/lib/db"
 import { encryptedCredentials, users } from "@/lib/db/schema"
 import { encryptApiKey, decryptApiKey, maskApiKey } from "@/lib/crypto"
 import { eq, and } from "drizzle-orm"
-import { DEFAULT_MODEL } from "@/lib/execution/default-model"
+import { DEFAULT_MODEL, ANTHROPIC_MODELS } from "@/lib/execution/default-model"
 
 const SUPPORTED_PROVIDERS = ["openai", "anthropic", "gemini", "openrouter", "nvidia", "firecrawl"] as const
 type Provider = (typeof SUPPORTED_PROVIDERS)[number]
 
-const SUPPORTED_MODELS = [
+// Anthropic entries derive from the SSOT (default-model.ts) so retiring a model
+// is a one-line change there, never a hardcode to chase across files.
+const SUPPORTED_MODELS: string[] = [
   "gpt-4o-mini",
   "gpt-4o",
-  "claude-3-5-haiku-20241022",
-  "claude-3-5-sonnet-20241022",
+  ...ANTHROPIC_MODELS.map((m) => m.value),
   "gemini-2.0-flash",
   "gemini-1.5-pro",
   "openrouter/auto",
@@ -26,7 +27,7 @@ const SUPPORTED_MODELS = [
   "mistralai/mistral-large-2-instruct",
   "qwen/qwen3.5-122b-a10b",
   "qwen/qwq-32b",
-] as const
+]
 
 /**
  * Save or update an API key for a provider. Encrypts before storage.
@@ -144,25 +145,19 @@ export async function testConnection(
     }
 
     if (provider === "anthropic") {
-      const response = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
+      // Probe the model-list endpoint, NOT a model-pinned /v1/messages call.
+      // GET /v1/models has no model dependency, so the test never goes stale
+      // when Anthropic retires a model (the bug that broke this in the first
+      // place). Classify by HTTP status: 200 = valid key, 401 = bad key.
+      const response = await fetch("https://api.anthropic.com/v1/models", {
         headers: {
           "x-api-key": plaintext,
           "anthropic-version": "2023-06-01",
-          "content-type": "application/json",
         },
-        body: JSON.stringify({
-          model: "claude-3-5-haiku-20241022",
-          max_tokens: 1,
-          messages: [{ role: "user", content: "Hi" }],
-        }),
         signal: AbortSignal.timeout(10000),
       })
       if (response.status === 401) return { success: false, message: "Invalid API key." }
-      // 400 with a proper error body means key is valid but request malformed — still a valid key
-      if (response.ok || response.status === 400) {
-        return { success: true, message: "Anthropic connection successful." }
-      }
+      if (response.ok) return { success: true, message: "Anthropic connection successful." }
       return { success: false, message: `Anthropic returned ${response.status}.` }
     }
 
@@ -219,7 +214,7 @@ export async function testConnection(
 export async function saveDefaultModel(model: string) {
   const userId = await getSessionUserId()
 
-  if (!SUPPORTED_MODELS.includes(model as (typeof SUPPORTED_MODELS)[number])) {
+  if (!SUPPORTED_MODELS.includes(model)) {
     throw new Error(`Unsupported model: ${model}`)
   }
 

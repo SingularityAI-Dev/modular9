@@ -333,7 +333,7 @@ export function buildFilterSystemPrompt(
 /**
  * Queries the user's BYOK credentials to select the best available filter model.
  *
- * Priority: NVIDIA (free) → OpenAI (gpt-4o-mini) → Anthropic (claude-3-5-haiku).
+ * Priority: NVIDIA (free) → OpenAI (gpt-4o-mini) → Anthropic (DEFAULT_ANTHROPIC_MODEL).
  * Only reads provider column — no key decryption needed for model selection.
  *
  * Falls back to gpt-4o-mini if no keys found (callLLM will fail gracefully with
