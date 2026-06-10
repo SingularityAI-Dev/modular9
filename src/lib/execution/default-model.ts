@@ -38,3 +38,34 @@ export const DEFAULT_SUMMARIZER_MODEL = "meta/llama-3.3-70b-instruct"
  * destination connectors, median 45s.
  */
 export const DEFAULT_COMPOSER_MODEL = "qwen/qwen3-coder-480b-a35b-instruct"
+
+/**
+ * Curated per-provider Composer models for the credential-aware resolver
+ * (resolveComposerModel in agent.ts). When a user holds a reliable BYOK key we
+ * route DAG generation to it instead of staying captive to the timeout-prone
+ * shared NIM endpoint.
+ *
+ * Reliability-first order (anthropic → openai), the INVERSE of the look-ahead
+ * filter's free-first ordering: the Composer is a quality-critical, one-shot
+ * structured-JSON step where a stalled/saturated endpoint kills the whole
+ * generation, so correctness and availability beat "free." Each entry is
+ * hand-vetted for clean structured-JSON DAG output — do NOT swap in a user's
+ * arbitrary default model here (see the bake-off note above: weak/reasoning
+ * models corrupt the JSON). NVIDIA stays the DEFAULT_COMPOSER_MODEL fallback.
+ */
+export const COMPOSER_MODELS: { anthropic: string; openai: string } = {
+  anthropic: "claude-sonnet-4-6",
+  openai: "gpt-4o",
+}
+
+/**
+ * Pure selection for the credential-aware Composer model: given the providers a
+ * user holds BYOK keys for, pick the curated Composer model in reliability-first
+ * order, falling back to the NIM default. Split out from the DB query
+ * (resolveComposerModel in agent.ts) so it is unit-testable without a database.
+ */
+export function pickComposerModel(providers: Set<string>): string {
+  if (providers.has("anthropic")) return COMPOSER_MODELS.anthropic
+  if (providers.has("openai")) return COMPOSER_MODELS.openai
+  return DEFAULT_COMPOSER_MODEL
+}

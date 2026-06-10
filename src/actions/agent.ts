@@ -3,10 +3,13 @@
 import { getSessionUserId } from "@/lib/auth"
 import { loadEnabledPlugins } from "@/lib/plugins/registry"
 import { callLLM } from "@/lib/execution/llm-gateway"
-import { DEFAULT_COMPOSER_MODEL } from "@/lib/execution/default-model"
+import { pickComposerModel } from "@/lib/execution/default-model"
 import { CUSTOM_SKILLS } from "@/lib/custom-skills"
 import { buildComposerSystemPrompt } from "@/lib/composer/system-prompt"
 import { repairTriggerInvariant, normalizeGraphChanges } from "@/lib/composer/repair-trigger"
+import { db } from "@/lib/db"
+import { encryptedCredentials } from "@/lib/db/schema"
+import { eq } from "drizzle-orm"
 import type { Node, Edge } from "@xyflow/react"
 
 export interface AgentResponse {
@@ -18,7 +21,23 @@ export interface AgentResponse {
   }
 }
 
-const AGENT_MODEL = DEFAULT_COMPOSER_MODEL
+/**
+ * Credential-aware Composer model: route DAG generation to a reliable BYOK
+ * provider the user actually holds, instead of staying captive to the
+ * timeout-prone shared NIM endpoint. Reliability-first (anthropic → openai),
+ * the inverse of the look-ahead filter's free-first ordering — the Composer is
+ * a quality-critical, one-shot structured-JSON step where a saturated endpoint
+ * kills the whole generation. Curated models only (see COMPOSER_MODELS); never
+ * the user's arbitrary default, which may be a weak/reasoning model that
+ * corrupts the JSON. Falls back to the NIM default when no strong key exists.
+ */
+async function resolveComposerModel(userId: string): Promise<string> {
+  const credentials = await db
+    .select({ provider: encryptedCredentials.provider })
+    .from(encryptedCredentials)
+    .where(eq(encryptedCredentials.userId, userId))
+  return pickComposerModel(new Set(credentials.map((c) => c.provider)))
+}
 
 /** Compressed node shape sent from client — stripped of advancedSettings, skills, status, etc. */
 interface CompressedNode {
@@ -51,6 +70,10 @@ export async function chatWithAgent(
 ): Promise<AgentResponse> {
   try {
     const userId = await getSessionUserId()
+
+    // Pick the Composer model from the user's reliable BYOK keys before anything
+    // else — falls back to the NIM default when no strong key is configured.
+    const agentModel = await resolveComposerModel(userId)
 
     const plugins = await loadEnabledPlugins()
 
@@ -99,7 +122,7 @@ ${edgesSummary}`
     })
 
     const mode = isRefinement ? 'refinement' : 'greenfield'
-    console.log(`[Agent] Calling ${AGENT_MODEL} for ${mode} (${currentNodes.length} existing nodes)`)
+    console.log(`[Agent] Calling ${agentModel} for ${mode} (${currentNodes.length} existing nodes)`)
     console.log(`[Agent] System prompt: ${selectedPlugins.length}/${plugins.length} plugins, ${selectedSkills.length}/${CUSTOM_SKILLS.length} custom skills, ${systemPrompt.length} bytes`)
     console.log(`[Agent] Selected plugins: ${selectedPlugins.map((p) => p.id).join(', ')}`)
 
@@ -116,7 +139,7 @@ ${edgesSummary}`
     try {
       result = await callLLM({
         userId,
-        model: AGENT_MODEL,
+        model: agentModel,
         system: systemPrompt,
         prompt,
         // Composer graphs for complex cards exceed the 4096 gateway default and
