@@ -121,6 +121,84 @@ describe('applyEvidenceFilter', () => {
   })
 })
 
+describe('applyEvidenceFilter line-number correction', () => {
+  // 80 filler lines; the snippet of interest is planted at known line numbers.
+  const utilsLines = Array.from({ length: 80 }, (_, i) => `# filler line ${i + 1}`)
+  utilsLines[74] = 'subprocess.check_output(cmd, shell=True)' // line 75
+  utilsLines[75] = 'log.warn("ran shell command")' // line 76
+  utilsLines[76] = 'return out' // line 77
+  const SECTIONED = `=== nvidia_cli/utils.py ===\n${utilsLines.join('\n')}\n`
+
+  it('rewrites a model-invented line number to the actual line within the cited file', () => {
+    const output =
+      '## Summary\n\n' +
+      finding('Shell exec', 'nvidia_cli/utils.py:51-62', 'subprocess.check_output(cmd, shell=True)')
+    const r = applyEvidenceFilter(output, SECTIONED)
+    expect(r.kept).toBe(1)
+    expect(r.text).toContain('EVIDENCE: nvidia_cli/utils.py:75')
+    expect(r.text).not.toContain('51-62')
+  })
+
+  it('emits a start-end range for multi-line snippets', () => {
+    const snippet =
+      'subprocess.check_output(cmd, shell=True)\nlog.warn("ran shell command")\nreturn out'
+    const output = '## Summary\n\n' + finding('Shell exec block', 'nvidia_cli/utils.py:12', snippet)
+    const r = applyEvidenceFilter(output, SECTIONED)
+    expect(r.kept).toBe(1)
+    expect(r.text).toContain('EVIDENCE: nvidia_cli/utils.py:75-77')
+  })
+
+  it('computes lines relative to source start for bare un-sectioned source', () => {
+    const bare = 'import os\n\ndef run(payload):\n    os.system(payload)\n'
+    const output = '## Summary\n\n' + finding('Command injection', 'app.py:99', 'os.system(payload)')
+    const r = applyEvidenceFilter(output, bare)
+    expect(r.kept).toBe(1)
+    expect(r.text).toContain('EVIDENCE: app.py:4')
+    expect(r.text).not.toContain('app.py:99')
+  })
+
+  it('prefers the occurrence inside the cited file section over an identical earlier one', () => {
+    const dup = 'token = load_token()'
+    const twoSections =
+      `=== other/dup.py ===\n# header\n${dup}\n` +
+      '\n' +
+      `=== pkg/target.py ===\n# a\n# b\n# c\n# d\n${dup}\n`
+    const output = '## Summary\n\n' + finding('Token handling', 'pkg/target.py:2', dup)
+    const r = applyEvidenceFilter(output, twoSections)
+    expect(r.kept).toBe(1)
+    expect(r.text).toContain('EVIDENCE: pkg/target.py:5')
+  })
+
+  it('recovers the line range via line-wise matching when only the collapsed match passed', () => {
+    const src = '=== svc/main.py ===\ndef handler(req):\n    q = req.args["q"]\n    db.execute(q)\n'
+    // Model stripped the indentation, so the raw multi-line substring is absent.
+    const output =
+      '## Summary\n\n' + finding('SQL injection', 'svc/main.py:40', 'q = req.args["q"]\ndb.execute(q)')
+    const r = applyEvidenceFilter(output, src)
+    expect(r.kept).toBe(1)
+    expect(r.text).toContain('EVIDENCE: svc/main.py:2-3')
+  })
+
+  it('strips the line suffix when the snippet verified but cannot be located', () => {
+    // Masked snippet passes only via the collapsed wildcard path: the raw
+    // source breaks the line so neither raw exec nor line-wise matching lands.
+    const src = '=== cfg.py ===\nTOKEN =\n  "abQQQQQQyz"\n'
+    const output = '## Summary\n\n' + finding('Hardcoded token', 'cfg.py:9', 'TOKEN = "ab******yz"')
+    const r = applyEvidenceFilter(output, src)
+    expect(r.kept).toBe(1)
+    expect(r.text).toContain('EVIDENCE: cfg.py\n')
+    expect(r.text).not.toContain('cfg.py:9')
+  })
+
+  it('handles a non-numeric EVIDENCE tail as a path with no line part', () => {
+    const bare = 'alpha\nbeta\ngamma\n'
+    const output = '## Summary\n\n' + finding('Vague but real', 'somewhere', 'beta')
+    const r = applyEvidenceFilter(output, bare)
+    expect(r.kept).toBe(1)
+    expect(r.text).toContain('EVIDENCE: somewhere:2')
+  })
+})
+
 describe('EVIDENCE_BOUND_PLUGIN_IDS', () => {
   it('covers the security specialists plus the code auditor and synthesis node', () => {
     expect([...EVIDENCE_BOUND_PLUGIN_IDS].sort()).toEqual([
