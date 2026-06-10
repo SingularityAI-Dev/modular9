@@ -50,6 +50,18 @@ function escapeRegExp(s: string): string {
 const collapseWs = (s: string) => s.replace(/\s+/g, ' ').trim()
 
 /**
+ * Builds the masked-secret wildcard regex: runs of 4+ asterisks in the snippet
+ * become a bounded any-character window. `collapsed` swaps in the
+ * whitespace-collapsed variant matched against a collapsed source.
+ */
+function maskedWildcardRegex(snippet: string, collapsed = false): RegExp {
+  const parts = snippet.split(/\*{4,}/)
+  return collapsed
+    ? new RegExp(parts.map((p) => escapeRegExp(collapseWs(p))).join('.{0,120}'))
+    : new RegExp(parts.map(escapeRegExp).join('[\\s\\S]{0,120}'))
+}
+
+/**
  * True when the quoted snippet appears in the source.
  * Matching order:
  *   1. raw verbatim substring
@@ -62,11 +74,8 @@ export function snippetAppearsInSource(snippet: string, source: string): boolean
   if (!raw) return false
 
   if (/\*{4,}/.test(raw)) {
-    const parts = raw.split(/\*{4,}/)
-    const rawRx = new RegExp(parts.map(escapeRegExp).join('[\\s\\S]{0,120}'))
-    if (rawRx.test(source)) return true
-    const collapsedRx = new RegExp(parts.map((p) => escapeRegExp(collapseWs(p))).join('.{0,120}'))
-    return collapsedRx.test(collapseWs(source))
+    if (maskedWildcardRegex(raw).test(source)) return true
+    return maskedWildcardRegex(raw, true).test(collapseWs(source))
   }
 
   if (source.includes(raw)) return true
@@ -91,6 +100,12 @@ interface SourceSection {
   contentEnd: number
 }
 
+/**
+ * Splits a multi-file source blob into sections at `=== <path> ===` markers.
+ * A content line that itself looks like `=== title ===` (RST headings,
+ * doctests) is indistinguishable from a real marker and will skew line bases
+ * after it; verification is unaffected.
+ */
 function parseSourceSections(source: string): SourceSection[] {
   const markerRx = /^=== (.+?) ===$/gm
   const markers: Array<{ path: string; markerStart: number; contentStart: number }> = []
@@ -129,18 +144,29 @@ interface LocatedRange {
   end: number
 }
 
+/** A located snippet match plus the path of the section that contains it. */
+interface LocatedSnippet {
+  range: LocatedRange
+  /** Section path the match landed in; null for markerless (whole-blob) source. */
+  sectionPath: string | null
+}
+
 function offsetToRange(
   source: string,
   sections: SourceSection[],
   offset: number,
   matchedText: string,
-): LocatedRange {
+): LocatedSnippet {
   let base = 0
+  let sectionPath: string | null = null
   for (const s of sections) {
-    if (s.contentStart <= offset) base = s.contentStart
+    if (s.contentStart <= offset) {
+      base = s.contentStart
+      sectionPath = s.path
+    }
   }
   const start = 1 + countNewlines(source.slice(base, offset))
-  return { start, end: start + countNewlines(matchedText) }
+  return { range: { start, end: start + countNewlines(matchedText) }, sectionPath }
 }
 
 /**
@@ -171,30 +197,26 @@ function locateLineWise(snippetLines: string[], sectionText: string): LocatedRan
 }
 
 /**
- * Deterministically locates a verified snippet in the source and returns its
- * 1-based line range relative to the enclosing file (section). Prefers the
+ * Deterministically locates a verified snippet in the source. Prefers the
  * section whose path matches the cited path; falls back to the whole source.
+ * Returns the 1-based line range relative to the enclosing file (section)
+ * plus that section's path so the caller can detect cross-section matches.
  * Returns null when the snippet verified only through a collapsed or masked
  * edge case that no offset or line run can pin down.
  */
 function locateSnippetRange(
   snippet: string,
   source: string,
-  citedPath: string | null,
-): LocatedRange | null {
+  sections: SourceSection[],
+  citedPath: string,
+): LocatedSnippet | null {
   const trimmed = snippet.trim()
   if (!trimmed) return null
 
-  const sections = parseSourceSections(source)
-  const cited = citedPath
-    ? sections.find((s) => s.path !== null && pathMatchesSection(s.path, citedPath))
-    : undefined
+  const cited = sections.find((s) => s.path !== null && pathMatchesSection(s.path, citedPath))
 
-  const masked = /\*{4,}/.test(trimmed)
-
-  if (masked) {
-    const parts = trimmed.split(/\*{4,}/)
-    const rx = new RegExp(parts.map(escapeRegExp).join('[\\s\\S]{0,120}'))
+  if (/\*{4,}/.test(trimmed)) {
+    const rx = maskedWildcardRegex(trimmed)
     if (cited) {
       const m = rx.exec(source.slice(cited.contentStart, cited.contentEnd))
       if (m) return offsetToRange(source, sections, cited.contentStart + m.index, m[0])
@@ -219,11 +241,10 @@ function locateSnippetRange(
     .split('\n')
     .map(collapseWs)
     .filter((l) => l !== '')
-  if (snippetLines.length === 0) return null
   const order = cited ? [cited, ...sections.filter((s) => s !== cited)] : sections
   for (const s of order) {
     const range = locateLineWise(snippetLines, source.slice(s.contentStart, s.contentEnd))
-    if (range) return range
+    if (range) return { range, sectionPath: s.path }
   }
   return null
 }
@@ -234,10 +255,17 @@ const EVIDENCE_LINE_RX = /^EVIDENCE:[ \t]*(.+)$/m
  * Rewrites a kept finding's EVIDENCE line with the line range recomputed from
  * the verbatim quote's actual position in the source. Model-cited line numbers
  * are always model-invented; never trust them. If the snippet verified but
- * cannot be located, the line suffix is removed entirely: a missing number is
- * honest, a fabricated one is not.
+ * cannot be located, or it was located only in a section whose path does not
+ * match the cited path (so the recomputed line would belong to a different
+ * file), the line suffix is removed entirely: a missing number is honest, a
+ * fabricated one is not.
  */
-function rewriteEvidenceLine(section: string, snippet: string, source: string): string {
+function rewriteEvidenceLine(
+  section: string,
+  snippet: string,
+  source: string,
+  sourceSections: SourceSection[],
+): string {
   const m = section.match(EVIDENCE_LINE_RX)
   if (!m) return section
 
@@ -248,10 +276,16 @@ function rewriteEvidenceLine(section: string, snippet: string, source: string): 
     citedPath = tail.slice(0, colonIdx)
   }
 
-  const range = locateSnippetRange(snippet, source, citedPath)
-  const rewritten = range
-    ? `EVIDENCE: ${citedPath}:${range.start === range.end ? range.start : `${range.start}-${range.end}`}`
-    : `EVIDENCE: ${citedPath}`
+  const located = locateSnippetRange(snippet, source, sourceSections, citedPath)
+  const crossSection =
+    located !== null &&
+    located.sectionPath !== null &&
+    !pathMatchesSection(located.sectionPath, citedPath)
+  let rewritten = `EVIDENCE: ${citedPath}`
+  if (located && !crossSection) {
+    const { start, end } = located.range
+    rewritten = `EVIDENCE: ${citedPath}:${start === end ? start : `${start}-${end}`}`
+  }
   return section.replace(EVIDENCE_LINE_RX, () => rewritten)
 }
 
@@ -270,6 +304,7 @@ export function applyEvidenceFilter(output: string, source: string | null): Evid
   const sections = output.split(/(?=^###\s*FINDING)/m)
   const preamble = sections[0]!
   const findings = sections.slice(1)
+  const sourceSections = parseSourceSections(source)
 
   const keptSections: string[] = []
   let dropped = 0
@@ -277,7 +312,7 @@ export function applyEvidenceFilter(output: string, source: string | null): Evid
   for (const section of findings) {
     const snippet = extractFencedSnippet(section)
     if (snippet !== null && snippetAppearsInSource(snippet, source)) {
-      keptSections.push(rewriteEvidenceLine(section, snippet, source))
+      keptSections.push(rewriteEvidenceLine(section, snippet, source, sourceSections))
     } else {
       dropped++
     }

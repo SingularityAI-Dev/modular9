@@ -197,6 +197,40 @@ describe('applyEvidenceFilter line-number correction', () => {
     expect(r.kept).toBe(1)
     expect(r.text).toContain('EVIDENCE: somewhere:2')
   })
+
+  it('strips the line suffix when the snippet is only found in a different section', () => {
+    const twoSections =
+      '=== other/dup.py ===\n# header\nleaked = fetch_secret()\n' +
+      '\n' +
+      '=== pkg/target.py ===\n# a\n# b\n# c\n'
+    const output =
+      '## Summary\n\n' + finding('Cross-cited token', 'pkg/target.py:3', 'leaked = fetch_secret()')
+    const r = applyEvidenceFilter(output, twoSections)
+    expect(r.kept).toBe(1)
+    expect(r.text).toContain('EVIDENCE: pkg/target.py\n')
+    expect(r.text).not.toContain('pkg/target.py:')
+  })
+
+  it('treats a colon-present non-numeric tail as the whole path and appends the recomputed range', () => {
+    // lastIndexOf rule: only a trailing numeric segment is a line part, so
+    // "file.py:abc" stays intact as the path (Windows drive paths rely on this)
+    // and the recomputed line is appended after it.
+    const bare = 'alpha\nbeta\ngamma\n'
+    const output = '## Summary\n\n' + finding('Odd tail', 'file.py:abc', 'beta')
+    const r = applyEvidenceFilter(output, bare)
+    expect(r.kept).toBe(1)
+    expect(r.text).toContain('EVIDENCE: file.py:abc:2')
+  })
+
+  it('reports the full span when a matched run crosses blank source lines', () => {
+    // foo() is line 5, line 6 is blank, bar() is line 7: the range deliberately
+    // spans the blank line, ending at the last matched source line.
+    const src = 'l1\nl2\nl3\nl4\nfoo()\n\nbar()\n'
+    const output = '## Summary\n\n' + finding('Blank span', 'main.py:1', 'foo()\nbar()')
+    const r = applyEvidenceFilter(output, src)
+    expect(r.kept).toBe(1)
+    expect(r.text).toContain('EVIDENCE: main.py:5-7')
+  })
 })
 
 describe('EVIDENCE_BOUND_PLUGIN_IDS', () => {
