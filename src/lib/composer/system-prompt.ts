@@ -20,6 +20,47 @@
  */
 
 import { PLUGIN_PACKS, type PluginPack } from "@/lib/plugins/packs"
+import { CONNECTOR_PLUGIN_IDS } from "@/lib/execution/connector-executor"
+
+/** Connector membership SSOT: imported set, never a second hand-kept list. */
+const CONNECTOR_ID_SET = new Set<string>(CONNECTOR_PLUGIN_IDS)
+
+/**
+ * Platform aliases scanned against the RAW prompt (case-insensitive,
+ * word-boundary). Deliberately NOT routed through tokenize(): the lexical
+ * tokenizer drops tokens shorter than 3 chars, so "publish to X" can never
+ * reach the Twitter connector through overlap scoring. Matched connector ids
+ * are force-included into the catalog, bypassing MAX_PLUGINS/HARD_CAP, same
+ * mechanism as detectNamedPacks. False positives are harmless: the cost is
+ * one extra catalog entry, not a node in the generated workflow.
+ */
+const PLATFORM_CONNECTOR_ALIASES: ReadonlyArray<{
+  aliases: readonly string[]
+  connectorId: string
+}> = [
+  { aliases: ["x", "tweet", "tweets", "twitter"], connectorId: "twitter" },
+  { aliases: ["instagram", "insta"], connectorId: "instagram" },
+  { aliases: ["youtube"], connectorId: "youtube-connector" },
+  { aliases: ["linkedin"], connectorId: "linkedin-connector" },
+  { aliases: ["facebook"], connectorId: "facebook-pages" },
+  { aliases: ["discord"], connectorId: "discord" },
+  { aliases: ["telegram"], connectorId: "telegram" },
+  { aliases: ["whatsapp"], connectorId: "whatsapp" },
+]
+
+/**
+ * Connector ids whose platform the prompt names explicitly. Word-boundary
+ * regex on the raw prompt, so single-char "X" matches "post to x" but not
+ * "explain xenon".
+ */
+export function detectPlatformConnectors(prompt: string): string[] {
+  const matched: string[] = []
+  for (const { aliases, connectorId } of PLATFORM_CONNECTOR_ALIASES) {
+    const pattern = new RegExp(`\\b(?:${aliases.join("|")})\\b`, "i")
+    if (pattern.test(prompt)) matched.push(connectorId)
+  }
+  return matched
+}
 
 const MAX_PLUGINS = 20
 const MAX_SKILLS = 15
@@ -175,6 +216,15 @@ export function selectRelevantPlugins(
     }
   }
 
+  // Force-include delivery connectors for platforms the user named ("publish
+  // to X", "post on LinkedIn"). Same bypass as named packs: without this the
+  // tokenizer's 3-char floor means the real connector can be absent from the
+  // catalog entirely and the model substitutes a content specialist.
+  for (const id of detectPlatformConnectors(prompt)) {
+    const p = plugins.find((x) => x.id === id)
+    if (p) picked.set(p.id, slim(p))
+  }
+
   for (const id of GENERALIST_PLUGIN_IDS) {
     const p = plugins.find((x) => x.id === id)
     if (p) picked.set(p.id, slim(p))
@@ -304,11 +354,29 @@ export function buildComposerSystemPrompt(
       .join(", ")}. Build the workflow PRIMARILY from these plugins, referencing each by its exact pluginId. Reach outside the pack only when the request needs a capability it lacks (e.g. a delivery connector to actually publish the result).\n${byPack}\n`
   }
 
+  // Partition the catalog so the model can tell content specialists apart
+  // from delivery/integration connectors. Membership is the executor SSOT
+  // (CONNECTOR_PLUGIN_IDS); works on any entry shape that carries an id, so
+  // the legacy filter:false path partitions identically.
+  const specialistCatalog: unknown[] = []
+  const connectorCatalog: unknown[] = []
+  for (const entry of pluginCatalog) {
+    const id = (entry as { id?: unknown }).id
+    if (typeof id === "string" && CONNECTOR_ID_SET.has(id)) {
+      connectorCatalog.push(entry)
+    } else {
+      specialistCatalog.push(entry)
+    }
+  }
+
   const systemPrompt = `You are the Modular9 Agent, an expert AI workflow architect.
 Your goal is to build COMPLETE, connected workflows based on user requirements.
 
-AVAILABLE PLUGINS:
-${JSON.stringify(pluginCatalog)}
+AVAILABLE SPECIALISTS (content / analysis nodes, LLM-powered):
+${JSON.stringify(specialistCatalog)}
+
+AVAILABLE CONNECTORS (delivery / integration nodes):
+${JSON.stringify(connectorCatalog)}
 
 AVAILABLE CUSTOM SKILLS (stack on a specialist node via "activeCustomSkills"; pluginIds:["*"] means universal):
 ${JSON.stringify(skillCatalog)}
@@ -344,7 +412,7 @@ SOURCE GROUNDING (where the workflow starts):
 If the request analyzes existing material the model cannot see — audit, review, analyze, or scan "my repo", "my code", a pull request, or a website — insert a source-read connector node IMMEDIATELY after the trigger, BEFORE any analysis specialists: github (action "get_contents" to read files, "get_tree" for repo structure, "get_pr_diff" for a PR) or firecrawl (action "scrape") for a URL. Give that connector node data.connectorConfig: { "action": "<action-id>", "auth": {}, "params": {} } so the action is pre-selected; the user fills in credentials and the repo/path. Analysis specialists must receive real source content as their input — never let them generate findings from the request text alone.
 
 DESTINATION (where the workflow ends):
-If the request implies delivery — email, post, publish, push, notify, escalate, save — end the workflow with the matching connector node so the result is actually delivered. If no delivery is implied, the terminal specialist's output is the deliverable; no connector node is needed.
+If the request implies delivery (email, post, publish, send, push, notify, escalate, save) the workflow MUST end with a node from AVAILABLE CONNECTORS above, never a content specialist. Social delivery connectors: twitter, instagram, youtube-connector, linkedin-connector, facebook-pages. Plugins like *-copy or caption-writer are content SPECIALISTS: they WRITE the content and must FEED the connector via an edge; they never replace the connector and are never duplicated alongside it as the terminal node. Example: "publish to X" ends in the twitter connector, optionally fed by twitter-copy upstream. If no delivery is implied, the terminal specialist's output is the deliverable; no connector node is needed.
 
 VISUAL LAYOUT (node placement only — has NO effect on data flow or edges):
 Spacing: x+350px per column. Start a new row every 3 nodes. This is purely where nodes sit on the canvas; both fan-out branches and chains are expressed through edges, never through position.${canvasContext}${refinementInstructions}
