@@ -31,7 +31,7 @@
 
 import { Redis as IoRedis } from "ioredis"
 import { Redis as UpstashRedis } from "@upstash/redis"
-import { eq } from "drizzle-orm"
+import { eq, and, isNull } from "drizzle-orm"
 import type { Node, Edge } from "@xyflow/react"
 
 import { db } from "@/lib/db"
@@ -50,6 +50,8 @@ import { CONNECTOR_PLUGIN_IDS, executeConnector, type ConnectorConfig } from "@/
 import { retrieveKnowledgeContext, type KBRetrievalConfig } from "@/lib/knowledge-base/retriever"
 import { isKnowledgeBaseEnabled } from "@/lib/feature-flags"
 import { publishLocal, isLocalInlineMode } from "@/lib/execution/local-event-bus"
+import { summarizeRun } from "@/lib/execution/summarizer"
+import { resolveUtilityModel } from "@/lib/execution/model-resolver"
 import type { LogicSpec } from "@logic-md/core"
 
 // ---------------------------------------------------------------------------
@@ -375,6 +377,63 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
         }
       }
 
+      // -----------------------------------------------------------------
+      // Phase 32: Pinned output. If the node has a pinnedOutput in its
+      // canvas data, skip LLM execution entirely and use the pinned value.
+      // The pin is stored in canvas node data via the UI. Mirrors
+      // execution.worker.ts.
+      // -----------------------------------------------------------------
+      const pinnedOutput = (node.data as { pinnedOutput?: string | null }).pinnedOutput
+      if (pinnedOutput != null && pinnedOutput.length > 0) {
+        console.log(`[inline-executor] node ${node.id} has pinned output, skipping LLM`)
+        nodeOutputs.set(node.id, pinnedOutput)
+
+        const pinnedIncomingEdges = getIncomingEdges(node.id, typedEdges)
+        let pinnedNodeInput: string | null = null
+        if (pinnedIncomingEdges.length === 0) {
+          pinnedNodeInput = payload != null
+            ? (typeof payload === "string" ? payload : JSON.stringify(payload))
+            : null
+        } else if (pinnedIncomingEdges.length === 1) {
+          pinnedNodeInput = filteredInputs.get(pinnedIncomingEdges[0]!.id) ?? nodeOutputs.get(pinnedIncomingEdges[0]!.source) ?? null
+        } else {
+          const parts: string[] = []
+          for (const inEdge of pinnedIncomingEdges) {
+            const fi = filteredInputs.get(inEdge.id)
+            const ro = nodeOutputs.get(inEdge.source)
+            if (fi != null) parts.push(fi)
+            else if (ro != null) parts.push(ro)
+          }
+          pinnedNodeInput = parts.length > 0 ? parts.join("\n\n") : null
+        }
+
+        await publish({ event: "node:start", nodeId: node.id, nodeName, input: pinnedNodeInput })
+        await publish({
+          event: "node:complete",
+          nodeId: node.id,
+          input: pinnedNodeInput,
+          output: pinnedOutput,
+          tokens: { prompt: 0, completion: 0 },
+          durationMs: 0,
+        })
+        nodeLogs.push({
+          nodeId: node.id,
+          nodeName,
+          status: "complete",
+          input: pinnedNodeInput,
+          output: pinnedOutput,
+          tokens: { prompt: 0, completion: 0 },
+          durationMs: 0,
+          error: null,
+        })
+        // Keyed by edge id, never by target node id (multi-parent fan-in fix, commit 58aba60)
+        const pinnedOutEdges = getOutgoingEdges(node.id, typedEdges)
+        for (const outEdge of pinnedOutEdges) {
+          filteredInputs.set(outEdge.id, pinnedOutput)
+        }
+        continue
+      }
+
       // Resolve node input
       const incomingEdges = getIncomingEdges(node.id, typedEdges)
       let nodeInput: string | null = null
@@ -492,7 +551,9 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
           const kbConfig = (node.data as { kbConfig?: KBRetrievalConfig }).kbConfig
           if (!kbConfig?.knowledgeBaseId) throw new Error("Knowledge base not configured")
 
-          const result = await retrieveKnowledgeContext(userId, nodeInput ?? "", kbConfig)
+          // D-06: queryOverride takes precedence; empty/undefined falls back to nodeInput (pre-Phase-28 behavior).
+          const query = kbConfig.queryOverride?.trim() || nodeInput || ''
+          const result = await retrieveKnowledgeContext(userId, query, kbConfig)
           const durationMs = Date.now() - kbStart
 
           const responseText = result.contextBlock || "(No relevant knowledge found)"
@@ -722,6 +783,39 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
       },
     })
     await updateRunComplete(runId, totalTokens, nodeLogs)
+
+    // Phase 31 (WFS-03, WFS-04): Generate workflow-level summary.
+    // Runs AFTER updateRunComplete so the run is already persisted as "complete";
+    // any failure here leaves summary=NULL but does NOT affect run status.
+    // summarizeRun() catches all errors internally and returns null on failure;
+    // resolveUtilityModel() never throws (degrades to the no-keys default).
+    const summarizerModel = await resolveUtilityModel(userId)
+    const summarizerResult = await summarizeRun({ runId, userId, nodeLogs, model: summarizerModel })
+    if (summarizerResult) {
+      const generatedAt = new Date()
+      const updated = await db
+        .update(executionHistory)
+        .set({
+          summary: summarizerResult.summary,
+          summaryGeneratedAt: generatedAt,
+          summaryTokens: summarizerResult.tokens,
+        })
+        .where(and(eq(executionHistory.id, runId), isNull(executionHistory.summary)))
+        .returning({ id: executionHistory.id })
+
+      if (updated.length > 0) {
+        await publish({
+          event: "workflow:summary",
+          runId,
+          summary: summarizerResult.summary,
+          generatedAt: generatedAt.toISOString(),
+        })
+      } else {
+        console.log(`[inline-executor] run ${runId} summary already present, skipped overwrite`)
+      }
+    }
+    // summarizerResult === null: silent failure path (WFS-04). Summary stays NULL.
+    // No publish, no DB write. The run is already "complete"; nothing else to do.
   } catch (err) {
     console.error(`[inline-executor] run error for ${runId}:`, err)
     const errorMsg = normalizeError(err)
