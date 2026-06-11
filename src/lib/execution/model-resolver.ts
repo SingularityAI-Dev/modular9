@@ -13,10 +13,24 @@ import { encryptedCredentials } from "@/lib/db/schema"
 import { eq } from "drizzle-orm"
 import { pickUtilityModel } from "@/lib/execution/default-model"
 
+/**
+ * NEVER-THROW CONTRACT: callers sit in post-complete worker paths (summary
+ * generation after updateRunComplete) where a throw would propagate to the
+ * worker's top-level catch and flip an already-completed run's status to
+ * "error". Degraded model selection beats propagation: on any lookup failure
+ * we log one line and fall back to the no-keys default (same model a user
+ * with no BYOK keys gets).
+ */
 export async function resolveUtilityModel(userId: string): Promise<string> {
-  const credentials = await db
-    .select({ provider: encryptedCredentials.provider })
-    .from(encryptedCredentials)
-    .where(eq(encryptedCredentials.userId, userId))
-  return pickUtilityModel(new Set(credentials.map((c) => c.provider)))
+  try {
+    const credentials = await db
+      .select({ provider: encryptedCredentials.provider })
+      .from(encryptedCredentials)
+      .where(eq(encryptedCredentials.userId, userId))
+    return pickUtilityModel(new Set(credentials.map((c) => c.provider)))
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    console.error("[model-resolver] credential lookup failed, using default:", message)
+    return pickUtilityModel(new Set())
+  }
 }

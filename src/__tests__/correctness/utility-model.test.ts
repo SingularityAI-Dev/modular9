@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest"
+import { describe, it, expect, vi } from "vitest"
 import {
   pickUtilityModel,
   UTILITY_MODELS,
@@ -6,6 +6,19 @@ import {
   DEFAULT_OPENAI_MODEL,
   DEFAULT_ANTHROPIC_MODEL,
 } from "@/lib/execution/default-model"
+
+// Reject the credential query so resolveUtilityModel's never-throw contract is exercised.
+vi.mock("@/lib/db", () => ({
+  db: {
+    select: vi.fn(() => ({
+      from: vi.fn(() => ({
+        where: vi.fn(() => Promise.reject(new Error("connection terminated unexpectedly"))),
+      })),
+    })),
+  },
+}))
+
+import { resolveUtilityModel } from "@/lib/execution/model-resolver"
 
 /**
  * Credential-aware utility model resolver (pure selection half).
@@ -50,6 +63,23 @@ describe("pickUtilityModel", () => {
 
   it("ignores unknown providers and falls back", () => {
     expect(pickUtilityModel(new Set(["custom"]))).toBe(DEFAULT_SUMMARIZER_MODEL)
+  })
+})
+
+describe("resolveUtilityModel never-throw contract", () => {
+  it("resolves to DEFAULT_SUMMARIZER_MODEL instead of rejecting when the credential query fails", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      // Callers sit in post-complete worker paths; a rejection here would flip
+      // an already-completed run's status to "error". Must resolve, never throw.
+      await expect(resolveUtilityModel("user-1")).resolves.toBe(DEFAULT_SUMMARIZER_MODEL)
+      expect(errorSpy).toHaveBeenCalledWith(
+        "[model-resolver] credential lookup failed, using default:",
+        "connection terminated unexpectedly",
+      )
+    } finally {
+      errorSpy.mockRestore()
+    }
   })
 })
 
