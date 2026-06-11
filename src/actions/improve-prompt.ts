@@ -16,7 +16,7 @@
 
 import { auth } from '@/lib/auth'
 import { callLLM } from '@/lib/execution/llm-gateway'
-import { DEFAULT_SUMMARIZER_MODEL } from '@/lib/execution/default-model'
+import { resolveUtilityModel } from '@/lib/execution/model-resolver'
 
 const IMPROVE_SYSTEM_PROMPT = `You are an expert prompt engineer. Your task is to take a user's rough, brief prompt and transform it into a detailed, well-structured, and effective prompt that will produce the best possible output from an AI workflow.
 
@@ -90,9 +90,11 @@ export async function improvePrompt(prompt: string): Promise<{ improved: string;
     }
 
     const userId = session.user.id
+    // Credential-aware, free-first: a free NVIDIA key wins when present,
+    // otherwise route to whichever BYOK provider the user actually holds.
     const result = await callLLM({
       userId,
-      model: DEFAULT_SUMMARIZER_MODEL,
+      model: await resolveUtilityModel(userId),
       system: IMPROVE_SYSTEM_PROMPT,
       prompt: `Improve this prompt:\n\n${prompt}`,
       maxOutputTokens: 2048,

@@ -21,6 +21,12 @@ export interface SummarizeRunArgs {
   runId: string
   userId: string
   nodeLogs: NodeLog[]
+  /**
+   * Credential-aware model resolved by the caller (the worker, via
+   * resolveUtilityModel). Optional so this module stays pure: no DB access
+   * here. Falls back to DEFAULT_SUMMARIZER_MODEL when omitted.
+   */
+  model?: string
 }
 
 export interface SummarizeRunResult {
@@ -73,7 +79,7 @@ export async function summarizeRun(args: SummarizeRunArgs): Promise<SummarizeRun
     // 2. Call the LLM via the shared gateway (handles BYOK credential resolution).
     const result = await callLLM({
       userId,
-      model: DEFAULT_SUMMARIZER_MODEL,
+      model: args.model ?? DEFAULT_SUMMARIZER_MODEL,
       system: SYSTEM_PROMPT,
       prompt: userPrompt,
       maxOutputTokens: MAX_OUTPUT_TOKENS,

@@ -69,3 +69,32 @@ export function pickComposerModel(providers: Set<string>): string {
   if (providers.has("openai")) return COMPOSER_MODELS.openai
   return DEFAULT_COMPOSER_MODEL
 }
+
+/**
+ * Utility tier for background/cheap call sites (workflow summarizer,
+ * improve-prompt). FREE-FIRST ordering (nvidia, then openai, then anthropic),
+ * the same ordering as the look-ahead filter and the INVERSE of
+ * COMPOSER_MODELS' reliability-first ordering: these are low-stakes utility
+ * calls where a free NVIDIA key should win when present. Values compose
+ * strictly from the existing exported constants, no new model strings.
+ */
+export const UTILITY_MODELS: { nvidia: string; openai: string; anthropic: string } = {
+  nvidia: DEFAULT_SUMMARIZER_MODEL,
+  openai: DEFAULT_OPENAI_MODEL,
+  anthropic: DEFAULT_ANTHROPIC_MODEL,
+}
+
+/**
+ * Pure selection for the credential-aware utility model: given the providers a
+ * user holds BYOK keys for, pick the utility model in free-first order. Falls
+ * back to DEFAULT_SUMMARIZER_MODEL when the user has no keys, preserving the
+ * prior behavior: callLLM surfaces the missing-credential error as before.
+ * Split out from the DB query (resolveUtilityModel in model-resolver.ts) so it
+ * is unit-testable without a database.
+ */
+export function pickUtilityModel(providers: Set<string>): string {
+  if (providers.has("nvidia")) return UTILITY_MODELS.nvidia
+  if (providers.has("openai")) return UTILITY_MODELS.openai
+  if (providers.has("anthropic")) return UTILITY_MODELS.anthropic
+  return DEFAULT_SUMMARIZER_MODEL
+}
