@@ -1,10 +1,10 @@
 # Status
 
-> Updated: 2026-06-10
+> Updated: 2026-06-11
 
 ## Where we are
 
-Modular9 is a Next.js 16 visual workflow orchestrator (canvas + plugins + execution engine). The save-failure thread is CLOSED: root cause was ECONNREFUSED from Docker Desktop quitting (local Postgres down), not payload size; node.data does not accumulate run output. Docker auto-start is now fixed on the user's machine. Composer reliability arc is done and verified live: credential-aware model resolver routes to `claude-sonnet-4-6`, no 180s NIM timeouts, registry memoized (60-80s to ~4ms). Current thread: prompt-quality backlog (connector terminals, Q&A answerer) and the refinement patch-protocol, plus one owed UAT (grounded audit post-evidence-filter). Localhost (:3001) primary; cloud secondary.
+Modular9 is a Next.js 16 visual workflow orchestrator (canvas + plugins + execution engine). A four-fix autonomous arc just landed, each TDD'd and two-stage reviewed: connector-terminal Composer fix (delivery ends in real connectors, browser-UAT PASSED), evidence-filter citation line numbers recomputed deterministically, credential-aware utility models (summarizer + improve-prompt un-pinned from NIM), and the three HIGH worker/inline parity gaps ported (pinned output, KB queryOverride, workflow summary). Localhost now matches production for those paths. Dev server on :3001 is freshly restarted at head for the user's localhost UAT sweep. Remaining threads: refinement patch-protocol, Q&A answerer, three MEDIUM parity gaps. Localhost primary; cloud secondary.
 
 ## Recent
 
