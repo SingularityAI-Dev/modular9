@@ -222,7 +222,7 @@ Contributions are welcome. Please open an issue before submitting a pull request
 
 Built and maintained by:
 
-**Gareth** — Solo founder, Durban, South Africa
+**Rainier Potgieter** — Solo founder, Durban, South Africa
 Designed, architected, and shipped Modular9 from zero to production as a solo technical founder.
 
 ---
