@@ -60,8 +60,8 @@ function getName(err: unknown): string {
  *  - Any other status (deterministic 4xx: 400 / 402 / 404 ...): NO, rethrow.
  */
 export function isRetryableUtilityError(err: unknown): boolean {
-  if (getName(err) === "AbortError") return false
   const name = getName(err)
+  if (name === "AbortError") return false
   if (name === "MissingCredentialError" || name === "CredentialDecryptionError") return true
   const status = getStatus(err)
   if (status === undefined) return true
