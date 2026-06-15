@@ -1389,6 +1389,127 @@ const researchWithMemory: WorkflowTemplate = {
   },
 }
 
+// ---------------------------------------------------------------------------
+// Template 23 — Adversarial Verification (code domain)
+// Fan-out / fan-in: one worker proposes, three independent critics attack it
+// from orthogonal angles (correctness, security, performance), one synthesizer
+// merges the critiques into a single consolidated verdict. The synthesizer's
+// three incoming edges fan in keyed by edge id (per 58aba60), so every critic's
+// output reaches it distinctly instead of clobbering one another.
+// ---------------------------------------------------------------------------
+
+const adversarialVerification: WorkflowTemplate = {
+  id: 'adversarial-verification',
+  name: 'Adversarial Verification',
+  description: 'One worker proposes an implementation; three independent critics attack it in parallel; a synthesizer merges them into one verdict.',
+  triggerType: 'chat',
+  pluginIds: ['feature-architect', 'code-review', 'security-auditor', 'performance-auditor', 'critique-synthesizer'],
+  canvas: {
+    nodes: [
+      trigger('t1', 'chat', TX, 320, 'Describe the change to build'),
+      specialist('n1', 'feature-architect', 'Feature Architect', '#3b82f6', 'rocket', S1, 320, {
+        systemPrompt: 'Propose a concrete implementation for the requested change — produce the actual design and code, not a description of your approach.',
+        logicConfig: logic('plan-execute', {
+          outputs: [
+            { name: 'proposal', type: 'string', required: true, description: 'The concrete implementation proposal under review' },
+          ],
+        }),
+      }),
+      specialist('c1', 'code-review', 'Code Review', '#22c55e', 'search-code', S1 + GAP, 120, {
+        systemPrompt: 'Review the proposal for correctness, edge cases, and maintainability. Critique only — do not rewrite it.',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'findings', type: 'array', required: true, description: 'Correctness and maintainability findings' }],
+        }),
+      }),
+      specialist('c2', 'security-auditor', 'Security Auditor', '#ef4444', 'shield-check', S1 + GAP, 320, {
+        systemPrompt: 'Attack the proposal from a security angle — map issues to CWE where possible. Critique only.',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'findings', type: 'array', required: true, description: 'Security findings with CWE references' }],
+        }),
+      }),
+      specialist('c3', 'performance-auditor', 'Performance Auditor', '#f97316', 'gauge', S1 + GAP, 520, {
+        systemPrompt: 'Attack the proposal from a performance and scalability angle — hot paths, allocations, N+1s, complexity. Critique only.',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'findings', type: 'array', required: true, description: 'Performance and scalability findings' }],
+        }),
+      }),
+      specialist('s1', 'critique-synthesizer', 'Critique Synthesizer', '#14b8a6', 'layers', S1 + GAP * 2, 320, {
+        systemPrompt: 'Merge the three independent critiques into one consolidated, deduplicated, severity-ordered verdict with a final APPROVE / APPROVE WITH CHANGES / REJECT call.',
+        logicConfig: logic('got', {
+          outputs: [{ name: 'verdict', type: 'object', required: true, description: 'Consolidated verdict and prioritized fixes' }],
+        }),
+      }),
+    ],
+    edges: [
+      edge('t1', 'n1'),
+      edge('n1', 'c1'),
+      edge('n1', 'c2'),
+      edge('n1', 'c3'),
+      edge('c1', 's1'),
+      edge('c2', 's1'),
+      edge('c3', 's1'),
+    ],
+  },
+}
+
+// ---------------------------------------------------------------------------
+// Template 24 — Tournament Bracket (content domain)
+// Acyclic single-elimination bracket. Four distinct creative plugins each
+// produce an independent candidate from the same brief; two first-round judges
+// each pick the better of their pair and pass the winner's text through
+// verbatim; a final judge picks the champion. No conditional routing and no
+// cycle: each judge's single outgoing edge carries the winner's content, so
+// there is no branch to route. Candidates are four DIFFERENT plugins (not four
+// copies of one) because per-node overrides are display-only at runtime —
+// distinct plugin identities are what guarantee diverse candidates.
+// ---------------------------------------------------------------------------
+
+const tournamentBracket: WorkflowTemplate = {
+  id: 'tournament-bracket',
+  name: 'Tournament Bracket',
+  description: 'Four creative specialists each draft a candidate; an acyclic bracket of judges advances the best one verbatim to a champion.',
+  triggerType: 'chat',
+  pluginIds: ['ad-copywriter', 'caption-writer', 'creative-director', 'brand-voice-keeper', 'tournament-judge'],
+  canvas: {
+    nodes: [
+      trigger('t1', 'chat', TX, 440, 'Give the brief (e.g. a tagline for X)'),
+      specialist('c1', 'ad-copywriter', 'Ad Copywriter', '#0ea5e9', 'megaphone', S1, 80, {
+        systemPrompt: 'Write one bold, punchy candidate for the brief. Output only the final copy — no rationale, no preamble.',
+      }),
+      specialist('c2', 'caption-writer', 'Caption Writer', '#f59e0b', 'image', S1, 320, {
+        systemPrompt: 'Write one tight, minimal candidate for the brief. Output only the final copy — no rationale, no preamble.',
+      }),
+      specialist('c3', 'creative-director', 'Creative Director', '#a855f7', 'paintbrush', S1, 560, {
+        systemPrompt: 'Write one premium, aspirational candidate for the brief. Output only the final copy — no rationale, no preamble.',
+      }),
+      specialist('c4', 'brand-voice-keeper', 'Brand Voice Keeper', '#a855f7', 'shield-check', S1, 800, {
+        systemPrompt: 'Write one warm, on-brand candidate for the brief. Output only the final copy — no rationale, no preamble.',
+      }),
+      specialist('ja', 'tournament-judge', 'Tournament Judge', '#eab308', 'scale', S1 + GAP, 200, {
+        systemPrompt: 'Round 1, bracket A. Compare the two candidates and output the better one verbatim — no edits, no commentary.',
+      }),
+      specialist('jb', 'tournament-judge', 'Tournament Judge', '#eab308', 'scale', S1 + GAP, 680, {
+        systemPrompt: 'Round 1, bracket B. Compare the two candidates and output the better one verbatim — no edits, no commentary.',
+      }),
+      specialist('jf', 'tournament-judge', 'Tournament Judge', '#eab308', 'scale', S1 + GAP * 2, 440, {
+        systemPrompt: 'Final round. Compare the two bracket winners and output the champion verbatim — no edits, no commentary.',
+      }),
+    ],
+    edges: [
+      edge('t1', 'c1'),
+      edge('t1', 'c2'),
+      edge('t1', 'c3'),
+      edge('t1', 'c4'),
+      edge('c1', 'ja'),
+      edge('c2', 'ja'),
+      edge('c3', 'jb'),
+      edge('c4', 'jb'),
+      edge('ja', 'jf'),
+      edge('jb', 'jf'),
+    ],
+  },
+}
+
 export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
   codeReviewPipeline,
   supportTriageResponder,
@@ -1412,6 +1533,8 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
   componentLibraryGenerator,
   knowledgeQAAssistant,
   researchWithMemory,
+  adversarialVerification,
+  tournamentBracket,
 ]
 
 /**
