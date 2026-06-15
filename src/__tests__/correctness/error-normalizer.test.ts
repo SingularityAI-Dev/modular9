@@ -75,10 +75,27 @@ describe("normalizeError: AI SDK errors carry HTTP status on statusCode (OpenAI/
     expect(result.toLowerCase()).toContain("rate limit")
   })
 
+  it("classifies a statusCode 402 as an insufficient-credits error", () => {
+    const result = normalizeError(aiSdkError(402))
+    expect(result).not.toBe(GENERIC)
+    const lower = result.toLowerCase()
+    expect(lower.includes("credits") || lower.includes("billing")).toBe(true)
+  })
+
   it("classifies a statusCode 500 as a provider outage", () => {
     const result = normalizeError(aiSdkError(500))
     expect(result).not.toBe(GENERIC)
     expect(result.toLowerCase()).toContain("having issues")
+  })
+
+  it("ignores a non-numeric statusCode (typeof guard) and does not mis-classify", () => {
+    const err = new Error("AI SDK weird error") as Error & { statusCode: string }
+    err.name = "AI_APICallError"
+    err.statusCode = "429"
+    // A string statusCode must NOT be read as a status; with no numeric status
+    // and no network/infra signal in the message, it falls through to generic.
+    const result = normalizeError(err)
+    expect(result).toBe(GENERIC)
   })
 
   it("uses the provider-specific message when the provider is detectable from the message", () => {
