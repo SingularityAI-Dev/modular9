@@ -9,7 +9,7 @@
 [![Vercel](https://img.shields.io/badge/Deployed-Vercel-black?style=flat-square&logo=vercel)](https://vercel.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
 
-**[Live Demo →](https://modular9-nine.vercel.app/demo)** · [Pricing](https://modular9-nine.vercel.app/pricing) · [Security](https://modular9-nine.vercel.app/security)
+**[Live Demo →](https://singlesource.co.za/m9/)** · [Security](https://singlesource.co.za/m9/)
 
 ---
 
