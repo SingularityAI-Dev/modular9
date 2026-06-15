@@ -12,6 +12,10 @@
 
 **NEVER declare a phase PASS based on green unit tests alone.** Before marking any phase verified, run the same curl/browser checks the user would against the deployed URL — include the exact commands + status codes in SUMMARY.md's verification section. Why: on 2026-04-17 three UAT failures (auth middleware not applied, key revocation broken, /settings 500 after migration) passed unit tests but broke in deployed envs — the user caught all three, not me.
 
+## Memory Policy
+
+**Memory is advisory; the repo is authoritative.** Every durable memory claim about modular9 must carry a verification anchor: a file path plus the exact command that re-derives the claim from current repo state (e.g. `grep -n '@logic-md/core' package.json` shows `^1.5.0`). When editing a memory, re-run its anchors against the repo and trust the output over the stored prose; the prose reflects what was true when written. A claim that cannot be anchored to this repo's tree either names the wrong repo or does not belong in modular9 memory: drop it or re-scope it to the repo that owns it (with that repo's own anchor). Nothing in modular9 should depend on an un-anchored memory claim. Example of the failure this prevents: on 2026-06-15 a resume note asserted "no `packages/` dir exists" and "the cli/mcp fork fact is not verifiable in modular9" — both false; `packages/cli` and `packages/mcp` are vendored workspace forks right here. The anchors in `project_logic_md_core_at_parity.md` re-derive the truth in one command each.
+
 ## Tools
 
 **Prefer the jcodemunch MCP** for broad codebase exploration and symbol search.
