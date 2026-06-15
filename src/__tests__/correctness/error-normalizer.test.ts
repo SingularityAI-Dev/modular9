@@ -105,6 +105,17 @@ describe("normalizeError: AI SDK errors carry HTTP status on statusCode (OpenAI/
     expect(lower).toContain("rate limit")
   })
 
+  it("attributes from the stamped provider field even when the message has no provider name", () => {
+    // llm-gateway stamps `provider`; the message ("AI SDK error 429") names no
+    // provider, so this proves attribution uses the field, not text sniffing.
+    const err = aiSdkError(429) as Error & { statusCode: number; provider: string }
+    err.provider = "anthropic"
+    const result = normalizeError(err)
+    const lower = result.toLowerCase()
+    expect(lower).toContain("anthropic")
+    expect(lower).toContain("rate limit")
+  })
+
   it("still classifies the NVIDIA .status shape (regression guard)", () => {
     const err = new Error("nvidia error") as Error & { status: number; provider: string }
     err.status = 429

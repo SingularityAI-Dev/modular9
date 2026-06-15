@@ -64,7 +64,9 @@ function getErrorModel(err: unknown): string | undefined {
  */
 function detectProvider(err: unknown): "openai" | "anthropic" | "nvidia" | "unknown" {
   if (!err || typeof err !== "object") return "unknown"
-  // Check explicit provider field first (set by llm-gateway for NVIDIA errors)
+  // Check explicit provider field first. llm-gateway stamps `provider` on every
+  // LLM error (nvidia/openai/anthropic) at the call boundary; the message-text
+  // sniffing below is a vestigial last resort for un-stamped errors.
   if ("provider" in err) {
     const provider = (err as { provider: unknown }).provider
     if (provider === "openai") return "openai"

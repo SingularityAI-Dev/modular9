@@ -224,53 +224,64 @@ export async function callLLM({
     modelInstance = createOpenAI({ apiKey })(model)
   }
 
-  if (onChunk) {
-    const result = streamText({
-      model: modelInstance,
-      system,
-      prompt,
-      maxOutputTokens,
-      abortSignal: signal,
-      onChunk: ({ chunk }) => {
-        if (chunk.type === "text-delta") {
-          const delta = (chunk as any).text || (chunk as any).textDelta
-          if (delta) onChunk?.(delta)
-        }
-      },
-      onFinish: ({ totalUsage }) => {
-        onFinish?.({
-          promptTokens: totalUsage.inputTokens ?? 0,
-          completionTokens: totalUsage.outputTokens ?? 0,
-        })
-      },
-    })
+  // The AI SDK's APICallError carries statusCode but no provider, so stamp the
+  // active provider on any thrown error here (mirrors the NVIDIA path above).
+  // error-normalizer's detectProvider reads this field instead of sniffing the
+  // message text. Additive only: never overwrite, never reshape the error.
+  try {
+    if (onChunk) {
+      const result = streamText({
+        model: modelInstance,
+        system,
+        prompt,
+        maxOutputTokens,
+        abortSignal: signal,
+        onChunk: ({ chunk }) => {
+          if (chunk.type === "text-delta") {
+            const delta = (chunk as any).text || (chunk as any).textDelta
+            if (delta) onChunk?.(delta)
+          }
+        },
+        onFinish: ({ totalUsage }) => {
+          onFinish?.({
+            promptTokens: totalUsage.inputTokens ?? 0,
+            completionTokens: totalUsage.outputTokens ?? 0,
+          })
+        },
+      })
 
-    const [text, usage] = await Promise.all([result.text, result.usage])
-    return {
-      text,
-      usage: {
-        promptTokens: usage.inputTokens ?? 0,
-        completionTokens: usage.outputTokens ?? 0,
-      },
-    }
-  } else {
-    const result = await generateText({
-      model: modelInstance,
-      system,
-      prompt,
-      maxOutputTokens,
-      abortSignal: signal,
-    })
+      const [text, usage] = await Promise.all([result.text, result.usage])
+      return {
+        text,
+        usage: {
+          promptTokens: usage.inputTokens ?? 0,
+          completionTokens: usage.outputTokens ?? 0,
+        },
+      }
+    } else {
+      const result = await generateText({
+        model: modelInstance,
+        system,
+        prompt,
+        maxOutputTokens,
+        abortSignal: signal,
+      })
 
-    const usage = {
-      promptTokens: result.usage.inputTokens ?? 0,
-      completionTokens: result.usage.outputTokens ?? 0,
-    }
-    onFinish?.(usage)
+      const usage = {
+        promptTokens: result.usage.inputTokens ?? 0,
+        completionTokens: result.usage.outputTokens ?? 0,
+      }
+      onFinish?.(usage)
 
-    return {
-      text: result.text,
-      usage,
+      return {
+        text: result.text,
+        usage,
+      }
     }
+  } catch (error) {
+    if (error && typeof error === "object" && !("provider" in error)) {
+      ;(error as { provider?: string }).provider = provider
+    }
+    throw error
   }
 }
