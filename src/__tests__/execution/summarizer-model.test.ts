@@ -82,7 +82,7 @@ describe("summarizeRun model passthrough", () => {
     expect(result).toEqual({ summary: "Recovered summary.", tokens: 12 })
     expect(callLLMMock).toHaveBeenCalledTimes(2)
     expect(callLLMMock.mock.calls[1]![0]).toMatchObject({ model: "anthropic/model" })
-    // No skip line on a recovered run — only the fallback warning from the chain.
+    // No skip line on a recovered run; only the fallback warning from the chain.
     expect(warnSpy).not.toHaveBeenCalledWith(expect.stringContaining("[summarizer] runId=run-3 skipped"))
     warnSpy.mockRestore()
   })

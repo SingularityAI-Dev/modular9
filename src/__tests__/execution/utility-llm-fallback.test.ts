@@ -31,6 +31,17 @@ function namedError(name: string): Error {
   return e
 }
 
+// The Vercel AI SDK (OpenAI / Anthropic providers) throws APICallError, which
+// carries the HTTP status on `statusCode`, NOT `status`. Only the NVIDIA path
+// sets `status`. The classifier must read both, or AI-SDK errors all look
+// status-less and wrongly advance.
+function aiSdkError(statusCode: number): Error & { statusCode: number } {
+  const e = new Error(`AI SDK HTTP ${statusCode}`) as Error & { statusCode: number }
+  e.name = "AI_APICallError"
+  e.statusCode = statusCode
+  return e
+}
+
 const ok = (text: string) => ({ text, usage: { promptTokens: 1, completionTokens: 1 } })
 
 describe("callUtilityLLMWithFallback", () => {
@@ -116,5 +127,30 @@ describe("callUtilityLLMWithFallback", () => {
       }),
     ).rejects.toMatchObject({ status: 400 })
     expect(callLLMMock).toHaveBeenCalledTimes(1)
+  })
+
+  it("aborts on a deterministic AI-SDK 400 (statusCode, not status) without trying other providers", async () => {
+    callLLMMock.mockRejectedValueOnce(aiSdkError(400))
+    await expect(
+      callUtilityLLMWithFallback({
+        userId: "u1",
+        models: ["openai", "anthropic"],
+        system: "s",
+        prompt: "p",
+      }),
+    ).rejects.toMatchObject({ statusCode: 400 })
+    expect(callLLMMock).toHaveBeenCalledTimes(1)
+  })
+
+  it("advances on an AI-SDK 503 (statusCode) and returns the next provider's result", async () => {
+    callLLMMock.mockRejectedValueOnce(aiSdkError(503)).mockResolvedValueOnce(ok("recovered"))
+    const res = await callUtilityLLMWithFallback({
+      userId: "u1",
+      models: ["openai", "anthropic"],
+      system: "s",
+      prompt: "p",
+    })
+    expect(res.text).toBe("recovered")
+    expect(callLLMMock).toHaveBeenCalledTimes(2)
   })
 })
