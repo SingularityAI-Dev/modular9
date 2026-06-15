@@ -4,7 +4,7 @@
 
 ## Where we are
 
-Modular9 is a Next.js 16 visual workflow orchestrator (canvas + plugins + execution engine). A four-fix autonomous arc just landed, each TDD'd and two-stage reviewed: connector-terminal Composer fix (delivery ends in real connectors, browser-UAT PASSED), evidence-filter citation line numbers recomputed deterministically, credential-aware utility models (summarizer + improve-prompt un-pinned from NIM), and the three HIGH worker/inline parity gaps ported (pinned output, KB queryOverride, workflow summary). Localhost now matches production for those paths. Dev server on :3001 is freshly restarted at head for the user's localhost UAT sweep. Remaining threads: refinement patch-protocol, Q&A answerer, three MEDIUM parity gaps. Localhost primary; cloud secondary.
+Modular9 is a Next.js 16 visual workflow orchestrator (canvas + plugins + execution engine). This week closed the provider-error-shape thread across all three error classifiers: the utility-model cross-provider fallback chain (summarizer + improve-prompt now walk held providers free-first instead of dying on a single NIM 503), the error-normalizer statusCode fix (AI-SDK OpenAI/Anthropic errors now classify instead of falling to a generic message), and provider stamping at the gateway boundary (deterministic attribution, no more message-text sniffing). Each TDD'd and two-stage reviewed; the fallback-chain review caught a real Critical (AI SDK carries HTTP status on `statusCode`, not `status`) that recurred in all three and is now fixed everywhere. A memory anchor policy was added to CLAUDE.md. Remaining threads: live :3001 UAT sweep (user-owned), refinement patch-protocol, Q&A answerer, three MEDIUM parity gaps. Localhost primary; cloud secondary.
 
 ## Recent
 
