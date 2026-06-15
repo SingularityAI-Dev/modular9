@@ -20,6 +20,7 @@
  */
 
 import { normalizeError } from "@/lib/execution/error-normalizer"
+import { MissingCredentialError } from "@/lib/execution/errors"
 
 // ---------------------------------------------------------------------------
 // Helper: create fake provider error with HTTP status
@@ -32,9 +33,76 @@ function makeProviderError(status: number, provider: "openai" | "anthropic", mes
   return err
 }
 
+// The Vercel AI SDK (OpenAI / Anthropic providers) throws APICallError, which
+// carries the HTTP status on `statusCode`, NOT `status`. Only the NVIDIA
+// direct-fetch path sets `status`. The normalizer must read both.
+function aiSdkError(statusCode: number, message?: string): Error {
+  const err = new Error(message ?? "AI SDK call failed") as Error & { statusCode: number }
+  err.name = "AI_APICallError"
+  err.statusCode = statusCode
+  return err
+}
+
 // ---------------------------------------------------------------------------
 // LLM provider error tests
 // ---------------------------------------------------------------------------
+
+describe("normalizeError: AI SDK errors carry HTTP status on statusCode (OpenAI/Anthropic)", () => {
+  const GENERIC = "An unexpected error occurred during execution. Please try again."
+
+  it("classifies a statusCode 401 as an API-key error, not the generic fallback", () => {
+    const result = normalizeError(aiSdkError(401))
+    expect(result).not.toBe(GENERIC)
+    expect(result.toLowerCase()).toContain("api key")
+  })
+
+  it("classifies a statusCode 403 as an access/revoked error", () => {
+    const result = normalizeError(aiSdkError(403))
+    expect(result).not.toBe(GENERIC)
+    const lower = result.toLowerCase()
+    expect(lower.includes("access") || lower.includes("revoked")).toBe(true)
+  })
+
+  it("classifies a statusCode 404 as model-not-found", () => {
+    const result = normalizeError(aiSdkError(404))
+    expect(result).not.toBe(GENERIC)
+    expect(result.toLowerCase()).toContain("model not found")
+  })
+
+  it("classifies a statusCode 429 as a rate limit", () => {
+    const result = normalizeError(aiSdkError(429))
+    expect(result).not.toBe(GENERIC)
+    expect(result.toLowerCase()).toContain("rate limit")
+  })
+
+  it("classifies a statusCode 500 as a provider outage", () => {
+    const result = normalizeError(aiSdkError(500))
+    expect(result).not.toBe(GENERIC)
+    expect(result.toLowerCase()).toContain("having issues")
+  })
+
+  it("uses the provider-specific message when the provider is detectable from the message", () => {
+    const result = normalizeError(aiSdkError(429, "openai rate limit exceeded"))
+    const lower = result.toLowerCase()
+    expect(lower).toContain("openai")
+    expect(lower).toContain("rate limit")
+  })
+
+  it("still classifies the NVIDIA .status shape (regression guard)", () => {
+    const err = new Error("nvidia error") as Error & { status: number; provider: string }
+    err.status = 429
+    err.provider = "nvidia"
+    const result = normalizeError(err)
+    const lower = result.toLowerCase()
+    expect(lower).toContain("rate limit")
+    expect(lower).toContain("nvidia")
+  })
+
+  it("credential errors bypass status mapping entirely", () => {
+    const result = normalizeError(new MissingCredentialError("openai", "user-1"))
+    expect(result).toContain("No API key stored for openai")
+  })
+})
 
 describe("normalizeError: LLM provider 401 (invalid API key)", () => {
   it("returns message mentioning 'API key' for OpenAI 401", () => {
