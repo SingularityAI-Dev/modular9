@@ -47,7 +47,7 @@ import { ingestDocument } from "@/lib/knowledge-base/ingest"
 import { DocumentExtractionError } from "@/lib/knowledge-base/extract/errors"
 import { kbProgressChannel, KB_INGEST_QUEUE_NAME, type KBIngestJobData, type KBProgressEvent } from "@/types/kb-ingest"
 import { summarizeRun } from "@/lib/execution/summarizer"
-import { resolveUtilityModel } from "@/lib/execution/model-resolver"
+import { resolveUtilityModelChain } from "@/lib/execution/model-resolver"
 import type { LogicSpec } from "@logic-md/core"
 
 // ---------------------------------------------------------------------------
@@ -857,8 +857,8 @@ const worker = new Worker<ExecutionJobData>(
       // Runs AFTER updateRunComplete so the run is already persisted as "complete" —
       // any failure here leaves summary=NULL but does NOT affect run status.
       // summarizeRun() catches all errors internally and returns null on failure.
-      const summarizerModel = await resolveUtilityModel(userId)
-      const summarizerResult = await summarizeRun({ runId, userId, nodeLogs, model: summarizerModel })
+      const summarizerModels = await resolveUtilityModelChain(userId)
+      const summarizerResult = await summarizeRun({ runId, userId, nodeLogs, models: summarizerModels })
       if (summarizerResult) {
         const generatedAt = new Date()
         const updated = await db

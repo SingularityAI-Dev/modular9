@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest"
 import {
   pickUtilityModel,
+  pickUtilityModelChain,
   UTILITY_MODELS,
   DEFAULT_SUMMARIZER_MODEL,
   DEFAULT_OPENAI_MODEL,
@@ -63,6 +64,39 @@ describe("pickUtilityModel", () => {
 
   it("ignores unknown providers and falls back", () => {
     expect(pickUtilityModel(new Set(["custom"]))).toBe(DEFAULT_SUMMARIZER_MODEL)
+  })
+})
+
+describe("pickUtilityModelChain", () => {
+  it("returns the full held-provider chain in free-first order", () => {
+    expect(pickUtilityModelChain(new Set(["nvidia", "openai", "anthropic"]))).toEqual([
+      UTILITY_MODELS.nvidia,
+      UTILITY_MODELS.openai,
+      UTILITY_MODELS.anthropic,
+    ])
+  })
+
+  it("includes only the providers the user actually holds, in free-first order", () => {
+    expect(pickUtilityModelChain(new Set(["anthropic", "nvidia"]))).toEqual([
+      UTILITY_MODELS.nvidia,
+      UTILITY_MODELS.anthropic,
+    ])
+  })
+
+  it("falls back to a single-element DEFAULT_SUMMARIZER_MODEL chain when no keys exist", () => {
+    expect(pickUtilityModelChain(new Set())).toEqual([DEFAULT_SUMMARIZER_MODEL])
+  })
+
+  it("every chain entry is an existing SSOT constant, no literal model strings", () => {
+    const ssot = new Set([DEFAULT_SUMMARIZER_MODEL, DEFAULT_OPENAI_MODEL, DEFAULT_ANTHROPIC_MODEL])
+    for (const model of pickUtilityModelChain(new Set(["nvidia", "openai", "anthropic"]))) {
+      expect(ssot.has(model)).toBe(true)
+    }
+  })
+
+  it("pickUtilityModel returns the head of the chain (backward-compatible)", () => {
+    const providers = new Set(["openai", "anthropic"])
+    expect(pickUtilityModel(providers)).toBe(pickUtilityModelChain(providers)[0])
   })
 })
 

@@ -93,8 +93,22 @@ export const UTILITY_MODELS: { nvidia: string; openai: string; anthropic: string
  * is unit-testable without a database.
  */
 export function pickUtilityModel(providers: Set<string>): string {
-  if (providers.has("nvidia")) return UTILITY_MODELS.nvidia
-  if (providers.has("openai")) return UTILITY_MODELS.openai
-  if (providers.has("anthropic")) return UTILITY_MODELS.anthropic
-  return DEFAULT_SUMMARIZER_MODEL
+  return pickUtilityModelChain(providers)[0]
+}
+
+/**
+ * Ordered fallback chain for utility calls: every utility model the user can
+ * actually reach, in free-first order (nvidia, then openai, then anthropic).
+ * The caller (callUtilityLLMWithFallback) walks the chain, advancing to the
+ * next provider when one fails transiently. When the user holds no BYOK keys
+ * the chain is the single DEFAULT_SUMMARIZER_MODEL, preserving prior behavior:
+ * callLLM surfaces the missing-credential error exactly as before. Values
+ * compose strictly from the existing SSOT constants, no new model strings.
+ */
+export function pickUtilityModelChain(providers: Set<string>): string[] {
+  const chain: string[] = []
+  if (providers.has("nvidia")) chain.push(UTILITY_MODELS.nvidia)
+  if (providers.has("openai")) chain.push(UTILITY_MODELS.openai)
+  if (providers.has("anthropic")) chain.push(UTILITY_MODELS.anthropic)
+  return chain.length > 0 ? chain : [DEFAULT_SUMMARIZER_MODEL]
 }

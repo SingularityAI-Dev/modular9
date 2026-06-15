@@ -11,7 +11,7 @@
 import { db } from "@/lib/db"
 import { encryptedCredentials } from "@/lib/db/schema"
 import { eq } from "drizzle-orm"
-import { pickUtilityModel } from "@/lib/execution/default-model"
+import { pickUtilityModelChain } from "@/lib/execution/default-model"
 
 /**
  * NEVER-THROW CONTRACT: callers sit in post-complete worker paths (summary
@@ -21,16 +21,24 @@ import { pickUtilityModel } from "@/lib/execution/default-model"
  * we log one line and fall back to the no-keys default (same model a user
  * with no BYOK keys gets).
  */
-export async function resolveUtilityModel(userId: string): Promise<string> {
+export async function resolveUtilityModelChain(userId: string): Promise<string[]> {
   try {
     const credentials = await db
       .select({ provider: encryptedCredentials.provider })
       .from(encryptedCredentials)
       .where(eq(encryptedCredentials.userId, userId))
-    return pickUtilityModel(new Set(credentials.map((c) => c.provider)))
+    return pickUtilityModelChain(new Set(credentials.map((c) => c.provider)))
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     console.error("[model-resolver] credential lookup failed, using default:", message)
-    return pickUtilityModel(new Set())
+    return pickUtilityModelChain(new Set())
   }
+}
+
+/**
+ * Back-compatible single-model resolver: the head of the fallback chain. Kept
+ * for any caller that wants one model; new call sites should prefer the chain.
+ */
+export async function resolveUtilityModel(userId: string): Promise<string> {
+  return (await resolveUtilityModelChain(userId))[0]!
 }

@@ -2,10 +2,11 @@
  * Summarizer model passthrough.
  *
  * summarizeRun is documented pure (no DB), so credential-aware model
- * resolution happens at the call site (execution.worker.ts resolves via
- * resolveUtilityModel and passes it in). These tests pin the contract:
- * an explicit args.model is used verbatim; when omitted, the call falls
- * back to DEFAULT_SUMMARIZER_MODEL exactly as before.
+ * resolution happens at the call site (the worker/inline executor resolve via
+ * resolveUtilityModelChain and pass the chain in). These tests pin the
+ * contract: an explicit args.models chain is walked with provider fallback; a
+ * single args.model still works as a one-element chain; when neither is set the
+ * call falls back to DEFAULT_SUMMARIZER_MODEL exactly as before.
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest"
@@ -29,9 +30,19 @@ const nodeLogs = [
   { nodeId: "n1", nodeName: "Writer", output: "Wrote a blog post." },
 ] as unknown as NodeLog[]
 
+function httpError(status: number): Error & { status: number } {
+  const e = new Error(`HTTP ${status}`) as Error & { status: number }
+  e.status = status
+  return e
+}
+
 describe("summarizeRun model passthrough", () => {
   beforeEach(() => {
-    callLLMMock.mockClear()
+    callLLMMock.mockReset()
+    callLLMMock.mockResolvedValue({
+      text: "A summary of the run.",
+      usage: { promptTokens: 10, completionTokens: 5 },
+    })
   })
 
   it("uses the explicit model when provided", async () => {
@@ -55,5 +66,39 @@ describe("summarizeRun model passthrough", () => {
     expect(result).not.toBeNull()
     expect(callLLMMock).toHaveBeenCalledTimes(1)
     expect(callLLMMock.mock.calls[0]![0]).toMatchObject({ model: DEFAULT_SUMMARIZER_MODEL })
+  })
+
+  it("walks the models chain: a NIM 503 falls back to the next provider and the summary populates", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {})
+    callLLMMock
+      .mockRejectedValueOnce(httpError(503))
+      .mockResolvedValueOnce({ text: "Recovered summary.", usage: { promptTokens: 8, completionTokens: 4 } })
+    const result = await summarizeRun({
+      runId: "run-3",
+      userId: "user-1",
+      nodeLogs,
+      models: ["nvidia/model", "anthropic/model"],
+    })
+    expect(result).toEqual({ summary: "Recovered summary.", tokens: 12 })
+    expect(callLLMMock).toHaveBeenCalledTimes(2)
+    expect(callLLMMock.mock.calls[1]![0]).toMatchObject({ model: "anthropic/model" })
+    // No skip line on a recovered run — only the fallback warning from the chain.
+    expect(warnSpy).not.toHaveBeenCalledWith(expect.stringContaining("[summarizer] runId=run-3 skipped"))
+    warnSpy.mockRestore()
+  })
+
+  it("returns null and logs the skip line only after every provider in the chain has failed", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {})
+    callLLMMock.mockRejectedValue(httpError(503))
+    const result = await summarizeRun({
+      runId: "run-4",
+      userId: "user-1",
+      nodeLogs,
+      models: ["nvidia/model", "anthropic/model"],
+    })
+    expect(result).toBeNull()
+    expect(callLLMMock).toHaveBeenCalledTimes(2)
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining("[summarizer] runId=run-4 skipped:"))
+    warnSpy.mockRestore()
   })
 })

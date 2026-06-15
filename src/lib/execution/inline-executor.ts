@@ -51,7 +51,7 @@ import { retrieveKnowledgeContext, type KBRetrievalConfig } from "@/lib/knowledg
 import { isKnowledgeBaseEnabled } from "@/lib/feature-flags"
 import { publishLocal, isLocalInlineMode } from "@/lib/execution/local-event-bus"
 import { summarizeRun } from "@/lib/execution/summarizer"
-import { resolveUtilityModel } from "@/lib/execution/model-resolver"
+import { resolveUtilityModelChain } from "@/lib/execution/model-resolver"
 import type { LogicSpec } from "@logic-md/core"
 
 // ---------------------------------------------------------------------------
@@ -788,9 +788,9 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
     // Runs AFTER updateRunComplete so the run is already persisted as "complete";
     // any failure here leaves summary=NULL but does NOT affect run status.
     // summarizeRun() catches all errors internally and returns null on failure;
-    // resolveUtilityModel() never throws (degrades to the no-keys default).
-    const summarizerModel = await resolveUtilityModel(userId)
-    const summarizerResult = await summarizeRun({ runId, userId, nodeLogs, model: summarizerModel })
+    // resolveUtilityModelChain() never throws (degrades to the no-keys default).
+    const summarizerModels = await resolveUtilityModelChain(userId)
+    const summarizerResult = await summarizeRun({ runId, userId, nodeLogs, models: summarizerModels })
     if (summarizerResult) {
       const generatedAt = new Date()
       const updated = await db

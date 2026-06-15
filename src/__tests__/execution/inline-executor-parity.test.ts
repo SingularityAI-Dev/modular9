@@ -8,7 +8,7 @@
  * 2. KB queryOverride (D-06): kbConfig.queryOverride takes precedence over
  *    nodeInput; empty/whitespace override falls back to nodeInput.
  * 3. Workflow summary (Phase 31, WFS-03/WFS-04): after updateRunComplete,
- *    resolveUtilityModel + summarizeRun run; on success the summary is
+ *    resolveUtilityModelChain + summarizeRun run; on success the summary is
  *    persisted and workflow:summary is published; on null nothing happens
  *    and the run stays complete.
  */
@@ -22,7 +22,7 @@ const {
   runAgentNodeMock,
   retrieveKnowledgeContextMock,
   summarizeRunMock,
-  resolveUtilityModelMock,
+  resolveUtilityModelChainMock,
 } = vi.hoisted(() => {
   const dbUpdateSets: Array<Record<string, unknown>> = []
   return {
@@ -30,7 +30,7 @@ const {
     runAgentNodeMock: vi.fn(),
     retrieveKnowledgeContextMock: vi.fn(async () => ({ contextBlock: "kb context" })),
     summarizeRunMock: vi.fn(),
-    resolveUtilityModelMock: vi.fn(async () => "resolved/utility-model"),
+    resolveUtilityModelChainMock: vi.fn(async () => ["resolved/utility-model"]),
   }
 })
 
@@ -110,7 +110,7 @@ vi.mock("@/lib/execution/summarizer", () => ({
 }))
 
 vi.mock("@/lib/execution/model-resolver", () => ({
-  resolveUtilityModel: resolveUtilityModelMock,
+  resolveUtilityModelChain: resolveUtilityModelChainMock,
 }))
 
 import { executeInline } from "@/lib/execution/inline-executor"
@@ -177,7 +177,7 @@ beforeEach(() => {
   retrieveKnowledgeContextMock.mockClear()
   summarizeRunMock.mockReset()
   summarizeRunMock.mockResolvedValue(null)
-  resolveUtilityModelMock.mockClear()
+  resolveUtilityModelChainMock.mockClear()
 })
 
 // ---------------------------------------------------------------------------
@@ -325,12 +325,12 @@ describe("workflow summary (Phase 31 parity)", () => {
 
     const events = await run(jobData)
 
-    expect(resolveUtilityModelMock).toHaveBeenCalledWith("user-1")
+    expect(resolveUtilityModelChainMock).toHaveBeenCalledWith("user-1")
     expect(summarizeRunMock).toHaveBeenCalledTimes(1)
     expect(summarizeRunMock.mock.calls[0]![0]).toMatchObject({
       runId: "run-1",
       userId: "user-1",
-      model: "resolved/utility-model",
+      models: ["resolved/utility-model"],
     })
     const nodeLogs = (summarizeRunMock.mock.calls[0]![0] as { nodeLogs: Array<{ nodeId: string }> }).nodeLogs
     expect(nodeLogs.some((l) => l.nodeId === "S")).toBe(true)

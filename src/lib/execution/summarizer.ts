@@ -9,7 +9,7 @@
  * for testability.
  */
 
-import { callLLM } from "@/lib/execution/llm-gateway"
+import { callUtilityLLMWithFallback } from "@/lib/execution/utility-llm"
 import { DEFAULT_SUMMARIZER_MODEL } from "@/lib/execution/default-model"
 import type { NodeLog } from "@/types/execution"
 
@@ -22,9 +22,15 @@ export interface SummarizeRunArgs {
   userId: string
   nodeLogs: NodeLog[]
   /**
-   * Credential-aware model resolved by the caller (the worker, via
-   * resolveUtilityModel). Optional so this module stays pure: no DB access
-   * here. Falls back to DEFAULT_SUMMARIZER_MODEL when omitted.
+   * Credential-aware fallback chain resolved by the caller (the worker/inline
+   * executor, via resolveUtilityModelChain). Free-first ordered; the summarizer
+   * walks it, advancing past a transiently-failing provider. Optional so this
+   * module stays pure (no DB access here).
+   */
+  models?: string[]
+  /**
+   * Single resolved model. Back-compatible shorthand for a one-element chain.
+   * `models` takes precedence; when neither is set, DEFAULT_SUMMARIZER_MODEL.
    */
   model?: string
 }
@@ -76,13 +82,18 @@ export async function summarizeRun(args: SummarizeRunArgs): Promise<SummarizeRun
 
     const userPrompt = blocks.join("\n\n")
 
-    // 2. Call the LLM via the shared gateway (handles BYOK credential resolution).
-    const result = await callLLM({
+    // 2. Call the LLM via the shared gateway, walking the credential-aware
+    //    fallback chain so a single provider's transient failure (NIM 503) does
+    //    not NULL the whole summary.
+    const models =
+      args.models && args.models.length > 0 ? args.models : [args.model ?? DEFAULT_SUMMARIZER_MODEL]
+    const result = await callUtilityLLMWithFallback({
       userId,
-      model: args.model ?? DEFAULT_SUMMARIZER_MODEL,
+      models,
       system: SYSTEM_PROMPT,
       prompt: userPrompt,
       maxOutputTokens: MAX_OUTPUT_TOKENS,
+      logLabel: `summarizer runId=${runId}`,
     })
 
     const summary = (result.text ?? "").trim()

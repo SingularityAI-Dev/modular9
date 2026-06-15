@@ -15,8 +15,8 @@
  */
 
 import { auth } from '@/lib/auth'
-import { callLLM } from '@/lib/execution/llm-gateway'
-import { resolveUtilityModel } from '@/lib/execution/model-resolver'
+import { callUtilityLLMWithFallback } from '@/lib/execution/utility-llm'
+import { resolveUtilityModelChain } from '@/lib/execution/model-resolver'
 
 const IMPROVE_SYSTEM_PROMPT = `You are an expert prompt engineer. Your task is to take a user's rough, brief prompt and transform it into a detailed, well-structured, and effective prompt that will produce the best possible output from an AI workflow.
 
@@ -90,11 +90,12 @@ export async function improvePrompt(prompt: string): Promise<{ improved: string;
     }
 
     const userId = session.user.id
-    // Credential-aware, free-first: a free NVIDIA key wins when present,
-    // otherwise route to whichever BYOK provider the user actually holds.
-    const result = await callLLM({
+    // Credential-aware, free-first with provider fallback: a free NVIDIA key
+    // wins when present, but if it fails transiently (NIM 503) the chain
+    // advances to whichever other BYOK provider the user holds.
+    const result = await callUtilityLLMWithFallback({
       userId,
-      model: await resolveUtilityModel(userId),
+      models: await resolveUtilityModelChain(userId),
       system: IMPROVE_SYSTEM_PROMPT,
       prompt: `Improve this prompt:\n\n${prompt}`,
       maxOutputTokens: 2048,
