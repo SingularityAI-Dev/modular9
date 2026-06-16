@@ -2,6 +2,10 @@
 
 Modular9 is a Next.js 16 visual workflow orchestrator: a React Flow canvas, a filesystem plugin registry, and a DAG execution engine that runs identically in two deployment shapes. This document covers the moving parts and the invariants that hold them together.
 
+<p align="center">
+  <img src="assets/architecture.svg" alt="Vercel web tier enqueues a job onto Upstash Redis and returns immediately; a Render worker consumes it, executes the DAG, and publishes run events back through Redis to the browser." width="100%"/>
+</p>
+
 ## Runtime topology
 
 There is one codebase and two execution paths.

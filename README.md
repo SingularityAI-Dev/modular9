@@ -142,20 +142,9 @@ Open http://localhost:3000. For local development without Redis, set `FORCE_INLI
 
 Modular9 splits across free-tier services so it can run unbounded workflow executions without hitting Vercel's serverless timeout.
 
-```
-  ┌─────────────────┐       enqueue job        ┌──────────────────┐
-  │   Vercel (Web)  │ ───────────────────────▶ │  Upstash Redis   │
-  │  Next.js 16 UI  │    rediss:// (TLS)       │   BullMQ queue   │
-  │   /api routes   │ ◀─────────────────────── │    + pub/sub     │
-  └─────────────────┘    run:{runId} events    └──────────────────┘
-                                                         ▲
-                                                         │ BRPOP / publish
-                                                         ▼
-                                                ┌──────────────────┐
-                                                │  Render (Worker) │
-                                                │  BullMQ consumer │
-                                                └──────────────────┘
-```
+<p align="center">
+  <img src="assets/architecture.svg" alt="Vercel web tier enqueues a job onto Upstash Redis and returns immediately; a Render worker consumes it, executes the DAG, and publishes run events back through Redis to the browser." width="100%"/>
+</p>
 
 The web tier validates a trigger, enqueues a BullMQ job, and returns immediately. The Render worker consumes the job, executes the DAG with no timeout, and publishes events to a `run:{runId}` Redis channel. A Vercel SSE endpoint subscribes and streams events to the browser. Locally the same DAG runs inline, so one codebase serves both paths. Full detail is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
