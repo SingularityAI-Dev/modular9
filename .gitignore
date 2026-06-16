@@ -45,3 +45,22 @@ letsencrypt/
 backups/
 .env.self-host
 .env*.local
+
+# Credentials — never publish (rotate at the provider if these ever leaked)
+docs/keys/
+
+# Internal working docs — kept local, not published to the public repo
+docs/handovers/
+docs/prompts/
+docs/files/
+docs/walkthroughs/
+docs/MODULAR9-CAPABILITY-ASSESSMENT.*
+docs/MODULAR9-WORKFLOW-PLAYBOOK.*
+docs/Modular9-Overview.*
+GEMINI.md
+/HANDOVER-*.md
+
+# Office + editor temp/lock files
+.~lock.*#
+*.tmp
+**/.DS_Store
