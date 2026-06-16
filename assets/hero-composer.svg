@@ -1,0 +1,51 @@
+<svg viewBox="0 0 1200 420" xmlns="http://www.w3.org/2000/svg" font-family="ui-sans-serif,-apple-system,Segoe UI,Roboto,sans-serif" role="img" aria-label="The Composer: a plain-English prompt is typed into a chat box, and Modular9 builds the workflow canvas automatically with specialist nodes and wired edges.">
+  <defs>
+    <linearGradient id="bg2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#11151c"/>
+      <stop offset="1" stop-color="#0b0e13"/>
+    </linearGradient>
+    <clipPath id="type"><rect x="64" y="150" width="0" height="40"><animate attributeName="width" values="0;0;430;430" keyTimes="0;0.05;0.45;1" dur="6s" repeatCount="indefinite"/></rect></clipPath>
+    <style>
+      .node2{fill:#161b22;stroke:#2b3340;stroke-width:1.5;}
+      .l{fill:#e6edf3;font-size:14px;font-weight:600;}
+      .e2{fill:none;stroke:#30363d;stroke-width:2.5;}
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="420" rx="18" fill="url(#bg2)"/>
+
+  <!-- Composer prompt card -->
+  <rect x="40" y="60" width="500" height="300" rx="14" fill="#0e1218" stroke="#222a35" stroke-width="1.5"/>
+  <text x="64" y="100" fill="#7d8590" font-size="13" font-weight="600" letter-spacing="1">COMPOSER</text>
+  <circle cx="500" cy="92" r="4" fill="#8b5cf6"/>
+  <text x="64" y="135" fill="#586069" font-size="13">Describe your workflow in plain English</text>
+  <text x="64" y="180" fill="#cdd9e5" font-size="18" clip-path="url(#type)">Review this PR, then post the summary to GitHub</text>
+  <rect x="64" y="152" width="2.5" height="26" fill="#8b5cf6"><animate attributeName="x" values="64;64;498;498" keyTimes="0;0.05;0.45;1" dur="6s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0;1;0;1" dur="0.8s" repeatCount="indefinite"/></rect>
+  <rect x="64" y="300" width="412" height="40" rx="10" fill="#161b22" stroke="#2b3340"/>
+  <text x="84" y="325" fill="#586069" font-size="14">Ask the Composer…</text>
+  <rect x="486" y="300" width="40" height="40" rx="10" fill="#8b5cf6"/>
+  <path d="M498,320 l16,0 M508,313 l8,7 -8,7" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- arrow -->
+  <path d="M556,210 h54" stroke="#3b82f6" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  <path d="M604,202 l10,8 -10,8" stroke="#3b82f6" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="556" y="195" fill="#586069" font-size="11">AI builds</text>
+
+  <!-- Canvas output -->
+  <rect x="636" y="60" width="524" height="300" rx="14" fill="#0e1218" stroke="#222a35" stroke-width="1.5"/>
+
+  <path class="e2" d="M740,130 C800,130 800,210 860,210"><animate attributeName="opacity" values="0;0;1" keyTimes="0;0.5;0.62" dur="6s" repeatCount="indefinite"/></path>
+  <path class="e2" d="M740,290 C800,290 800,210 860,210"><animate attributeName="opacity" values="0;0;1" keyTimes="0;0.5;0.62" dur="6s" repeatCount="indefinite"/></path>
+  <path class="e2" d="M1010,210 h54"><animate attributeName="opacity" values="0;0;1" keyTimes="0;0.62;0.74" dur="6s" repeatCount="indefinite"/></path>
+  <path fill="none" stroke="#3b82f6" stroke-width="2.5" stroke-dasharray="7 12" d="M740,130 C800,130 800,210 860,210"><animate attributeName="stroke-dashoffset" from="60" to="0" dur="1.2s" begin="4.6s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;0.9" keyTimes="0;0.74;0.78" dur="6s" repeatCount="indefinite"/></path>
+
+  <!-- nodes appearing -->
+  <g opacity="0"><animate attributeName="opacity" values="0;0;1" keyTimes="0;0.5;0.58" dur="6s" repeatCount="indefinite"/>
+    <rect class="node2" x="660" y="104" width="80" height="52" rx="11"/><rect x="660" y="104" width="5" height="52" rx="2.5" fill="#8b5cf6"/><text class="l" x="678" y="134" font-size="12">Trigger</text></g>
+  <g opacity="0"><animate attributeName="opacity" values="0;0;1" keyTimes="0;0.54;0.62" dur="6s" repeatCount="indefinite"/>
+    <rect class="node2" x="860" y="184" width="150" height="52" rx="11"/><rect x="860" y="184" width="5" height="52" rx="2.5" fill="#22c55e"/><text class="l" x="882" y="214" font-size="13">Code Review</text></g>
+  <g opacity="0"><animate attributeName="opacity" values="0;0;1" keyTimes="0;0.5;0.58" dur="6s" repeatCount="indefinite"/>
+    <rect class="node2" x="660" y="264" width="80" height="52" rx="11"/><rect x="660" y="264" width="5" height="52" rx="2.5" fill="#3b82f6"/><text class="l" x="678" y="294" font-size="12">PR Diff</text></g>
+  <g opacity="0"><animate attributeName="opacity" values="0;0;1" keyTimes="0;0.66;0.74" dur="6s" repeatCount="indefinite"/>
+    <rect class="node2" x="1064" y="184" width="80" height="52" rx="11"/><rect x="1064" y="184" width="5" height="52" rx="2.5" fill="#1f6feb"/><text class="l" x="1082" y="214" font-size="12">GitHub</text></g>
+</svg>

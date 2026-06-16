@@ -1,0 +1,85 @@
+<svg viewBox="0 0 1200 460" xmlns="http://www.w3.org/2000/svg" font-family="ui-sans-serif,-apple-system,Segoe UI,Roboto,sans-serif" role="img" aria-label="Adversarial Verification workflow: a Chat Trigger feeds a Feature Architect worker, which fans out to three independent critics (Code Review, Security Auditor, Performance Auditor) running in parallel, whose outputs fan in to a Critique Synthesizer. Nodes activate in sequence and data flows along the edges.">
+  <defs>
+    <linearGradient id="panel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#11151c"/>
+      <stop offset="1" stop-color="#0b0e13"/>
+    </linearGradient>
+    <style>
+      .node{fill:#161b22;stroke:#2b3340;stroke-width:1.5;rx:12;}
+      .lbl{fill:#e6edf3;font-size:15px;font-weight:600;}
+      .sub{fill:#7d8590;font-size:12px;}
+      .edge{fill:none;stroke:#30363d;stroke-width:2.5;}
+      .flow{fill:none;stroke-width:2.5;stroke-linecap:round;stroke-dasharray:8 14;}
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1200" height="460" rx="18" fill="url(#panel)"/>
+  <text x="32" y="44" fill="#e6edf3" font-size="18" font-weight="700">Adversarial Verification</text>
+  <text x="32" y="66" fill="#7d8590" font-size="13">One worker proposes · three critics attack in parallel · a synthesizer merges the verdict</text>
+
+  <!-- edges -->
+  <path class="edge" d="M210,250 H300"/>
+  <path class="edge" d="M520,250 C580,250 580,140 640,140"/>
+  <path class="edge" d="M520,250 H640"/>
+  <path class="edge" d="M520,250 C580,250 580,360 640,360"/>
+  <path class="edge" d="M860,140 C920,140 920,250 980,250"/>
+  <path class="edge" d="M860,250 H980"/>
+  <path class="edge" d="M860,360 C920,360 920,250 980,250"/>
+
+  <!-- animated flow overlays -->
+  <path class="flow" stroke="#3b82f6" d="M210,250 H300"><animate attributeName="stroke-dashoffset" from="44" to="0" dur="0.9s" begin="0.5s;every.end+3.1s" repeatCount="2"/><set attributeName="opacity" to="0" begin="0s"/><animate attributeName="opacity" to="1" begin="0.5s" dur="0.01s" fill="freeze"/></path>
+  <path id="every" class="flow" stroke="#22c55e" d="M520,250 C580,250 580,140 640,140"><animate attributeName="stroke-dashoffset" from="66" to="0" dur="1s" begin="1.3s;every.end+3s" repeatCount="2"/></path>
+  <path class="flow" stroke="#ef4444" d="M520,250 H640"><animate attributeName="stroke-dashoffset" from="44" to="0" dur="1s" begin="1.3s;every.end+3s" repeatCount="2"/></path>
+  <path class="flow" stroke="#f97316" d="M520,250 C580,250 580,360 640,360"><animate attributeName="stroke-dashoffset" from="66" to="0" dur="1s" begin="1.3s;every.end+3s" repeatCount="2"/></path>
+  <path class="flow" stroke="#14b8a6" d="M860,250 H980"><animate attributeName="stroke-dashoffset" from="44" to="0" dur="1s" begin="2.4s;every.end+1.9s" repeatCount="2"/></path>
+
+  <!-- Trigger -->
+  <g>
+    <rect class="node" x="40" y="216" width="170" height="68" rx="12"/>
+    <rect x="40" y="216" width="5" height="68" rx="2.5" fill="#8b5cf6"/>
+    <text class="lbl" x="64" y="246">Chat Trigger</text>
+    <text class="sub" x="64" y="266">entry</text>
+    <rect x="40" y="216" width="170" height="68" rx="12" fill="#8b5cf6" opacity="0"><animate attributeName="opacity" values="0;0.18;0" dur="0.9s" begin="0.2s;every.end+2.8s"/></rect>
+  </g>
+
+  <!-- Worker -->
+  <g>
+    <rect class="node" x="300" y="216" width="220" height="68" rx="12"/>
+    <rect x="300" y="216" width="5" height="68" rx="2.5" fill="#3b82f6"/>
+    <text class="lbl" x="324" y="246">Feature Architect</text>
+    <text class="sub" x="324" y="266">proposes implementation</text>
+    <rect x="300" y="216" width="220" height="68" rx="12" fill="#3b82f6" opacity="0"><animate attributeName="opacity" values="0;0.2;0" dur="0.9s" begin="0.9s;every.end+2.1s"/></rect>
+  </g>
+
+  <!-- Critics -->
+  <g>
+    <rect class="node" x="640" y="108" width="220" height="64" rx="12"/>
+    <rect x="640" y="108" width="5" height="64" rx="2.5" fill="#22c55e"/>
+    <text class="lbl" x="664" y="136">Code Review</text>
+    <text class="sub" x="664" y="156">correctness</text>
+    <rect x="640" y="108" width="220" height="64" rx="12" fill="#22c55e" opacity="0"><animate attributeName="opacity" values="0;0.2;0" dur="1s" begin="1.6s;every.end+1.4s"/></rect>
+  </g>
+  <g>
+    <rect class="node" x="640" y="218" width="220" height="64" rx="12"/>
+    <rect x="640" y="218" width="5" height="64" rx="2.5" fill="#ef4444"/>
+    <text class="lbl" x="664" y="246">Security Auditor</text>
+    <text class="sub" x="664" y="266">vulnerabilities</text>
+    <rect x="640" y="218" width="220" height="64" rx="12" fill="#ef4444" opacity="0"><animate attributeName="opacity" values="0;0.2;0" dur="1s" begin="1.6s;every.end+1.4s"/></rect>
+  </g>
+  <g>
+    <rect class="node" x="640" y="328" width="220" height="64" rx="12"/>
+    <rect x="640" y="328" width="5" height="64" rx="2.5" fill="#f97316"/>
+    <text class="lbl" x="664" y="356">Performance Auditor</text>
+    <text class="sub" x="664" y="376">scalability</text>
+    <rect x="640" y="328" width="220" height="64" rx="12" fill="#f97316" opacity="0"><animate attributeName="opacity" values="0;0.2;0" dur="1s" begin="1.6s;every.end+1.4s"/></rect>
+  </g>
+
+  <!-- Synthesizer -->
+  <g>
+    <rect class="node" x="980" y="216" width="190" height="68" rx="12"/>
+    <rect x="980" y="216" width="5" height="68" rx="2.5" fill="#14b8a6"/>
+    <text class="lbl" x="1004" y="246">Synthesizer</text>
+    <text class="sub" x="1004" y="266">consolidated verdict</text>
+    <rect x="980" y="216" width="190" height="68" rx="12" fill="#14b8a6" opacity="0"><animate attributeName="opacity" values="0;0.22;0" dur="1s" begin="2.7s;every.end+0.3s"/></rect>
+  </g>
+</svg>
