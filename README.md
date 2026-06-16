@@ -9,7 +9,7 @@ Describe what you need and Modular9 designs the workflow, places the specialist 
 [![Reasoning](https://img.shields.io/badge/reasoning-LOGIC.md-7c6fe0?style=flat-square)](https://github.com/SingularityAI-Dev/logic-md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
 
-**[Live Demo →](https://singlesource.co.za/m9/)** · [Security](docs/legal/SECURITY-OVERVIEW.md)
+**[Live Demo →](https://singlesource.co.za/m9/)** · [Security](SECURITY.md)
 
 <p align="center">
   <img src="assets/hero-composer.svg" alt="The Composer turns a plain-English prompt into a wired workflow canvas." width="100%"/>
@@ -208,4 +208,4 @@ MIT. See [LICENSE](LICENSE).
 
 ## Security
 
-Report security issues privately to the maintainer. Full details: [docs/legal/SECURITY-OVERVIEW.md](docs/legal/SECURITY-OVERVIEW.md).
+Report security issues privately, not in a public issue. See [SECURITY.md](SECURITY.md) for the policy, the implemented controls, and the reporting process.
