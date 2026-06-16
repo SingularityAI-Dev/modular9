@@ -52,11 +52,16 @@ docs/keys/
 # Internal working docs — kept local, not published to the public repo
 docs/handovers/
 docs/prompts/
+docs/superpowers/
 docs/files/
 docs/walkthroughs/
 docs/MODULAR9-CAPABILITY-ASSESSMENT.*
 docs/MODULAR9-WORKFLOW-PLAYBOOK.*
 docs/Modular9-Overview.*
+docs/Development_Plan.md
+docs/research-logic.md
+docs/visual-scripting-research.pdf
+docs/LOGIC.md.gsd-prompts.md
 GEMINI.md
 /HANDOVER-*.md
 
