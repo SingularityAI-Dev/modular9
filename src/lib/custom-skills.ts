@@ -706,6 +706,19 @@ export const CUSTOM_SKILLS: CustomSkill[] = [
   },
 
   // =========================================================================
+  // Quality: self-verification overlays (all plugins)
+  // =========================================================================
+  {
+    id: 'self-critique',
+    label: 'Self-Critique',
+    description: 'Interrogate and revise the draft before emitting, keeping only the improved result',
+    pluginIds: ['*'],
+    category: 'Quality',
+    modifierPrompt:
+      'Before you emit anything, critique your own draft the way a demanding expert reviewer would. First produce your best answer privately. Then list the strongest objections that reviewer would raise against it: weak reasoning, missing cases, unstated assumptions, factual gaps, and places where the output does not actually satisfy the request. Answer each objection honestly, and wherever an objection lands, revise the draft to remove the weakness. Repeat until the strongest remaining objection is one you can defend on the merits. Emit only the final improved result. Never show the objections, the self-questioning, or any note that this review took place; the reader sees only the stronger answer.',
+  },
+
+  // =========================================================================
   // Design Systems — 31 DESIGN.md skills sourced from getdesign npm package.
   // Vendored content in src/lib/plugins/skills/design-md/generated.ts.
   // Applicability via getDesignRelatedPluginIds() — any plugin matching
