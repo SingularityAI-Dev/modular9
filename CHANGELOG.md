@@ -2,6 +2,7 @@
 
 > Last 20 changes. Full history in git.
 
+- 2026-07-16: Architect loop cycle 002: Brief 002 (Smart Skill Router selection engine) grounded and revised (getModifierPrompt corpus, getSkillsForPlugin gating, worker path), three design forks settled, Opus 4.8 executor bounced correctly on missing NVIDIA_API_KEY; three-track deep audit + open-core recommendation written to `.planning/current-plan.md` (NotebookLM injection queued as Brief 003, LICENSE missing, billing is UI facade).
 - 2026-06-17: Repo public-facing pass + deploy sync verified: favicon updated (`4483a1a`), pushed to main, Vercel production redeploy confirmed Ready; local, origin, and prod confirmed in sync.
 - 2026-06-16: Open-source presentation + hygiene pass (`8345211`..`0dfca8a`): drastic README rewrite with animated SVGs, new ARCHITECTURE.md / CONTRIBUTING.md / root SECURITY.md (README links repointed), SVG static-render visibility fix + Architecture diagram; untracked credentials, research, planning, and cowork-plugins assets + marketing-node.png, hardened `.gitignore` (docs kept local).
 - 2026-06-15: Provider stamping at the gateway boundary (`737ed2f`): `callLLM` stamps `provider = inferProvider(model)` on OpenAI/Anthropic AI-SDK errors (additive try/catch, mirrors the NVIDIA path), so `error-normalizer`'s `detectProvider` attributes from the field instead of sniffing message text. Closes the provider-error-shape thread across all three classifiers. 7 tests, two-stage review approved.
