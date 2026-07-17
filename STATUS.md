@@ -1,21 +1,21 @@
 # Status
 
-> Updated: 2026-07-16
+> Updated: 2026-07-18
 
 ## Where we are
 
-Modular9 now runs under a two-Claude architect/executor loop (Fable5 plans in Claude Code, Opus 4.8 executes; artifacts in gitignored `loop/`). Brief 001 (skill patterns: self-critique modifier, kb-verifier plugin, debugger 4-phase upgrade) shipped at `bd23cbb`. Brief 002 (Smart Skill Router selection engine) is finalized after a grounding repair and operator fork decisions, and bounced once on a legitimate blocker: no plaintext `NVIDIA_API_KEY` exists anywhere on disk (keys live only as encrypted BYOK rows). Awaiting the operator to add the key to `.env.local`, then the resume prompt re-runs to green. A three-track deep audit (architecture, security, product) landed in `.planning/current-plan.md` with a ranked improvement backlog and an open-core strategy recommendation: open-source the engine now, keep hosted SaaS as a later layer; decision deferred until after the credibility pass.
+Modular9 runs under a two-Claude architect/executor loop (Fable5 plans in Claude Code, Opus 4.8 executes; artifacts in gitignored `loop/`). Brief 002 (Smart Skill Router selection engine) is DONE and accepted: after one legitimate bounce on the missing `NVIDIA_API_KEY`, the resume run shipped the offline index build, the pure selection engine, and 19 green tests at `8cbd852`. The Architect verified every Phase 2b acceptance item against the repo (build clean, no new test failures, diff scoped to 5 files, isolation grep clean, index 91 ids = CUSTOM_SKILLS dim 1024 no zero vectors, design-md proof 20202 chars, no key material anywhere). Three commits are held local awaiting operator push. Next unit is Brief 003, connector shell-out security, which outranks router wiring because the repo is public and deployed.
 
 ## Recent
 
-- 2026-07-16: Brief 002 revised by the Architect: three grounding defects fixed (embedding corpus must use `getModifierPrompt`, 32 of ~60 skills have no inline `modifierPrompt`; candidate gating must go through `getSkillsForPlugin`; worker path corrected to `src/workers/`). Forks settled by operator: CUSTOM_SKILLS-only corpus, exactly-one-or-none selection, committed JSON in-memory index. Executor (Opus 4.8) verified all five cited signatures then bounced correctly at the missing-key STOP condition; resume prompt ready in `loop/prompts/002-executor.md`.
-- 2026-07-16: Deep audit findings: NotebookLM connector command injection is live (`connector-executor.ts:3946-4028`, unquoted param interpolation into `exec()`; queued as Brief 003, outranks router wiring); `LICENSE` file missing despite MIT badges (blocking any OSS release); pricing/quotas are a UI facade (no Stripe, no enforcement, no org tables); dual-executor ~500-line DAG duplication is the top structural debt; IDOR posture consistently good and BYOK crypto sound.
-- 2026-06-17: Repo public-facing pass + deploy sync (README rewrite, ARCHITECTURE/CONTRIBUTING/SECURITY, asset hygiene); local == origin == Vercel prod confirmed in sync.
+- 2026-07-18: Brief 002 accepted. `8cbd852` adds `scripts/build-skill-router-index.ts`, `src/lib/execution/skill-router.ts` (`selectSkillForContext`: gate via `getSkillsForPlugin`, cosine top-K, relevance floor, one `resolveFilterModel` call, null-degrade on any failure), committed 91-vector index, 2 test files. Executor self-corrected one wrong test premise (wildcard `pluginIds: ['*']` matches any plugin id; only a null plugin id yields an empty gated set). Note: corpus is 91 skills, not the ~60 earlier estimated.
+- 2026-07-17: Matt Pocock agent-skills config scaffolded at `8cec5ff` (CLAUDE.md `## Agent skills` section + `docs/agents/{issue-tracker,triage-labels,domain}.md`; GitHub Issues + gh, five canonical triage labels, single-context domain docs). Grounding checklist upgraded: assert env/credential presence by name during planning (lesson from the 002 bounce).
+- 2026-07-16: Deep audit landed in `.planning/current-plan.md`: NotebookLM command injection live (`connector-executor.ts:3946-4028`); `LICENSE` missing despite MIT badges; pricing/quotas a UI facade; dual-executor DAG duplication top structural debt; open-core strategy recommended, decision deferred until after the credibility pass.
 
 ## Next
 
-- Operator: append `NVIDIA_API_KEY` to `.env.local`, paste the Brief 002 resume block into Opus 4.8; Architect verifies the report against the repo on return (gates, diff scope, isolation grep, drift test, design-md embedding proof).
-- Brief 003: NotebookLM `runCli` conversion to argv `execFile` with validated params; strip `{...process.env}` and user-controlled `permission_mode`/`add_dir` from the Claude Code executor; first `connector-executor.ts` tests.
+- Operator: review + push the held-local commits `204fdf1` (sync docs), `8cec5ff` (agent-skills scaffold), `8cbd852` (Brief 002). Push together or separately.
+- Architect: draft Brief 003, NotebookLM `runCli` conversion to argv `execFile` with validated params; strip `{...process.env}` and user-controlled `permission_mode`/`add_dir` from the Claude Code executor; first `connector-executor.ts` tests.
 - Brief 004: router wiring (opt-in per-edge Smart Skill Routing toggle, inject winner into `activeCustomSkills`, both executors + canvas UI, LOGIC.md selection contract).
 - Brief 005: kb-verifier pack membership in `packs.ts` + "KB Q&A + Verify" template.
 - Credibility pass (open-core path): `LICENSE` (MIT), CI running vitest + tsc + lint + build, root landing page (currently `redirect("/login")`), honest pricing copy.
