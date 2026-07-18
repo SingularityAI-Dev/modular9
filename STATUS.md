@@ -4,7 +4,7 @@
 
 ## Where we are
 
-Modular9 runs under a two-Claude architect/executor loop (Fable5 plans, Opus 4.8 builds; artifacts in gitignored `loop/`). Brief 003 (connector shell-out security hardening) is ACCEPTED: the Architect re-ran every Phase 3b item against the repo (build clean; full suite 436 passed, only the 6 known stale/flaky failures, zero new; diff exactly the 2 files; NotebookLM argv-only; `buildClaudeEnv()` at both Claude sites; 14 tests exercising real injection/env cases; no em-dash or model strings in added lines). NotebookLM went from shell `exec` to argv `execFile` with `notebook_id`/`style`/`difficulty` validation; the Claude child env is scoped to an allow-list (server secrets + `NODE_OPTIONS` withheld); `--permission-mode` allow-listed (`bypassPermissions` rejected); `--add-dir` constrained to `CLAUDE_CODE_WORKSPACE_ROOT`. Held local now: `e7e797a` (the fix) plus a docs commit (this STATUS accept + the now-corrected CLAUDE.md security gotcha). `origin/main` is at `1023f14`; both are push-ready.
+Modular9 runs under a two-Claude architect/executor loop (Fable5 plans, Opus 4.8 builds; artifacts in gitignored `loop/`). Brief 003 (connector shell-out security hardening) is ACCEPTED: the Architect re-ran every Phase 3b item against the repo (build clean; full suite 436 passed, only the 6 known stale/flaky failures, zero new; diff exactly the 2 files; NotebookLM argv-only; `buildClaudeEnv()` at both Claude sites; 14 tests exercising real injection/env cases; no em-dash or model strings in added lines). NotebookLM went from shell `exec` to argv `execFile` with `notebook_id`/`style`/`difficulty` validation; the Claude child env is scoped to an allow-list (server secrets + `NODE_OPTIONS` withheld); `--permission-mode` allow-listed (`bypassPermissions` rejected); `--add-dir` constrained to `CLAUDE_CODE_WORKSPACE_ROOT`. Pushed: `e7e797a` (the fix) and `e3e8a70` (docs accept + the now-corrected CLAUDE.md security gotcha). `origin/main` is at `e3e8a70`, in sync with local; nothing held local.
 
 ## Recent
 
@@ -14,7 +14,6 @@ Modular9 runs under a two-Claude architect/executor loop (Fable5 plans, Opus 4.8
 
 ## Next
 
-- Operator: review + `git push` the two held-local commits (`e7e797a` Brief 003 fix, plus the docs accept commit); held by loop convention.
 - Brief 004 (next Architect unit): router wiring (opt-in per-edge Smart Skill Routing toggle, inject winner into `activeCustomSkills`, both executors + canvas UI, LOGIC.md selection contract) built on `selectSkillForContext`.
 - Brief 005: kb-verifier pack membership in `packs.ts` + "KB Q&A + Verify" template.
 - Credibility pass (open-core path): `LICENSE` (MIT), CI running vitest + tsc + lint + build, root landing page, honest pricing copy.
