@@ -9,6 +9,7 @@
  */
 
 import { execSync } from 'child_process'
+import path from 'node:path'
 
 // Resolve the absolute path to the claude CLI at module load time.
 // Strategy 1: CLAUDE_CLI_PATH env var (explicit override — useful for IDE launches).
@@ -2472,7 +2473,7 @@ export async function testConnectorAuth(
           const claudeBin = CLAUDE_CLI_PATH ?? 'claude'
           const { stdout } = await execFileAsync(claudeBin, ['--version'], {
             timeout: 10_000,
-            env: { ...process.env },
+            env: buildClaudeEnv(),
           })
           const version = stdout.trim()
           return { ok: true, message: `Claude Code CLI v${version} detected` }
@@ -2964,6 +2965,35 @@ async function executeStitch(
 // Claude Code
 // ---------------------------------------------------------------------------
 
+// execFile's `env` REPLACES the process environment for the child rather than
+// merging, so this allow-list must carry everything the claude CLI genuinely
+// needs (PATH resolution, proxy, locale, CA certs) while withholding every
+// server secret (DB URL, ENCRYPTION_KEY, provider keys, OAuth, Stripe, Upstash)
+// and NODE_OPTIONS (a module-injection vector into the child). Only defined keys
+// are materialised; ANTHROPIC_/CLAUDE_ prefixed vars pass through so BYOK auth
+// and CLI config still reach the child.
+const CLAUDE_ENV_ALLOWLIST = [
+  'PATH', 'HOME', 'SHELL', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TERM', 'TMPDIR', 'TZ',
+  'USER', 'LOGNAME', 'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY', 'NODE_EXTRA_CA_CERTS',
+  'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_DATA_HOME',
+] as const
+
+function buildClaudeEnv(): NodeJS.ProcessEnv {
+  // Empty-object cast: this repo's ProcessEnv augmentation makes NODE_ENV a
+  // required key, but the child env is deliberately built from the allow-list
+  // only, so NODE_ENV is intentionally not carried over.
+  const env = {} as NodeJS.ProcessEnv
+  for (const key of CLAUDE_ENV_ALLOWLIST) {
+    const value = process.env[key]
+    if (value !== undefined) env[key] = value
+  }
+  for (const [key, value] of Object.entries(process.env)) {
+    if (value === undefined) continue
+    if (/^(ANTHROPIC_|CLAUDE_)/.test(key)) env[key] = value
+  }
+  return env
+}
+
 async function executeClaudeCode(
   config: ConnectorConfig,
   upstream: string,
@@ -3012,9 +3042,15 @@ async function executeClaudeCode(
     args.push('--effort', config.auth.effort)
   }
 
-  // Optional permission mode
-  if (config.auth.permission_mode && config.auth.permission_mode !== 'default') {
-    args.push('--permission-mode', config.auth.permission_mode)
+  // Optional permission mode, allow-listed. 'default' skips the flag (as today);
+  // 'plan'/'acceptEdits' forward; 'bypassPermissions' or anything unrecognised is
+  // rejected loudly rather than silently dropped.
+  const permissionMode = config.auth.permission_mode
+  if (permissionMode && permissionMode !== 'default') {
+    if (permissionMode !== 'plan' && permissionMode !== 'acceptEdits') {
+      return { success: false, data: null, raw: `permission_mode '${permissionMode}' is not allowed` }
+    }
+    args.push('--permission-mode', permissionMode)
   }
 
   // Optional budget cap
@@ -3022,9 +3058,23 @@ async function executeClaudeCode(
     args.push('--max-budget-usd', config.auth.max_budget)
   }
 
-  // Optional working directory
+  // Optional working directory, constrained to CLAUDE_CODE_WORKSPACE_ROOT.
+  // Unset root drops the flag entirely (secure default). A set root forwards only
+  // an absolute path with no '..' segment that resolves inside the root; any escape
+  // is rejected.
   if (config.params.add_dir) {
-    args.push('--add-dir', config.params.add_dir)
+    const addDir = config.params.add_dir
+    const addDirRoot = process.env.CLAUDE_CODE_WORKSPACE_ROOT
+    if (addDirRoot) {
+      const hasParentSegment = addDir.split(path.sep).includes('..')
+      const resolved = path.resolve(addDir)
+      const withinRoot = resolved === addDirRoot || resolved.startsWith(addDirRoot + path.sep)
+      if (path.isAbsolute(addDir) && !hasParentSegment && withinRoot) {
+        args.push('--add-dir', addDir)
+      } else {
+        return { success: false, data: null, raw: 'add_dir outside allowed workspace root' }
+      }
+    }
   }
 
   const claudeBin = CLAUDE_CLI_PATH ?? 'claude'
@@ -3033,7 +3083,7 @@ async function executeClaudeCode(
     const { stdout, stderr } = await execFileAsync(claudeBin, args, {
       timeout: (_timeout || 120) * 1000,
       maxBuffer: 10 * 1024 * 1024, // 10MB
-      env: { ...process.env },
+      env: buildClaudeEnv(),
     })
 
     const output = stdout || stderr || ''
@@ -3943,83 +3993,117 @@ async function executeOpenClaw(
 // NotebookLM (via notebooklm-py CLI)
 // ---------------------------------------------------------------------------
 
+// Defense-in-depth validation for the NotebookLM connector. Every invocation now
+// goes through argv execFile (no shell), so free-text params are inert execve
+// arguments; these guards only constrain the values that reach the CLI as
+// identifiers or flag operands.
+const VIDEO_STYLES = ['whiteboard', 'cinematic'] as const
+const QUIZ_DIFFICULTIES = ['easy', 'medium', 'hard'] as const
+// Anchored to an alphanumeric first char so a leading '-' (which argv would hand
+// the CLI as a flag, e.g. -h / --help) is rejected, along with every shell
+// metacharacter that the old exec() path would have evaluated.
+const isValidNotebookId = (s: string) => /^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(s)
+const isAllowed = (v: string, set: readonly string[]) => set.includes(v)
+
 async function executeNotebookLM(
   config: ConnectorConfig,
   upstream: string,
   signal?: AbortSignal,
   timeout?: number
 ): Promise<ConnectorResult> {
-  const { exec } = await import('child_process')
+  const { execFile } = await import('child_process')
   const { promisify } = await import('util')
-  const execAsync = promisify(exec)
+  const execFileAsync = promisify(execFile)
   const cliTimeout = timeout || 120_000
 
-  async function runCli(cmd: string): Promise<ConnectorResult> {
+  // Single argv invocation of the notebooklm CLI. execFile on the bare name still
+  // does PATH resolution (no regression versus the old shell path) but never
+  // spawns a shell, so no argument can be interpreted as a shell metacharacter.
+  async function runNb(argv: string[]): Promise<ConnectorResult> {
     try {
       if (signal?.aborted) return { success: false, data: null, raw: 'Aborted by caller' }
-      const { stdout, stderr } = await execAsync(cmd, { timeout: cliTimeout })
+      const { stdout, stderr } = await execFileAsync('notebooklm', argv, { timeout: cliTimeout })
       const output = stdout.trim()
       let data: unknown = output
       try { data = JSON.parse(output) } catch { /* keep as string */ }
       return { success: true, data, raw: output || stderr || 'OK' }
     } catch (err: any) {
-      return { success: false, data: null, raw: err?.message?.slice(0, 500) || 'CLI command failed' }
+      const base = err?.message || 'CLI command failed'
+      const stderr = err?.stderr ? `\n\nstderr: ${err.stderr}` : ''
+      return { success: false, data: null, raw: `${base}${stderr}`.slice(0, 500) }
     }
+  }
+
+  // Models the old shell '&&' as two sequential awaited CLI processes:
+  // 'notebooklm use <id>' persists the selection, then the action runs. Short
+  // circuits on selection failure, exactly as '&&' did.
+  async function selectThen(id: string, actionArgv: string[]): Promise<ConnectorResult> {
+    const sel = await runNb(['use', id])
+    if (!sel.success) return sel
+    return runNb(actionArgv)
   }
 
   switch (config.action) {
     case 'create_notebook': {
       const title = config.params.title || upstream || 'Untitled'
-      return runCli(`notebooklm create ${JSON.stringify(title)}`)
+      return runNb(['create', title])
     }
 
     case 'add_source': {
       const notebookId = config.params.notebook_id
       if (!notebookId) return { success: false, data: null, raw: 'notebook_id is required' }
+      if (!isValidNotebookId(notebookId)) return { success: false, data: null, raw: 'Invalid notebook_id' }
       const source = config.params.source_url || upstream
       if (!source) return { success: false, data: null, raw: 'source_url or upstream content is required' }
-      return runCli(`notebooklm use ${notebookId} && notebooklm source add ${JSON.stringify(source)}`)
+      return selectThen(notebookId, ['source', 'add', source])
     }
 
     case 'ask': {
       const notebookId = config.params.notebook_id
       if (!notebookId) return { success: false, data: null, raw: 'notebook_id is required' }
+      if (!isValidNotebookId(notebookId)) return { success: false, data: null, raw: 'Invalid notebook_id' }
       const question = upstream || config.params.question || 'Summarize the sources'
-      return runCli(`notebooklm use ${notebookId} && notebooklm ask ${JSON.stringify(question)}`)
+      return selectThen(notebookId, ['ask', question])
     }
 
     case 'generate_audio': {
       const notebookId = config.params.notebook_id
       if (!notebookId) return { success: false, data: null, raw: 'notebook_id is required' }
+      if (!isValidNotebookId(notebookId)) return { success: false, data: null, raw: 'Invalid notebook_id' }
       const instructions = upstream || config.params.instructions || ''
-      const cmd = instructions
-        ? `notebooklm use ${notebookId} && notebooklm generate audio ${JSON.stringify(instructions)} --wait`
-        : `notebooklm use ${notebookId} && notebooklm generate audio --wait`
-      return runCli(cmd)
+      const actionArgv = instructions
+        ? ['generate', 'audio', instructions, '--wait']
+        : ['generate', 'audio', '--wait']
+      return selectThen(notebookId, actionArgv)
     }
 
     case 'generate_video': {
       const notebookId = config.params.notebook_id
       if (!notebookId) return { success: false, data: null, raw: 'notebook_id is required' }
+      if (!isValidNotebookId(notebookId)) return { success: false, data: null, raw: 'Invalid notebook_id' }
       const style = config.params.style || 'whiteboard'
-      return runCli(`notebooklm use ${notebookId} && notebooklm generate video --style ${style} --wait`)
+      if (!isAllowed(style, VIDEO_STYLES)) return { success: false, data: null, raw: `Invalid style. Allowed: ${VIDEO_STYLES.join(', ')}` }
+      return selectThen(notebookId, ['generate', 'video', '--style', style, '--wait'])
     }
 
     case 'generate_quiz': {
       const notebookId = config.params.notebook_id
       if (!notebookId) return { success: false, data: null, raw: 'notebook_id is required' }
+      if (!isValidNotebookId(notebookId)) return { success: false, data: null, raw: 'Invalid notebook_id' }
       const difficulty = config.params.difficulty || 'medium'
-      return runCli(`notebooklm use ${notebookId} && notebooklm generate quiz --difficulty ${difficulty}`)
+      if (!isAllowed(difficulty, QUIZ_DIFFICULTIES)) return { success: false, data: null, raw: `Invalid difficulty. Allowed: ${QUIZ_DIFFICULTIES.join(', ')}` }
+      return selectThen(notebookId, ['generate', 'quiz', '--difficulty', difficulty])
     }
 
     case 'generate_flashcards': {
       const notebookId = config.params.notebook_id
       if (!notebookId) return { success: false, data: null, raw: 'notebook_id is required' }
-      return runCli(`notebooklm use ${notebookId} && notebooklm generate flashcards`)
+      if (!isValidNotebookId(notebookId)) return { success: false, data: null, raw: 'Invalid notebook_id' }
+      return selectThen(notebookId, ['generate', 'flashcards'])
     }
 
     case 'list_notebooks': {
-      return runCli('notebooklm metadata --json')
+      return runNb(['metadata', '--json'])
     }
 
     default:
