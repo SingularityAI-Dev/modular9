@@ -2,136 +2,68 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { Check, X, Sparkles, ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react'
+import { Check, Sparkles, ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { SiteFooter } from '@/components/shell/site-footer'
 
 /* ─── Pricing Data ──────────────────────────────────────────── */
 
-const MONTHLY_PRICES = { free: 0, builder: 19, pro: 49 }
-const ANNUAL_DISCOUNT_MONTHS = 2 // 2 months free
+// Honest-copy policy: Modular9 has no billing system yet. Everything below
+// describes what is true today (free open beta) and what is planned. No
+// prices, quotas, or guarantees may appear here until real billing ships.
 
-function annualMonthly(monthly: number) {
-  if (monthly === 0) return 0
-  const annualTotal = monthly * (12 - ANNUAL_DISCOUNT_MONTHS)
-  return Math.round((annualTotal / 12) * 100) / 100
-}
+const betaFeatures = [
+  'All 13 plugin packs and 165 specialist plugins',
+  '46 native connectors (GitHub, Slack, Notion, WhatsApp, SEO suite, and more)',
+  'All triggers: chat, cron, webhook',
+  'Knowledge bases with retrieval-augmented workflows',
+  'Bring your own API keys (NVIDIA NIM, OpenAI, Anthropic)',
+  'Docker Compose self-host stack included in the repo',
+  'Community support on GitHub',
+]
 
-const tiers = [
-  {
-    id: 'free',
-    name: 'Free',
-    description: 'Get started with AI workflows',
-    monthly: MONTHLY_PRICES.free,
-    annualMonthly: 0,
-    badge: null,
-    highlight: false,
-    cta: 'Get Started',
-    features: {
-      packs: '1 Pack',
-      executions: '100 / month',
-      triggers: 'Chat only',
-      users: '1 user',
-      byok: true,
-      selfHost: false,
-      support: 'Community',
-    },
-  },
+const plannedTiers = [
   {
     id: 'builder',
     name: 'Builder',
     description: 'For teams building real automations',
-    monthly: MONTHLY_PRICES.builder,
-    annualMonthly: annualMonthly(MONTHLY_PRICES.builder),
-    badge: 'Most Popular',
-    highlight: true,
-    cta: 'Start Building',
-    features: {
-      packs: 'Any 2 Packs',
-      executions: '1,000 / month',
-      triggers: 'All triggers',
-      users: '3 users',
-      byok: true,
-      selfHost: false,
-      support: 'Email',
-    },
+    planned: ['Team seats', 'Usage headroom above the free tier', 'Email support'],
   },
   {
     id: 'pro',
     name: 'Pro',
     description: 'Full power, unlimited scale',
-    monthly: MONTHLY_PRICES.pro,
-    annualMonthly: annualMonthly(MONTHLY_PRICES.pro),
-    badge: null,
-    highlight: false,
-    cta: 'Go Pro',
-    features: {
-      packs: 'All 4 Packs + Docker self-host',
-      executions: 'Unlimited',
-      triggers: 'All triggers',
-      users: 'Unlimited',
-      byok: true,
-      selfHost: true,
-      support: 'Priority',
-    },
+    planned: ['Unlimited team members', 'Priority support', 'Managed self-host tooling'],
   },
 ]
-
-const comparisonRows: { label: string; key: keyof (typeof tiers)[0]['features'] }[] = [
-  { label: 'Plugin Packs', key: 'packs' },
-  { label: 'Executions', key: 'executions' },
-  { label: 'Triggers', key: 'triggers' },
-  { label: 'Team Members', key: 'users' },
-  { label: 'Bring Your Own Keys', key: 'byok' },
-  { label: 'Docker Self-Host', key: 'selfHost' },
-  { label: 'Support', key: 'support' },
-]
-
-const packColors: Record<string, string> = {
-  DevPack: '#22c55e',
-  GrowthPack: '#8b5cf6',
-  OpsPack: '#f59e0b',
-  BuildPack: '#ec4899',
-}
 
 const faqs = [
   {
+    q: 'Is Modular9 really free right now?',
+    a: 'Yes. Modular9 is in open beta and every feature is free while it lasts. There is no billing system behind this page yet, and we would rather tell you that than sell you a tier we cannot charge for.',
+  },
+  {
     q: 'What counts as an execution?',
-    a: 'An execution is a single run of your workflow from trigger to completion. Each time a workflow fires — whether from a chat message, cron schedule, or webhook — it counts as one execution regardless of how many nodes it passes through.',
+    a: 'An execution is a single run of your workflow from trigger to completion. Each time a workflow fires, whether from a chat message, cron schedule, or webhook, it counts as one execution regardless of how many nodes it passes through. Executions are not metered or limited during the beta.',
   },
   {
     q: 'Can I bring my own API keys?',
-    a: 'Yes — BYOK is available on every plan, including Free. You provide your own NVIDIA NIM, OpenAI, or other LLM API keys. We never charge markup on model usage; you pay providers directly at their rates.',
+    a: 'Yes. BYOK is core to the product. You provide your own NVIDIA NIM, OpenAI, or Anthropic keys, stored encrypted (AES-256-GCM), and you pay providers directly at their rates. We never charge markup on model usage.',
   },
   {
-    q: 'Is Docker self-host really included with Pro?',
-    a: 'Yes. Pro includes the full Docker Compose stack for on-premises deployment. You get unlimited executions on your own infrastructure with BullMQ workers, Redis, and Postgres — no per-execution fees.',
+    q: 'Can I self-host?',
+    a: 'The repository ships a Docker Compose stack (app, worker, Postgres with pgvector, Redis) under the MIT license. Self-hosting is free and always will be for the open-source core.',
   },
   {
-    q: 'Can I switch plans later?',
-    a: 'Absolutely. Upgrade or downgrade at any time. When upgrading, you get immediate access to the new tier. When downgrading, your current plan remains active until the end of the billing period.',
-  },
-  {
-    q: 'Is there a free trial for paid plans?',
-    a: 'The Free tier is permanent — no credit card required, no time limit. For Builder and Pro, you can start with annual billing to save 2 months, and we offer a 14-day money-back guarantee if it\'s not the right fit.',
+    q: 'What happens when paid plans launch?',
+    a: 'Existing users get clear notice before anything changes. Work you build during the beta stays yours, and the open-source core stays MIT. Planned tier shapes are shown above so nothing about the direction is a surprise, but none of it is purchasable yet.',
   },
 ]
 
 /* ─── Component ─────────────────────────────────────────────── */
 
 export default function PricingPage() {
-  const [annual, setAnnual] = useState(false)
   const [openFaq, setOpenFaq] = useState<number | null>(null)
-
-  function price(tier: (typeof tiers)[number]) {
-    if (tier.monthly === 0) return 0
-    return annual ? tier.annualMonthly : tier.monthly
-  }
-
-  function annualTotal(tier: (typeof tiers)[number]) {
-    if (tier.monthly === 0) return 0
-    return tier.monthly * (12 - ANNUAL_DISCOUNT_MONTHS)
-  }
 
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-white flex flex-col">
@@ -151,163 +83,79 @@ export default function PricingPage() {
         {/* ── Hero ──────────────────────────────────────────── */}
         <section className="text-center pt-16 pb-12">
           <h1 className="text-4xl sm:text-5xl font-bold tracking-tight mb-4">
-            Simple, transparent pricing
+            Free while in open beta
           </h1>
-          <p className="text-lg text-muted-foreground max-w-xl mx-auto mb-10">
-            Start free. Scale when you&apos;re ready. Bring your own API keys on every plan.
+          <p className="text-lg text-muted-foreground max-w-xl mx-auto">
+            Every feature, every pack, every connector. Bring your own API keys,
+            pay your model providers directly, and pay us nothing until paid
+            plans actually exist.
           </p>
+        </section>
 
-          {/* Annual / Monthly Toggle */}
-          <div className="inline-flex items-center gap-3 bg-[#111] rounded-full p-1 border border-white/10">
-            <button
-              onClick={() => setAnnual(false)}
-              className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
-                !annual ? 'bg-white text-black' : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              Monthly
-            </button>
-            <button
-              onClick={() => setAnnual(true)}
-              className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
-                annual ? 'bg-white text-black' : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              Annual
-              <span className="ml-1.5 text-xs text-emerald-400 font-semibold">Save 2 months</span>
-            </button>
+        {/* ── Open Beta Card ───────────────────────────────── */}
+        <section className="max-w-lg mx-auto mb-20">
+          <div className="relative rounded-2xl p-8 bg-[#111] border-2 border-purple-500/60 shadow-lg shadow-purple-500/10">
+            <div className="absolute -top-3 left-1/2 -translate-x-1/2">
+              <span className="bg-purple-600 text-white text-xs font-semibold px-3 py-1 rounded-full">
+                Open Beta
+              </span>
+            </div>
+
+            <div className="mb-6 text-center">
+              <div className="flex items-baseline gap-1 justify-center">
+                <span className="text-5xl font-bold">$0</span>
+                <span className="text-muted-foreground text-sm">while in beta</span>
+              </div>
+              <p className="text-sm text-muted-foreground mt-2">
+                No credit card. No metering. No time limit announced.
+              </p>
+            </div>
+
+            <ul className="space-y-3 mb-8">
+              {betaFeatures.map((feature) => (
+                <li key={feature} className="flex items-start gap-2 text-sm">
+                  <Check className="w-4 h-4 text-emerald-400 mt-0.5 shrink-0" />
+                  <span className="text-muted-foreground">{feature}</span>
+                </li>
+              ))}
+            </ul>
+
+            <Link href="/register">
+              <Button className="w-full bg-purple-600 hover:bg-purple-700 text-white">
+                Get Started Free
+              </Button>
+            </Link>
           </div>
         </section>
 
-        {/* ── Tier Cards ───────────────────────────────────── */}
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-24">
-          {tiers.map((tier) => (
-            <div
-              key={tier.id}
-              className={`relative rounded-2xl p-6 flex flex-col ${
-                tier.highlight
-                  ? 'bg-[#111] border-2 border-purple-500/60 shadow-lg shadow-purple-500/10'
-                  : 'bg-[#111] border border-white/10'
-              }`}
-            >
-              {tier.badge && (
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                  <span className="bg-purple-600 text-white text-xs font-semibold px-3 py-1 rounded-full">
-                    {tier.badge}
+        {/* ── Planned Tiers ────────────────────────────────── */}
+        <section className="mb-24">
+          <h2 className="text-2xl font-bold text-center mb-2">Planned paid tiers</h2>
+          <p className="text-sm text-muted-foreground text-center max-w-xl mx-auto mb-8">
+            This is the direction, not a price list. Nothing here is purchasable
+            yet, and no prices are set. When billing ships, beta users get
+            notice first.
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl mx-auto">
+            {plannedTiers.map((tier) => (
+              <div key={tier.id} className="rounded-2xl p-6 bg-[#111] border border-white/10">
+                <div className="flex items-center justify-between mb-1">
+                  <h3 className="text-lg font-semibold">{tier.name}</h3>
+                  <span className="text-[10px] font-medium px-2 py-0.5 rounded-full border border-white/20 text-muted-foreground uppercase tracking-wide">
+                    Coming soon
                   </span>
                 </div>
-              )}
-
-              <div className="mb-6">
-                <h3 className="text-lg font-semibold mb-1">{tier.name}</h3>
-                <p className="text-sm text-muted-foreground">{tier.description}</p>
-              </div>
-
-              <div className="mb-6">
-                <div className="flex items-baseline gap-1">
-                  <span className="text-4xl font-bold">${price(tier)}</span>
-                  <span className="text-muted-foreground text-sm">/ mo</span>
-                </div>
-                {annual && tier.monthly > 0 && (
-                  <p className="text-xs text-muted-foreground mt-1">
-                    ${annualTotal(tier)} billed annually
-                  </p>
-                )}
-              </div>
-
-              {/* Pack badges */}
-              {tier.id === 'pro' && (
-                <div className="flex flex-wrap gap-1.5 mb-4">
-                  {Object.entries(packColors).map(([name, color]) => (
-                    <span
-                      key={name}
-                      className="text-[10px] font-medium px-2 py-0.5 rounded-full border"
-                      style={{ borderColor: color, color }}
-                    >
-                      {name}
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              <ul className="space-y-3 mb-8 flex-1">
-                {comparisonRows.map((row) => {
-                  const val = tier.features[row.key]
-                  const isBoolean = typeof val === 'boolean'
-                  return (
-                    <li key={row.key} className="flex items-start gap-2 text-sm">
-                      {isBoolean ? (
-                        val ? (
-                          <Check className="w-4 h-4 text-emerald-400 mt-0.5 shrink-0" />
-                        ) : (
-                          <X className="w-4 h-4 text-neutral-600 mt-0.5 shrink-0" />
-                        )
-                      ) : (
-                        <Check className="w-4 h-4 text-emerald-400 mt-0.5 shrink-0" />
-                      )}
-                      <span className="text-muted-foreground">
-                        {row.label}: <span className="text-foreground">{isBoolean ? (val ? 'Yes' : 'No') : val}</span>
-                      </span>
+                <p className="text-sm text-muted-foreground mb-4">{tier.description}</p>
+                <ul className="space-y-2">
+                  {tier.planned.map((item) => (
+                    <li key={item} className="flex items-start gap-2 text-sm">
+                      <Check className="w-4 h-4 text-neutral-500 mt-0.5 shrink-0" />
+                      <span className="text-muted-foreground">{item}</span>
                     </li>
-                  )
-                })}
-              </ul>
-
-              <Link href="/register" className="mt-auto">
-                <Button
-                  className={`w-full ${
-                    tier.highlight
-                      ? 'bg-purple-600 hover:bg-purple-700 text-white'
-                      : ''
-                  }`}
-                  variant={tier.highlight ? 'default' : 'secondary'}
-                >
-                  {tier.cta}
-                </Button>
-              </Link>
-            </div>
-          ))}
-        </section>
-
-        {/* ── Feature Comparison Table ─────────────────────── */}
-        <section className="mb-24">
-          <h2 className="text-2xl font-bold text-center mb-8">Feature comparison</h2>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-white/10">
-                  <th className="text-left py-3 pr-4 text-muted-foreground font-medium w-1/4">Feature</th>
-                  {tiers.map((t) => (
-                    <th key={t.id} className="text-center py-3 px-4 font-semibold">
-                      {t.name}
-                    </th>
                   ))}
-                </tr>
-              </thead>
-              <tbody>
-                {comparisonRows.map((row) => (
-                  <tr key={row.key} className="border-b border-white/5">
-                    <td className="py-3 pr-4 text-muted-foreground">{row.label}</td>
-                    {tiers.map((tier) => {
-                      const val = tier.features[row.key]
-                      return (
-                        <td key={tier.id} className="text-center py-3 px-4">
-                          {typeof val === 'boolean' ? (
-                            val ? (
-                              <Check className="w-4 h-4 text-emerald-400 mx-auto" />
-                            ) : (
-                              <X className="w-4 h-4 text-neutral-600 mx-auto" />
-                            )
-                          ) : (
-                            <span className="text-foreground">{val}</span>
-                          )}
-                        </td>
-                      )
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                </ul>
+              </div>
+            ))}
           </div>
         </section>
 
