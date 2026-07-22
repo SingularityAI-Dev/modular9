@@ -68,6 +68,16 @@ docs/legal/
 GEMINI.md
 /HANDOVER-*.md
 
+# Two-Claude architect loop artifacts — kept local
+loop/
+
+# Planning archive + audit artifacts — internal strategy, kept local
+.planning/
+M9_FABLE_REPORT.md
+
+# Personal marketing collateral — not product assets
+assets/yt-thumb-*.png
+
 # Office + editor temp/lock files
 .~lock.*#
 *.tmp
