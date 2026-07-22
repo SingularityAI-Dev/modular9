@@ -5,10 +5,17 @@ import os from "node:os"
 import path from "node:path"
 
 const SCRIPT = path.resolve(process.cwd(), "scripts/covenant-validate.ts")
+// Spawn the workspace-local tsx binary directly: bare "pnpm" is not on the
+// PATH in every non-interactive shell (host-dependent false failure).
+const TSX_BIN = path.resolve(
+  process.cwd(),
+  "node_modules/.bin",
+  process.platform === "win32" ? "tsx.cmd" : "tsx",
+)
 
 function runOn(file: string): { code: number; out: string } {
   try {
-    const out = execFileSync("pnpm", ["tsx", SCRIPT, file], { encoding: "utf8" })
+    const out = execFileSync(TSX_BIN, [SCRIPT, file], { encoding: "utf8" })
     return { code: 0, out }
   } catch (e) {
     const err = e as { status: number; stdout?: string; stderr?: string }

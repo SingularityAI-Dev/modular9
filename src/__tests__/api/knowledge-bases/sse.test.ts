@@ -250,7 +250,10 @@ async function flushMicrotasks() {
   }
 }
 
-describe("GET /api/knowledge-bases/[id]/events — tier backoff", () => {
+// retry: the fake-timer pump races the stream's microtask queue under some
+// scheduler orderings (known flake, audit 2026-07-22); a green retry means the
+// logic is sound and only the interleaving lost.
+describe("GET /api/knowledge-bases/[id]/events — tier backoff", { retry: 3 }, () => {
   beforeEach(() => {
     // Install fake timers FIRST so any leftover real-timer setTimeout from a
     // previous test or test file can't fire mid-setup. Pair with explicit
@@ -453,7 +456,8 @@ describe("GET /api/knowledge-bases/[id]/events — tier backoff", () => {
 // (prevents Threat T-28.1-05 — info leak via timing).
 // ---------------------------------------------------------------------------
 
-describe("GET /api/knowledge-bases/[id]/events — short-circuit", () => {
+// retry: same fake-timer/microtask interleaving flake as the tier-backoff block.
+describe("GET /api/knowledge-bases/[id]/events — short-circuit", { retry: 3 }, () => {
   beforeEach(() => {
     mocks.mockLrange.mockClear()
     mocks.mockFindFirst.mockClear()

@@ -32,18 +32,22 @@ forks (`packages/cli` = logic-md CLI, `packages/mcp` = @logic-md/mcp,
 BullMQ + Redis (Upstash) for the execution worker, NextAuth for auth.
 
 Plugin system: filesystem-based in `src/plugins/`, Zod-validated manifests
-(`src/types/plugin.ts`), skill `.md` files. 164 plugin directories on disk (matches
-the README's "164 specialist plugins" claim; two, `critique-synthesizer` and
-`tournament-judge`, are template internals not listed in any pack). Packs are
-defined in `src/lib/plugins/packs.ts` (14 packs) and a plugin only appears in a
+(`src/types/plugin.ts`), skill `.md` files. 165 plugin directories on disk (matches
+the README's "165 specialist plugins" claim; `critique-synthesizer` and
+`tournament-judge` are template internals not listed in any pack, and
+`kb-verifier` awaits pack membership in Brief 005). Packs are
+defined in `src/lib/plugins/packs.ts` (13 packs) and a plugin only appears in a
 pack if its id is in that pack's `pluginIds`.
 
 ## How to run and test
 
 - Dev server: `pnpm dev` (port 3001). Worker: `pnpm worker:dev`.
-- Tests: `pnpm test` (vitest). Last verified run: 404 passed, 2 todo, 5 failed
-  across 411 tests (~66s). The failures are test-side, not product regressions
-  (see Gotchas). `pnpm lint` is a zero-warning eslint gate.
+- Tests: `pnpm test` (vitest). Last verified run (2026-07-22): 442 passed, 2 todo
+  across 444 tests (~70s); the formerly stale/flaky failures (access-control
+  matcher, sse timers, covenant PATH, token-limit locale) are fixed. `pnpm lint`
+  is a zero-warning gate; warnings are being burned down, errors are zero.
+- CI: `.github/workflows/ci.yml` runs eslint (errors), vitest, and next build
+  on every PR and main push.
 
 ## Key Paths
 

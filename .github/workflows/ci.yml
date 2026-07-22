@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Build/test-time placeholders; no step connects to real services.
+      # Runtime code opens connections lazily, so dummy values are never dialed.
+      DATABASE_URL: postgres://ci:ci@localhost:5432/ci
+      ENCRYPTION_KEY: ci-only-0123456789abcdef01234567
+      NEXTAUTH_SECRET: ci-only-secret
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        # Version comes from the packageManager field in package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint (errors fail; warning cleanup tracked separately)
+        run: pnpm exec eslint src/
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build

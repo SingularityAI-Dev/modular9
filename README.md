@@ -93,7 +93,7 @@ A full multi-service Docker stack for teams that cannot send data to third-party
 
 ## Packs and plugins
 
-164 specialist plugins ship in the registry, grouped into curated packs:
+165 specialist plugins ship in the registry, grouped into curated packs:
 
 | Pack | Focus |
 |------|-------|
@@ -106,7 +106,7 @@ The plugin system is filesystem-based: each plugin is a directory under `src/plu
 
 ### Native connectors
 
-14 native connectors: GitHub, Slack, Notion, HubSpot, Zendesk, Google Drive, Gmail, Outlook, Mailchimp, SendGrid, Mailerlite, Klaviyo, Webhook, and Knowledge Base. The Webhook connector posts workflow output to any HTTP endpoint.
+46 native connectors, including GitHub, Slack, Notion, HubSpot, Zendesk, Google Drive, Gmail, Outlook, Mailchimp, SendGrid, Klaviyo, WhatsApp, Telegram, Discord, ClickUp, Supabase, Neon, Upstash, Vercel, Render, Firecrawl, Browserbase, ElevenLabs, NotebookLM, Claude Code, a full Google SEO suite (Search Console, Indexing, Analytics, and more), Ahrefs, Semrush, and a generic Webhook connector that posts workflow output to any HTTP endpoint. Knowledge Base retrieval ships as a built-in node.
 
 ---
 
@@ -116,11 +116,12 @@ The plugin system is filesystem-based: each plugin is a directory under `src/plu
 git clone https://github.com/SingleSourceStudios/modular9.git
 cd modular9
 cp .env.example .env.local
-npm install
-npm run dev
+corepack enable
+pnpm install
+pnpm dev
 ```
 
-Open http://localhost:3000. For local development without Redis, set `FORCE_INLINE_EXECUTION=true` in `.env.local` to run the worker in-process through the inline executor and an in-memory event bus.
+Open http://localhost:3001. For local development without Redis, set `FORCE_INLINE_EXECUTION=true` in `.env.local` to run the worker in-process through the inline executor and an in-memory event bus.
 
 ### Environment variables
 

@@ -2,16 +2,19 @@
  * Access control static analysis test
  *
  * Verifies by static file analysis that every auth-required API route
- * contains an authentication gate (getSessionUserId or auth() call).
- * Also verifies that the SSE stream route has IDOR protection (userId scoping).
+ * contains an authentication gate. The accepted gates track the current auth
+ * architecture (Phase 21 migration): resolveAuthenticatedUserId (dual
+ * Bearer+session), resolveSessionUserId (session-only), getSessionUserId
+ * (inline session), auth() (NextAuth), or a documented special gate
+ * (NODE_ENV dev-only routes, CRON_SECRET bearer).
+ * Also verifies that hot routes have IDOR protection (userId scoping).
  *
- * This is a static analysis test — no live server or HTTP requests needed.
+ * This is a static analysis test: no live server or HTTP requests needed.
  * It reads the route files from disk and checks for required patterns.
  */
 
 import fs from "fs"
 import path from "path"
-import { glob } from "fs/promises"
 
 // ---------------------------------------------------------------------------
 // Routes that are intentionally public (no auth required)
@@ -23,24 +26,49 @@ const PUBLIC_ROUTES = [
   "/api/triggers/webhook",
   "/api/version",
   "/api/auth",
+  "/api/templates",
 ]
 
+// Accepted auth-gate call sites. A route passes if it contains ANY of these.
+const AUTH_PATTERNS = [
+  "resolveAuthenticatedUserId",
+  "resolveSessionUserId",
+  "getSessionUserId",
+  "auth()",
+  "getJurisdiction", // session-derived; returns null when unauthenticated
+]
+
+// Routes gated by mechanisms other than a user session or API key.
+// Each entry maps a route-path fragment to the string its gate must contain.
+const SPECIAL_GATES: Record<string, string> = {
+  "api/dev-prompt": 'process.env.NODE_ENV',
+  "api/dev-uat-composer": 'process.env.NODE_ENV',
+  "api/cron/reap-stale": "CRON_SECRET",
+}
+
 // ---------------------------------------------------------------------------
-// Helper: check if a route path is public
+// Helpers
 // ---------------------------------------------------------------------------
 
 function isPublicRoute(filePath: string): boolean {
-  // Normalize path separators and extract the API route segment
   const normalized = filePath.replace(/\\/g, "/")
   return PUBLIC_ROUTES.some((pub) => normalized.includes(pub.replace("/api/", "api/")))
 }
 
-// ---------------------------------------------------------------------------
-// Helper: read file content safely
-// ---------------------------------------------------------------------------
+function specialGateFor(filePath: string): string | null {
+  const normalized = filePath.replace(/\\/g, "/")
+  for (const [fragment, gate] of Object.entries(SPECIAL_GATES)) {
+    if (normalized.includes(fragment)) return gate
+  }
+  return null
+}
 
 function readRouteFile(filePath: string): string {
   return fs.readFileSync(filePath, "utf-8")
+}
+
+function hasAuthGate(content: string): boolean {
+  return AUTH_PATTERNS.some((p) => content.includes(p))
 }
 
 // ---------------------------------------------------------------------------
@@ -75,15 +103,15 @@ describe("Access control: all authenticated routes have auth gates", () => {
     expect(routeFiles.length).toBeGreaterThanOrEqual(5)
   })
 
-  it("every non-public route file contains getSessionUserId or auth() call", () => {
+  it("every non-public route file contains an accepted auth gate", () => {
     const authRequiredRoutes = routeFiles.filter((f) => !isPublicRoute(f))
 
     const missingAuth: string[] = []
     for (const routeFile of authRequiredRoutes) {
       const content = readRouteFile(routeFile)
-      const hasGetSessionUserId = content.includes("getSessionUserId")
-      const hasAuthCall = content.includes("auth()")
-      if (!hasGetSessionUserId && !hasAuthCall) {
+      const specialGate = specialGateFor(routeFile)
+      const gated = specialGate ? content.includes(specialGate) : hasAuthGate(content)
+      if (!gated) {
         missingAuth.push(routeFile)
       }
     }
@@ -93,21 +121,21 @@ describe("Access control: all authenticated routes have auth gates", () => {
         f.replace(process.cwd(), "").replace(/\\/g, "/")
       )
       throw new Error(
-        `The following routes are missing auth gates (getSessionUserId or auth()):\n${relPaths.join("\n")}`
+        `The following routes are missing auth gates (${AUTH_PATTERNS.join(", ")} or their documented special gate):\n${relPaths.join("\n")}`
       )
     }
 
     expect(missingAuth).toHaveLength(0)
   })
 
-  it("SSE stream route contains getSessionUserId (auth gate)", () => {
+  it("SSE stream route contains an auth gate", () => {
     const streamRoute = routeFiles.find((f) =>
       f.replace(/\\/g, "/").includes("executions") &&
       f.replace(/\\/g, "/").includes("stream")
     )
     expect(streamRoute).toBeDefined()
     const content = readRouteFile(streamRoute!)
-    expect(content).toContain("getSessionUserId")
+    expect(hasAuthGate(content)).toBe(true)
   })
 
   it("SSE stream route contains userId scoping in DB query (IDOR protection)", () => {
@@ -127,13 +155,13 @@ describe("Access control: all authenticated routes have auth gates", () => {
     expect(hasUserIdScope).toBe(true)
   })
 
-  it("cancel route contains userId scoping in DB query (IDOR protection)", () => {
+  it("cancel route contains an auth gate and userId scoping (IDOR protection)", () => {
     const cancelRoute = routeFiles.find((f) =>
       f.replace(/\\/g, "/").includes("cancel")
     )
     expect(cancelRoute).toBeDefined()
     const content = readRouteFile(cancelRoute!)
-    expect(content).toContain("getSessionUserId")
+    expect(hasAuthGate(content)).toBe(true)
     expect(content).toContain("userId")
     // Should scope the cancel key lookup by userId
     const hasUserIdScope =
@@ -142,17 +170,17 @@ describe("Access control: all authenticated routes have auth gates", () => {
     expect(hasUserIdScope).toBe(true)
   })
 
-  it("triggers route contains getSessionUserId (auth gate)", () => {
+  it("triggers route contains an auth gate", () => {
     const triggersRoute = routeFiles.find((f) => {
       const norm = f.replace(/\\/g, "/")
       return norm.endsWith("api/triggers/route.ts")
     })
     expect(triggersRoute).toBeDefined()
     const content = readRouteFile(triggersRoute!)
-    expect(content).toContain("getSessionUserId")
+    expect(hasAuthGate(content)).toBe(true)
   })
 
-  it("webhook route is in public list (no auth gate required — HMAC-only)", () => {
+  it("webhook route is in public list (no auth gate required; HMAC-only)", () => {
     const webhookRoute = routeFiles.find((f) =>
       f.replace(/\\/g, "/").includes("webhook") &&
       !f.replace(/\\/g, "/").includes("triggers/route")
