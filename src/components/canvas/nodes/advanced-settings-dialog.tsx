@@ -1148,7 +1148,7 @@ function WhatsAppQRAuth({ sessionId }: { sessionId: string }) {
       
       {status === 'qr' && qrDataUrl && (
         <div className="flex flex-col items-center justify-center p-4 bg-white rounded-md border border-border">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {/* Plain img is intentional: qrDataUrl is a data: URL, next/image adds nothing */}
           <img src={qrDataUrl} alt="WhatsApp QR Code" className="w-48 h-48" />
           <p className="text-xs text-center mt-3 text-slate-800 font-medium">{message}</p>
           <p className="text-[10px] text-center mt-1 text-slate-500">Open WhatsApp &gt; Linked Devices &gt; Link a Device</p>

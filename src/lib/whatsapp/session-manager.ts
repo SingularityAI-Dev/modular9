@@ -8,11 +8,52 @@
  */
 
 import { join } from 'path'
-import { mkdirSync, existsSync, rmSync, readdirSync } from 'fs'
+import { mkdirSync, existsSync, rmSync, readdirSync, readFileSync, writeFileSync } from 'fs'
 import { homedir } from 'os'
 
 // Session directory — stored in user's home to persist across restarts
 const SESSIONS_DIR = join(homedir(), '.modular9', 'whatsapp-sessions')
+
+// Session ids become directory names under SESSIONS_DIR; anything outside this
+// alphabet (slashes, dots, null bytes) is a path-traversal vector into join().
+const SESSION_ID_RE = /^[A-Za-z0-9_-]{1,64}$/
+
+export function isValidSessionId(sessionId: string): boolean {
+  return typeof sessionId === 'string' && SESSION_ID_RE.test(sessionId)
+}
+
+function assertValidSessionId(sessionId: string): void {
+  if (!isValidSessionId(sessionId)) {
+    throw new Error('Invalid session id: must match [A-Za-z0-9_-]{1,64}')
+  }
+}
+
+// Ownership metadata lives beside the Baileys credentials. Sessions created
+// before ownership existed have no owner file; callers decide the claim policy.
+const OWNER_FILE = 'owner.json'
+
+export function getSessionOwner(sessionId: string): string | null {
+  assertValidSessionId(sessionId)
+  const ownerPath = join(SESSIONS_DIR, sessionId, OWNER_FILE)
+  if (!existsSync(ownerPath)) return null
+  try {
+    const parsed = JSON.parse(readFileSync(ownerPath, 'utf8')) as { userId?: unknown }
+    return typeof parsed.userId === 'string' && parsed.userId.length > 0 ? parsed.userId : null
+  } catch {
+    return null
+  }
+}
+
+/** Record ownership. Throws if the session is already owned by another user. */
+export function claimSession(sessionId: string, userId: string): void {
+  assertValidSessionId(sessionId)
+  const existing = getSessionOwner(sessionId)
+  if (existing && existing !== userId) {
+    throw new Error('Session is owned by another user')
+  }
+  const dir = ensureSessionDir(sessionId)
+  writeFileSync(join(dir, OWNER_FILE), JSON.stringify({ userId }), 'utf8')
+}
 
 // In-memory cache of active sockets
 const activeSessions = new Map<string, {
@@ -26,6 +67,7 @@ const activeSessions = new Map<string, {
  * Ensure the sessions directory exists
  */
 function ensureSessionDir(sessionId: string): string {
+  assertValidSessionId(sessionId)
   const dir = join(SESSIONS_DIR, sessionId)
   mkdirSync(dir, { recursive: true })
   return dir
@@ -40,6 +82,7 @@ export async function startSession(sessionId: string): Promise<{
   qrDataUrl?: string
   message: string
 }> {
+  assertValidSessionId(sessionId)
   // If already connected, return status
   const existing = activeSessions.get(sessionId)
   if (existing?.status === 'connected') {
@@ -56,6 +99,8 @@ export async function startSession(sessionId: string): Promise<{
     const QRCode = await import('qrcode')
 
     const sessionDir = ensureSessionDir(sessionId)
+    // Not a React hook despite the name: Baileys credential-store loader.
+    // eslint-disable-next-line react-hooks/rules-of-hooks
     const { state, saveCreds } = await useMultiFileAuthState(sessionDir)
 
     const sock = makeWASocket({
@@ -150,6 +195,7 @@ export function getSessionStatus(sessionId: string): {
   status: 'connected' | 'qr' | 'connecting' | 'disconnected' | 'no_session'
   qrDataUrl?: string
 } {
+  assertValidSessionId(sessionId)
   const session = activeSessions.get(sessionId)
   if (!session) {
     // Check if we have stored credentials
@@ -173,6 +219,7 @@ export async function sendMessage(
   to: string,
   text: string,
 ): Promise<{ success: boolean; message: string; data?: unknown }> {
+  assertValidSessionId(sessionId)
   const session = activeSessions.get(sessionId)
   if (!session || session.status !== 'connected') {
     return { success: false, message: 'Session not connected. Link device first via QR code.' }
@@ -199,6 +246,7 @@ export async function sendMedia(
   mediaUrl: string,
   caption?: string,
 ): Promise<{ success: boolean; message: string; data?: unknown }> {
+  assertValidSessionId(sessionId)
   const session = activeSessions.get(sessionId)
   if (!session || session.status !== 'connected') {
     return { success: false, message: 'Session not connected. Link device first via QR code.' }
@@ -225,6 +273,7 @@ export async function disconnectSession(
   sessionId: string,
   deleteCredentials = false
 ): Promise<{ success: boolean; message: string }> {
+  assertValidSessionId(sessionId)
   const session = activeSessions.get(sessionId)
   if (session) {
     try {

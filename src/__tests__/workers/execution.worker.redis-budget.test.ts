@@ -57,7 +57,9 @@ describeFn("Phase 25.1 — Redis command budget (idle worker)", () => {
     // Best-effort remove any stray container from a prior failed run
     try {
       execSync(`docker rm -f ${CONTAINER}`, { stdio: "ignore" })
-    } catch {}
+    } catch {
+      // container may not exist; nothing to clean up
+    }
     execSync(
       `docker run -d --name ${CONTAINER} -p 6380:6379 redis:7-alpine`,
       { stdio: "ignore" }
@@ -68,7 +70,9 @@ describeFn("Phase 25.1 — Redis command budget (idle worker)", () => {
   afterAll(() => {
     try {
       execSync(`docker rm -f ${CONTAINER}`, { stdio: "ignore" })
-    } catch {}
+    } catch {
+      // container may not exist; nothing to clean up
+    }
   })
 
   it(

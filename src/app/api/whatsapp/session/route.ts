@@ -1,56 +1,86 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { resolveAuthenticatedUserId } from '@/lib/api-key-auth'
+import { checkWhatsAppSendLimit } from '@/lib/whatsapp/rate-limit'
 import {
   startSession,
   getSessionStatus,
   sendMessage,
   disconnectSession,
   listSessions,
+  isValidSessionId,
+  getSessionOwner,
+  claimSession,
 } from '@/lib/whatsapp/session-manager'
 
 /**
  * POST /api/whatsapp/session
  *
+ * Auth: Bearer API key or session cookie (resolveAuthenticatedUserId).
+ * Sessions are owned by the user who links them (owner.json in the session dir);
+ * an unowned (legacy) session is claimed by the first authenticated toucher.
+ * Ownership mismatch returns 404 (never confirm another user's session exists).
+ *
  * Actions:
  * - { action: 'link',       sessionId: string }              → Start session & get QR
  * - { action: 'status',     sessionId: string }              → Check session status
- * - { action: 'send',       sessionId: string, to, text }    → Send message
+ * - { action: 'send',       sessionId: string, to, text }    → Send message (rate-limited)
  * - { action: 'disconnect', sessionId: string, delete: bool } → Disconnect
- * - { action: 'list' }                                       → List all sessions
+ * - { action: 'list' }                                       → List caller's sessions
  */
 export async function POST(req: NextRequest) {
+  const auth = await resolveAuthenticatedUserId(req)
+  if ('response' in auth) return auth.response
+  const { userId } = auth
+
   try {
     const body = await req.json()
-    const { action, sessionId } = body
+    const { action, sessionId } = body as { action?: string; sessionId?: string }
+
+    if (action !== 'list') {
+      if (!sessionId) return NextResponse.json({ error: 'sessionId required' }, { status: 400 })
+      if (!isValidSessionId(sessionId)) {
+        return NextResponse.json(
+          { error: 'Invalid sessionId: must match [A-Za-z0-9_-]{1,64}' },
+          { status: 400 },
+        )
+      }
+      // Ownership: reject other users' sessions as not-found; claim unowned ones.
+      const owner = getSessionOwner(sessionId)
+      if (owner && owner !== userId) {
+        return NextResponse.json({ error: 'Session not found' }, { status: 404 })
+      }
+    }
 
     switch (action) {
       case 'link': {
-        if (!sessionId) return NextResponse.json({ error: 'sessionId required' }, { status: 400 })
-        const result = await startSession(sessionId)
+        claimSession(sessionId!, userId)
+        const result = await startSession(sessionId!)
         return NextResponse.json(result)
       }
 
       case 'status': {
-        if (!sessionId) return NextResponse.json({ error: 'sessionId required' }, { status: 400 })
-        const status = getSessionStatus(sessionId)
+        const status = getSessionStatus(sessionId!)
         return NextResponse.json(status)
       }
 
       case 'send': {
-        if (!sessionId) return NextResponse.json({ error: 'sessionId required' }, { status: 400 })
-        const { to, text } = body
+        const { to, text } = body as { to?: string; text?: string }
         if (!to || !text) return NextResponse.json({ error: 'to and text required' }, { status: 400 })
-        const result = await sendMessage(sessionId, to, text)
+        const rate = await checkWhatsAppSendLimit(userId)
+        if (!rate.ok) {
+          return NextResponse.json(rate.body, { status: rate.status, headers: rate.headers })
+        }
+        const result = await sendMessage(sessionId!, to, text)
         return NextResponse.json(result)
       }
 
       case 'disconnect': {
-        if (!sessionId) return NextResponse.json({ error: 'sessionId required' }, { status: 400 })
-        const result = await disconnectSession(sessionId, body.delete === true)
+        const result = await disconnectSession(sessionId!, body.delete === true)
         return NextResponse.json(result)
       }
 
       case 'list': {
-        const sessions = listSessions()
+        const sessions = listSessions().filter((s) => getSessionOwner(s.id) === userId)
         return NextResponse.json({ sessions })
       }
 

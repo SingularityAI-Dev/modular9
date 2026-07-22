@@ -72,6 +72,8 @@ export default async function DocPage({ params }: PageProps) {
   const flatNav = getFlatNav()
   const { prev, next } = getPrevNext(resolvedSlug, flatNav)
 
+  // Not a React hook despite the name: MDX's component-map convention function.
+  // eslint-disable-next-line react-hooks/rules-of-hooks
   const components = useMDXComponents({})
 
   return (

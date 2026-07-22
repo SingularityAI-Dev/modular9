@@ -11,14 +11,15 @@ export default tseslint.config(
   // TypeScript recommended rules
   ...tseslint.configs.recommended,
 
-  // React Hooks plugin — registered so existing eslint-disable-next-line comments are valid
-  // Only exhaustive-deps is enabled; stricter rules are disabled for this codebase's patterns
+  // React Hooks plugin. rules-of-hooks is an error: a conditional hook is a
+  // guaranteed runtime crash the moment the condition flips mid-lifecycle
+  // (see FlagsStrip regression, audit 2026-07-22).
   {
     plugins: {
       "react-hooks": reactHooks,
     },
     rules: {
-      "react-hooks/rules-of-hooks": "off",
+      "react-hooks/rules-of-hooks": "error",
       "react-hooks/exhaustive-deps": "warn",
     },
   },

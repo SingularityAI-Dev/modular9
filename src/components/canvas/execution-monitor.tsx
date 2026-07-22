@@ -60,19 +60,9 @@ interface FlagsStripProps {
 }
 
 function FlagsStrip({ rows, onFocusNode }: FlagsStripProps) {
-  if (rows.length === 0) return null
-
   const criticalCount = rows.filter((r) => r.severity === 'critical').length
   const warningCount = rows.length - criticalCount
   const hasCritical = criticalCount > 0
-
-  const summaryColor = hasCritical ? EXECUTION_FLAG_COLORS.error : EXECUTION_FLAG_COLORS.warning
-  const summaryBg = hasCritical ? 'bg-red-500/10' : 'bg-amber-500/10'
-  const summaryBorder = hasCritical ? 'border-red-800/30' : 'border-amber-800/30'
-
-  const summaryParts: string[] = []
-  if (criticalCount > 0) summaryParts.push(`${criticalCount} critical`)
-  if (warningCount > 0) summaryParts.push(`${warningCount} warning${warningCount !== 1 ? 's' : ''}`)
 
   // Default: expanded when any critical, collapsed otherwise
   const [expanded, setExpanded] = useState(hasCritical)
@@ -93,6 +83,18 @@ function FlagsStrip({ rows, onFocusNode }: FlagsStripProps) {
       }),
     [rows]
   )
+
+  // Hooks above must run on every render; rows starts empty and fills mid-run,
+  // so an early return above them changes the hook count and crashes React.
+  if (rows.length === 0) return null
+
+  const summaryColor = hasCritical ? EXECUTION_FLAG_COLORS.error : EXECUTION_FLAG_COLORS.warning
+  const summaryBg = hasCritical ? 'bg-red-500/10' : 'bg-amber-500/10'
+  const summaryBorder = hasCritical ? 'border-red-800/30' : 'border-amber-800/30'
+
+  const summaryParts: string[] = []
+  if (criticalCount > 0) summaryParts.push(`${criticalCount} critical`)
+  if (warningCount > 0) summaryParts.push(`${warningCount} warning${warningCount !== 1 ? 's' : ''}`)
 
   return (
     <div className={cn('shrink-0 border-b border-border text-xs', summaryBg, summaryBorder)}>

@@ -3633,8 +3633,17 @@ async function executeNeon(
       const host = hostMatch ? hostMatch[1] : ''
       if (!host) return { success: false, data: null, raw: 'Could not parse host from connection string' }
 
-      const sql = upstream || config.params.query || ''
-      if (!sql) return { success: false, data: null, raw: 'SQL query is required' }
+      // Config wins over upstream: upstream is LLM output and can be steered by
+      // prompt-injected content; it may only run as SQL with explicit opt-in.
+      const allowUpstreamCommand = config.params.allow_upstream_command === 'true'
+      const sql = config.params.query || (allowUpstreamCommand ? upstream : '') || ''
+      if (!sql) {
+        return {
+          success: false,
+          data: null,
+          raw: 'SQL query is required: set the query param, or set allow_upstream_command to "true" to execute upstream output',
+        }
+      }
 
       return apiCall(`https://${host}/sql`, {
         method: 'POST',
@@ -3684,8 +3693,17 @@ async function executeUpstash(
       if (!restUrl) return { success: false, data: null, raw: 'Redis REST URL is required' }
       if (!restToken) return { success: false, data: null, raw: 'Redis REST Token is required' }
 
-      const command = upstream || config.params.command || ''
-      if (!command) return { success: false, data: null, raw: 'Redis command is required' }
+      // Config wins over upstream: upstream is LLM output and can be steered by
+      // prompt-injected content; it may only run as a command with explicit opt-in.
+      const allowUpstreamCommand = config.params.allow_upstream_command === 'true'
+      const command = config.params.command || (allowUpstreamCommand ? upstream : '') || ''
+      if (!command) {
+        return {
+          success: false,
+          data: null,
+          raw: 'Redis command is required: set the command param, or set allow_upstream_command to "true" to execute upstream output',
+        }
+      }
 
       // Split command into parts
       const parts = command.split(/\s+/)

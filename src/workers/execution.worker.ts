@@ -838,6 +838,13 @@ const worker = new Worker<ExecutionJobData>(
         }
       }
 
+      // The loop exits via `break` on abort without throwing, so an aborted run
+      // (cancel or wall-clock timeout between nodes) would otherwise fall through
+      // and be recorded as complete, clobbering the cancelled/timeout status.
+      if (controller.signal.aborted) {
+        throw controller.signal.reason ?? new Error("Execution aborted")
+      }
+
       // All nodes completed — publish run:complete and persist
       await publish({
         event: "run:complete",

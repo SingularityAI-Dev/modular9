@@ -61,9 +61,12 @@ describe("SC-03: Token limit enforcement", () => {
     }
     expect(caughtError).toBeInstanceOf(TokenLimitExceededError)
     const msg = (caughtError as TokenLimitExceededError).message
-    // Both the limit and actual usage should appear in the message
-    expect(msg).toContain("50,000")
-    expect(msg).toContain("75,000")
+    // Both the limit and actual usage should appear in the message.
+    // The source formats via toLocaleString(), whose group separator is
+    // locale-dependent (comma, space, narrow no-break space); assert against
+    // the same formatting instead of hardcoding commas.
+    expect(msg).toContain((50000).toLocaleString())
+    expect(msg).toContain((75000).toLocaleString())
   })
 
   it("thrown error name is 'TokenLimitExceededError' (not generic 'Error')", () => {

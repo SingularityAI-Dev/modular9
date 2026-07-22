@@ -228,7 +228,7 @@ ${edgesSummary}`
       raw = raw.replace(/\/\*[\s\S]*?\*\//g, "")
       // 3. Replace single-quoted strings with double-quoted
       //    Matches 'value' but avoids breaking apostrophes inside double-quoted strings
-      raw = raw.replace(/(?<=[:,\[\{]\s*)'([^']*)'/g, '"$1"')
+      raw = raw.replace(/(?<=[:,[{]\s*)'([^']*)'/g, '"$1"')
       // 4. Remove trailing commas before } or ]
       raw = raw.replace(/,\s*([}\]])/g, "$1")
 
