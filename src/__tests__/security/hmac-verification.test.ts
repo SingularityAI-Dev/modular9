@@ -12,7 +12,11 @@
  */
 
 import { createHmac } from "node:crypto"
-import { verifyHmacSignature } from "@/lib/triggers/webhook"
+import {
+  verifyHmacSignature,
+  verifyWebhookRequest,
+  WEBHOOK_TIMESTAMP_SKEW_SECONDS,
+} from "@/lib/triggers/webhook"
 
 // ---------------------------------------------------------------------------
 // Helper: produce a valid HMAC-SHA256 signature
@@ -73,5 +77,53 @@ describe("SC-04: HMAC signature verification", () => {
     const validSignature = computeHmac(body, secret)
     const zeroSignature = "0".repeat(validSignature.length)
     expect(verifyHmacSignature(body, zeroSignature, secret)).toBe(false)
+  })
+})
+
+describe("verifyWebhookRequest — timestamped scheme (replay protection)", () => {
+  const secret = "test-secret"
+  const body = '{"event":"deploy"}'
+  const now = 1_784_000_000
+
+  function signedAt(ts: number): string {
+    return computeHmac(`${ts}.${body}`, secret)
+  }
+
+  it("accepts a valid timestamped signature within the skew window", () => {
+    const result = verifyWebhookRequest(body, signedAt(now), String(now), secret, now)
+    expect(result).toEqual({ ok: true, legacy: false })
+  })
+
+  it("rejects a timestamp outside the skew window (replay of a captured pair)", () => {
+    const old = now - WEBHOOK_TIMESTAMP_SKEW_SECONDS - 1
+    const result = verifyWebhookRequest(body, signedAt(old), String(old), secret, now)
+    expect(result).toEqual({ ok: false, reason: "stale-timestamp" })
+  })
+
+  it("rejects a fresh timestamp swapped onto an old signature (timestamp is signed)", () => {
+    const old = now - 10_000
+    const result = verifyWebhookRequest(body, signedAt(old), String(now), secret, now)
+    expect(result).toEqual({ ok: false, reason: "bad-signature" })
+  })
+
+  it("rejects a non-numeric timestamp header", () => {
+    const result = verifyWebhookRequest(body, signedAt(now), "not-a-number", secret, now)
+    expect(result).toEqual({ ok: false, reason: "bad-timestamp" })
+  })
+
+  it("still accepts a legacy body-only signature and flags it as legacy", () => {
+    const result = verifyWebhookRequest(body, computeHmac(body, secret), null, secret, now)
+    expect(result).toEqual({ ok: true, legacy: true })
+  })
+
+  it("rejects a legacy signature with a tampered body", () => {
+    const result = verifyWebhookRequest(
+      '{"event":"tampered"}',
+      computeHmac(body, secret),
+      null,
+      secret,
+      now
+    )
+    expect(result).toEqual({ ok: false, reason: "bad-signature" })
   })
 })

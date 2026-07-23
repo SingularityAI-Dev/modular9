@@ -23,7 +23,7 @@ import { NextResponse, after } from "next/server"
 import { eq, and } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { workflowTriggers, workflows, executionHistory } from "@/lib/db/schema"
-import { verifyHmacSignature } from "@/lib/triggers/webhook"
+import { verifyWebhookRequest } from "@/lib/triggers/webhook"
 import { UnauthenticatedError, assertNonSentinelUserId } from "@/lib/auth"
 
 export const runtime = "nodejs" // crypto module needed for HMAC verification
@@ -47,8 +47,9 @@ export async function POST(
 ) {
   const { webhookId } = await params
 
-  // Extract signature before reading body (must read body as text for HMAC)
+  // Extract signature + timestamp before reading body (must read body as text for HMAC)
   const signature = request.headers.get("x-modular9-signature") ?? ""
+  const timestamp = request.headers.get("x-modular9-timestamp")
 
   // Step 1: Look up the webhook trigger by ID
   const trigger = await db.query.workflowTriggers.findFirst({
@@ -72,9 +73,17 @@ export async function POST(
     return new Response("Forbidden", { status: 403 })
   }
 
-  // Step 3: Verify HMAC signature — rejects with 403 if invalid or missing
-  if (!verifyHmacSignature(body, signature, config.webhookSecret)) {
+  // Step 3: Verify signature — 403 on invalid, missing, or stale-timestamp.
+  // Timestamped scheme (x-modular9-timestamp) is replay-protected; legacy
+  // body-only signatures still verify but are deprecated.
+  const verification = verifyWebhookRequest(body, signature, timestamp, config.webhookSecret)
+  if (!verification.ok) {
     return new Response("Forbidden", { status: 403 })
+  }
+  if (verification.legacy) {
+    console.warn(
+      `[webhook] trigger ${webhookId} verified via legacy body-only signature; sender should adopt x-modular9-timestamp (replay protection)`
+    )
   }
 
   // Step 4: Load workflow to get tokenCeiling, timeoutMinutes, and canvas

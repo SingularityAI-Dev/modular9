@@ -15,7 +15,13 @@ export async function POST(request: Request) {
 
     const result = await testConnectorAuth(pluginId, connectorAuth)
     return NextResponse.json(result)
-  } catch (err: any) {
-    return NextResponse.json({ ok: false, message: err?.message ?? 'Test failed' }, { status: 500 })
+  } catch (err: unknown) {
+    // Upstream provider clients can embed request context (URLs, tokens) in
+    // thrown messages; log server-side, return a generic message to the client.
+    console.error('[connectors/test] auth test threw:', err)
+    return NextResponse.json(
+      { ok: false, message: 'Connector test failed. Check the server logs for details.' },
+      { status: 500 }
+    )
   }
 }

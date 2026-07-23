@@ -1,9 +1,15 @@
 /**
  * Webhook trigger utilities — HMAC-SHA256 signature verification and secret generation.
  *
- * The contract for external webhook callers:
- *   - Include the HMAC-SHA256 signature in the `x-modular9-signature` request header
- *   - Signature is computed as: HMAC-SHA256(requestBody, webhookSecret).hexdigest()
+ * The contract for external webhook callers (preferred, replay-protected):
+ *   - Include `x-modular9-timestamp`: unix seconds at send time
+ *   - Include `x-modular9-signature`: HMAC-SHA256(`${timestamp}.${requestBody}`, webhookSecret).hexdigest()
+ *   - Requests older than the skew window are rejected, so a captured pair
+ *     cannot be replayed indefinitely.
+ *
+ * Legacy contract (no timestamp header): HMAC-SHA256(requestBody, secret).
+ * Still accepted for existing integrations; carries no replay protection and
+ * is deprecated. New senders must use the timestamped scheme.
  *
  * Uses timingSafeEqual to prevent timing attacks when comparing signatures.
  *
@@ -65,4 +71,47 @@ export function verifyHmacSignature(
   if (sigBuffer.length !== expBuffer.length) return false
 
   return timingSafeEqual(sigBuffer, expBuffer)
+}
+
+/** Max allowed clock skew for the timestamped scheme, in seconds. */
+export const WEBHOOK_TIMESTAMP_SKEW_SECONDS = 300
+
+export type WebhookVerification =
+  | { ok: true; legacy: boolean }
+  | { ok: false; reason: "missing-signature" | "bad-timestamp" | "stale-timestamp" | "bad-signature" }
+
+/**
+ * Verify a webhook request under either scheme.
+ *
+ * With `timestamp` (from x-modular9-timestamp): signature must cover
+ * `${timestamp}.${body}` and the timestamp must be within the skew window.
+ * A replayed capture fails once the window passes, and the timestamp cannot
+ * be swapped without breaking the signature.
+ *
+ * Without `timestamp`: falls back to the legacy body-only signature.
+ * Callers should log a deprecation warning when `legacy` is true.
+ */
+export function verifyWebhookRequest(
+  body: string,
+  signature: string,
+  timestamp: string | null,
+  secret: string,
+  nowSeconds: number = Math.floor(Date.now() / 1000)
+): WebhookVerification {
+  if (!signature) return { ok: false, reason: "missing-signature" }
+
+  if (timestamp !== null && timestamp !== "") {
+    if (!/^\d{1,12}$/.test(timestamp)) return { ok: false, reason: "bad-timestamp" }
+    const ts = parseInt(timestamp, 10)
+    if (Math.abs(nowSeconds - ts) > WEBHOOK_TIMESTAMP_SKEW_SECONDS) {
+      return { ok: false, reason: "stale-timestamp" }
+    }
+    return verifyHmacSignature(`${timestamp}.${body}`, signature, secret)
+      ? { ok: true, legacy: false }
+      : { ok: false, reason: "bad-signature" }
+  }
+
+  return verifyHmacSignature(body, signature, secret)
+    ? { ok: true, legacy: true }
+    : { ok: false, reason: "bad-signature" }
 }
