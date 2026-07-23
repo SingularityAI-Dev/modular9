@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import type { ExecutionEvent, NodeLog } from '@/types/execution'
 
 // ---------------------------------------------------------------------------
@@ -111,8 +111,10 @@ const INITIAL_STATE: ExecutionStreamState = {
  * Shared by both the live SSE handlers and the catch-up events replay path,
  * so there is exactly one codepath for event → state transitions.
  *
- * Dedupes by `_eventId` if present (silently ignores events with ID <= the
- * most recent one applied). Callers pass `lastAppliedEventId` for this check.
+ * Replay-idempotent: node:start does not append a duplicate timeline entry for
+ * a node already on the timeline, and edge:filter:complete for an already-seen
+ * edge updates the log without re-appending or double-counting tokens. This is
+ * what makes /events?after= replay after a reconnect safe.
  */
 function dispatchEvent(
   prev: ExecutionStreamState,
@@ -132,11 +134,16 @@ function dispatchEvent(
         error: null,
         streamingOutput: '',
       })
+      const alreadyOnTimeline = prev.timelineOrder.some(
+        (t) => t.type === 'node' && t.nodeId === event.nodeId,
+      )
       return {
         ...prev,
         nodeLogs: next,
         currentNodeId: event.nodeId,
-        timelineOrder: [...prev.timelineOrder, { type: 'node', nodeId: event.nodeId }],
+        timelineOrder: alreadyOnTimeline
+          ? prev.timelineOrder
+          : [...prev.timelineOrder, { type: 'node', nodeId: event.nodeId }],
       }
     }
     case 'node:chunk': {
@@ -174,6 +181,7 @@ function dispatchEvent(
       return { ...prev, nodeLogs: next }
     }
     case 'edge:filter:complete': {
+      const isReplay = prev.edgeFilterLogs.has(event.edgeId)
       const nextEdgeLogs = new Map(prev.edgeFilterLogs)
       nextEdgeLogs.set(event.edgeId, {
         type: 'edge',
@@ -188,11 +196,15 @@ function dispatchEvent(
       return {
         ...prev,
         edgeFilterLogs: nextEdgeLogs,
-        timelineOrder: [...prev.timelineOrder, { type: 'edge', edgeId: event.edgeId }],
-        lookAheadTokens: {
-          prompt: prev.lookAheadTokens.prompt + event.tokens.prompt,
-          completion: prev.lookAheadTokens.completion + event.tokens.completion,
-        },
+        timelineOrder: isReplay
+          ? prev.timelineOrder
+          : [...prev.timelineOrder, { type: 'edge', edgeId: event.edgeId }],
+        lookAheadTokens: isReplay
+          ? prev.lookAheadTokens
+          : {
+              prompt: prev.lookAheadTokens.prompt + event.tokens.prompt,
+              completion: prev.lookAheadTokens.completion + event.tokens.completion,
+            },
       }
     }
     case 'node:trace': {
@@ -267,6 +279,19 @@ function mergeSnapshot(
   for (const log of snapshot.nodeLogs) {
     nodeLogs.set(log.nodeId, { ...log, streamingOutput: '' })
     timelineOrder.push({ type: 'node', nodeId: log.nodeId })
+  }
+  // The snapshot carries no edge-filter entries, but prev.edgeFilterLogs (kept
+  // below via spread) may. Re-insert each known edge after its source node so
+  // edge cards are not orphaned off the rebuilt timeline.
+  for (const prevItem of prev.timelineOrder) {
+    if (prevItem.type !== 'edge') continue
+    const edge = prev.edgeFilterLogs.get(prevItem.edgeId)
+    if (!edge) continue
+    const sourceIdx = timelineOrder.findIndex(
+      (t) => t.type === 'node' && t.nodeId === edge.sourceNodeId,
+    )
+    const insertAt = sourceIdx >= 0 ? sourceIdx + 1 : timelineOrder.length
+    timelineOrder.splice(insertAt, 0, { type: 'edge', edgeId: prevItem.edgeId })
   }
   const traceData = new Map<string, TraceData>()
   for (const t of snapshot.traceData) {
@@ -349,6 +374,14 @@ export function useExecutionStream(runId: string | null): ExecutionStreamResult 
       return
     }
 
+    // Set on cleanup. Catch-up is async; without this flag a catch-up started
+    // for run A keeps writing state (and stamping lastEventIdRef) after the
+    // user has already switched to run B, corrupting B's fresh state.
+    let aborted = false
+    // Single-flight guard so onerror and visibilitychange cannot start
+    // overlapping catch-ups.
+    let catchUpInFlight = false
+
     // --- helpers scoped to this effect ---
 
     const applyEvent = (raw: MessageEvent) => {
@@ -404,14 +437,11 @@ export function useExecutionStream(runId: string | null): ExecutionStreamResult 
       })
 
       es.onerror = () => {
-        // Don't overwrite a terminal state. Otherwise mark error; the
-        // visibilitychange listener will attempt catch-up on tab return.
-        //
-        // Critical: also preserve `error` status. The worker publishes a
-        // `run:error` event (with the real error message from the server)
-        // immediately before closing the stream; the browser then fires
-        // `onerror` on the close. If we clobber the state here, the user
-        // only ever sees "Connection lost" instead of the actual error.
+        // Don't overwrite a terminal state. The worker publishes run:error
+        // (with the real message) immediately before closing the stream; the
+        // browser then fires onerror on the close. Clobbering here would show
+        // "Connection lost" instead of the actual error.
+        close()
         setState((prev) => {
           if (
             prev.status === 'complete' ||
@@ -420,9 +450,20 @@ export function useExecutionStream(runId: string | null): ExecutionStreamResult 
           ) {
             return prev
           }
-          return { ...prev, status: 'error', error: 'Connection lost', currentNodeId: null }
+          return { ...prev, reconnecting: true }
         })
-        close()
+        // A network blip must not be terminal while the run continues
+        // server-side: retry catch-up right away when the tab is visible.
+        // catchUpWithRetry itself sets the terminal error state if all
+        // attempts fail; a hidden tab recovers via the visibility listener.
+        if (
+          document.visibilityState === 'visible' &&
+          statusRef.current !== 'complete' &&
+          statusRef.current !== 'cancelled' &&
+          statusRef.current !== 'error'
+        ) {
+          void catchUpWithRetry()
+        }
       }
     }
 
@@ -437,8 +478,10 @@ export function useExecutionStream(runId: string | null): ExecutionStreamResult 
 
       // 1. Snapshot
       const stateRes = await fetch(`/api/executions/${runId}/state`)
+      if (aborted) return
       if (!stateRes.ok) throw new Error(`state fetch failed: ${stateRes.status}`)
       const snapshot = (await stateRes.json()) as StateSnapshot
+      if (aborted) return
 
       setState((prev) => mergeSnapshot(prev, snapshot))
       lastEventIdRef.current = snapshot.lastEventId
@@ -461,12 +504,14 @@ export function useExecutionStream(runId: string | null): ExecutionStreamResult 
       const eventsRes = await fetch(
         `/api/executions/${runId}/events?after=${snapshot.lastEventId}`,
       )
+      if (aborted) return
       if (!eventsRes.ok) throw new Error(`events fetch failed: ${eventsRes.status}`)
       const { events, lastEventId: newLast, terminal } = (await eventsRes.json()) as {
         events: Array<ExecutionEvent & { _eventId?: number }>
         lastEventId: number
         terminal?: boolean
       }
+      if (aborted) return
 
       // 4. Apply missed events through the shared dispatcher
       setState((prev) => {
@@ -489,26 +534,34 @@ export function useExecutionStream(runId: string | null): ExecutionStreamResult 
     }
 
     const catchUpWithRetry = async (): Promise<void> => {
-      const delays = [500, 1500, 4000]
-      for (let attempt = 0; attempt < delays.length; attempt++) {
-        try {
-          setState((prev) => ({ ...prev, reconnectAttempts: prev.reconnectAttempts + 1 }))
-          await catchUp()
-          return
-        } catch (err) {
-          if (attempt === delays.length - 1) {
-            console.error('[use-execution-stream] reconnect failed', err)
-            setState((prev) => ({
-              ...prev,
-              status: 'error',
-              error: 'Reconnection failed after 3 attempts',
-              reconnecting: false,
-            }))
+      if (catchUpInFlight || aborted) return
+      catchUpInFlight = true
+      try {
+        const delays = [500, 1500, 4000]
+        for (let attempt = 0; attempt < delays.length; attempt++) {
+          if (aborted) return
+          try {
+            setState((prev) => ({ ...prev, reconnectAttempts: prev.reconnectAttempts + 1 }))
+            await catchUp()
             return
+          } catch (err) {
+            if (aborted) return
+            if (attempt === delays.length - 1) {
+              console.error('[use-execution-stream] reconnect failed', err)
+              setState((prev) => ({
+                ...prev,
+                status: 'error',
+                error: 'Reconnection failed after 3 attempts',
+                reconnecting: false,
+              }))
+              return
+            }
+            // eslint-disable-next-line @typescript-eslint/no-loop-func
+            await new Promise((r) => setTimeout(r, delays[attempt]!))
           }
-          // eslint-disable-next-line @typescript-eslint/no-loop-func
-          await new Promise((r) => setTimeout(r, delays[attempt]!))
         }
+      } finally {
+        catchUpInFlight = false
       }
     }
 
@@ -543,13 +596,21 @@ export function useExecutionStream(runId: string | null): ExecutionStreamResult 
     document.addEventListener('visibilitychange', onVisible)
 
     return () => {
+      aborted = true
       document.removeEventListener('visibilitychange', onVisible)
       close()
     }
   }, [runId, close])
 
+  // Memoized: this hook re-renders per SSE event; a fresh array identity on
+  // every render made every downstream effect keyed on it re-fire per token.
+  const nodeLogsArray = useMemo(
+    () => Array.from(state.nodeLogs.values()),
+    [state.nodeLogs],
+  )
+
   return {
     ...state,
-    nodeLogsArray: Array.from(state.nodeLogs.values()),
+    nodeLogsArray,
   }
 }

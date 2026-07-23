@@ -178,6 +178,9 @@ const STATUS_LABELS: Record<SpecialistNodeData['status'], string> = {
 // ---- Module-level caches (simple, no extra dependency) ----
 
 let pluginCache: PluginManifest[] | null = null
+// In-flight guard: N nodes mount together on canvas load; without it each
+// fires its own /api/plugins fetch before the first one populates the cache.
+let pluginFetch: Promise<PluginManifest[]> | null = null
 
 // Exported so workflow-output-renderer shares the same module-level cache —
 // registry colors are authoritative now that the Composer no longer emits pluginColor.
@@ -186,15 +189,28 @@ export function usePlugins() {
 
   useEffect(() => {
     if (pluginCache) return
-    fetch('/api/plugins')
-      .then((r) => r.json())
-      .then((data: PluginManifest[]) => {
-        pluginCache = data
-        setPlugins(data)
+    if (!pluginFetch) {
+      pluginFetch = fetch('/api/plugins')
+        .then((r) => r.json())
+        .then((data: PluginManifest[]) => {
+          pluginCache = data
+          return data
+        })
+        .finally(() => {
+          pluginFetch = null
+        })
+    }
+    let stale = false
+    pluginFetch
+      .then((data) => {
+        if (!stale) setPlugins(data)
       })
       .catch((err) => {
         console.error('[SpecialistNode] Failed to load plugins:', err)
       })
+    return () => {
+      stale = true
+    }
   }, [])
 
   return plugins

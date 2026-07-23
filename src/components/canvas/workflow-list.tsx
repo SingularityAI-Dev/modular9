@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { MoreHorizontal, Pencil, Copy, Trash2, Upload } from 'lucide-react'
 import {
   DropdownMenu,
@@ -41,6 +42,8 @@ function formatRelativeTime(date: Date): string {
 }
 
 export function WorkflowList({ workflows, onRefresh }: WorkflowListProps) {
+  // Selector + useShallow: a bare useCanvasStore() subscribes to the whole
+  // store and re-renders this list on every drag tick and streaming write.
   const {
     workflow: currentWorkflow,
     setNodes,
@@ -50,7 +53,18 @@ export function WorkflowList({ workflows, onRefresh }: WorkflowListProps) {
     reset,
     clearNodeFlags,
     clearLastGateFailures,
-  } = useCanvasStore()
+  } = useCanvasStore(
+    useShallow((s) => ({
+      workflow: s.workflow,
+      setNodes: s.setNodes,
+      setEdges: s.setEdges,
+      setWorkflow: s.setWorkflow,
+      markClean: s.markClean,
+      reset: s.reset,
+      clearNodeFlags: s.clearNodeFlags,
+      clearLastGateFailures: s.clearLastGateFailures,
+    }))
+  )
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [renameValue, setRenameValue] = useState('')
 
