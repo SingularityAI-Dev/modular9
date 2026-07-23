@@ -55,6 +55,14 @@ export function WorkflowList({ workflows, onRefresh }: WorkflowListProps) {
   const [renameValue, setRenameValue] = useState('')
 
   async function handleLoad(id: string) {
+    // Whole row is clickable; a misclick must not silently destroy unsaved work.
+    // Mirrors the template/Composer replace-canvas guard.
+    if (currentWorkflow.isDirty && currentWorkflow.id !== id) {
+      const confirmed = window.confirm(
+        'Opening this workflow will replace your current canvas. Unsaved changes will be lost.\n\nContinue?'
+      )
+      if (!confirmed) return
+    }
     try {
       const result = await loadWorkflow(id)
       const canvas = result.canvas as { nodes: Node[]; edges: Edge[] } | null
@@ -79,7 +87,9 @@ export function WorkflowList({ workflows, onRefresh }: WorkflowListProps) {
     }
   }
 
-  async function handleDelete(id: string) {
+  async function handleDelete(id: string, name: string) {
+    const confirmed = window.confirm(`Delete "${name}"? This cannot be undone.`)
+    if (!confirmed) return
     try {
       await deleteWorkflow(id)
       // If the deleted workflow is the active one, reset to empty state
@@ -208,7 +218,7 @@ export function WorkflowList({ workflows, onRefresh }: WorkflowListProps) {
                   variant="destructive"
                   onClick={(e) => {
                     e.stopPropagation()
-                    handleDelete(wf.id)
+                    handleDelete(wf.id, wf.name)
                   }}
                 >
                   <Trash2 className="size-3.5 mr-2" />

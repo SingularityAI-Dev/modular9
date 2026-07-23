@@ -10,7 +10,8 @@ import {
 } from '@/lib/composer/constants'
 
 interface ComposerViewProps {
-  onSubmit: (prompt: string) => void
+  /** Returns false when the submit was declined (e.g. replace-canvas confirm). */
+  onSubmit: (prompt: string) => boolean
   onSkip: () => void
 }
 
@@ -34,13 +35,14 @@ export function ComposerView({ onSubmit, onSkip }: ComposerViewProps) {
   function handleSubmit() {
     if (!prompt.trim() || submitting) return
     setSubmitting(true)
-    onSubmit(prompt.trim())
+    // Declined confirm keeps this view mounted; unlock it instead of spinning forever.
+    if (onSubmit(prompt.trim()) === false) setSubmitting(false)
   }
 
   function handleExample(example: string) {
     if (submitting) return
     setSubmitting(true)
-    onSubmit(example)
+    if (onSubmit(example) === false) setSubmitting(false)
   }
 
   function handleKeyDown(e: React.KeyboardEvent) {

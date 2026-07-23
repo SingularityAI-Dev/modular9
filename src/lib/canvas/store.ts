@@ -23,6 +23,8 @@ export interface CanvasStore {
   addNode: (node: Node) => void
   removeNodes: (ids: string[]) => void
   updateNodeData: (id: string, data: Partial<Record<string, unknown>>) => void
+  /** Runtime-only node data (execution status). Never marks the workflow dirty. */
+  updateNodeRuntimeData: (id: string, data: Partial<Record<string, unknown>>) => void
 
   // Edge mutation actions
   updateEdgeData: (id: string, data: Partial<Record<string, unknown>>) => void
@@ -30,6 +32,8 @@ export interface CanvasStore {
   // Bulk set (for workflow load)
   setNodes: (nodes: Node[]) => void
   setEdges: (edges: Edge[]) => void
+  /** Bulk graph replacement from an external editor (AI refine). Marks dirty. */
+  applyExternalGraph: (nodes: Node[], edges: Edge[]) => void
 
   // Workflow metadata actions
   setWorkflow: (workflow: { id: string | null; name: string }) => void
@@ -98,18 +102,30 @@ const INITIAL_STATE = {
 export const useCanvasStore = create<CanvasStore>((set, get) => ({
   ...INITIAL_STATE,
 
-  // NOTE (Pitfall 5): onNodesChange does NOT set isDirty.
-  // Position-change events fire continuously during drag.
-  // Callers should invoke markDirty() from onNodeDragStop in the canvas shell.
+  // NOTE (Pitfall 5): position changes do NOT set isDirty here.
+  // They fire continuously during drag; the canvas shell marks dirty from
+  // onNodeDragStop instead. Structural changes (remove via Backspace, add,
+  // replace from useReactFlow().setNodes as trigger-node config edits) ARE
+  // user intent and must mark dirty, or Save stays disabled after them.
   onNodesChange: (changes) => {
-    set({ nodes: applyNodeChanges(changes, get().nodes) })
+    const structural = changes.some(
+      (c) => c.type === 'remove' || c.type === 'add' || c.type === 'replace'
+    )
+    set({
+      nodes: applyNodeChanges(changes, get().nodes),
+      ...(structural ? { workflow: { ...get().workflow, isDirty: true } } : {}),
+    })
   },
 
-  // Edge changes (delete, reconnect) are always intentional — mark dirty
+  // Edge changes: remove/add/replace are intentional edits; select is not
+  // (clicking an edge must not arm the unsaved-changes confirm).
   onEdgesChange: (changes) => {
+    const structural = changes.some(
+      (c) => c.type === 'remove' || c.type === 'add' || c.type === 'replace'
+    )
     set({
       edges: applyEdgeChanges(changes, get().edges),
-      workflow: { ...get().workflow, isDirty: true },
+      ...(structural ? { workflow: { ...get().workflow, isDirty: true } } : {}),
     })
   },
 
@@ -149,6 +165,21 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
         n.id === id ? { ...n, data: { ...n.data, ...data } } : n
       ),
       workflow: { ...get().workflow, isDirty: true },
+    })
+  },
+
+  updateNodeRuntimeData: (id, data) => {
+    // Skip the write entirely when every value is unchanged: this runs per
+    // SSE event and an unconditional rebuild re-renders the whole canvas.
+    const node = get().nodes.find((n) => n.id === id)
+    if (!node) return
+    const current = node.data as Record<string, unknown>
+    const changed = Object.entries(data).some(([k, v]) => current[k] !== v)
+    if (!changed) return
+    set({
+      nodes: get().nodes.map((n) =>
+        n.id === id ? { ...n, data: { ...n.data, ...data } } : n
+      ),
     })
   },
 
@@ -208,6 +239,14 @@ export const useCanvasStore = create<CanvasStore>((set, get) => ({
 
   setEdges: (edges) => {
     set({ edges })
+  },
+
+  applyExternalGraph: (nodes, edges) => {
+    set({
+      nodes,
+      edges,
+      workflow: { ...get().workflow, isDirty: true },
+    })
   },
 
   setWorkflow: (workflow) => {

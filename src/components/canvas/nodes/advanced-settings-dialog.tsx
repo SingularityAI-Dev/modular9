@@ -1215,9 +1215,16 @@ export function AdvancedSettingsDialog({
   // Derived: currently selected action's metadata
   const selectedAction = connectorMeta?.actions.find((a) => a.value === connectorConfig.action) ?? null
 
-  // Sync local state when dialog opens
+  // Sync local state when dialog opens. Guarded to the closed-to-open
+  // transition only: logicConfig auto-commits to the node on every change,
+  // which mutates initialLogicConfig while the dialog is open; re-running the
+  // sync then would wipe every other unsaved field (temperature, skills,
+  // connector auth) mid-edit.
+  const wasOpen = useRef(false)
   useEffect(() => {
-    if (open) {
+    const justOpened = open && !wasOpen.current
+    wasOpen.current = open
+    if (justOpened) {
       setSettings(initialSettings)
       setCustomSkills(initialCustomSkills ?? [])
       setConnectorConfig(initialConnectorConfig ?? DEFAULT_CONNECTOR_CONFIG)

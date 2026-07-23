@@ -4,7 +4,7 @@ import { useState, useCallback, useEffect, useRef, useMemo } from 'react'
 import { UserIdProvider } from '@/lib/canvas/user-id-context'
 import { useSearchParams } from 'next/navigation'
 import { ReactFlow, Background, Controls, BackgroundVariant, useReactFlow, reconnectEdge } from '@xyflow/react'
-import type { Edge, Connection } from '@xyflow/react'
+import type { Node, Edge, Connection } from '@xyflow/react'
 import { useShallow } from 'zustand/react/shallow'
 import { GripHorizontal } from 'lucide-react'
 import { useCanvasStore, stripRuntimeNodeState } from '@/lib/canvas/store'
@@ -144,6 +144,8 @@ function CanvasFlowArea({
   const onReconnect = useCallback(
     (oldEdge: Edge, newConnection: Connection) => {
       setEdges(reconnectEdge(oldEdge, newConnection, edges))
+      // A rewire is a real edit; setEdges alone does not mark dirty.
+      useCanvasStore.getState().markDirty()
     },
     [edges, setEdges]
   )
@@ -537,6 +539,37 @@ export function CanvasShell({ initialShowComposer = false, userId }: { initialSh
   const searchParams = useSearchParams()
   const sidebarParam = searchParams.get('sidebar')
   const viewParam = searchParams.get('view')
+  const workflowIdParam = searchParams.get('workflowId')
+
+  // Open a workflow addressed by ?workflowId= (import flow navigates here).
+  // Runs once per param value; loads the same neutral state as WorkflowList.
+  useEffect(() => {
+    if (!workflowIdParam) return
+    let stale = false
+    ;(async () => {
+      try {
+        const { loadWorkflow } = await import('@/actions/workflows')
+        const result = await loadWorkflow(workflowIdParam)
+        if (stale) return
+        const canvas = result.canvas as { nodes: Node[]; edges: Edge[] } | null
+        const store = useCanvasStore.getState()
+        store.setNodes(stripRuntimeNodeState(canvas?.nodes ?? []))
+        store.setEdges(canvas?.edges ?? [])
+        store.clearNodeFlags()
+        store.clearLastGateFailures()
+        store.setWorkflow({ id: result.id, name: result.name })
+        store.markClean()
+        setShowComposer(false)
+        // Drop the param so refresh/back does not re-trigger the load.
+        window.history.replaceState({}, '', '/canvas')
+      } catch (err) {
+        console.error('[CanvasShell] Failed to open ?workflowId= workflow:', err)
+      }
+    })()
+    return () => {
+      stale = true
+    }
+  }, [workflowIdParam])
 
   // Composer state — shown for new users (zero workflows) or via nav action
   const [showComposer, setShowComposer] = useState(
@@ -799,9 +832,11 @@ export function CanvasShell({ initialShowComposer = false, userId }: { initialSh
 
   // Called by ExecutionMonitor when a node's status changes via SSE events.
   // Updates the canvas store so specialist-node glow animations update in real-time.
+  // Runtime variant: status is not part of the definition, must not mark dirty,
+  // and the store no-ops when the status is unchanged (this fires per SSE event).
   const handleNodeStatusChange = useCallback(
     (nodeId: string, status: 'running' | 'complete' | 'error') => {
-      useCanvasStore.getState().updateNodeData(nodeId, { status })
+      useCanvasStore.getState().updateNodeRuntimeData(nodeId, { status })
     },
     []
   )
@@ -843,8 +878,9 @@ export function CanvasShell({ initialShowComposer = false, userId }: { initialSh
     setSidebarOpen(false)
   }, [])
 
-  // Composer handlers
-  const handleComposerSubmit = useCallback((prompt: string) => {
+  // Composer handlers. Returns false when the user declines the replace-canvas
+  // confirm so ComposerView can unlock its submitting state.
+  const handleComposerSubmit = useCallback((prompt: string): boolean => {
     // Composer cards / view build a NEW workflow. Reset the workflow identity so
     // the next Save CREATES a fresh record instead of overwriting whatever saved
     // workflow was previously open (the in-canvas AI bar handles refinement and
@@ -856,7 +892,7 @@ export function CanvasShell({ initialShowComposer = false, userId }: { initialSh
       const confirmed = window.confirm(
         'Generating a new workflow will replace your current canvas. Unsaved changes will be lost.\n\nContinue?'
       )
-      if (!confirmed) return
+      if (!confirmed) return false
     }
     store.setWorkflow({ id: null, name: 'Untitled Workflow' })
 
@@ -866,6 +902,7 @@ export function CanvasShell({ initialShowComposer = false, userId }: { initialSh
     if (viewParam === 'composer') {
       window.history.replaceState({}, '', '/canvas')
     }
+    return true
   }, [viewParam])
 
   // Null out the pending prompt once AgentChatInput consumes it, so a remount

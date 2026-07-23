@@ -30,12 +30,11 @@ export function AgentChatInput({
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const lastSubmittedPrompt = useRef<string | null>(null)
 
-  const { nodes, edges, setNodes, setEdges } = useCanvasStore(
+  const { nodes, edges, applyExternalGraph } = useCanvasStore(
     useShallow((s) => ({
       nodes: s.nodes,
       edges: s.edges,
-      setNodes: s.setNodes,
-      setEdges: s.setEdges,
+      applyExternalGraph: s.applyExternalGraph,
     }))
   )
 
@@ -139,8 +138,10 @@ export function AgentChatInput({
         const typeById = new Map(sanitizedNodes.map(n => [n.id, n.type as string]))
         const sanitizedEdges = repairEdgeHandles(response.changes.edges || [], typeById)
 
-        setNodes(sanitizedNodes)
-        setEdges(sanitizedEdges)
+        // applyExternalGraph (not setNodes/setEdges) so the refined graph marks
+        // the workflow dirty: otherwise Save stays disabled and Run executes
+        // the stale persisted definition.
+        applyExternalGraph(sanitizedNodes, sanitizedEdges)
       }
 
       setTimeout(() => {
