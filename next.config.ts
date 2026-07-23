@@ -1,6 +1,9 @@
 import type { NextConfig } from "next"
 
 const nextConfig: NextConfig = {
+  // Docker builds need the standalone server bundle (the Dockerfile copies
+  // .next/standalone). Gated by env so Vercel keeps its default output.
+  output: process.env.BUILD_STANDALONE === "true" ? "standalone" : undefined,
   // Enable React Profiler in production builds for performance auditing.
   reactProductionProfiling: true,
   // Baileys (WhatsApp Web) is a Node.js-only library with optional native

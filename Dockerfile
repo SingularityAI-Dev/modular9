@@ -1,17 +1,35 @@
-FROM node:20-alpine AS base
+# syntax=docker/dockerfile:1
+# pnpm workspace build. corepack reads the pinned version from package.json's
+# packageManager field; there is no package-lock.json in this repo, only
+# pnpm-lock.yaml, so npm ci can never work here.
+FROM node:22-alpine AS base
+RUN corepack enable
 
 # Stage 1: Install dependencies
 FROM base AS deps
 WORKDIR /app
-COPY package*.json ./
-RUN npm ci
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/cli/package.json ./packages/cli/
+COPY packages/mcp/package.json ./packages/mcp/
+COPY packages/modular9-mcp/package.json ./packages/modular9-mcp/
+RUN pnpm install --frozen-lockfile
 
 # Stage 2: Build with standalone output
 FROM base AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN npm run build
+# BUILD_STANDALONE makes next.config.ts emit .next/standalone for the runner stage
+ENV BUILD_STANDALONE=true
+RUN pnpm build
+
+# Dev stage: full source is bind-mounted by docker-compose.yml; this stage only
+# provides the toolchain and installed node_modules.
+FROM base AS dev
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+CMD ["pnpm", "dev"]
 
 # Stage 3: Minimal production runner
 FROM base AS runner

@@ -32,8 +32,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-      target: runner
-    command: npm run db:migrate
+      target: dev
+    command: ["pnpm", "exec", "tsx", "scripts/migrate.ts"]
     environment:
       DATABASE_URL: postgresql://modular9:modular9_dev@postgres:5432/modular9_modular
     depends_on:
@@ -45,9 +45,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-      target: runner
+      target: dev
     ports:
-      - "3001:3000"
+      - "3001:3001"
     environment:
       DATABASE_URL: postgresql://modular9:modular9_dev@postgres:5432/modular9_modular
       REDIS_URL: redis://redis:6379
@@ -63,13 +63,13 @@ services:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
-    command: npm run dev
+    command: ["pnpm", "dev"]
 
   worker:
     build:
       context: .
       dockerfile: Dockerfile
-      target: runner
+      target: dev
     environment:
       DATABASE_URL: postgresql://modular9:modular9_dev@postgres:5432/modular9_modular
       REDIS_URL: redis://redis:6379
@@ -85,7 +85,7 @@ services:
         condition: service_completed_successfully
       redis:
         condition: service_healthy
-    command: npm run worker:dev
+    command: ["pnpm", "exec", "tsx", "--watch", "src/workers/execution.worker.ts"]
     restart: unless-stopped
 
 volumes:

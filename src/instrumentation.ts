@@ -13,7 +13,8 @@ export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
     // Guard runs only in self-host mode — SaaS (Vercel) manages secrets differently
     if (process.env.SELF_HOST_MODE === "true") {
-      const { assertSecureSecrets } = await import("./lib/startup-guard")
+      const { assertSecureSecrets, assertProductionNodeEnv } = await import("./lib/startup-guard")
+      assertProductionNodeEnv()
       assertSecureSecrets()
     }
 

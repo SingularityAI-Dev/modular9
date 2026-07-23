@@ -27,6 +27,30 @@ function isInsecure(value: string | undefined): boolean {
  *
  * This is intentionally fatal — an insecure startup is worse than no startup.
  */
+/**
+ * Asserts NODE_ENV === "production" in deployed environments.
+ *
+ * The guest-user fallback, sentinel-write rejection, and dev-route 404 gates
+ * all key off NODE_ENV. Vercel sets it automatically; self-host Docker and the
+ * Render worker must set it explicitly or the app silently accepts guest
+ * writes. Deployment is detected via SELF_HOST_MODE or Render's RENDER marker.
+ */
+export function assertProductionNodeEnv(): void {
+  const deployed = process.env.SELF_HOST_MODE === "true" || process.env.RENDER === "true"
+  if (deployed && process.env.NODE_ENV !== "production") {
+    process.stderr.write(
+      [
+        "",
+        "[MODULAR9] FATAL: NODE_ENV is not 'production' in a deployed environment.",
+        `  NODE_ENV=${JSON.stringify(process.env.NODE_ENV ?? "")}`,
+        "  Auth gates and guest-fallback protection depend on it. Set NODE_ENV=production.",
+        "",
+      ].join("\n")
+    )
+    process.exit(1)
+  }
+}
+
 export function assertSecureSecrets(): void {
   const encryptionKey = process.env.ENCRYPTION_KEY
   const nextAuthSecret = process.env.NEXTAUTH_SECRET
