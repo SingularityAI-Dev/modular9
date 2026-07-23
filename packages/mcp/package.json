@@ -1,6 +1,7 @@
 {
   "name": "@logic-md/mcp",
   "version": "0.0.0",
+  "private": true,
   "type": "module",
   "bin": {
     "logic-md-mcp": "./dist/index.js"

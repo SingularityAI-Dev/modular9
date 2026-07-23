@@ -28,7 +28,6 @@ import {
 } from './advanced-settings-dialog'
 import type { LookAheadEdgeData } from '@/lib/execution/look-ahead-filter'
 import { ANTHROPIC_MODELS } from '@/lib/execution/default-model'
-import { getSkillsForPlugin, SKILL_BY_ID } from '@/lib/custom-skills'
 import type { ConnectorConfig } from '@/lib/execution/connector-executor'
 import type { KBRetrievalConfig } from '@/lib/knowledge-base/retriever'
 import { LogicBadge } from '@/components/logic/logic-badge'

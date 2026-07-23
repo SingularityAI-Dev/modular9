@@ -13,7 +13,7 @@ type ToolResult = {
 
 function getConfig(): { baseUrl: string; apiKey: string | undefined } {
   return {
-    baseUrl: process.env.MODULAR9_BASE_URL ?? 'https://vulpin-modular-nine.vercel.app',
+    baseUrl: process.env.MODULAR9_BASE_URL ?? 'https://modular9.vercel.app',
     apiKey: process.env.MODULAR9_API_KEY,
   }
 }

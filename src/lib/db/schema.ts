@@ -118,23 +118,32 @@ export const encryptedCredentials = pgTable(
 
 // FNDN-06: Workflows table (canvas content added in Phase 2)
 // Phase 3 adds tokenCeiling and timeoutMinutes for execution limits
-export const workflows = pgTable("workflows", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  userId: uuid("user_id")
-    .notNull()
-    .references(() => users.id, { onDelete: "cascade" }),
-  name: text("name").notNull(),
-  description: text("description"),
-  canvas: jsonb("canvas"), // Serialized canvas state
-  tokenCeiling: integer("token_ceiling").default(100000), // EXEC-04: per-workflow max token limit
-  timeoutMinutes: integer("timeout_minutes").default(15), // EXEC-04: per-workflow timeout in minutes
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-})
+export const workflows = pgTable(
+  "workflows",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    description: text("description"),
+    canvas: jsonb("canvas"), // Serialized canvas state
+    tokenCeiling: integer("token_ceiling").default(100000), // EXEC-04: per-workflow max token limit
+    timeoutMinutes: integer("timeout_minutes").default(15), // EXEC-04: per-workflow timeout in minutes
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => ({
+    // GET /api/workflows lists by userId
+    userIdIdx: index("workflows_user_id_idx").on(table.userId),
+  })
+)
 
 // FNDN-06, EXEC-01: Execution history table
 // Phase 3 adds source, tokenCeiling, tokenUsed, nodeLogs, errorMessage columns
-export const executionHistory = pgTable("execution_history", {
+export const executionHistory = pgTable(
+  "execution_history",
+  {
   id: uuid("id").primaryKey().defaultRandom(),
   workflowId: uuid("workflow_id")
     .notNull()
@@ -158,7 +167,15 @@ export const executionHistory = pgTable("execution_history", {
   summary: text("summary"),
   summaryGeneratedAt: timestamp("summary_generated_at"),
   summaryTokens: integer("summary_tokens"),
-})
+  },
+  (table) => ({
+    // Reaper scans by (status, started_at) to find stale runs
+    statusStartedAtIdx: index("execution_history_status_started_at_idx").on(
+      table.status,
+      table.startedAt
+    ),
+  })
+)
 
 // Knowledge Base tables — pgvector RAG for document retrieval
 export const knowledgeBases = pgTable("knowledge_bases", {

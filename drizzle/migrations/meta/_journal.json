@@ -78,6 +78,13 @@
       "when": 1778224450726,
       "tag": "0010_chunks_document_fk",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1784154392000,
+      "tag": "0011_hot_path_indexes",
+      "breakpoints": true
     }
   ]
 }
