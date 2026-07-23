@@ -378,10 +378,16 @@ function WebhookSettings({
 
       <div className="rounded-md bg-muted/50 px-3 py-2 space-y-1">
         <p className="text-[10px] text-muted-foreground">
-          Send a POST request with header:
+          Send a POST request with headers:
         </p>
         <p className="text-[10px] font-mono text-foreground">
-          x-modular9-signature: HMAC-SHA256(body, secret)
+          x-modular9-timestamp: unix seconds
+        </p>
+        <p className="text-[10px] font-mono text-foreground">
+          x-modular9-signature: HMAC-SHA256(timestamp.body, secret)
+        </p>
+        <p className="text-[10px] text-muted-foreground">
+          Requests older than 5 minutes are rejected (replay protection).
         </p>
       </div>
     </>
