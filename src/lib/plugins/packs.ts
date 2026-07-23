@@ -211,6 +211,7 @@ export const PLUGIN_PACKS: PluginPack[] = [
       'data-pipeline-debugger',
       'analytics-engineer',
       'dataset-curator',
+      'kb-verifier',
     ],
   },
   {

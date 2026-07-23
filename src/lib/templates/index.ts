@@ -1390,6 +1390,69 @@ const researchWithMemory: WorkflowTemplate = {
 }
 
 // ---------------------------------------------------------------------------
+// Template — KB Q&A + Verify (Brief 005)
+// chat trigger → Knowledge Base → draft answer → kb-verifier
+// The verifier fans in BOTH the retrieved evidence (kb1 → v1) and the drafted
+// answer (s1 → v1); edge-id-keyed fan-in (58aba60) delivers each distinctly.
+// Closes the "KB only retrieves, never verifies the answer" gap.
+// ---------------------------------------------------------------------------
+
+const kbQAVerify: WorkflowTemplate = {
+  id: 'kb-qa-verify',
+  name: 'KB Q&A + Verify',
+  description:
+    'Answer from your knowledge base, then verify every claim against the retrieved evidence before it ships.',
+  triggerType: 'chat',
+  pluginIds: ['knowledge-base', 'enterprise-search', 'kb-verifier'],
+  canvas: {
+    nodes: [
+      trigger('t1', 'chat', TX, Y),
+      knowledgeBaseNode('kb1', S1, Y),
+      specialist(
+        's1',
+        'enterprise-search',
+        'Enterprise Search',
+        '#f59e0b',
+        'search',
+        S1 + GAP,
+        Y,
+        {
+          systemPrompt:
+            "Answer the user's question using only the provided knowledge context. Cite source chunks by their position in the context block. If the context does not cover the question, say so plainly rather than inventing facts.",
+        },
+      ),
+      specialist(
+        'v1',
+        'kb-verifier',
+        'Knowledge Base Verifier',
+        '#6366f1',
+        'book-check',
+        S1 + GAP * 2,
+        Y,
+        {
+          logicConfig: logic('cot', {
+            gates: [
+              {
+                name: 'evidence-grounded',
+                check: 'Every claim in the final answer is backed by a retrieved passage, or explicitly flagged as unsupported',
+                severity: 'error',
+                on_fail: 'revise',
+              },
+            ],
+          }),
+        },
+      ),
+    ],
+    edges: [
+      edge('t1', 'kb1'),
+      edge('kb1', 's1'),
+      edge('s1', 'v1'),
+      edge('kb1', 'v1'),
+    ],
+  },
+}
+
+// ---------------------------------------------------------------------------
 // Template 23 — Adversarial Verification (code domain)
 // Fan-out / fan-in: one worker proposes, three independent critics attack it
 // from orthogonal angles (correctness, security, performance), one synthesizer
@@ -1533,6 +1596,7 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
   componentLibraryGenerator,
   knowledgeQAAssistant,
   researchWithMemory,
+  kbQAVerify,
   adversarialVerification,
   tournamentBracket,
 ]
