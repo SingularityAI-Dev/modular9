@@ -315,7 +315,10 @@ export async function runAgentNode({
           : prompt,
         signal,
         onChunk: (textDelta) => {
-          void onEvent({ event: "node:chunk", nodeId: node.id, textDelta })
+          // Fire-and-forget with a swallow: an unhandled rejection here (e.g. a
+          // Redis hiccup in the transport emit) would terminate the worker
+          // process and kill every concurrent run.
+          void onEvent({ event: "node:chunk", nodeId: node.id, textDelta }).catch(() => {})
         },
       })
       // Accumulate tokens across attempts
@@ -378,8 +381,9 @@ export async function runAgentNode({
       onChunk: (textDelta) => {
         // Fire-and-forget: onEvent is async but we don't await in onChunk
         // to avoid blocking the streaming pipeline. Errors from publish are
-        // non-fatal — the chunk was still generated.
-        void onEvent({ event: "node:chunk", nodeId: node.id, textDelta })
+        // non-fatal; the chunk was still generated. The .catch prevents an
+        // unhandled rejection from terminating the worker process.
+        void onEvent({ event: "node:chunk", nodeId: node.id, textDelta }).catch(() => {})
       },
     })
     resultText = llmResult.text

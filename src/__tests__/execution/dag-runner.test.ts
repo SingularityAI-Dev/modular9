@@ -12,12 +12,17 @@
  * 5. Cached-outputs replay (Phase 32 retry) skips execution for cached nodes.
  * 6. Look-ahead filtering runs even with NO Redis cache client (parity
  *    closure: inline used to skip filtering entirely without ioredis).
+ * 7. Connector failure HALTS the run (unified failure policy, Phase 3):
+ *    failedNodeId persisted, terminal status "error", downstream never runs.
+ * 8. A post-summary DB failure never flips an already-persisted complete run
+ *    to error (guarded summary persistence, Phase 3).
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest"
 
 const {
   dbUpdateSets,
+  dbFailFlags,
   runAgentNodeMock,
   runLookAheadFilterMock,
   executeConnectorMock,
@@ -26,8 +31,10 @@ const {
   resolveUtilityModelChainMock,
 } = vi.hoisted(() => {
   const dbUpdateSets: Array<Record<string, unknown>> = []
+  const dbFailFlags = { summaryUpdate: false }
   return {
     dbUpdateSets,
+    dbFailFlags,
     runAgentNodeMock: vi.fn(),
     runLookAheadFilterMock: vi.fn(),
     executeConnectorMock: vi.fn(),
@@ -41,6 +48,11 @@ vi.mock("@/lib/db", () => ({
   db: {
     update: vi.fn(() => ({
       set: (vals: Record<string, unknown>) => {
+        // Simulated transient DB failure scoped to the post-completion summary
+        // update (the only .set() carrying a `summary` field).
+        if (dbFailFlags.summaryUpdate && "summary" in vals) {
+          throw new Error("transient db failure on summary update")
+        }
         dbUpdateSets.push(vals)
         return {
           where: () => {
@@ -162,6 +174,7 @@ function edge(id: string, source: string, target: string, data?: Record<string, 
 
 beforeEach(() => {
   dbUpdateSets.length = 0
+  dbFailFlags.summaryUpdate = false
   runAgentNodeMock.mockReset()
   runAgentNodeMock.mockImplementation(async ({ node }: { node: { id: string } }) => ({
     text: `llm-output-${node.id}`,
@@ -449,5 +462,90 @@ describe("look-ahead filtering without a cache client (parity closure)", () => {
     )
     expect(bCall).toBeDefined()
     expect((bCall![0] as { previousOutput: string | null }).previousOutput).toBe("FILTERED")
+  })
+})
+
+// ---------------------------------------------------------------------------
+// (g) Connector failure HALTS the run (unified failure policy, Phase 3)
+// ---------------------------------------------------------------------------
+
+describe("connector failure halts the run (unified failure policy)", () => {
+  it("stops at the failed connector, persists failedNodeId AND status error", async () => {
+    const jobData = makeJobData({
+      nodes: [
+        specialistNode("C", { pluginId: "test-connector", connectorConfig: { action: "send" } }),
+        specialistNode("B"),
+      ],
+      edges: [edge("eCB", "C", "B")],
+    })
+    executeConnectorMock.mockResolvedValue({ success: false, data: null, raw: "connector exploded" })
+    const { ctx, events } = makeCtx()
+
+    await runWorkflowDag(jobData, ctx)
+
+    // Downstream node never executes: the run halts, it does not continue
+    expect(runAgentNodeMock).not.toHaveBeenCalled()
+
+    // Node-level error surfaced, then the run-level terminal error
+    expect(events.some((e) => e.event === "node:error" && e.data.nodeId === "C")).toBe(true)
+    expect(events.some((e) => e.event === "run:error")).toBe(true)
+    expect(events.some((e) => e.event === "run:complete")).toBe(false)
+
+    // CONN-02 attribution: failedNodeId written, terminal status is error
+    expect(dbUpdateSets.some((s) => s.failedNodeId === "C")).toBe(true)
+    expect(dbUpdateSets.some((s) => s.status === "error")).toBe(true)
+    expect(dbUpdateSets.some((s) => s.status === "complete")).toBe(false)
+  })
+
+  it("classifies a connector abort carrying the cancel reason as cancelled", async () => {
+    const jobData = makeJobData({
+      nodes: [
+        specialistNode("C", { pluginId: "test-connector", connectorConfig: { action: "send" } }),
+      ],
+    })
+    // Simulates a user cancel aborting the connector fetch: with reasons
+    // threaded through mergedSignal, the rejection IS the cancel reason.
+    executeConnectorMock.mockRejectedValue(new Error("Execution cancelled by user"))
+    const { ctx, events } = makeCtx()
+
+    await runWorkflowDag(jobData, ctx)
+
+    expect(events.some((e) => e.event === "run:cancelled")).toBe(true)
+    expect(events.some((e) => e.event === "run:error")).toBe(false)
+    expect(dbUpdateSets.some((s) => s.status === "cancelled")).toBe(true)
+    expect(dbUpdateSets.some((s) => s.status === "error")).toBe(false)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// (h) Post-summary DB failure leaves the run complete (Phase 3)
+// ---------------------------------------------------------------------------
+
+describe("summary persistence failure does not flip a complete run", () => {
+  it("leaves the run complete when the post-summary DB update throws", async () => {
+    const jobData = makeJobData({ nodes: [specialistNode("A")] })
+    summarizeRunMock.mockResolvedValue({ summary: "run summary", tokens: 7 })
+    dbFailFlags.summaryUpdate = true
+    const { ctx, events } = makeCtx()
+
+    await runWorkflowDag(jobData, ctx)
+
+    // The run stays complete: the summary failure never reaches the run-level catch
+    expect(dbUpdateSets.some((s) => s.status === "complete")).toBe(true)
+    expect(dbUpdateSets.some((s) => s.status === "error")).toBe(false)
+    expect(events.some((e) => e.event === "run:complete")).toBe(true)
+    expect(events.some((e) => e.event === "run:error")).toBe(false)
+  })
+
+  it("persists the summary and publishes workflow:summary when the update succeeds", async () => {
+    const jobData = makeJobData({ nodes: [specialistNode("A")] })
+    summarizeRunMock.mockResolvedValue({ summary: "run summary", tokens: 7 })
+    const { ctx, events } = makeCtx()
+
+    await runWorkflowDag(jobData, ctx)
+
+    expect(dbUpdateSets.some((s) => s.summary === "run summary")).toBe(true)
+    expect(events.some((e) => e.event === "workflow:summary")).toBe(true)
+    expect(dbUpdateSets.some((s) => s.status === "complete")).toBe(true)
   })
 })

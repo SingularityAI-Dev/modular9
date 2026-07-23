@@ -90,6 +90,11 @@ export interface LookAheadParams {
   redisClient: Redis
   /** Pre-resolved filter model — skips per-edge DB query when provided */
   filterModel?: string
+  /**
+   * Run-level AbortSignal, passed through to the filter LLM call so a
+   * cancelled run stops paying for edge filters mid-flight.
+   */
+  signal?: AbortSignal
   /** SSE publish callback — called once after filter completes */
   onEvent: (event: ExecutionEvent) => Promise<void>
 }
@@ -230,6 +235,7 @@ export async function runLookAheadFilter(params: LookAheadParams): Promise<LookA
     model: filterModel,
     system: systemPrompt,
     prompt: truncatedInput,
+    signal: params.signal,
     // No onChunk — filter calls are final-result only (locked decision: no streaming for filter)
   })
 

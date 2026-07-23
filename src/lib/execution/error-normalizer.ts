@@ -120,15 +120,21 @@ export function normalizeError(err: unknown): string {
   // TokenLimitExceededError messages are already human-readable
   if (err instanceof TokenLimitExceededError) return err.message
 
-  // User-initiated cancellation — must be checked BEFORE generic AbortError
-  if (err instanceof Error && err.message.includes("cancelled by user")) {
+  // User-initiated cancellation: must be checked BEFORE generic AbortError.
+  // Abort reasons are threaded end-to-end (connector mergedSignal, gateway
+  // retry sleep, execFile signal), so a cancel surfaces here as an error whose
+  // message carries "cancelled by user", the same marker the DAG engine's
+  // run-level catch matches on. Classification is by thrown abort REASON only,
+  // never by sniffing provider response bodies.
+  if (getErrorMessage(err).includes("cancelled by user")) {
     return "Execution cancelled by user."
   }
 
-  // AbortError: triggered by AbortController timeout
+  // AbortError / TimeoutError: an abort whose reason is NOT a user cancel is a
+  // timeout (AbortController wall-clock timeout, mergedSignal TimeoutError).
   if (
     err instanceof Error &&
-    (err.name === "AbortError" || err.message.includes("aborted"))
+    (err.name === "AbortError" || err.name === "TimeoutError" || err.message.includes("aborted"))
   ) {
     return "Workflow timed out. Try reducing the number of nodes or increasing the timeout in workflow settings."
   }

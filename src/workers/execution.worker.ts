@@ -181,18 +181,25 @@ const worker = new Worker<ExecutionJobData>(
       // per-run events list (single source of truth for replay, regardless of
       // execution path). Pub/sub remains for low-latency fanout. The engine
       // stamps the monotonic `_eventId` on `tagged` before calling this.
+      // NEVER rejects: every failure is caught and logged here, so fire-and-forget
+      // emit sites in the engine/agent-runner (node:chunk) cannot produce an
+      // unhandled rejection that terminates the worker process mid-stream.
       emit: async (event, tagged) => {
-        console.log(`[worker] publish ${event.event} for run ${runId}`)
-        const serialized = JSON.stringify(tagged)
-        await pubClient.publish(`run:${runId}`, serialized)
         try {
-          await pubClient.rpush(eventListKey, serialized)
-          if (!eventListTtlSet) {
-            await pubClient.expire(eventListKey, 3600)
-            eventListTtlSet = true
+          console.log(`[worker] publish ${event.event} for run ${runId}`)
+          const serialized = JSON.stringify(tagged)
+          await pubClient.publish(`run:${runId}`, serialized)
+          try {
+            await pubClient.rpush(eventListKey, serialized)
+            if (!eventListTtlSet) {
+              await pubClient.expire(eventListKey, 3600)
+              eventListTtlSet = true
+            }
+          } catch (listErr) {
+            console.error(`[worker] RPUSH events list failed for run ${runId}:`, listErr)
           }
-        } catch (listErr) {
-          console.error(`[worker] RPUSH events list failed for run ${runId}:`, listErr)
+        } catch (emitErr) {
+          console.error(`[worker] emit ${event.event} failed for run ${runId}:`, emitErr)
         }
       },
       // Per-node cancel probe: GET the cancel:{runId} key. The cancel route SETs

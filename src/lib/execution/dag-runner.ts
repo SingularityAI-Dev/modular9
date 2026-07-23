@@ -531,8 +531,12 @@ export async function runWorkflowDag(jobData: ExecutionJobData, ctx: DagRunnerCo
             .set({ failedNodeId: node.id })
             .where(eq(executionHistory.id, runId))
 
-          if (controller.signal.aborted) break
-          continue
+          // Unified failure policy: a connector failure HALTS the run exactly
+          // like an agent-node failure. Re-throw the original error so the
+          // run-level catch classifies it (cancelled vs error) and persists the
+          // terminal state; the failedNodeId written above survives because the
+          // outer catch's updateRunError does not touch that column.
+          throw connErr
         }
       }
 
@@ -717,6 +721,8 @@ export async function runWorkflowDag(jobData: ExecutionJobData, ctx: DagRunnerCo
               userId,
               filterModel,
               redisClient: filterCache,
+              // Run-level abort: a cancelled run must stop paying for edge filters
+              signal: controller.signal,
               onEvent: publish,
             })
 
@@ -811,26 +817,36 @@ export async function runWorkflowDag(jobData: ExecutionJobData, ctx: DagRunnerCo
     const summarizerModels = await resolveUtilityModelChain(userId)
     const summarizerResult = await summarizeRun({ runId, userId, nodeLogs, models: summarizerModels })
     if (summarizerResult) {
-      const generatedAt = new Date()
-      const updated = await db
-        .update(executionHistory)
-        .set({
-          summary: summarizerResult.summary,
-          summaryGeneratedAt: generatedAt,
-          summaryTokens: summarizerResult.tokens,
-        })
-        .where(and(eq(executionHistory.id, runId), isNull(executionHistory.summary)))
-        .returning({ id: executionHistory.id })
+      // Guarded: the run is ALREADY persisted as "complete" above. A transient
+      // DB (or publish) failure here must not bubble to the run-level catch,
+      // which would flip the completed run to "error". Log and continue.
+      try {
+        const generatedAt = new Date()
+        const updated = await db
+          .update(executionHistory)
+          .set({
+            summary: summarizerResult.summary,
+            summaryGeneratedAt: generatedAt,
+            summaryTokens: summarizerResult.tokens,
+          })
+          .where(and(eq(executionHistory.id, runId), isNull(executionHistory.summary)))
+          .returning({ id: executionHistory.id })
 
-      if (updated.length > 0) {
-        await publish({
-          event: "workflow:summary",
-          runId,
-          summary: summarizerResult.summary,
-          generatedAt: generatedAt.toISOString(),
-        })
-      } else {
-        console.log(`${logPrefix} run ${runId} summary already present, skipped overwrite`)
+        if (updated.length > 0) {
+          await publish({
+            event: "workflow:summary",
+            runId,
+            summary: summarizerResult.summary,
+            generatedAt: generatedAt.toISOString(),
+          })
+        } else {
+          console.log(`${logPrefix} run ${runId} summary already present, skipped overwrite`)
+        }
+      } catch (summaryErr) {
+        console.error(
+          `${logPrefix} summary persistence failed for run ${runId} (run stays complete):`,
+          summaryErr instanceof Error ? summaryErr.message : summaryErr
+        )
       }
     }
     // summarizerResult === null: silent failure path (WFS-04). Summary stays NULL.

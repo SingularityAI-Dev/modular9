@@ -211,15 +211,56 @@ export async function executeConnector(
 // Helpers
 // ---------------------------------------------------------------------------
 
-function mergedSignal(signal?: AbortSignal, timeoutMs?: number): AbortSignal {
-  const ts = AbortSignal.timeout(timeoutMs ?? 30_000)
-  if (!signal) return ts
-  // Combine user signal + timeout
+export interface MergedSignal {
+  signal: AbortSignal
+  /**
+   * Detaches the outer-signal listener and clears the timeout timer. MUST be
+   * called when the guarded call settles: the outer signal is the long-lived
+   * run-level controller, so an uncollected {once:true} listener per call is a
+   * leak (the StoryForge poll loop used to accumulate one per 30s iteration).
+   */
+  cleanup: () => void
+}
+
+/**
+ * Combines the caller's run-level AbortSignal with a per-call timeout.
+ *
+ * The outer signal's abort REASON is propagated onto the merged signal so a
+ * user cancel surfaces as "Execution cancelled by user" (not a bare
+ * AbortError that the error normalizer would misclassify as a timeout).
+ * The timeout branch aborts with a distinguishable TimeoutError reason.
+ *
+ * Exported for unit tests (reason propagation + listener cleanup).
+ */
+export function mergedSignal(signal?: AbortSignal, timeoutMs?: number): MergedSignal {
   const controller = new AbortController()
-  const onAbort = () => controller.abort()
+  const ms = timeoutMs ?? 30_000
+  const timer = setTimeout(() => {
+    controller.abort(new DOMException(`Connector call timed out after ${ms}ms`, 'TimeoutError'))
+  }, ms)
+
+  if (!signal) {
+    return { signal: controller.signal, cleanup: () => clearTimeout(timer) }
+  }
+
+  if (signal.aborted) {
+    clearTimeout(timer)
+    controller.abort(signal.reason)
+    return { signal: controller.signal, cleanup: () => {} }
+  }
+
+  const onAbort = () => {
+    clearTimeout(timer)
+    controller.abort(signal.reason)
+  }
   signal.addEventListener('abort', onAbort, { once: true })
-  ts.addEventListener('abort', onAbort, { once: true })
-  return controller.signal
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', onAbort)
+    },
+  }
 }
 
 async function apiCall(
@@ -228,15 +269,20 @@ async function apiCall(
   signal?: AbortSignal,
   timeoutMs?: number
 ): Promise<ConnectorResult> {
-  const res = await fetch(url, { ...opts, signal: mergedSignal(signal, timeoutMs) })
-  const text = await res.text()
-  let data: unknown = text
-  try { data = JSON.parse(text) } catch { /* keep as string */ }
+  const merged = mergedSignal(signal, timeoutMs)
+  try {
+    const res = await fetch(url, { ...opts, signal: merged.signal })
+    const text = await res.text()
+    let data: unknown = text
+    try { data = JSON.parse(text) } catch { /* keep as string */ }
 
-  if (!res.ok) {
-    return { success: false, data, raw: `${res.status} ${res.statusText}: ${text.slice(0, 500)}` }
+    if (!res.ok) {
+      return { success: false, data, raw: `${res.status} ${res.statusText}: ${text.slice(0, 500)}` }
+    }
+    return { success: true, data, raw: text }
+  } finally {
+    merged.cleanup()
   }
-  return { success: true, data, raw: text }
 }
 
 // ---------------------------------------------------------------------------
@@ -811,15 +857,20 @@ async function getGoogleAccessToken(
 
     const jwt = `${header}.${claim}.${sig}`
 
-    const tokenRes = await fetch(sa.token_uri || 'https://oauth2.googleapis.com/token', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: `grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=${jwt}`,
-      signal: signal ? mergedSignal(signal, 10_000) : AbortSignal.timeout(10_000),
-    })
+    const merged = mergedSignal(signal, 10_000)
+    try {
+      const tokenRes = await fetch(sa.token_uri || 'https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: `grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=${jwt}`,
+        signal: merged.signal,
+      })
 
-    const tokenData = await tokenRes.json()
-    return tokenData.access_token || null
+      const tokenData = await tokenRes.json()
+      return tokenData.access_token || null
+    } finally {
+      merged.cleanup()
+    }
   } catch (err) {
     console.error('[connector-executor] Google auth failed:', err)
     return null
@@ -1357,8 +1408,9 @@ async function socialApiCall(
   signal?: AbortSignal,
   timeoutMs?: number
 ): Promise<ConnectorResult> {
+  const merged = mergedSignal(signal, timeoutMs)
   try {
-    const res = await fetch(url, { ...opts, signal: mergedSignal(signal, timeoutMs) })
+    const res = await fetch(url, { ...opts, signal: merged.signal })
     const text = await res.text()
     let data: unknown = text
     try { data = JSON.parse(text) } catch { /* keep as string */ }
@@ -1384,6 +1436,8 @@ async function socialApiCall(
       return { success: false, data: null, raw: `${platform} API request timed out.` }
     }
     return { success: false, data: null, raw: `${platform} connection failed: ${message}` }
+  } finally {
+    merged.cleanup()
   }
 }
 
@@ -1799,31 +1853,37 @@ async function executeYouTube(
       }
 
       // Initiate resumable upload
-      const initRes = await fetch(
-        'https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status',
-        {
-          method: 'POST',
-          headers: {
-            ...headers,
-            'X-Upload-Content-Type': 'video/*',
-          },
-          body: JSON.stringify(metadata),
-          signal: mergedSignal(signal, timeout),
-        }
-      )
+      const merged = mergedSignal(signal, timeout)
+      let initRes: Response
+      try {
+        initRes = await fetch(
+          'https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status',
+          {
+            method: 'POST',
+            headers: {
+              ...headers,
+              'X-Upload-Content-Type': 'video/*',
+            },
+            body: JSON.stringify(metadata),
+            signal: merged.signal,
+          }
+        )
 
-      if (!initRes.ok) {
-        const errText = await initRes.text()
-        switch (initRes.status) {
-          case 429:
-            return { success: false, data: null, raw: 'Rate limit hit. Retry after a few minutes.' }
-          case 401:
-            return { success: false, data: null, raw: 'Access token expired or invalid.' }
-          case 403:
-            return { success: false, data: null, raw: 'Insufficient permissions for this action.' }
-          default:
-            return { success: false, data: null, raw: `YouTube API error (${initRes.status}): ${errText.slice(0, 500)}` }
+        if (!initRes.ok) {
+          const errText = await initRes.text()
+          switch (initRes.status) {
+            case 429:
+              return { success: false, data: null, raw: 'Rate limit hit. Retry after a few minutes.' }
+            case 401:
+              return { success: false, data: null, raw: 'Access token expired or invalid.' }
+            case 403:
+              return { success: false, data: null, raw: 'Insufficient permissions for this action.' }
+            default:
+              return { success: false, data: null, raw: `YouTube API error (${initRes.status}): ${errText.slice(0, 500)}` }
+          }
         }
+      } finally {
+        merged.cleanup()
       }
 
       const uploadUrl = initRes.headers.get('location')
@@ -2733,14 +2793,21 @@ async function executeStoryForgeRenderer(
   if (config.params.resolution) body.resolution = config.params.resolution
 
   // Step 1: Submit render job
-  const submitRes = await fetch(`${baseUrl}/api/render`, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(body),
-    signal: mergedSignal(signal, 60_000), // 60s timeout for submission
-  })
+  const submitMerged = mergedSignal(signal, 60_000) // 60s timeout for submission
+  let submitRes: Response
+  let submitText: string
+  try {
+    submitRes = await fetch(`${baseUrl}/api/render`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+      signal: submitMerged.signal,
+    })
 
-  const submitText = await submitRes.text()
+    submitText = await submitRes.text()
+  } finally {
+    submitMerged.cleanup()
+  }
   let submitData: Record<string, unknown> = {}
   try { submitData = JSON.parse(submitText) } catch { /* keep empty */ }
 
@@ -2764,11 +2831,17 @@ async function executeStoryForgeRenderer(
       return { success: false, data: { job_id: jobId, status: 'aborted' }, raw: 'Aborted by caller' }
     }
 
-    // Wait 30s before polling (first poll after 30s)
+    // Wait 30s before polling (first poll after 30s). The abort listener is
+    // removed when the timer fires normally, so the loop no longer accumulates
+    // one {once:true} listener on the run-level signal per iteration.
     await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(resolve, pollInterval)
+      const onAbort = () => { clearTimeout(timer); reject(signal?.reason ?? new Error('Aborted')) }
+      const timer = setTimeout(() => {
+        signal?.removeEventListener('abort', onAbort)
+        resolve()
+      }, pollInterval)
       if (signal) {
-        signal.addEventListener('abort', () => { clearTimeout(timer); reject(new Error('Aborted')) }, { once: true })
+        signal.addEventListener('abort', onAbort, { once: true })
       }
     }).catch(() => {
       return // signal aborted during wait
@@ -2779,13 +2852,20 @@ async function executeStoryForgeRenderer(
       return { success: false, data: { job_id: jobId, status: 'aborted' }, raw: 'Aborted by caller' }
     }
 
-    const pollRes = await fetch(`${baseUrl}/api/render/${jobId}`, {
-      method: 'GET',
-      headers: { 'X-API-Key': apiKey },
-      signal: mergedSignal(signal, 30_000),
-    })
+    const pollMerged = mergedSignal(signal, 30_000)
+    let pollRes: Response
+    let pollText: string
+    try {
+      pollRes = await fetch(`${baseUrl}/api/render/${jobId}`, {
+        method: 'GET',
+        headers: { 'X-API-Key': apiKey },
+        signal: pollMerged.signal,
+      })
 
-    const pollText = await pollRes.text()
+      pollText = await pollRes.text()
+    } finally {
+      pollMerged.cleanup()
+    }
     let pollData: Record<string, unknown> = {}
     try { pollData = JSON.parse(pollText) } catch { /* keep empty */ }
 
@@ -2844,8 +2924,10 @@ async function executeFirecrawl(
     'Authorization': `Bearer ${apiKey}`,
     'Content-Type': 'application/json',
   }
-  const sig = mergedSignal(signal, timeout)
+  const merged = mergedSignal(signal, timeout)
+  const sig = merged.signal
 
+  try {
   switch (config.action) {
     case 'scrape': {
       const url = config.params.url || upstream
@@ -2892,6 +2974,9 @@ async function executeFirecrawl(
     default:
       return { success: false, data: null, raw: `Unknown Firecrawl action: ${config.action}` }
   }
+  } finally {
+    merged.cleanup()
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -2915,7 +3000,8 @@ async function executeStitch(
   const authHeaders: Record<string, string> = isOAuthToken
     ? { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' }
     : { 'X-Goog-Api-Key': apiKey, 'Content-Type': 'application/json' }
-  const sig = mergedSignal(signal, timeout)
+  const merged = mergedSignal(signal, timeout)
+  const sig = merged.signal
 
   /**
    * Call a Stitch MCP tool via JSON-RPC 2.0 over HTTP.
@@ -2940,24 +3026,28 @@ async function executeStitch(
     return { success: res.ok, data, raw }
   }
 
-  switch (config.action) {
-    case 'generate':
-      return stitchToolCall('generate_screen_from_text', {
-        prompt: upstream,
-        style: config.params.style || 'modern',
-      })
-    case 'get_html': {
-      const screenId = config.params.design_id
-      if (!screenId) return { success: false, data: null, raw: 'design_id is required for get_html action' }
-      return stitchToolCall('get_screen_code', { screen_id: screenId })
+  try {
+    switch (config.action) {
+      case 'generate':
+        return await stitchToolCall('generate_screen_from_text', {
+          prompt: upstream,
+          style: config.params.style || 'modern',
+        })
+      case 'get_html': {
+        const screenId = config.params.design_id
+        if (!screenId) return { success: false, data: null, raw: 'design_id is required for get_html action' }
+        return await stitchToolCall('get_screen_code', { screen_id: screenId })
+      }
+      case 'get_image': {
+        const screenId = config.params.design_id
+        if (!screenId) return { success: false, data: null, raw: 'design_id is required for get_image action' }
+        return await stitchToolCall('get_screen', { screen_id: screenId, format: config.params.format || 'png' })
+      }
+      default:
+        return { success: false, data: null, raw: `Unknown Stitch action: ${config.action}` }
     }
-    case 'get_image': {
-      const screenId = config.params.design_id
-      if (!screenId) return { success: false, data: null, raw: 'design_id is required for get_image action' }
-      return stitchToolCall('get_screen', { screen_id: screenId, format: config.params.format || 'png' })
-    }
-    default:
-      return { success: false, data: null, raw: `Unknown Stitch action: ${config.action}` }
+  } finally {
+    merged.cleanup()
   }
 }
 
@@ -3061,10 +3151,11 @@ async function executeClaudeCode(
   // Optional working directory, constrained to CLAUDE_CODE_WORKSPACE_ROOT.
   // Unset root drops the flag entirely (secure default). A set root forwards only
   // an absolute path with no '..' segment that resolves inside the root; any escape
-  // is rejected.
+  // is rejected. The root is normalized by stripping trailing separators so a
+  // configured "/workspace/" still matches "/workspace/project".
   if (config.params.add_dir) {
     const addDir = config.params.add_dir
-    const addDirRoot = process.env.CLAUDE_CODE_WORKSPACE_ROOT
+    const addDirRoot = process.env.CLAUDE_CODE_WORKSPACE_ROOT?.replace(/[\\/]+$/, '')
     if (addDirRoot) {
       const hasParentSegment = addDir.split(path.sep).includes('..')
       const resolved = path.resolve(addDir)
@@ -3079,11 +3170,18 @@ async function executeClaudeCode(
 
   const claudeBin = CLAUDE_CLI_PATH ?? 'claude'
 
+  // The dispatcher passes _timeout already in MILLISECONDS (30_000). The old
+  // `(_timeout || 120) * 1000` multiplied ms by 1000 again (8h20m). Default 120s.
+  const timeoutMs = _timeout || 120_000
+
   try {
     const { stdout, stderr } = await execFileAsync(claudeBin, args, {
-      timeout: (_timeout || 120) * 1000,
+      timeout: timeoutMs,
       maxBuffer: 10 * 1024 * 1024, // 10MB
       env: buildClaudeEnv(),
+      // Honor the run-level abort: a user cancel kills the child process
+      // instead of letting it run to completion unobserved.
+      signal: _signal,
     })
 
     const output = stdout || stderr || ''
@@ -3106,6 +3204,14 @@ async function executeClaudeCode(
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err)
 
+    // Run-level abort: surface the abort REASON (e.g. "Execution cancelled by
+    // user") so the error normalizer classifies cancellation, not timeout.
+    if (_signal?.aborted) {
+      const reason = _signal.reason
+      const reasonMsg = reason instanceof Error ? reason.message : String(reason ?? 'Aborted by caller')
+      return { success: false, data: null, raw: reasonMsg }
+    }
+
     // Only report "CLI not found" when spawn itself failed because the binary
     // doesn't exist — not for ENOENT errors from --add-dir or other paths.
     const isSpawnEnoent =
@@ -3116,8 +3222,8 @@ async function executeClaudeCode(
       return { success: false, data: null, raw: 'Claude CLI not found. Install with: npm install -g @anthropic-ai/claude-code' }
     }
 
-    if (message.includes('timed out') || message.includes('TIMEOUT')) {
-      return { success: false, data: null, raw: `Claude CLI timed out after ${_timeout || 120}s` }
+    if (message.includes('timed out') || message.includes('TIMEOUT') || (err as NodeJS.ErrnoException)?.code === 'ETIMEDOUT') {
+      return { success: false, data: null, raw: `Claude CLI timed out after ${Math.round(timeoutMs / 1000)}s` }
     }
 
     // Include stderr if available
@@ -3148,8 +3254,10 @@ async function executeBrowserbase(
     'X-BB-API-Key': apiKey,
     'Content-Type': 'application/json',
   }
-  const sig = mergedSignal(signal, timeout)
+  const merged = mergedSignal(signal, timeout)
+  const sig = merged.signal
 
+  try {
   switch (config.action) {
     case 'screenshot': {
       const url = config.params.url || upstream
@@ -3169,16 +3277,21 @@ async function executeBrowserbase(
       const sessionId = (sessionData.id || sessionData.sessionId) as string | undefined
       if (!sessionId) return { success: false, data: sessionData, raw: 'No session ID returned from Browserbase' }
 
-      // Get screenshots
-      const screenshotRes = await fetch(`${baseUrl}/sessions/${sessionId}/screenshots`, {
-        method: 'GET',
-        headers: { 'X-BB-API-Key': apiKey },
-        signal: mergedSignal(signal, timeout),
-      })
-      const screenshotText = await screenshotRes.text()
-      let screenshotData: unknown = {}
-      try { screenshotData = JSON.parse(screenshotText) } catch { /* keep empty */ }
-      return { success: screenshotRes.ok, data: screenshotData, raw: screenshotText }
+      // Get screenshots (own merged signal: fresh per-call timeout window)
+      const shotMerged = mergedSignal(signal, timeout)
+      try {
+        const screenshotRes = await fetch(`${baseUrl}/sessions/${sessionId}/screenshots`, {
+          method: 'GET',
+          headers: { 'X-BB-API-Key': apiKey },
+          signal: shotMerged.signal,
+        })
+        const screenshotText = await screenshotRes.text()
+        let screenshotData: unknown = {}
+        try { screenshotData = JSON.parse(screenshotText) } catch { /* keep empty */ }
+        return { success: screenshotRes.ok, data: screenshotData, raw: screenshotText }
+      } finally {
+        shotMerged.cleanup()
+      }
     }
     case 'trace': {
       const url = config.params.url || upstream
@@ -3198,19 +3311,27 @@ async function executeBrowserbase(
       const sessionId = (sessionData.id || sessionData.sessionId) as string | undefined
       if (!sessionId) return { success: false, data: sessionData, raw: 'No session ID returned from Browserbase' }
 
-      // Get traces
-      const traceRes = await fetch(`${baseUrl}/sessions/${sessionId}/traces`, {
-        method: 'GET',
-        headers: { 'X-BB-API-Key': apiKey },
-        signal: mergedSignal(signal, timeout),
-      })
-      const traceText = await traceRes.text()
-      let traceData: unknown = {}
-      try { traceData = JSON.parse(traceText) } catch { /* keep empty */ }
-      return { success: traceRes.ok, data: traceData, raw: traceText }
+      // Get traces (own merged signal: fresh per-call timeout window)
+      const traceMerged = mergedSignal(signal, timeout)
+      try {
+        const traceRes = await fetch(`${baseUrl}/sessions/${sessionId}/traces`, {
+          method: 'GET',
+          headers: { 'X-BB-API-Key': apiKey },
+          signal: traceMerged.signal,
+        })
+        const traceText = await traceRes.text()
+        let traceData: unknown = {}
+        try { traceData = JSON.parse(traceText) } catch { /* keep empty */ }
+        return { success: traceRes.ok, data: traceData, raw: traceText }
+      } finally {
+        traceMerged.cleanup()
+      }
     }
     default:
       return { success: false, data: null, raw: `Unknown Browserbase action: ${config.action}` }
+  }
+  } finally {
+    merged.cleanup()
   }
 }
 
@@ -3232,8 +3353,10 @@ async function executeVercelConnector(
     'Authorization': `Bearer ${token}`,
     'Content-Type': 'application/json',
   }
-  const sig = mergedSignal(signal, timeout)
+  const merged = mergedSignal(signal, timeout)
+  const sig = merged.signal
 
+  try {
   switch (config.action) {
     case 'deploy': {
       const res = await fetch(`${baseUrl}/v13/deployments`, {
@@ -3283,6 +3406,9 @@ async function executeVercelConnector(
     }
     default:
       return { success: false, data: null, raw: `Unknown Vercel action: ${config.action}` }
+  }
+  } finally {
+    merged.cleanup()
   }
 }
 
@@ -3781,23 +3907,29 @@ async function executeElevenLabs(
       const text = upstream || config.params.text || ''
       if (!text) return { success: false, data: null, raw: 'Text content is required' }
 
-      const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`, {
-        method: 'POST',
-        headers: { ...headers, Accept: 'application/json' },
-        body: JSON.stringify({
-          text,
-          model_id: config.params.model_id || 'eleven_multilingual_v2',
-          voice_settings: {
-            stability: parseFloat(config.params.stability || '0.5'),
-            similarity_boost: parseFloat(config.params.similarity_boost || '0.75'),
-          },
-        }),
-        signal: mergedSignal(signal, timeout || 60_000),
-      })
+      const ttsMerged = mergedSignal(signal, timeout || 60_000)
+      let res: Response
+      try {
+        res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`, {
+          method: 'POST',
+          headers: { ...headers, Accept: 'application/json' },
+          body: JSON.stringify({
+            text,
+            model_id: config.params.model_id || 'eleven_multilingual_v2',
+            voice_settings: {
+              stability: parseFloat(config.params.stability || '0.5'),
+              similarity_boost: parseFloat(config.params.similarity_boost || '0.75'),
+            },
+          }),
+          signal: ttsMerged.signal,
+        })
 
-      if (!res.ok) {
-        const errText = await res.text()
-        return { success: false, data: null, raw: `ElevenLabs error (${res.status}): ${errText.slice(0, 500)}` }
+        if (!res.ok) {
+          const errText = await res.text()
+          return { success: false, data: null, raw: `ElevenLabs error (${res.status}): ${errText.slice(0, 500)}` }
+        }
+      } finally {
+        ttsMerged.cleanup()
       }
 
       // Audio is returned as binary — return metadata
@@ -4143,8 +4275,10 @@ async function executeVertexAI(
   if (!apiKey) return { success: false, data: null, raw: 'Gemini API key is required' }
 
   const baseUrl = 'https://generativelanguage.googleapis.com/v1beta'
-  const sig = mergedSignal(signal, timeout)
+  const merged = mergedSignal(signal, timeout)
+  const sig = merged.signal
 
+  try {
   switch (config.action) {
     case 'generate_text': {
       const model = config.params.model || 'gemini-2.5-flash'
@@ -4265,6 +4399,9 @@ async function executeVertexAI(
 
     default:
       return { success: false, data: null, raw: `Unknown Vertex AI action: ${config.action}` }
+  }
+  } finally {
+    merged.cleanup()
   }
 }
 
@@ -4879,15 +5016,20 @@ async function getGoogleAccessTokenWithScopes(
 
     const jwt = `${header}.${claim}.${sig}`
 
-    const tokenRes = await fetch(sa.token_uri || 'https://oauth2.googleapis.com/token', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: `grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=${jwt}`,
-      signal: signal ? mergedSignal(signal, 10_000) : AbortSignal.timeout(10_000),
-    })
+    const merged = mergedSignal(signal, 10_000)
+    try {
+      const tokenRes = await fetch(sa.token_uri || 'https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: `grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=${jwt}`,
+        signal: merged.signal,
+      })
 
-    const tokenData = await tokenRes.json()
-    return tokenData.access_token || null
+      const tokenData = await tokenRes.json()
+      return tokenData.access_token || null
+    } finally {
+      merged.cleanup()
+    }
   } catch (err) {
     console.error('[connector-executor] Google auth (scoped) failed:', err)
     return null

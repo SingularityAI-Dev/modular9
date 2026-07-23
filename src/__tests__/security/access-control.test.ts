@@ -188,7 +188,10 @@ describe("Access control: all authenticated routes have auth gates", () => {
     expect(webhookRoute).toBeDefined()
     // Webhook route should NOT have session auth (it's HMAC-only by design)
     const content = readRouteFile(webhookRoute!)
-    // It should have HMAC verification instead
-    expect(content).toContain("verifyHmacSignature")
+    // It should have HMAC verification instead (verifyWebhookRequest wraps the
+    // timestamped + legacy HMAC schemes; verifyHmacSignature was its precursor)
+    const hasHmacVerification =
+      content.includes("verifyWebhookRequest") || content.includes("verifyHmacSignature")
+    expect(hasHmacVerification).toBe(true)
   })
 })

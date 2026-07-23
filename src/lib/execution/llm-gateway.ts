@@ -76,16 +76,21 @@ class Semaphore {
 
 const nvidiaSemaphore = new Semaphore(NVIDIA_MAX_CONCURRENT)
 
-/** Abortable sleep — rejects with AbortError if the signal fires mid-wait. */
+/**
+ * Abortable sleep: rejects with the signal's abort REASON if it fires mid-wait
+ * (falling back to a bare AbortError when no reason was provided). Propagating
+ * the reason keeps cancellation classification intact through retry backoff:
+ * a user cancel must not surface as "Workflow timed out".
+ */
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
-      reject(new DOMException("Aborted", "AbortError"))
+      reject(signal.reason ?? new DOMException("Aborted", "AbortError"))
       return
     }
     const onAbort = () => {
       clearTimeout(timer)
-      reject(new DOMException("Aborted", "AbortError"))
+      reject(signal?.reason ?? new DOMException("Aborted", "AbortError"))
     }
     const timer = setTimeout(() => {
       signal?.removeEventListener("abort", onAbort)

@@ -151,11 +151,17 @@ export async function executeInline({ jobData, send }: InlineExecutorParams): Pr
     // calls the direct send() callback for legacy compatibility and the local
     // in-process bus in local inline mode. The engine stamps the monotonic
     // `_eventId` on `tagged` before calling this.
+    // Never throws/rejects on delivery failure: fire-and-forget emit sites
+    // (node:chunk) must not be able to surface an unhandled rejection.
     emit: async (event, tagged) => {
       console.log(`[inline-executor] event ${event.event} for run ${runId}`)
-      send(event.event, tagged)
-      if (localBus) {
-        publishLocal(runId, event.event, tagged)
+      try {
+        send(event.event, tagged)
+        if (localBus) {
+          publishLocal(runId, event.event, tagged)
+        }
+      } catch (sendErr) {
+        console.error(`[inline-executor] send failed for run ${runId}:`, sendErr)
       }
       if (upstash) {
         try {

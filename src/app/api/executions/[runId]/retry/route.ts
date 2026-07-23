@@ -18,6 +18,7 @@ import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
 import { db } from "@/lib/db"
 import { workflows, executionHistory } from "@/lib/db/schema"
 import { getJurisdiction } from "@/actions/credentials"
+import { collectAncestors } from "@/lib/execution/dag"
 import type { NodeLog } from "@/types/execution"
 
 export const runtime = "nodejs"
@@ -74,18 +75,8 @@ export async function POST(
     return NextResponse.json({ error: "Execution not found" }, { status: 404 })
   }
 
-  // Step 4: Build cached outputs from the original run's node logs
+  // Step 4: Verify the retry node exists in the original run's logs
   const nodeLogs = (originalRun.nodeLogs ?? []) as NodeLog[]
-  const cachedOutputs: Record<string, string> = {}
-
-  for (const log of nodeLogs) {
-    // Only cache outputs from successfully completed nodes
-    if (log.status === "complete" && log.output != null) {
-      cachedOutputs[log.nodeId] = log.output
-    }
-  }
-
-  // Verify the retry node exists in the original run's logs
   const retryNodeLog = nodeLogs.find((l) => l.nodeId === nodeId)
   if (!retryNodeLog) {
     return NextResponse.json(
@@ -112,6 +103,23 @@ export async function POST(
 
   const nodes = canvas?.nodes ?? []
   const edges = canvas?.edges ?? []
+
+  // Step 5b: Build cached outputs from the original run's node logs, restricted
+  // to ANCESTORS of the retry node. Caching every completed node would make
+  // nodes downstream of the retry point replay their stale outputs and discard
+  // the fresh retry result. The retry node itself is excluded by construction
+  // (it is never its own ancestor), so it always re-executes.
+  const ancestorIds = collectAncestors(
+    edges as Array<{ source: string; target: string }>,
+    nodeId
+  )
+  const cachedOutputs: Record<string, string> = {}
+  for (const log of nodeLogs) {
+    // Only cache outputs from successfully completed ancestor nodes
+    if (log.status === "complete" && log.output != null && ancestorIds.has(log.nodeId)) {
+      cachedOutputs[log.nodeId] = log.output
+    }
+  }
 
   // Step 6: Create new execution record
   const [record] = await db

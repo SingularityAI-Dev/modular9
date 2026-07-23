@@ -68,3 +68,41 @@ export function topologicalSort(nodes: Node[], edges: Edge[]): Node[] {
 
   return sorted
 }
+
+/**
+ * Collects the transitive ANCESTOR set of a node: every node from which the
+ * given node is reachable by following edges forward (equivalently, walking
+ * the node's incoming edges backwards, transitively).
+ *
+ * Used by the retry route (Phase 32): only completed ancestors of the retry
+ * node may be replayed from cache. Nodes downstream of (or parallel to) the
+ * retry point must re-execute so they consume the FRESH retry output instead
+ * of replaying stale results. The node itself is never included.
+ *
+ * Pure function over minimal edge shape so routes can pass serialized canvas
+ * edges directly and tests can drive it without React Flow types.
+ */
+export function collectAncestors(
+  edges: Array<{ source: string; target: string }>,
+  nodeId: string
+): Set<string> {
+  // target -> [sources] reverse adjacency
+  const incoming = new Map<string, string[]>()
+  for (const e of edges) {
+    const sources = incoming.get(e.target)
+    if (sources) sources.push(e.source)
+    else incoming.set(e.target, [e.source])
+  }
+
+  const ancestors = new Set<string>()
+  const stack = [...(incoming.get(nodeId) ?? [])]
+  while (stack.length > 0) {
+    const current = stack.pop()!
+    if (ancestors.has(current)) continue
+    ancestors.add(current)
+    for (const parent of incoming.get(current) ?? []) {
+      if (!ancestors.has(parent)) stack.push(parent)
+    }
+  }
+  return ancestors
+}

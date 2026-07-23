@@ -47,7 +47,7 @@ vi.mock("child_process", () => ({
 
 // Imported AFTER the mock so both the module-load execSync and the executors'
 // `await import('child_process')` resolve to the mock.
-import { executeConnector } from "@/lib/execution/connector-executor"
+import { executeConnector, mergedSignal } from "@/lib/execution/connector-executor"
 
 // ---------------------------------------------------------------------------
 // Env save/restore, repo house style (no vi.stubEnv)
@@ -214,5 +214,119 @@ describe("Claude Code add_dir root restriction", () => {
     const idx = argv.indexOf("--add-dir")
     expect(idx).toBeGreaterThanOrEqual(0)
     expect(argv[idx + 1]).toBe("/workspace/project")
+  })
+
+  it("normalizes a trailing slash on the configured root", async () => {
+    process.env.CLAUDE_CODE_WORKSPACE_ROOT = "/workspace/"
+    await claude({}, { add_dir: "/workspace/project" })
+    expect(mocks.execFile).toHaveBeenCalledTimes(1)
+    const argv = mocks.execFile.mock.calls[0][1] as string[]
+    const idx = argv.indexOf("--add-dir")
+    expect(idx).toBeGreaterThanOrEqual(0)
+    expect(argv[idx + 1]).toBe("/workspace/project")
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Claude Code: signal + timeout unit (Phase 3)
+// ---------------------------------------------------------------------------
+describe("Claude Code signal and timeout forwarding", () => {
+  it("passes the abort signal and a millisecond timeout to execFile", async () => {
+    const controller = new AbortController()
+    await executeConnector(
+      "claude-code",
+      { action: "prompt", auth: {}, params: {} },
+      "do a thing",
+      controller.signal,
+      30_000
+    )
+    expect(mocks.execFile).toHaveBeenCalledTimes(1)
+    const opts = mocks.execFile.mock.calls[0][2] as { timeout: number; signal?: AbortSignal }
+    // Dispatcher timeout is ALREADY in ms; the old code multiplied by 1000 (8h20m)
+    expect(opts.timeout).toBe(30_000)
+    expect(opts.signal).toBe(controller.signal)
+  })
+
+  it("surfaces the abort reason when the run-level signal cancelled the call", async () => {
+    const controller = new AbortController()
+    controller.abort(new Error("Execution cancelled by user"))
+    mocks.execFile.mockImplementationOnce((...callArgs: unknown[]) => {
+      const cb = callArgs[callArgs.length - 1]
+      if (typeof cb === "function") {
+        ;(cb as (e: unknown, r: unknown) => void)(
+          Object.assign(new Error("The operation was aborted"), { code: "ABORT_ERR" }),
+          { stdout: "", stderr: "" }
+        )
+      }
+    })
+    const res = await executeConnector(
+      "claude-code",
+      { action: "prompt", auth: {}, params: {} },
+      "do a thing",
+      controller.signal,
+      30_000
+    )
+    expect(res.success).toBe(false)
+    expect(res.raw).toContain("cancelled by user")
+  })
+})
+
+// ---------------------------------------------------------------------------
+// mergedSignal: reason propagation + listener/timer cleanup (Phase 3)
+// ---------------------------------------------------------------------------
+describe("mergedSignal", () => {
+  it("propagates the outer signal's abort reason onto the merged signal", () => {
+    const outer = new AbortController()
+    const merged = mergedSignal(outer.signal, 60_000)
+    const reason = new Error("Execution cancelled by user")
+    outer.abort(reason)
+    expect(merged.signal.aborted).toBe(true)
+    expect(merged.signal.reason).toBe(reason)
+    merged.cleanup()
+  })
+
+  it("propagates the reason when the outer signal was already aborted", () => {
+    const outer = new AbortController()
+    const reason = new Error("Execution cancelled by user")
+    outer.abort(reason)
+    const merged = mergedSignal(outer.signal, 60_000)
+    expect(merged.signal.aborted).toBe(true)
+    expect(merged.signal.reason).toBe(reason)
+    merged.cleanup()
+  })
+
+  it("aborts with a distinguishable TimeoutError reason when the timeout elapses", () => {
+    vi.useFakeTimers()
+    try {
+      const merged = mergedSignal(undefined, 50)
+      expect(merged.signal.aborted).toBe(false)
+      vi.advanceTimersByTime(51)
+      expect(merged.signal.aborted).toBe(true)
+      expect((merged.signal.reason as DOMException).name).toBe("TimeoutError")
+      merged.cleanup()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("cleanup detaches the outer-signal listener: a later abort does not touch the merged signal", () => {
+    const outer = new AbortController()
+    const merged = mergedSignal(outer.signal, 60_000)
+    merged.cleanup()
+    outer.abort(new Error("Execution cancelled by user"))
+    expect(merged.signal.aborted).toBe(false)
+  })
+
+  it("cleanup clears the timeout timer: the merged signal never fires after settle", () => {
+    vi.useFakeTimers()
+    try {
+      const outer = new AbortController()
+      const merged = mergedSignal(outer.signal, 50)
+      merged.cleanup()
+      vi.advanceTimersByTime(1_000)
+      expect(merged.signal.aborted).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
