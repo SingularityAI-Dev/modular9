@@ -1,22 +1,22 @@
 # Status
 
-> Updated: 2026-07-18
+> Updated: 2026-07-23
 
 ## Where we are
 
-Modular9 runs under a two-Claude architect/executor loop (Fable5 plans, Opus 4.8 builds; artifacts in gitignored `loop/`). Brief 003 (connector shell-out security hardening) is ACCEPTED: the Architect re-ran every Phase 3b item against the repo (build clean; full suite 436 passed, only the 6 known stale/flaky failures, zero new; diff exactly the 2 files; NotebookLM argv-only; `buildClaudeEnv()` at both Claude sites; 14 tests exercising real injection/env cases; no em-dash or model strings in added lines). NotebookLM went from shell `exec` to argv `execFile` with `notebook_id`/`style`/`difficulty` validation; the Claude child env is scoped to an allow-list (server secrets + `NODE_OPTIONS` withheld); `--permission-mode` allow-listed (`bypassPermissions` rejected); `--add-dir` constrained to `CLAUDE_CODE_WORKSPACE_ROOT`. Pushed: `e7e797a` (the fix) and `e3e8a70` (docs accept + the now-corrected CLAUDE.md security gotcha). `origin/main` is at `e3e8a70`, in sync with local; nothing held local.
+The full Fable audit cycle (2026-07-22/23) is executed and pushed. A six-sweep audit (report local at `M9_FABLE_REPORT.md`, gitignored) fed an approved 9-phase improvement plan; phases 0-7 plus Brief 005 and the security riders are ALL on `origin/main`, sixteen commits from `8cca9d7` through `07ec610`. Suite fully green (471 passed / 2 todo; the 4 formerly stale/flaky test files were fixed, not quarantined), eslint 0 errors, build clean, CI now exists (`.github/workflows/ci.yml`).
+
+Headlines: the WhatsApp session route is auth-gated with path-traversal validation; the FlagsStrip conditional-hooks crash is fixed and `rules-of-hooks` is an error again; Neon/Upstash no longer execute upstream LLM text by default; the dual-executor duplication is GONE (shared `runWorkflowDag` engine in `dag-runner.ts`, worker 1263 to 561 lines, inline 857 to 197); cancellation is correct end to end (reason-threaded aborts, cancel-before-pickup fixed, connector failure halts the run, retry caches ancestors only, the 8h20m claude-code timeout bug fixed); Docker/self-host actually builds (pnpm Dockerfile, BUILD_STANDALONE, pgvector image); the repo face is honest (LICENSE, real landing page, open-beta pricing with no fake tiers, README truths); webhooks have replay protection; every execution-start endpoint is rate-limited; hot-path DB indexes incl. HNSW are migrated; `src/middleware.ts` is now `src/proxy.ts`.
 
 ## Recent
 
-- 2026-07-18: Brief 003 accepted by the Architect after full repo verification; NotebookLM injection closed, Claude env scoped. Executor's build gate caught a real `ProcessEnv`/`NODE_ENV` type error tsc/vitest miss; fixed. Test-path note: the pasted `/goal` prompt's `src/__tests__/` rendered as bold in chat and reached the Executor as `src/tests/`; the Executor correctly used the brief's path (vitest only collects `src/__tests__/**`). Report `loop/reports/003-connector-shell-hardening.md`.
-- 2026-07-17: Brief 002 Smart Skill Router selection engine delivered green (`8cbd852`), now pushed. Offline 91-vector 1024-dim index + `selectSkillForContext` (gating, floor, filter-model selection, null-degrade), 19 tests, isolated from the execution path (wiring is Brief 004). Matt Pocock skills per-repo config scaffolded (`8cec5ff`), also pushed.
-- 2026-07-16: Three-track deep audit in `.planning/current-plan.md` (ranked backlog + open-core recommendation, undecided): NotebookLM injection (now fixed), `LICENSE` missing, billing a UI facade, dual-executor duplication the top structural debt.
+- 2026-07-23: Phases 2/3/5/7 + hygiene + Brief 005 + security riders landed. Engine extraction `85b2937`; cancellation/retry correctness `dbd7be9`; streaming hardening `f338501`; deploy repair `6f0157b`; kb-verifier pack + kb-qa-verify template `27ca9ce`; webhook timestamped HMAC `613cc99`; exec rate limiting `07ec610`.
+- 2026-07-22: Full audit + plan approval; Phases 0/1/4/6 landed (`8cca9d7`, `785a4fd`, `2e1d164`, `07404e9`, `2e750b5`).
 
 ## Next
 
-- Brief 004 (next Architect unit): router wiring (opt-in per-edge Smart Skill Routing toggle, inject winner into `activeCustomSkills`, both executors + canvas UI, LOGIC.md selection contract) built on `selectSkillForContext`.
-- Brief 005: kb-verifier pack membership in `packs.ts` + "KB Q&A + Verify" template.
-- Credibility pass (open-core path): `LICENSE` (MIT), CI running vitest + tsc + lint + build, root landing page, honest pricing copy.
-- Operator security action, still open: rotate the leaked Google credentials (OAuth client secret + Gmail service-account key by `private_key_id`).
-- Carried: 3 MEDIUM worker/inline parity gaps; `src/middleware.ts` to `src/proxy.ts` rename; grounded-audit line-number UAT re-run.
-- Awaiting Rainier: sidebar trigger rows, keep state-color dot or brand-only?
+- **Brief 004 (Smart Skill Router wiring)**: now single-site in `dag-runner.ts`; opt-in per-edge toggle, inject winner into `activeCustomSkills`, canvas UI, LOGIC.md selection contract.
+- **OPERATOR, STILL OPEN: rotate the leaked Google credentials** (OAuth client secret + Gmail service-account key), fully recoverable from public git history at `a1226af`. Nothing in-repo can close this.
+- Phase 9 remainder: connector-executor split into per-connector modules, dialog splits, white-block consolidation, look-ahead-filter model literal to SSOT, Google JWT base64url, KB-node failure policy (still soft-continues, inconsistent with connectors), lint warning burn-down (135), tsc-in-CI via test tsconfig, TS 7.0 upgrade, dependency majors.
+- Legacy webhook body-only signatures: deprecation warning logs today; schedule the enforcement flip.
+- Owed UATs carried: grounded-audit line-number re-run; utility-LLM fallback live run.
