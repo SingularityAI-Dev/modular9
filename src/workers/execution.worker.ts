@@ -1,22 +1,20 @@
 /**
- * BullMQ execution worker — standalone Node.js process.
+ * BullMQ execution worker: standalone Node.js process.
  *
  * This file runs OUTSIDE of Next.js as a separate long-lived process:
  *   npm run worker:dev   (dev with file watching)
  *   npm run worker       (production)
  *
- * Responsibilities:
+ * Responsibilities (transport layer only; the DAG orchestration itself lives
+ * in the shared engine at src/lib/execution/dag-runner.ts):
  * - Picks up jobs from the 'workflow-executions' BullMQ queue
- * - Traverses the workflow DAG in topological sort order (EXEC-01, EXEC-06)
- * - For each edge with a filter instruction or downstream inputSchema, calls
- *   runLookAheadFilter() to reshape data before passing to the next node (Phase 4)
- * - Calls runAgentNode() for each node: loads skill, calls LLM (EXEC-03 partial)
  * - Publishes ExecutionEvent objects to Redis pub/sub channel run:{runId} (EXEC-02)
+ *   and appends them to the run:{runId}:events list for replay
  * - Enforces wall-clock timeout via AbortController (EXEC-04)
- * - Checks token ceiling after each node (EXEC-04) — look-ahead tokens tracked separately
- * - Polls cancel:{runId} Redis key for user-initiated cancellation
+ * - Subscribes to cancel:{runId} pub/sub for push cancellation and probes the
+ *   cancel:{runId} key per node via the engine's checkCancelled() hook
  * - Each run gets its own AbortController and ioredis clients (EXEC-05 isolation)
- * - Updates executionHistory status in PostgreSQL on start, complete, and error
+ * - Runs the kb-ingest worker, HTTP health server, keepalive, and shutdown handlers
  *
  * Path aliases (@/) are resolved by tsx using the tsconfig.json paths config.
  */
@@ -24,31 +22,16 @@
 import { createServer } from "node:http"
 import { Worker, UnrecoverableError, type Job } from "bullmq"
 import { Redis } from "ioredis"
-import { eq, and, isNull, sql } from "drizzle-orm"
-import type { Node, Edge } from "@xyflow/react"
+import { eq } from "drizzle-orm"
 
 import { db } from "@/lib/db"
-import { executionHistory, kbDocuments, knowledgeChunks } from "@/lib/db/schema"
-import { topologicalSort } from "@/lib/execution/dag"
-import { runAgentNode } from "@/lib/execution/agent-runner"
-import { LogicMiddleware } from "@/lib/execution/logic-middleware"
-import { runLookAheadFilter, resolveFilterModel } from "@/lib/execution/look-ahead-filter"
-import type { LookAheadEdgeData } from "@/lib/execution/look-ahead-filter"
-import { loadSkillContent } from "@/lib/plugins/registry"
-import { checkTokenLimit } from "@/lib/execution/limits"
-import { normalizeError } from "@/lib/execution/error-normalizer"
-import { applyEvidenceFilter, EVIDENCE_BOUND_PLUGIN_IDS } from "@/lib/execution/evidence-filter"
+import { kbDocuments, knowledgeChunks } from "@/lib/db/schema"
+import { runWorkflowDag, type DagRunnerContext } from "@/lib/execution/dag-runner"
 import { MissingCredentialError, CredentialDecryptionError } from "@/lib/execution/errors"
-import type { ExecutionJobData, ExecutionEvent, NodeLog, EdgeFilterLog } from "@/types/execution"
-import { CONNECTOR_PLUGIN_IDS, executeConnector, type ConnectorConfig } from "@/lib/execution/connector-executor"
-import { retrieveKnowledgeContext, type KBRetrievalConfig } from "@/lib/knowledge-base/retriever"
-import { isKnowledgeBaseEnabled } from "@/lib/feature-flags"
+import type { ExecutionJobData } from "@/types/execution"
 import { ingestDocument } from "@/lib/knowledge-base/ingest"
 import { DocumentExtractionError } from "@/lib/knowledge-base/extract/errors"
 import { kbProgressChannel, KB_INGEST_QUEUE_NAME, type KBIngestJobData, type KBProgressEvent } from "@/types/kb-ingest"
-import { summarizeRun } from "@/lib/execution/summarizer"
-import { resolveUtilityModelChain } from "@/lib/execution/model-resolver"
-import type { LogicSpec } from "@logic-md/core"
 
 // ---------------------------------------------------------------------------
 // Redis connection factory
@@ -155,143 +138,34 @@ function logRedisTarget(): void {
 }
 
 // ---------------------------------------------------------------------------
-// Database helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Sets the run status to 'running' and records the start timestamp.
- * Called at the beginning of each job before any node execution.
- */
-async function updateRunStatus(runId: string, status: "running"): Promise<void> {
-  await db
-    .update(executionHistory)
-    .set({
-      status,
-      startedAt: new Date(),
-    })
-    .where(eq(executionHistory.id, runId))
-}
-
-/**
- * Marks a run as complete — sets status, completedAt, total tokens, and node logs.
- */
-async function updateRunComplete(
-  runId: string,
-  totalTokens: { prompt: number; completion: number },
-  nodeLogs: NodeLog[]
-): Promise<void> {
-  await db
-    .update(executionHistory)
-    .set({
-      status: "complete",
-      completedAt: new Date(),
-      tokenUsed: totalTokens.prompt + totalTokens.completion,
-      nodeLogs: nodeLogs as unknown as typeof executionHistory.$inferInsert["nodeLogs"],
-    })
-    .where(eq(executionHistory.id, runId))
-}
-
-/**
- * Marks a run as errored — sets status, completedAt, error message, and partial node logs.
- */
-async function updateRunError(
-  runId: string,
-  errorMessage: string,
-  nodeLogs: NodeLog[],
-  failedNodeId?: string | null
-): Promise<void> {
-  await db
-    .update(executionHistory)
-    .set({
-      status: "error",
-      completedAt: new Date(),
-      errorMessage,
-      nodeLogs: nodeLogs as unknown as typeof executionHistory.$inferInsert["nodeLogs"],
-      ...(failedNodeId ? { failedNodeId } : {}),
-    })
-    .where(eq(executionHistory.id, runId))
-}
-
-// ---------------------------------------------------------------------------
-// DAG topology helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Returns all edges whose source matches the given node ID.
- * Used to find outgoing edges for look-ahead filter calls (fan-out support).
- */
-function getOutgoingEdges(nodeId: string, edges: Edge[]): Edge[] {
-  return edges.filter((e) => e.source === nodeId)
-}
-
-/**
- * Returns all edges whose target matches the given node ID.
- * Used to resolve which predecessor nodes feed input to this node.
- */
-function getIncomingEdges(nodeId: string, edges: Edge[]): Edge[] {
-  return edges.filter((e) => e.target === nodeId)
-}
-
-// ---------------------------------------------------------------------------
 // BullMQ Worker
 // ---------------------------------------------------------------------------
 
 const worker = new Worker<ExecutionJobData>(
   "workflow-executions",
   async (job: Job<ExecutionJobData>) => {
-    const { runId, userId, nodes, edges, tokenCeiling, timeoutMinutes, payload, jurisdiction, retryFromNodeId, cachedOutputs } = job.data
+    const { runId, timeoutMinutes, retryFromNodeId } = job.data
     console.log(`[worker] processing job for run ${runId}${retryFromNodeId ? ` (retry from ${retryFromNodeId})` : ''}`)
 
-    // Instantiate LogicMiddleware once per run. The middleware holds the workflow-level
-    // LogicSpec as the base layer for the three-layer merge cascade. Currently workflow-level
-    // logic config is not part of ExecutionJobData (no canvas.logicConfig field yet), so we
-    // pass undefined — the middleware degrades gracefully to per-plugin and per-node layers only.
-    // When canvas-level logicConfig is added to ExecutionJobData in a future phase, update here.
-    const canvasLogicConfig = (job.data as unknown as { logicConfig?: LogicSpec }).logicConfig
-    const logicMiddleware = new LogicMiddleware(canvasLogicConfig)
-
-    // Each run gets its own Redis clients — isolated, no cross-run state (EXEC-05)
+    // Each run gets its own Redis clients: isolated, no cross-run state (EXEC-05)
     const pubClient = createRedisClient()
     const cancelCheckClient = createRedisClient()
 
-    // Monotonic event ID counter — injected into every event payload as `_eventId`.
-    // Shared transport-layer field used by SSE route (emits `id:` frames) and
-    // the /events replay endpoint. Not part of ExecutionEvent type.
-    let nextEventId = 0
     const eventListKey = `run:${runId}:events`
     let eventListTtlSet = false
 
-    // Publish helper — serialises event to Redis channel keyed by runId
-    // AND appends to the per-run events list (single source of truth for replay,
-    // regardless of execution path). Pub/sub remains for low-latency fanout.
-    const publish = async (event: ExecutionEvent): Promise<void> => {
-      console.log(`[worker] publish ${event.event} for run ${runId}`)
-      const eventId = nextEventId++
-      const tagged = { ...(event as unknown as Record<string, unknown>), _eventId: eventId }
-      const serialized = JSON.stringify(tagged)
-      await pubClient.publish(`run:${runId}`, serialized)
-      try {
-        await pubClient.rpush(eventListKey, serialized)
-        if (!eventListTtlSet) {
-          await pubClient.expire(eventListKey, 3600)
-          eventListTtlSet = true
-        }
-      } catch (listErr) {
-        console.error(`[worker] RPUSH events list failed for run ${runId}:`, listErr)
-      }
-    }
-
-    // Per-run AbortController — wall-clock timeout (EXEC-04)
+    // Per-run AbortController: wall-clock timeout (EXEC-04)
     const controller = new AbortController()
     const timeoutHandle = setTimeout(() => {
       controller.abort(new Error(`Workflow timed out after ${timeoutMinutes} minutes`))
     }, timeoutMinutes * 60 * 1000)
 
-    // Phase 25.1 Layer 3 — replace 2s cancel polling with Redis pub/sub.
+    // Phase 25.1 Layer 3: push cancellation via Redis pub/sub.
     // cancelCheckClient is a dedicated ioredis client (see createRedisClient() above),
     // safe to put into subscriber mode. The cancel route PUBLISHes `cancel:${runId}`
-    // when the user hits stop; the SET key is still written as a late-join fallback
-    // but we no longer poll it.
+    // when the user hits stop. The SET key is still written by the route and is
+    // probed per node via the engine's checkCancelled() hook below, which also
+    // catches cancels issued while the job sat queued (lost-cancel-before-pickup).
     await cancelCheckClient.subscribe(`cancel:${runId}`)
     cancelCheckClient.on("message", (channel, _message) => {
       if (channel === `cancel:${runId}` && !controller.signal.aborted) {
@@ -300,624 +174,49 @@ const worker = new Worker<ExecutionJobData>(
       }
     })
 
-    // Running totals (reset per run — no shared state)
-    const totalTokens = { prompt: 0, completion: 0 }
-
-    // Look-ahead tokens tracked SEPARATELY — NOT fed to checkTokenLimit (Pitfall 7)
-    // Node token ceiling governs node execution; look-ahead is per-edge utility cost
-    const totalLookAheadTokens = { prompt: 0, completion: 0 }
-
-    const nodeLogs: NodeLog[] = []
-    const edgeFilterLogs: EdgeFilterLog[] = []
-
-    // Phase 4: nodeOutputs Map replaces linear previousOutput (Pitfall 1 / fan-out support)
-    // Maps nodeId → full output text from that node's LLM call
-    const nodeOutputs = new Map<string, string>()
-
-    // Phase 4: filteredInputs Map stores the look-ahead-filtered input for each edge
-    // Maps edgeId → input text after filtering (what the target node receives via that edge)
-    // Keyed by edge id so N parents writing to the same join node each get their own slot
-    const filteredInputs = new Map<string, string>()
-
-    // Type the edges array for React Flow operations
-    const typedEdges = edges as Edge[]
+    // Transport adapter for the shared DAG engine.
+    const ctx: DagRunnerContext = {
+      logPrefix: "[worker]",
+      // Serialise event to the Redis channel keyed by runId AND append to the
+      // per-run events list (single source of truth for replay, regardless of
+      // execution path). Pub/sub remains for low-latency fanout. The engine
+      // stamps the monotonic `_eventId` on `tagged` before calling this.
+      emit: async (event, tagged) => {
+        console.log(`[worker] publish ${event.event} for run ${runId}`)
+        const serialized = JSON.stringify(tagged)
+        await pubClient.publish(`run:${runId}`, serialized)
+        try {
+          await pubClient.rpush(eventListKey, serialized)
+          if (!eventListTtlSet) {
+            await pubClient.expire(eventListKey, 3600)
+            eventListTtlSet = true
+          }
+        } catch (listErr) {
+          console.error(`[worker] RPUSH events list failed for run ${runId}:`, listErr)
+        }
+      },
+      // Per-node cancel probe: GET the cancel:{runId} key. The cancel route SETs
+      // it before publishing, so a cancel issued before job pickup is seen at the
+      // first node iteration instead of being lost.
+      checkCancelled: async () => {
+        try {
+          const cancelled = await pubClient.get(`cancel:${runId}`)
+          return Boolean(cancelled)
+        } catch {
+          // Redis read failure during the probe is non-fatal
+          return false
+        }
+      },
+      controller,
+      // pubClient doubles as the look-ahead filter cache client (GET/SET)
+      lookAheadRedis: pubClient,
+    }
 
     try {
-      // Mark run as running in DB before any node execution
-      await updateRunStatus(runId, "running")
-
-      // Topological sort — deterministic execution order (EXEC-01, EXEC-06)
-      const sortedNodes = topologicalSort(nodes as Node[], typedEdges)
-
-      // Resolve the look-ahead filter model ONCE per run — the user's available
-      // providers don't change mid-execution, so this avoids N redundant DB queries
-      const filterModel = await resolveFilterModel(userId)
-
-      for (const node of sortedNodes) {
-        // Bail out immediately if the run was already aborted (timeout hit or pub/sub cancel)
-        if (controller.signal.aborted) break
-
-        // -----------------------------------------------------------------
-        // Skip trigger nodes — they are entry-point metadata, not executable
-        // specialist nodes. Treat as pass-through: store the job payload
-        // (or empty string for manual runs) as their output so downstream
-        // specialist nodes receive it as input.
-        // -----------------------------------------------------------------
-        if (node.type === "trigger") {
-          const triggerType = (node.data as { type?: string }).type ?? "trigger"
-          const triggerName = `Trigger (${triggerType})`
-          const triggerOutput = payload != null
-          ? (typeof payload === "string" ? payload : JSON.stringify(payload))
-          : ""
-
-          nodeOutputs.set(node.id, triggerOutput)
-
-          const triggerInput = triggerOutput || null
-          await publish({ event: "node:start", nodeId: node.id, nodeName: triggerName, input: triggerInput })
-          await publish({
-            event: "node:complete",
-            nodeId: node.id,
-            input: triggerInput,
-            output: triggerOutput,
-            tokens: { prompt: 0, completion: 0 },
-            durationMs: 0,
-          })
-
-          nodeLogs.push({
-            nodeId: node.id,
-            nodeName: triggerName,
-            status: "complete",
-            input: triggerInput,
-            output: triggerOutput,
-            tokens: { prompt: 0, completion: 0 },
-            durationMs: 0,
-            error: null,
-          })
-
-          // Set downstream inputs directly (no look-ahead filter needed for triggers)
-          const triggerOutEdges = getOutgoingEdges(node.id, typedEdges)
-          for (const outEdge of triggerOutEdges) {
-            filteredInputs.set(outEdge.id, triggerOutput)
-          }
-
-          continue
-        }
-
-        const nodeName = (node.data as { pluginName?: string }).pluginName ?? "Unknown"
-
-        // -----------------------------------------------------------------
-        // Phase 32: Retry — skip nodes that already completed in the
-        // original run (their outputs are in cachedOutputs). We replay
-        // them as instant node:start + node:complete so the monitor shows
-        // them, but no LLM call is made.
-        // -----------------------------------------------------------------
-        if (retryFromNodeId && cachedOutputs && node.id !== retryFromNodeId) {
-          const cached = cachedOutputs[node.id]
-          if (cached !== undefined) {
-            nodeOutputs.set(node.id, cached)
-            await publish({ event: "node:start", nodeId: node.id, nodeName, input: null })
-            await publish({
-              event: "node:complete",
-              nodeId: node.id,
-              input: null,
-              output: cached,
-              tokens: { prompt: 0, completion: 0 },
-              durationMs: 0,
-            })
-            nodeLogs.push({
-              nodeId: node.id,
-              nodeName,
-              status: "complete",
-              input: null,
-              output: cached,
-              tokens: { prompt: 0, completion: 0 },
-              durationMs: 0,
-              error: null,
-            })
-            // Set downstream inputs from cached output
-            const cachedOutEdges = getOutgoingEdges(node.id, typedEdges)
-            for (const outEdge of cachedOutEdges) {
-              filteredInputs.set(outEdge.id, cached)
-            }
-            continue
-          }
-        }
-
-        // -----------------------------------------------------------------
-        // Phase 32: Pinned output — if the node has a pinnedOutput in its
-        // canvas data, skip LLM execution entirely and use the pinned value.
-        // The pin is stored in canvas node data via the UI.
-        // -----------------------------------------------------------------
-        const pinnedOutput = (node.data as { pinnedOutput?: string | null }).pinnedOutput
-        if (pinnedOutput != null && pinnedOutput.length > 0) {
-          console.log(`[worker] node ${node.id} has pinned output — skipping LLM`)
-          nodeOutputs.set(node.id, pinnedOutput)
-
-          const incomingEdges = getIncomingEdges(node.id, typedEdges)
-          let pinnedNodeInput: string | null = null
-          if (incomingEdges.length === 0) {
-            pinnedNodeInput = payload != null
-              ? (typeof payload === "string" ? payload : JSON.stringify(payload))
-              : null
-          } else if (incomingEdges.length === 1) {
-            pinnedNodeInput = filteredInputs.get(incomingEdges[0]!.id) ?? nodeOutputs.get(incomingEdges[0]!.source) ?? null
-          } else {
-            const parts: string[] = []
-            for (const inEdge of incomingEdges) {
-              const fi = filteredInputs.get(inEdge.id)
-              const ro = nodeOutputs.get(inEdge.source)
-              if (fi != null) parts.push(fi)
-              else if (ro != null) parts.push(ro)
-            }
-            pinnedNodeInput = parts.length > 0 ? parts.join("\n\n") : null
-          }
-
-          await publish({ event: "node:start", nodeId: node.id, nodeName, input: pinnedNodeInput })
-          await publish({
-            event: "node:complete",
-            nodeId: node.id,
-            input: pinnedNodeInput,
-            output: pinnedOutput,
-            tokens: { prompt: 0, completion: 0 },
-            durationMs: 0,
-          })
-          nodeLogs.push({
-            nodeId: node.id,
-            nodeName,
-            status: "complete",
-            input: pinnedNodeInput,
-            output: pinnedOutput,
-            tokens: { prompt: 0, completion: 0 },
-            durationMs: 0,
-            error: null,
-          })
-          const pinnedOutEdges = getOutgoingEdges(node.id, typedEdges)
-          for (const outEdge of pinnedOutEdges) {
-            filteredInputs.set(outEdge.id, pinnedOutput)
-          }
-          continue
-        }
-
-        // Resolve this node's input:
-        // - Root nodes (no incoming edges): use job payload (if any) or start prompt
-        // - Non-root nodes: use look-ahead-filtered outputs from predecessor nodes
-        const incomingEdges = getIncomingEdges(node.id, typedEdges)
-
-        let nodeInput: string | null = null
-
-        if (incomingEdges.length === 0) {
-          // Root node: use the job payload from webhook/chat trigger (if present)
-          // Fallback matches agent-runner's default prompt so nodeLog.input is never null
-          nodeInput = payload != null
-            ? (typeof payload === "string" ? payload : JSON.stringify(payload))
-            : "You are the first node in the workflow. Begin by introducing your task and producing your initial output."
-        } else if (incomingEdges.length === 1) {
-          // Single predecessor — use its filtered output (or raw output if no filter)
-          const inEdge = incomingEdges[0]!
-          // filteredInputs is populated after each node's outgoing edges are processed
-          // Fall back to raw nodeOutput if filter step hasn't populated it yet (shouldn't happen)
-          nodeInput =
-            filteredInputs.get(inEdge.id) ??
-            nodeOutputs.get(inEdge.source) ??
-            null
-        } else {
-          // Join node: multiple predecessors — concatenate all filtered inputs with newline separator
-          const parts: string[] = []
-          for (const inEdge of incomingEdges) {
-            const filteredForThisTarget = filteredInputs.get(inEdge.id)
-            const rawFromSource = nodeOutputs.get(inEdge.source)
-            if (filteredForThisTarget != null) {
-              parts.push(filteredForThisTarget)
-            } else if (rawFromSource != null) {
-              parts.push(rawFromSource)
-            }
-          }
-          nodeInput = parts.length > 0 ? parts.join("\n\n") : null
-        }
-
-        // Notify monitor that this node is starting
-        await publish({ event: "node:start", nodeId: node.id, nodeName, input: nodeInput })
-
-        const nodePluginId = (node.data as { pluginId?: string }).pluginId
-
-        // ---- Connector bridge: skip LLM, call service API directly ----
-        if ((CONNECTOR_PLUGIN_IDS as readonly string[]).includes(nodePluginId ?? "")) {
-          const connectorStart = Date.now()
-          try {
-            const cConfig = (node.data as { connectorConfig?: ConnectorConfig }).connectorConfig
-            if (!cConfig || !cConfig.action) throw new Error(`Connector config missing for ${nodePluginId}`)
-
-            const connectorResult = await executeConnector(nodePluginId!, cConfig, nodeInput ?? "", controller.signal)
-            const durationMs = Date.now() - connectorStart
-
-            if (!connectorResult.success) throw new Error(connectorResult.raw)
-
-            const responseText = typeof connectorResult.data === "string"
-              ? connectorResult.data
-              : JSON.stringify(connectorResult.data, null, 2)
-
-            nodeOutputs.set(node.id, responseText)
-
-            nodeLogs.push({
-              nodeId: node.id,
-              nodeName,
-              status: "complete",
-              input: nodeInput,
-              output: responseText,
-              tokens: { prompt: 0, completion: 0 },
-              durationMs,
-              error: null,
-            })
-
-            await publish({
-              event: "node:complete",
-              nodeId: node.id,
-              input: nodeInput,
-              output: responseText,
-              tokens: { prompt: 0, completion: 0 },
-              durationMs,
-            })
-
-            const connOutEdges = getOutgoingEdges(node.id, typedEdges)
-            for (const outEdge of connOutEdges) {
-              filteredInputs.set(outEdge.id, responseText)
-            }
-
-            continue
-          } catch (connErr: any) {
-            const durationMs = Date.now() - connectorStart
-            const errMsg = connErr?.message || "Connector execution failed"
-            console.error(`[worker] Connector node ${node.id} failed:`, errMsg)
-
-            nodeLogs.push({
-              nodeId: node.id,
-              nodeName,
-              status: "error",
-              input: nodeInput,
-              output: null,
-              tokens: { prompt: 0, completion: 0 },
-              durationMs,
-              error: errMsg,
-            })
-
-            await publish({ event: "node:error", nodeId: node.id, error: errMsg })
-
-            // CONN-02: attribute failure to the connector node
-            await db
-              .update(executionHistory)
-              .set({ failedNodeId: node.id })
-              .where(eq(executionHistory.id, runId))
-
-            if (controller.signal.aborted) break
-            continue
-          }
-        }
-
-        // ---- Knowledge Base: skip LLM, run pgvector retrieval ----
-        if (nodePluginId === "knowledge-base") {
-          if (!isKnowledgeBaseEnabled()) {
-            console.error("[execution.worker] KB_FEATURE_DISABLED — node failed:", { runId, nodeId: node.id, userId })
-            throw new Error("Knowledge Base feature is disabled. Contact your administrator or run this workflow with ENABLE_KNOWLEDGE_BASE=true.")
-          }
-          const kbStart = Date.now()
-          try {
-            const kbConfig = (node.data as { kbConfig?: KBRetrievalConfig }).kbConfig
-            if (!kbConfig?.knowledgeBaseId) throw new Error("Knowledge base not configured")
-
-            // D-06: queryOverride takes precedence; empty/undefined falls back to nodeInput (pre-Phase-28 behavior).
-            const query = kbConfig.queryOverride?.trim() || nodeInput || ''
-            const result = await retrieveKnowledgeContext(userId, query, kbConfig)
-            const durationMs = Date.now() - kbStart
-
-            const responseText = result.contextBlock || "(No relevant knowledge found)"
-
-            nodeOutputs.set(node.id, responseText)
-
-            nodeLogs.push({
-              nodeId: node.id,
-              nodeName,
-              status: "complete",
-              input: nodeInput,
-              output: responseText,
-              tokens: { prompt: 0, completion: 0 },
-              durationMs,
-              error: null,
-            })
-
-            await publish({
-              event: "node:complete",
-              nodeId: node.id,
-              input: nodeInput,
-              output: responseText,
-              tokens: { prompt: 0, completion: 0 },
-              durationMs,
-            })
-
-            const kbOutEdges = getOutgoingEdges(node.id, typedEdges)
-            for (const outEdge of kbOutEdges) {
-              filteredInputs.set(outEdge.id, responseText)
-            }
-
-            continue
-          } catch (kbErr: any) {
-            const durationMs = Date.now() - kbStart
-            const errMsg = kbErr?.message ?? "Knowledge base retrieval failed"
-            console.error(`[worker] KB node ${node.id} failed:`, errMsg)
-
-            nodeLogs.push({
-              nodeId: node.id,
-              nodeName,
-              status: "error",
-              input: nodeInput,
-              output: null,
-              tokens: { prompt: 0, completion: 0 },
-              durationMs,
-              error: errMsg,
-            })
-
-            await publish({ event: "node:error", nodeId: node.id, error: errMsg })
-
-            if (controller.signal.aborted) break
-            continue
-          }
-        }
-
-        try {
-          const result = await runAgentNode({
-            node,
-            previousOutput: nodeInput,
-            userId,
-            jurisdiction,
-            signal: controller.signal,
-            onEvent: publish,
-            logicMiddleware,
-          })
-
-          // Evidence verification for security scanners — deterministically drop
-          // findings whose quoted citation is not present verbatim in this node's
-          // upstream input, so downstream synthesis only sees verified findings.
-          let outputText = result.text
-          if (EVIDENCE_BOUND_PLUGIN_IDS.has(nodePluginId ?? "")) {
-            const verified = applyEvidenceFilter(result.text, nodeInput)
-            outputText = verified.text
-            if (verified.dropped > 0) {
-              console.warn(`[worker] evidence-filter dropped ${verified.dropped} unverified finding(s) on node ${node.id}`)
-            }
-          }
-
-          // Store this node's output for use by downstream nodes (fan-out support)
-          nodeOutputs.set(node.id, outputText)
-
-          // Accumulate token usage (node tokens only — separate from look-ahead)
-          totalTokens.prompt += result.usage.promptTokens
-          totalTokens.completion += result.usage.completionTokens
-
-          // Persist node log entry
-          nodeLogs.push({
-            nodeId: node.id,
-            nodeName,
-            status: "complete",
-            input: nodeInput,
-            output: outputText,
-            tokens: {
-              prompt: result.usage.promptTokens,
-              completion: result.usage.completionTokens,
-            },
-            durationMs: result.durationMs,
-            error: null,
-          })
-
-          // Notify monitor that this node completed
-          await publish({
-            event: "node:complete",
-            nodeId: node.id,
-            input: nodeInput,
-            output: outputText,
-            tokens: {
-              prompt: result.usage.promptTokens,
-              completion: result.usage.completionTokens,
-            },
-            durationMs: result.durationMs,
-          })
-
-          // Token ceiling check after each node (EXEC-04)
-          // Only node tokens count toward the ceiling — look-ahead tokens excluded (Pitfall 7)
-          checkTokenLimit(
-            totalTokens.prompt + totalTokens.completion,
-            tokenCeiling
-          )
-
-          // Phase 4: Run look-ahead filters for ALL outgoing edges concurrently.
-          // Outgoing edges from one source always have distinct targets (React Flow
-          // invariant), so parallel Map writes are safe — no key conflicts.
-          const outgoingEdges = getOutgoingEdges(node.id, typedEdges)
-
-          const filterResults = await Promise.all(
-            outgoingEdges.map(async (outEdge) => {
-              if (controller.signal.aborted) return null
-
-              const edgeData = (outEdge.data as LookAheadEdgeData | undefined)
-              const filterInstruction =
-                edgeData?.filterEnabled && edgeData?.filterInstruction
-                  ? edgeData.filterInstruction
-                  : null
-
-              // Gate schema normalization on filterEnabled so "disabled" truly
-              // means "edge passes raw" — previously schema loading bypassed
-              // the toggle and still invoked the filter LLM.
-              let downstreamSchema: string | null = null
-              if (edgeData?.filterEnabled) {
-                const targetNode = sortedNodes.find((n) => n.id === outEdge.target)
-                if (targetNode) {
-                  const targetData = targetNode.data as { pluginId?: string; selectedSkill?: string }
-                  if (targetData.pluginId && targetData.selectedSkill) {
-                    try {
-                      const skill = await loadSkillContent(
-                        targetData.pluginId,
-                        targetData.selectedSkill
-                      )
-                      downstreamSchema = skill.inputSchema ?? null
-                    } catch {
-                      downstreamSchema = null
-                    }
-                  }
-                }
-              }
-
-              const filterResult = await runLookAheadFilter({
-                edgeId: outEdge.id,
-                sourceNodeId: node.id,
-                targetNodeId: outEdge.target,
-                upstreamOutput: outputText,
-                filterInstruction,
-                downstreamSchema,
-                userId,
-                filterModel,
-                redisClient: pubClient,
-                onEvent: publish,
-              })
-
-              return { outEdge, filterResult, filterInstruction, downstreamSchema }
-            })
-          )
-
-          // Process results synchronously — accumulate tokens and logs
-          for (const entry of filterResults) {
-            if (!entry) continue
-            const { outEdge, filterResult, filterInstruction, downstreamSchema } = entry
-
-            filteredInputs.set(outEdge.id, filterResult.filteredOutput)
-
-            totalLookAheadTokens.prompt += filterResult.tokens.prompt
-            totalLookAheadTokens.completion += filterResult.tokens.completion
-
-            if (filterInstruction || downstreamSchema) {
-              edgeFilterLogs.push({
-                edgeId: outEdge.id,
-                sourceNodeId: node.id,
-                targetNodeId: outEdge.target,
-                rawInput: outputText,
-                filteredOutput: filterResult.filteredOutput,
-                tokens: filterResult.tokens,
-                fromCache: filterResult.fromCache,
-              })
-            }
-          }
-        } catch (nodeErr) {
-          // Log the raw error FIRST so the Render console has the unredacted
-          // diagnosis (stack trace, provider response body, etc.) — normalizeError
-          // intentionally returns a safe user-facing string and throws away the
-          // underlying detail, so without this we lose root cause on every
-          // node failure.
-          console.error(
-            `[worker] node ${node.id} (${nodeName}) raw error:`,
-            nodeErr instanceof Error ? (nodeErr.stack ?? nodeErr.message) : nodeErr
-          )
-          // Normalize the error before surfacing it (MNTR-05)
-          const errorMsg = normalizeError(nodeErr)
-
-          nodeLogs.push({
-            nodeId: node.id,
-            nodeName,
-            status: "error",
-            input: nodeInput,
-            output: null,
-            tokens: { prompt: 0, completion: 0 },
-            durationMs: 0,
-            error: errorMsg,
-          })
-
-          // Notify monitor of the node error
-          await publish({ event: "node:error", nodeId: node.id, error: errorMsg })
-
-          // Halt execution at the failed node (per architecture decision).
-          // Re-throw the original error (not a new Error wrapping errorMsg) so the
-          // run-level catch can call normalizeError on the original object, which
-          // still carries status/provider fields needed for accurate error mapping.
-          throw nodeErr
-        }
-      }
-
-      // The loop exits via `break` on abort without throwing, so an aborted run
-      // (cancel or wall-clock timeout between nodes) would otherwise fall through
-      // and be recorded as complete, clobbering the cancelled/timeout status.
-      if (controller.signal.aborted) {
-        throw controller.signal.reason ?? new Error("Execution aborted")
-      }
-
-      // All nodes completed — publish run:complete and persist
-      await publish({
-        event: "run:complete",
-        runId,
-        totalTokens: {
-          prompt: totalTokens.prompt,
-          completion: totalTokens.completion,
-        },
-        lookAheadTokens: {
-          prompt: totalLookAheadTokens.prompt,
-          completion: totalLookAheadTokens.completion,
-        },
-      })
-      await updateRunComplete(runId, totalTokens, nodeLogs)
-
-      // Phase 31 (WFS-03, WFS-04): Generate workflow-level summary.
-      // Runs AFTER updateRunComplete so the run is already persisted as "complete" —
-      // any failure here leaves summary=NULL but does NOT affect run status.
-      // summarizeRun() catches all errors internally and returns null on failure.
-      const summarizerModels = await resolveUtilityModelChain(userId)
-      const summarizerResult = await summarizeRun({ runId, userId, nodeLogs, models: summarizerModels })
-      if (summarizerResult) {
-        const generatedAt = new Date()
-        const updated = await db
-          .update(executionHistory)
-          .set({
-            summary: summarizerResult.summary,
-            summaryGeneratedAt: generatedAt,
-            summaryTokens: summarizerResult.tokens,
-          })
-          .where(and(eq(executionHistory.id, runId), isNull(executionHistory.summary)))
-          .returning({ id: executionHistory.id })
-
-        if (updated.length > 0) {
-          await publish({
-            event: "workflow:summary",
-            runId,
-            summary: summarizerResult.summary,
-            generatedAt: generatedAt.toISOString(),
-          })
-        } else {
-          console.log(`[worker] run ${runId} summary already present — skipped overwrite`)
-        }
-      }
-      // summarizerResult === null: silent failure path (WFS-04). Summary stays NULL.
-      // No publish, no DB write. The run is already "complete" — nothing else to do.
-    } catch (err) {
-      // Top-level error handler: timeout, cancellation, node failure, or unexpected error
-      const errorMsg = normalizeError(err)
-
-      // Distinguish user cancellation from real errors
-      const isCancelled =
-        err instanceof Error && err.message.includes("cancelled by user")
-
-      if (isCancelled) {
-        console.log(`[worker] run ${runId} cancelled — publishing run:cancelled`)
-        await publish({ event: "run:cancelled", runId })
-        await db
-          .update(executionHistory)
-          .set({
-            status: "cancelled",
-            completedAt: new Date(),
-            errorMessage: errorMsg,
-            nodeLogs: nodeLogs as unknown as typeof executionHistory.$inferInsert["nodeLogs"],
-          })
-          .where(eq(executionHistory.id, runId))
-      } else {
-        await publish({ event: "run:error", runId, error: errorMsg })
-        await updateRunError(runId, errorMsg, nodeLogs)
-      }
+      await runWorkflowDag(job.data, ctx)
     } finally {
       clearTimeout(timeoutHandle)
-      // Phase 25.1 Layer 3 — clean up the pub/sub subscription before disconnecting.
+      // Phase 25.1 Layer 3: clean up the pub/sub subscription before disconnecting.
       // Wrapped so a failing unsubscribe (e.g. already-disconnected) does not prevent disconnect().
       try {
         await cancelCheckClient.unsubscribe(`cancel:${runId}`)

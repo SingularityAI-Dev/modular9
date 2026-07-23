@@ -254,15 +254,17 @@ describe("pinned output (Phase 32 parity)", () => {
 
   it("keys pinned filteredInputs by EDGE id, never by target node id (commit 58aba60)", () => {
     // Static guard: the per-edge data structure regression shipped once before.
-    const inlineSrc = readFileSync(
-      resolve(__dirname, "../../lib/execution/inline-executor.ts"),
+    // The orchestration spine now lives in the shared engine (dag-runner.ts),
+    // which both the inline executor and the BullMQ worker delegate to.
+    const engineSrc = readFileSync(
+      resolve(__dirname, "../../lib/execution/dag-runner.ts"),
       "utf-8"
     )
-    const pinnedIdx = inlineSrc.indexOf("pinnedOutput")
+    const pinnedIdx = engineSrc.indexOf("pinnedOutput")
     expect(pinnedIdx).toBeGreaterThan(-1)
-    const pinnedSection = inlineSrc.slice(pinnedIdx, pinnedIdx + 3000)
+    const pinnedSection = engineSrc.slice(pinnedIdx, pinnedIdx + 3000)
     expect(pinnedSection).toContain("filteredInputs.set(outEdge.id, pinnedOutput)")
-    expect(inlineSrc).not.toContain("filteredInputs.set(outEdge.target")
+    expect(engineSrc).not.toContain("filteredInputs.set(outEdge.target")
   })
 })
 
