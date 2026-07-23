@@ -17,6 +17,7 @@ import { NextResponse, after } from "next/server"
 import { z } from "zod"
 import { eq, and } from "drizzle-orm"
 import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
+import { checkExecutionStartLimit } from "@/lib/execution/rate-limit"
 import { db } from "@/lib/db"
 import { workflows, executionHistory } from "@/lib/db/schema"
 import { getJurisdiction } from "@/actions/credentials"
@@ -61,6 +62,12 @@ export async function POST(request: Request) {
   const auth = await resolveAuthenticatedUserId(request)
   if ('response' in auth) return auth.response
   const { userId } = auth
+
+  // Rate limit: executions are the token-spend surface (fail-open on Redis errors)
+  const rate = await checkExecutionStartLimit(userId)
+  if (!rate.ok) {
+    return NextResponse.json(rate.body, { status: rate.status, headers: rate.headers })
+  }
 
   // Step 2: Parse and validate request body
   let body: unknown

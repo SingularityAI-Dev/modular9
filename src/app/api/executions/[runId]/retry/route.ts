@@ -15,6 +15,7 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 import { eq, and } from "drizzle-orm"
 import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
+import { checkExecutionStartLimit } from "@/lib/execution/rate-limit"
 import { db } from "@/lib/db"
 import { workflows, executionHistory } from "@/lib/db/schema"
 import { getJurisdiction } from "@/actions/credentials"
@@ -44,6 +45,12 @@ export async function POST(
   if ('response' in auth) return auth.response
   const { userId } = auth
   const { runId } = await params
+
+  // Rate limit: a retry enqueues a full run (fail-open on Redis errors)
+  const rate = await checkExecutionStartLimit(userId)
+  if (!rate.ok) {
+    return NextResponse.json(rate.body, { status: rate.status, headers: rate.headers })
+  }
 
   // Step 2: Parse body
   let body: unknown

@@ -24,6 +24,7 @@ import { eq, and } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { workflowTriggers, workflows, executionHistory } from "@/lib/db/schema"
 import { verifyWebhookRequest } from "@/lib/triggers/webhook"
+import { checkExecutionStartLimit } from "@/lib/execution/rate-limit"
 import { UnauthenticatedError, assertNonSentinelUserId } from "@/lib/auth"
 
 export const runtime = "nodejs" // crypto module needed for HMAC verification
@@ -119,6 +120,13 @@ export async function POST(
       return new Response("Forbidden", { status: 403 })
     }
     throw err
+  }
+
+  // Rate limit by the trigger owner: a valid signature still may not enqueue
+  // unbounded runs (fail-open on Redis errors)
+  const rate = await checkExecutionStartLimit(trigger.userId)
+  if (!rate.ok) {
+    return NextResponse.json(rate.body, { status: rate.status, headers: rate.headers })
   }
 
   // Step 6: Create executionHistory record with status='pending'

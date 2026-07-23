@@ -25,6 +25,7 @@ import {
 import { db } from "@/lib/db"
 import { workflows, executionHistory } from "@/lib/db/schema"
 import { matchWorkflow } from "@/lib/triggers/chat-matcher"
+import { checkExecutionStartLimit } from "@/lib/execution/rate-limit"
 
 export const runtime = "nodejs" // Required for Redis TCP connections
 export const maxDuration = 300 // 5 minutes max for inline execution on Vercel
@@ -64,6 +65,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
     throw err
+  }
+
+  // Rate limit: chat can trigger workflow executions (fail-open on Redis errors)
+  const rate = await checkExecutionStartLimit(userId)
+  if (!rate.ok) {
+    return NextResponse.json(rate.body, { status: rate.status, headers: rate.headers })
   }
 
   // Step 2: Parse and validate request body
