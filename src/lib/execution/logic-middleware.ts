@@ -16,7 +16,7 @@ import { compileStep, type LogicSpec, type CompiledStep, type ExecutionContext, 
 import { loadPluginLogicSpec } from '@/lib/plugins/registry'
 import { validateOutputContract, type ContractValidationResult } from '@/lib/execution/contract-validator'
 import { CircuitBreaker } from '@/lib/execution/circuit-breaker'
-import { runWithQualityGates, type QualityGateResult, type QualityGateRunnerOpts } from '@/lib/execution/quality-gate-runner'
+import type { QualityGateResult, QualityGateRunnerOpts } from '@/lib/execution/quality-gate-runner'
 import type { ExecutionEvent } from '@/types/execution'
 
 // ---------------------------------------------------------------------------

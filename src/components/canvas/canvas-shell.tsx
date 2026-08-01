@@ -28,7 +28,6 @@ import type { PluginManifest } from '@/types/plugin'
 import type { AgentResponse } from '@/actions/agent'
 import type { WorkflowTemplate } from '@/lib/templates'
 import type { WorkflowOutputData } from './workflow-output-renderer'
-import type { ExecutionStreamResult } from '@/hooks/use-execution-stream'
 
 // CRITICAL: nodeTypes and edgeTypes defined at MODULE SCOPE — NOT inside the component.
 // Defining inside the component creates a new object reference on every render,
@@ -707,7 +706,10 @@ export function CanvasShell({ initialShowComposer = false, userId }: { initialSh
       summary: stream.summary,
       summaryGeneratedAt: stream.summaryGeneratedAt,
     }
-  }, [stream.status, stream.timelineOrder, stream.nodeLogs, stream.summary, stream.summaryGeneratedAt])
+    // stream.error is read into runError above, so it must be a dependency:
+    // without it a run that fails after the last node log keeps rendering the
+    // stale (null) error in the output panel.
+  }, [stream.status, stream.timelineOrder, stream.nodeLogs, stream.error, stream.summary, stream.summaryGeneratedAt])
 
   // Toggle composer-active class on <html> so the nav button twinkle pauses
   useEffect(() => {

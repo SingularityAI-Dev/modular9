@@ -8,6 +8,7 @@ import { useCanvasStore } from '@/lib/canvas/store'
 import { useShallow } from 'zustand/react/shallow'
 import { DEFAULT_ADVANCED_SETTINGS } from './nodes/advanced-settings-dialog'
 import { canonicalNodeType, repairEdgeHandles } from '@/lib/composer/repair-trigger'
+import { getErrorMessage } from '@/lib/error-message'
 
 export function AgentChatInput({
   sidebarOpen = false,
@@ -149,9 +150,9 @@ export function AgentChatInput({
         onResponse?.(response)
       }, 100)
 
-    } catch (err: any) {
+    } catch (err) {
       console.error('Agent chat failed:', err)
-      const rawMsg = err?.message || 'Unknown error'
+      const rawMsg = getErrorMessage(err) || 'Unknown error'
       // Next.js production replaces server errors with generic message — detect and improve
       const isServerComponentError = rawMsg.includes('Server Component') || rawMsg.includes('An error occurred')
       const userMessage = isServerComponentError

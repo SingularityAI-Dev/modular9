@@ -48,6 +48,6 @@ export function makeNimEmbeddingResponse(count: number, dim = 1024) {
 /** Reads a fixture buffer from tests/fixtures/kb/<name>. Used by extractor tests in Plan 04. */
 export function readFixture(name: string): Buffer {
   const p = path.resolve(__dirname, "../../../tests/fixtures/kb", name)
-  // eslint-disable-next-line security/detect-non-literal-fs-filename -- fixture names are test-controlled, not user input
+   
   return fs.readFileSync(p)
 }

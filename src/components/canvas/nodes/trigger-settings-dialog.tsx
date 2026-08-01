@@ -18,8 +18,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Copy, Check, ExternalLink } from 'lucide-react'
+import { Copy, Check } from 'lucide-react'
 import { CRON_PRESETS } from '@/lib/triggers/cron-presets'
+import { getErrorMessage } from '@/lib/error-message'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -424,8 +425,8 @@ function ChatSettings({
       } else {
         onChange({ ...config, chatPrompt: result.improved })
       }
-    } catch (err: any) {
-      setImproveError(err?.message ?? 'Failed to improve prompt')
+    } catch (err) {
+      setImproveError(getErrorMessage(err) || 'Failed to improve prompt')
     } finally {
       setImproving(false)
     }

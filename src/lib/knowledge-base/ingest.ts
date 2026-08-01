@@ -69,7 +69,7 @@ export async function ingestDocument(params: IngestParams): Promise<IngestResult
         knowledgeBaseId: kbId,
         documentId: documentId ?? null,
         content,
-        // eslint-disable-next-line security/detect-object-injection -- i is a numeric loop index bounded by chunks.length, not user input; embeddings.length === chunks.length by construction (embed() preserves 1:1 order).
+         
         embedding: embeddings[i],
         metadata: { source: sourceRef, chunkIndex: i },
       })),

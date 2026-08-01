@@ -10,6 +10,7 @@
 
 import { execSync } from 'child_process'
 import path from 'node:path'
+import { getErrorMessage } from '@/lib/error-message'
 
 // Resolve the absolute path to the claude CLI at module load time.
 // Strategy 1: CLAUDE_CLI_PATH env var (explicit override — useful for IDE launches).
@@ -2728,11 +2729,12 @@ export async function testConnectorAuth(
             return { ok: true, message: 'Connected to NotebookLM (authenticated via browser cookies)' }
           }
           return { ok: false, message: `Auth check returned: ${output.slice(0, 200)}` }
-        } catch (cliErr: any) {
-          if (cliErr?.message?.includes('not found') || cliErr?.message?.includes('ENOENT')) {
+        } catch (cliErr) {
+          const cliErrMsg = getErrorMessage(cliErr)
+          if (cliErrMsg.includes('not found') || cliErrMsg.includes('ENOENT')) {
             return { ok: false, message: 'notebooklm CLI not found. Install with: pip install "notebooklm-py[browser]" && notebooklm login' }
           }
-          return { ok: false, message: `CLI error: ${cliErr?.message?.slice(0, 200) || 'Unknown error'}` }
+          return { ok: false, message: `CLI error: ${cliErrMsg.slice(0, 200) || 'Unknown error'}` }
         }
       }
 
@@ -2753,8 +2755,8 @@ export async function testConnectorAuth(
       default:
         return { ok: false, message: `Unknown connector: ${pluginId}` }
     }
-  } catch (err: any) {
-    return { ok: false, message: err?.message ?? 'Connection test failed' }
+  } catch (err) {
+    return { ok: false, message: getErrorMessage(err) || 'Connection test failed' }
   }
 }
 
@@ -4177,9 +4179,13 @@ async function executeNotebookLM(
       let data: unknown = output
       try { data = JSON.parse(output) } catch { /* keep as string */ }
       return { success: true, data, raw: output || stderr || 'OK' }
-    } catch (err: any) {
-      const base = err?.message || 'CLI command failed'
-      const stderr = err?.stderr ? `\n\nstderr: ${err.stderr}` : ''
+    } catch (err) {
+      const base = getErrorMessage(err) || 'CLI command failed'
+      const errStderr =
+        err && typeof err === 'object' && 'stderr' in err
+          ? (err as { stderr?: unknown }).stderr
+          : undefined
+      const stderr = errStderr ? `\n\nstderr: ${String(errStderr)}` : ''
       return { success: false, data: null, raw: `${base}${stderr}`.slice(0, 500) }
     }
   }

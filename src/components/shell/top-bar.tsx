@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Settings, CreditCard } from "lucide-react"
+import { Settings } from "lucide-react"
 import { UserMenu } from "./user-menu"
 import { ComposerNavButton } from "./composer-nav-button"
 import type { Session } from "next-auth"

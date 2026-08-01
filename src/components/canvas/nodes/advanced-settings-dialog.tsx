@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
-import { GitBranch, Lock, Plug, Plus, Trash2, Loader2, CheckCircle, AlertCircle, Database, Upload, Brain } from 'lucide-react'
+import { GitBranch, Lock, Plug, Plus, Loader2, CheckCircle, AlertCircle, Database, Upload, Brain } from 'lucide-react'
 import { CustomSkillSelector } from './custom-skill-selector'
 import { LogicTab } from './logic-editor/logic-tab'
 import {
@@ -30,6 +30,7 @@ import { CONNECTOR_IDS } from '@/lib/plugins/packs'
 import type { ConnectorConfig } from '@/lib/execution/connector-executor'
 import type { KBRetrievalConfig } from '@/lib/knowledge-base/retriever'
 import type { LogicSpec } from '@logic-md/core'
+import { getErrorMessage } from '@/lib/error-message'
 
 // ---- Types ----
 
@@ -68,7 +69,6 @@ export const DEFAULT_KB_CONFIG: KBRetrievalConfig = {
   contextPosition: 'before',
 }
 
-const CONNECTOR_PLUGINS = ['github', 'slack', 'notion', 'hubspot', 'zendesk', 'google-drive'] as const
 
 interface ConnectorMeta {
   label: string
@@ -1322,9 +1322,9 @@ export function AdvancedSettingsDialog({
         setIngestStatus('error')
         setIngestMessage(data.error ?? 'Ingestion failed')
       }
-    } catch (err: any) {
+    } catch (err) {
       setIngestStatus('error')
-      setIngestMessage(err?.message ?? 'Ingestion failed')
+      setIngestMessage(getErrorMessage(err) || 'Ingestion failed')
     }
   }
 
@@ -1345,9 +1345,9 @@ export function AdvancedSettingsDialog({
       const data = await res.json()
       setTestStatus(data.ok ? 'success' : 'error')
       setTestMessage(data.message || (data.ok ? 'Connected' : 'Failed'))
-    } catch (err: any) {
+    } catch (err) {
       setTestStatus('error')
-      setTestMessage(err?.message ?? 'Test failed')
+      setTestMessage(getErrorMessage(err) || 'Test failed')
     }
   }
 

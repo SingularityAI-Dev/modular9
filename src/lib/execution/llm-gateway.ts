@@ -213,7 +213,7 @@ export async function callLLM({
       }
       // Unreachable: the loop always returns or throws on the final attempt
       throw new Error("NVIDIA retry loop exited unexpectedly")
-    } catch (error: any) {
+    } catch (error) {
       console.error("[LLMGateway] NVIDIA Fetch Error:", error)
       throw error
     } finally {
@@ -243,7 +243,9 @@ export async function callLLM({
         abortSignal: signal,
         onChunk: ({ chunk }) => {
           if (chunk.type === "text-delta") {
-            const delta = (chunk as any).text || (chunk as any).textDelta
+            // AI SDK renamed this field between majors; both shapes reach here.
+            const part = chunk as { text?: string; textDelta?: string }
+            const delta = part.text || part.textDelta
             if (delta) onChunk?.(delta)
           }
         },

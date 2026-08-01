@@ -49,7 +49,7 @@ describe("covenant-validate.ts gating behavior", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cov-"))
     tempDirs.push(dir)
     const f = path.join(dir, "COVENANT.md")
-    // eslint-disable-next-line security/detect-non-literal-fs-filename -- temp path from mkdtempSync, test-controlled, not user input
+     
     fs.writeFileSync(f, VALID)
     expect(runOn(f).code).toBe(0)
   })
@@ -58,7 +58,7 @@ describe("covenant-validate.ts gating behavior", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cov-"))
     tempDirs.push(dir)
     const f = path.join(dir, "COVENANT.md")
-    // eslint-disable-next-line security/detect-non-literal-fs-filename -- temp path from mkdtempSync, test-controlled, not user input
+     
     fs.writeFileSync(f, INVALID)
     const { code } = runOn(f)
     expect(code).toBe(1)

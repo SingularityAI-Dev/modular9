@@ -17,6 +17,7 @@
 import { auth } from '@/lib/auth'
 import { callUtilityLLMWithFallback } from '@/lib/execution/utility-llm'
 import { resolveUtilityModelChain } from '@/lib/execution/model-resolver'
+import { getErrorMessage } from '@/lib/error-message'
 
 const IMPROVE_SYSTEM_PROMPT = `You are an expert prompt engineer. Your task is to take a user's rough, brief prompt and transform it into a detailed, well-structured, and effective prompt that will produce the best possible output from an AI workflow.
 
@@ -102,8 +103,8 @@ export async function improvePrompt(prompt: string): Promise<{ improved: string;
     })
 
     return { improved: result.text.trim() }
-  } catch (err: any) {
-    console.error('[improvePrompt] Failed:', err?.message ?? err)
-    return { improved: prompt, error: err?.message ?? 'Failed to improve prompt' }
+  } catch (err) {
+    console.error('[improvePrompt] Failed:', getErrorMessage(err) || err)
+    return { improved: prompt, error: getErrorMessage(err) || 'Failed to improve prompt' }
   }
 }

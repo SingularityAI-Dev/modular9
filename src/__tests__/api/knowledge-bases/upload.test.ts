@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { NextResponse } from "next/server"
-import { buildMultipartRequest, mockResolveSessionUserId, mockResolveSessionUserIdUnauth } from "./_helpers"
+import { buildMultipartRequest, mockResolveSessionUserId } from "./_helpers"
 
 // Hoisted mock refs
 const { mockFindFirst, mockEnqueueIngest } = vi.hoisted(() => {

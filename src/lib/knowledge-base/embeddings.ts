@@ -74,7 +74,7 @@ async function callNimBatch(
     })
 
     if (res.status === 429 && attempt < RETRY_DELAYS_MS.length) {
-      // eslint-disable-next-line security/detect-object-injection -- attempt is a numeric loop index bounded by RETRY_DELAYS_MS.length, not user input
+       
       const delay = RETRY_DELAYS_MS[attempt]
       await new Promise((r) => setTimeout(r, delay))
       continue

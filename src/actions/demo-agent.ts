@@ -4,6 +4,7 @@ import { loadEnabledPlugins } from "@/lib/plugins/registry"
 import { DEFAULT_NVIDIA_MODEL } from "@/lib/execution/default-model"
 import type { AgentResponse } from "@/actions/agent"
 import { cookies } from "next/headers"
+import { getErrorMessage, getErrorName } from "@/lib/error-message"
 
 const AGENT_MODEL = DEFAULT_NVIDIA_MODEL
 const DEMO_RATE_LIMIT = 3
@@ -159,10 +160,10 @@ Return JSON ONLY. No preamble.
     })
 
     return parsed
-  } catch (error: any) {
+  } catch (error) {
     console.error("[DemoAgent] Error:", error)
 
-    if (error?.name === "AbortError") {
+    if (getErrorName(error) === "AbortError") {
       return {
         message: "The request timed out. Try a simpler prompt.",
         summary: "### Timeout\nThe AI service did not respond in time. Try a shorter prompt.",
@@ -171,7 +172,7 @@ Return JSON ONLY. No preamble.
 
     return {
       message: "Something went wrong. Please try again.",
-      summary: `### Error\n${error?.message ?? "Unknown error"}`,
+      summary: `### Error\n${getErrorMessage(error) || "Unknown error"}`,
     }
   }
 }

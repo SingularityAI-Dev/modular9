@@ -65,15 +65,32 @@ function slugifyHeading(title: string): string {
     .trim()
 }
 
+// A doc slug segment is a filename, never a path fragment. Anchored so a
+// segment cannot be "..", cannot contain a separator, and cannot start with a
+// dot: the slug array arrives straight off the URL in /docs/[[...slug]], so
+// without this an encoded "../../" walks out of CONTENT_DIR and reads any .mdx
+// file on the host.
+const SLUG_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
+
 /**
  * Load a single doc by slug array.
  * Slug array maps to a file path: ['concepts', 'plugins'] -> concepts/plugins.mdx
+ *
+ * Returns null for any slug that fails validation or resolves outside
+ * CONTENT_DIR, which the route renders as a 404.
  */
 export async function getDocBySlug(slug: string[]): Promise<Doc | null> {
-  const filePath = path.join(CONTENT_DIR, ...slug) + ".mdx"
+  if (slug.length === 0) return null
+  if (!slug.every((segment) => SLUG_SEGMENT.test(segment))) return null
+
+  const filePath = path.resolve(CONTENT_DIR, ...slug) + ".mdx"
+  // Belt and braces: even a regex-clean slug must land under the content root.
+  if (!filePath.startsWith(CONTENT_DIR + path.sep)) return null
 
   try {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- path validated above: every segment matches SLUG_SEGMENT and the resolved path is confined to CONTENT_DIR
     if (!fs.existsSync(filePath)) return null
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- same validated path as the existsSync check above
     const raw = fs.readFileSync(filePath, "utf-8")
     const { frontmatter, content } = parseFrontmatter(raw)
     return { content, frontmatter, slug }
@@ -86,7 +103,9 @@ export async function getDocBySlug(slug: string[]): Promise<Doc | null> {
  * Recursively discover all MDX files and return their slug arrays.
  */
 function walkDir(dir: string, base: string = ""): string[][] {
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- dir originates from CONTENT_DIR and is extended only by entry names read back off the filesystem; no caller-supplied input reaches it
   if (!fs.existsSync(dir)) return []
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- same filesystem-derived dir as the existsSync check above
   const entries = fs.readdirSync(dir, { withFileTypes: true })
   const slugs: string[][] = []
 

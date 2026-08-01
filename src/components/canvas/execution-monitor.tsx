@@ -278,7 +278,7 @@ export function ExecutionMonitor({
     return rows
   }, [nodeFlags, nodeLogs])
 
-  // eslint-disable-next-line security/detect-object-injection -- status is a typed string from server events, not user-controlled
+   
   const badge = STATUS_BADGE[status] ?? STATUS_BADGE.idle
 
   // Combined token counts: node tokens + look-ahead filter tokens

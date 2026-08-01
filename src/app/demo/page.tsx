@@ -16,7 +16,6 @@ import { Button } from '@/components/ui/button'
 import { SiteFooter } from '@/components/shell/site-footer'
 import { COMPOSER_EXAMPLES } from '@/lib/composer/constants'
 import { chatWithDemoAgent } from '@/actions/demo-agent'
-import type { AgentResponse } from '@/actions/agent'
 import { TriggerNode } from '@/components/canvas/nodes/trigger-node'
 import { SpecialistNode } from '@/components/canvas/nodes/specialist-node'
 import { DEFAULT_ADVANCED_SETTINGS } from '@/components/canvas/nodes/advanced-settings-dialog'
@@ -111,7 +110,7 @@ export default function DemoPage() {
       }
 
       setAgentMessage(response.message)
-    } catch (err: any) {
+    } catch (err) {
       console.error('[Demo] Agent call failed:', err)
       setErrorMessage('Something went wrong. Please try again.')
     } finally {

@@ -35,8 +35,10 @@ const OWNER_FILE = 'owner.json'
 export function getSessionOwner(sessionId: string): string | null {
   assertValidSessionId(sessionId)
   const ownerPath = join(SESSIONS_DIR, sessionId, OWNER_FILE)
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- sessionId validated by assertValidSessionId above; SESSION_ID_RE bars separators and dots
   if (!existsSync(ownerPath)) return null
   try {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- same validated ownerPath as the existsSync check above
     const parsed = JSON.parse(readFileSync(ownerPath, 'utf8')) as { userId?: unknown }
     return typeof parsed.userId === 'string' && parsed.userId.length > 0 ? parsed.userId : null
   } catch {
@@ -52,6 +54,7 @@ export function claimSession(sessionId: string, userId: string): void {
     throw new Error('Session is owned by another user')
   }
   const dir = ensureSessionDir(sessionId)
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- dir comes from ensureSessionDir, which re-validates sessionId before join()
   writeFileSync(join(dir, OWNER_FILE), JSON.stringify({ userId }), 'utf8')
 }
 
@@ -69,6 +72,7 @@ const activeSessions = new Map<string, {
 function ensureSessionDir(sessionId: string): string {
   assertValidSessionId(sessionId)
   const dir = join(SESSIONS_DIR, sessionId)
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- sessionId validated by assertValidSessionId on entry to ensureSessionDir
   mkdirSync(dir, { recursive: true })
   return dir
 }
@@ -200,6 +204,7 @@ export function getSessionStatus(sessionId: string): {
   if (!session) {
     // Check if we have stored credentials
     const sessionDir = join(SESSIONS_DIR, sessionId)
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- sessionId validated by assertValidSessionId on entry to getSessionStatus
     if (existsSync(join(sessionDir, 'creds.json'))) {
       return { status: 'disconnected' } // Has creds but not active
     }
@@ -289,6 +294,7 @@ export async function disconnectSession(
 
   if (deleteCredentials) {
     const sessionDir = join(SESSIONS_DIR, sessionId)
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- sessionId validated by assertValidSessionId on entry to disconnectSession; path confined to SESSIONS_DIR
     if (existsSync(sessionDir)) {
       rmSync(sessionDir, { recursive: true, force: true })
     }
@@ -305,7 +311,9 @@ export function listSessions(): { id: string; hasCredentials: boolean; active: b
   const results: { id: string; hasCredentials: boolean; active: boolean; status: string }[] = []
 
   // Check stored sessions
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- SESSIONS_DIR is a module constant, no caller input
   if (existsSync(SESSIONS_DIR)) {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- SESSIONS_DIR is a module constant, no caller input
     const dirs = readdirSync(SESSIONS_DIR, { withFileTypes: true })
       .filter((d) => d.isDirectory())
       .map((d) => d.name)
@@ -314,6 +322,7 @@ export function listSessions(): { id: string; hasCredentials: boolean; active: b
       const active = activeSessions.has(id)
       results.push({
         id,
+        // eslint-disable-next-line security/detect-non-literal-fs-filename -- id is a directory name read back off SESSIONS_DIR, not caller input
         hasCredentials: existsSync(join(SESSIONS_DIR, id, 'creds.json')),
         active,
         status: active ? (activeSessions.get(id)?.status || 'unknown') : 'inactive',

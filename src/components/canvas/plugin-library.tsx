@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect } from 'react'
 import { Input } from '@/components/ui/input'
 import type { PluginManifest } from '@/types/plugin'
-import { PLUGIN_PACKS, PLUGIN_TO_PACK, CONNECTOR_IDS, type PluginPack } from '@/lib/plugins/packs'
+import { PLUGIN_PACKS, CONNECTOR_IDS, type PluginPack } from '@/lib/plugins/packs'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 
 // --- Lucide icon map for plugin icons ---

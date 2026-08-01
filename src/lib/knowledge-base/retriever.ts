@@ -112,10 +112,10 @@ export async function retrieveKnowledgeContext(
     if (caught) {
       const errorClass = caught instanceof Error ? caught.constructor.name : "UnknownError"
       const errorMessage = String(caught instanceof Error ? caught.message : caught).slice(0, 200)
-      // eslint-disable-next-line no-console
+       
       console.log(JSON.stringify({ "event": "kb.retrieve", ts: new Date().toISOString(), userId, kbId: config.knowledgeBaseId, topK: config.topK, similarityThreshold: config.similarityThreshold, chunksReturned: 0, durationMs, errorClass, errorMessage }))
     } else {
-      // eslint-disable-next-line no-console
+       
       console.log(JSON.stringify({ "event": "kb.retrieve", ts: new Date().toISOString(), userId, kbId: config.knowledgeBaseId, topK: config.topK, similarityThreshold: config.similarityThreshold, chunksReturned: result?.chunks.length ?? 0, durationMs }))
     }
   }

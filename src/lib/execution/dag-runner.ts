@@ -54,6 +54,7 @@ import { isKnowledgeBaseEnabled } from "@/lib/feature-flags"
 import { summarizeRun } from "@/lib/execution/summarizer"
 import { resolveUtilityModelChain } from "@/lib/execution/model-resolver"
 import type { LogicSpec } from "@logic-md/core"
+import { getErrorMessage } from "@/lib/error-message"
 
 // ---------------------------------------------------------------------------
 // Context interface
@@ -507,9 +508,9 @@ export async function runWorkflowDag(jobData: ExecutionJobData, ctx: DagRunnerCo
           }
 
           continue
-        } catch (connErr: any) {
+        } catch (connErr) {
           const durationMs = Date.now() - connectorStart
-          const errMsg = connErr?.message || "Connector execution failed"
+          const errMsg = getErrorMessage(connErr) || "Connector execution failed"
           console.error(`${logPrefix} Connector node ${node.id} failed:`, errMsg)
 
           nodeLogs.push({
@@ -586,9 +587,9 @@ export async function runWorkflowDag(jobData: ExecutionJobData, ctx: DagRunnerCo
           }
 
           continue
-        } catch (kbErr: any) {
+        } catch (kbErr) {
           const durationMs = Date.now() - kbStart
-          const errMsg = kbErr?.message ?? "Knowledge base retrieval failed"
+          const errMsg = getErrorMessage(kbErr) || "Knowledge base retrieval failed"
           console.error(`${logPrefix} KB node ${node.id} failed:`, errMsg)
 
           nodeLogs.push({

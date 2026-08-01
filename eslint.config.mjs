@@ -25,16 +25,40 @@ export default tseslint.config(
   },
 
   // Security plugin — detect common Node.js security vulnerabilities (OWASP)
+  //
+  // These are errors, not warnings: the lint gate runs --max-warnings 0, so a
+  // "warn" here is indistinguishable from a real failure and gets normalised
+  // away. A genuine finding should stop the build; a reviewed false positive
+  // gets an inline disable that states WHY the path is safe (see
+  // lib/docs.ts and lib/whatsapp/session-manager.ts for the shape).
+  //
+  // detect-object-injection is deliberately OFF. Across this codebase it fired
+  // 66 times and found nothing: every hit was numeric array indexing
+  // (`steps[i]`, `chunks[i]`) or a lookup on a typed Record with a validated
+  // key, which the rule cannot distinguish from a prototype-pollution sink.
+  // Sixty-six inline disables would train reviewers to ignore the rule
+  // entirely. The protections that actually hold this line are Zod validation
+  // at every API boundary and typed Records over untyped objects.
   {
     plugins: {
       security,
     },
     rules: {
       "security/detect-eval-with-expression": "error",
-      "security/detect-non-literal-fs-filename": "warn",
-      "security/detect-non-literal-require": "warn",
-      "security/detect-object-injection": "warn",
-      "security/detect-child-process": "warn",
+      "security/detect-non-literal-fs-filename": "error",
+      "security/detect-non-literal-require": "error",
+      "security/detect-object-injection": "off",
+      "security/detect-child-process": "error",
+    },
+  },
+
+  // Tests build fixture paths from mkdtempSync/os.tmpdir and read files they
+  // just wrote. There is no untrusted input in a test process, so the
+  // filesystem rule only produces noise here.
+  {
+    files: ["src/__tests__/**"],
+    rules: {
+      "security/detect-non-literal-fs-filename": "off",
     },
   },
 

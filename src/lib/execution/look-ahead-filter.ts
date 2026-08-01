@@ -367,7 +367,7 @@ export async function resolveFilterModel(userId: string): Promise<string> {
   // Prefer NVIDIA (free tier), then OpenAI, then Anthropic
   for (const preferred of ["nvidia", "openai", "anthropic"] as const) {
     if (providers.has(preferred)) {
-      // eslint-disable-next-line security/detect-object-injection -- preferred is a const literal, not user input
+       
       return FILTER_MODELS[preferred]!
     }
   }

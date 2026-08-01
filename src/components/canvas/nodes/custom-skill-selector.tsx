@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef, useCallback, useMemo } from 'react'
+import { useState, useCallback, useMemo } from 'react'
 import { GripVertical, X, Search, Plus, Layers } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { getSkillsForPlugin, SKILL_BY_ID, type CustomSkill } from '@/lib/custom-skills'

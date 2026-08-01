@@ -11,6 +11,7 @@ import { db } from "@/lib/db"
 import { encryptedCredentials } from "@/lib/db/schema"
 import { eq } from "drizzle-orm"
 import type { Node, Edge } from "@xyflow/react"
+import { getErrorMessage, getErrorName, getErrorStatus } from "@/lib/error-message"
 
 export interface AgentResponse {
   message: string
@@ -148,9 +149,9 @@ ${edgesSummary}`
         maxOutputTokens: 8192,
         signal: controller.signal
       })
-    } catch (llmError: any) {
+    } catch (llmError) {
       clearTimeout(timeoutId)
-      const msg = llmError?.message ?? "Unknown error"
+      const msg = getErrorMessage(llmError) || "Unknown error"
 
       // Detect missing API key
       if (msg.includes("No nvidia API key") || msg.includes("No openai API key") || msg.includes("No anthropic API key")) {
@@ -162,7 +163,7 @@ ${edgesSummary}`
       }
 
       // Detect timeout / abort
-      if (llmError?.name === "AbortError" || msg.includes("abort")) {
+      if (getErrorName(llmError) === "AbortError" || msg.includes("abort")) {
         console.error("[Agent] Request timed out")
         return {
           message: "The AI request timed out. Try a simpler prompt or check your connection.",
@@ -174,8 +175,7 @@ ${edgesSummary}`
       // attaches to the error object, never by parsing the response body.
       if (msg.includes("NVIDIA API Error")) {
         console.error("[Agent] NVIDIA API error:", msg)
-        const status: number | undefined =
-          typeof llmError?.status === "number" ? llmError.status : undefined
+        const status = getErrorStatus(llmError)
         if (status === 401 || status === 403) {
           return {
             message: "NVIDIA API key is invalid or expired. Update it in Settings → API Keys.",
@@ -253,10 +253,10 @@ ${edgesSummary}`
       message: "AI response formatting error.",
       summary: "### Response\n" + result.text
     }
-  } catch (error: any) {
+  } catch (error) {
     // Outermost catch — handles getSessionUserId, loadPlugins, etc.
     console.error("Agent chat error:", error)
-    const msg = error?.message ?? "Unknown error"
+    const msg = getErrorMessage(error) || "Unknown error"
     return {
       message: "Something went wrong. Check the Agent Summary for details.",
       summary: `### Unexpected Error\n${msg}\n\nIf this persists, try refreshing the page.`

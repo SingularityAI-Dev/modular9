@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useState, useEffect, useMemo, useCallback } from 'react'
+import { memo, useState, useEffect, useMemo } from 'react'
 import { Handle, Position, type NodeProps } from '@xyflow/react'
 import { Code, Settings, Layers, Plug, CheckCircle2, AlertCircle, Pin, Flag } from 'lucide-react'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
@@ -24,12 +24,10 @@ import {
   AdvancedSettingsDialog,
   DEFAULT_ADVANCED_SETTINGS,
   CONNECTOR_META,
-  type AdvancedSettings,
 } from './advanced-settings-dialog'
 import type { LookAheadEdgeData } from '@/lib/execution/look-ahead-filter'
 import { ANTHROPIC_MODELS } from '@/lib/execution/default-model'
 import type { ConnectorConfig } from '@/lib/execution/connector-executor'
-import type { KBRetrievalConfig } from '@/lib/knowledge-base/retriever'
 import { LogicBadge } from '@/components/logic/logic-badge'
 import { EXECUTION_FLAG_COLORS } from '@/lib/canvas/execution-flags'
 import { useLogicConfig } from '@/components/logic/use-logic-config'
@@ -160,7 +158,7 @@ const STATUS_COLORS: Record<SpecialistNodeData['status'], string> = {
   error: 'bg-red-400',
 }
 
-function getStatusClasses(status: SpecialistNodeData['status']): string {
+function getStatusClasses(): string {
   const base = 'relative w-52 rounded-lg border border-border bg-card shadow-md transition-all duration-300'
   // Status is conveyed via the header status dot, not the card border
   return base
@@ -341,7 +339,7 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
   return (
     <>
       <div
-        className={getStatusClasses(status)}
+        className={getStatusClasses()}
         style={selected ? {
           boxShadow: `0 0 0 1.5px ${pluginColor}44, 0 0 8px 0 ${pluginColor}22`,
         } : undefined}
@@ -471,9 +469,9 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
               )}
               {/* Status dot */}
               <div
-                /* eslint-disable-next-line security/detect-object-injection -- status is a typed string from server events, not user-controlled */
+                 
                 className={['size-1.5 rounded-full', STATUS_COLORS[status]].join(' ')}
-                /* eslint-disable-next-line security/detect-object-injection -- status is a typed string from server events, not user-controlled */
+                 
                 title={STATUS_LABELS[status]}
               />
             </div>

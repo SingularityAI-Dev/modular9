@@ -507,7 +507,7 @@ async function readJSON(filePath: string): Promise<unknown> {
 
 async function fileExists(filePath: string): Promise<boolean> {
   try {
-    // eslint-disable-next-line security/detect-non-literal-fs-filename
+     
     await fs.promises.access(filePath)
     return true
   } catch {

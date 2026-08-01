@@ -238,17 +238,6 @@ describe("GET /api/knowledge-bases/[id]/events (SSE)", () => {
 // BEFORE `advanceTimersByTimeAsync` — otherwise the pump never starts.
 // ---------------------------------------------------------------------------
 
-async function flushMicrotasks() {
-  // Flush enough microtasks for: dynamic import resolve → Redis ctor → send("connected") →
-  // pollHandle = setTimeout(pump, nextDelayMs()).
-  //
-  // DEVIATION from plan (vi.runAllTicksAsync does not exist in Vitest 3.2.4):
-  // Use a loop of `await Promise.resolve()` ticks instead. This is sufficient
-  // to drain the dynamic import + Redis ctor + initial scheduling microtasks.
-  for (let i = 0; i < 20; i++) {
-    await Promise.resolve()
-  }
-}
 
 // retry: the fake-timer pump races the stream's microtask queue under some
 // scheduler orderings (known flake, audit 2026-07-22); a green retry means the
@@ -499,7 +488,7 @@ describe("GET /api/knowledge-bases/[id]/events — short-circuit", { retry: 3 },
     const reader = res.body!.getReader()
     const chunks: string[] = []
     const decoder = new TextDecoder()
-    // eslint-disable-next-line no-constant-condition
+     
     while (true) {
       const { done, value } = await reader.read()
       if (done) break
@@ -534,7 +523,7 @@ describe("GET /api/knowledge-bases/[id]/events — short-circuit", { retry: 3 },
     const reader = res.body!.getReader()
     const chunks: string[] = []
     const decoder = new TextDecoder()
-    // eslint-disable-next-line no-constant-condition
+     
     while (true) {
       const { done, value } = await reader.read()
       if (done) break
@@ -603,7 +592,7 @@ describe("GET /api/knowledge-bases/[id]/events — short-circuit", { retry: 3 },
 
     // Drain stream
     const reader = res.body!.getReader()
-    // eslint-disable-next-line no-constant-condition
+     
     while (true) {
       const { done } = await reader.read()
       if (done) break

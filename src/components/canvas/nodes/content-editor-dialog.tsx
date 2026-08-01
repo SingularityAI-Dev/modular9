@@ -1195,7 +1195,7 @@ export function ContentEditorDialog({
     onOpenChange(false)
   }
 
-  // eslint-disable-next-line security/detect-object-injection -- pluginId is a controlled string from plugin registry
+   
   const examples: ExampleEntry[] = (pluginId ? PLUGIN_EXAMPLES[pluginId] : undefined) ?? []
 
   return (

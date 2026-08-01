@@ -32,7 +32,7 @@ function dockerAvailable(): boolean {
 
 async function waitForRedis(url: string, timeoutMs = 10_000): Promise<void> {
   const start = Date.now()
-  // eslint-disable-next-line no-constant-condition
+   
   while (true) {
     try {
       const probe = new Redis(url, { maxRetriesPerRequest: 1, lazyConnect: true })

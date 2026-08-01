@@ -192,7 +192,7 @@ function buildUpstashPollingStream(request: Request, runId: string, lastEventId:
             return
           }
           upstashClient = new Redis({ url, token })
-        } catch (err) {
+        } catch {
           send("error", { error: "Failed to initialize Upstash client" })
           cleanup()
           return

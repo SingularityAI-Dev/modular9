@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter, usePathname } from 'next/navigation'
+import { usePathname } from 'next/navigation'
 import Image from "next/image"
 import Link from "next/link"
 import { Layers, GitBranch, Settings, ChevronsLeft, ChevronsRight, Sparkles, LayoutTemplate, BookOpen } from "lucide-react"
@@ -64,7 +64,6 @@ const navItems: NavItem[] = [
 export function Sidebar() {
   const [collapsed, setCollapsed] = useState(true)
   const pathname = usePathname()
-  const router = useRouter()
 
   function handleNavClick(item: NavItem, e: React.MouseEvent) {
     // If we're already on /canvas and this item has a canvas event, dispatch it
