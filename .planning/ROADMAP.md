@@ -1,5 +1,16 @@
 # Roadmap: Modular9
 
+> **ARCHIVE — do not plan from this file.** This is the historical GSD phase
+> roadmap, kept for provenance. Canonical current state is `STATUS.md` at the
+> repo root; the current forward plan is
+> `docs/STATUS-AND-ROADMAP-2026-08-01.md`. Both milestones this file still
+> shows as open have shipped: v1.5 Knowledge Base (pgvector + HNSW retrieval,
+> ingestion queue, KB nodes, `kb-qa-verify` template) and v1.6 Workflow Summary
+> (the `summary`, `summary_generated_at`, and `summary_tokens` columns on
+> `execution_history`, written post-run by `summarizeRun`). Verify with:
+> `grep -n "summaryGeneratedAt" src/lib/db/schema.ts` and
+> `ls drizzle/migrations | grep -i kb`.
+
 ## Milestones
 
 - ✅ **v1.0 Core Platform** — Phases 1-6 (shipped 2026-03-01)
@@ -8,8 +19,8 @@
 - ✅ **v1.2 CLI Extension — Developer Experience** — Phases 12-16 (shipped 2026-04-04)
 - ✅ **v1.3 MCP Server** — Phases 17, 18, 19, 21 (shipped 2026-04-14; Phase 20 deferred to v1.5)
 - ✅ **v1.4 Connector Hardening** — Phases 22-24, 24.1 (shipped 2026-04-17)
-- 🚧 **v1.5 Knowledge Base** — Phases 25-29 + parallel Phase 30 (in progress)
-- 📋 **v1.6 Workflow Summary** — Phase 31 (planned)
+- ✅ **v1.5 Knowledge Base** — Phases 25-29 + parallel Phase 30 (shipped 2026-07)
+- ✅ **v1.6 Workflow Summary** — Phase 31 (shipped 2026-07)
 
 ## Phases
 
