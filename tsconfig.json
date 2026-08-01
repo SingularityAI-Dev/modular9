@@ -17,6 +17,12 @@
     "jsx": "react-jsx",
     "incremental": true,
     "target": "ES2017",
+    // vitest.config.ts sets `globals: true`, so describe/it/expect/vi are
+    // ambient in test files. Without this, `tsc --noEmit` reports ~230
+    // "Cannot find name 'describe'" errors and cannot be used as a CI gate.
+    "types": [
+      "vitest/globals"
+    ],
     "plugins": [
       {
         "name": "next"

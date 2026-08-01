@@ -50,8 +50,10 @@ pack if its id is in that pack's `pluginIds`.
 - Tests: `pnpm test` (vitest). Last verified run (2026-08-01): 470 passed, 1
   skipped file (Docker-gated redis-budget), 2 todo across 473 tests (~6s). `pnpm
   lint` is a zero-warning gate; warnings are being burned down, errors are zero.
-- CI: `.github/workflows/ci.yml` runs eslint (errors), vitest, and next build
-  on every PR and main push.
+- Gates: `pnpm lint` (eslint, zero-warning, green since 2026-08-01), `pnpm
+  typecheck` (`tsc --noEmit`, 0 errors including tests), `pnpm test`, `pnpm
+  build`. All four run in CI on every PR and main push
+  (`.github/workflows/ci.yml`).
 
 ## Key Paths
 

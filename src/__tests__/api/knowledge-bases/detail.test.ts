@@ -45,7 +45,7 @@ describe("GET /api/knowledge-bases/[id]", () => {
     vi.mocked(resolveAuthenticatedUserId).mockImplementation(mockResolveSessionUserId())
     vi.mocked(db.query.knowledgeBases.findFirst).mockResolvedValue(kbRow as never)
     const chain = mockDbSelect(docRows)
-    vi.mocked(db.select).mockReturnValue(chain as ReturnType<typeof db.select>)
+    vi.mocked(db.select).mockReturnValue(chain as unknown as ReturnType<typeof db.select>)
 
     const req = new Request("https://test/api/knowledge-bases/kb-1")
     const res = await GET(req, { params: Promise.resolve({ id: "kb-1" }) })

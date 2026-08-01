@@ -33,7 +33,7 @@ describe("GET /api/knowledge-bases", () => {
   it("returns list with documentCount and chunkCount per row", async () => {
     vi.mocked(resolveAuthenticatedUserId).mockImplementation(mockResolveSessionUserId())
     const chain = mockDbSelect(mockRows)
-    vi.mocked(db.select).mockReturnValue(chain as ReturnType<typeof db.select>)
+    vi.mocked(db.select).mockReturnValue(chain as unknown as ReturnType<typeof db.select>)
 
     const res = await GET(new Request("https://test/api/knowledge-bases"))
     const json = await res.json()
@@ -56,7 +56,7 @@ describe("GET /api/knowledge-bases", () => {
   it("orders results by createdAt", async () => {
     vi.mocked(resolveAuthenticatedUserId).mockImplementation(mockResolveSessionUserId())
     const chain = mockDbSelect(mockRows)
-    vi.mocked(db.select).mockReturnValue(chain as ReturnType<typeof db.select>)
+    vi.mocked(db.select).mockReturnValue(chain as unknown as ReturnType<typeof db.select>)
 
     await GET(new Request("https://test/api/knowledge-bases"))
 

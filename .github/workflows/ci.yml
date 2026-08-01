@@ -34,8 +34,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Lint (errors fail; warning cleanup tracked separately)
-        run: pnpm exec eslint src/
+      - name: Lint (zero-warning gate)
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
 
       - name: Test
         run: pnpm test

@@ -28,7 +28,11 @@ const {
   return {
     dbUpdateSets,
     runAgentNodeMock: vi.fn(),
-    retrieveKnowledgeContextMock: vi.fn(async () => ({ contextBlock: "kb context" })),
+    // Typed parameters mirror retrieveKnowledgeContext(userId, query, config) so the
+    // `mock.calls[0][1]` query assertions below typecheck.
+    retrieveKnowledgeContextMock: vi.fn(
+      async (_userId: string, _query: string, _config?: unknown) => ({ contextBlock: "kb context" }),
+    ),
     summarizeRunMock: vi.fn(),
     resolveUtilityModelChainMock: vi.fn(async () => ["resolved/utility-model"]),
   }

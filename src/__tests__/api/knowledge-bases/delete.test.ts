@@ -37,7 +37,7 @@ describe("DELETE /api/knowledge-bases/[id]", () => {
   it("deletes KB when ?confirm=true present", async () => {
     vi.mocked(resolveAuthenticatedUserId).mockImplementation(mockResolveSessionUserId())
     const chain = mockDbWrite([{ id: "kb-1" }])
-    vi.mocked(db.delete).mockReturnValue(chain as ReturnType<typeof db.delete>)
+    vi.mocked(db.delete).mockReturnValue(chain as unknown as ReturnType<typeof db.delete>)
 
     const req = new Request("https://test/api/knowledge-bases/kb-1?confirm=true", {
       method: "DELETE",
@@ -52,7 +52,7 @@ describe("DELETE /api/knowledge-bases/[id]", () => {
   it("returns 404 when KB not owned (IDOR)", async () => {
     vi.mocked(resolveAuthenticatedUserId).mockImplementation(mockResolveSessionUserId())
     const chain = mockDbWrite([])
-    vi.mocked(db.delete).mockReturnValue(chain as ReturnType<typeof db.delete>)
+    vi.mocked(db.delete).mockReturnValue(chain as unknown as ReturnType<typeof db.delete>)
 
     const req = new Request("https://test/api/knowledge-bases/other-kb?confirm=true", {
       method: "DELETE",

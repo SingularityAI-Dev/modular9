@@ -13,7 +13,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 import { DEFAULT_SUMMARIZER_MODEL } from "@/lib/execution/default-model"
 
 const { callLLMMock } = vi.hoisted(() => ({
-  callLLMMock: vi.fn(async () => ({
+  // Typed parameter, not a bare `async () => ...`: without it the mock infers
+  // a zero-arg signature and `mock.calls[0][0]` is a type error under tsc.
+  callLLMMock: vi.fn(async (_opts: { model?: string }) => ({
     text: "A summary of the run.",
     usage: { promptTokens: 10, completionTokens: 5 },
   })),

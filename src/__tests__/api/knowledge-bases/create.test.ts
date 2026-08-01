@@ -34,7 +34,7 @@ describe("POST /api/knowledge-bases", () => {
   it("creates KB with {name, description}", async () => {
     vi.mocked(resolveAuthenticatedUserId).mockImplementation(mockResolveSessionUserId())
     const chain = mockDbWrite([createdKb])
-    vi.mocked(db.insert).mockReturnValue(chain as ReturnType<typeof db.insert>)
+    vi.mocked(db.insert).mockReturnValue(chain as unknown as ReturnType<typeof db.insert>)
 
     const req = new Request("https://test/api/knowledge-bases", {
       method: "POST",

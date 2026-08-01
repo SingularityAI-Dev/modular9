@@ -33,7 +33,7 @@ describe("PATCH /api/knowledge-bases/[id]", () => {
   it("updates name and description", async () => {
     vi.mocked(resolveAuthenticatedUserId).mockImplementation(mockResolveSessionUserId())
     const chain = mockDbWrite([updatedKb])
-    vi.mocked(db.update).mockReturnValue(chain as ReturnType<typeof db.update>)
+    vi.mocked(db.update).mockReturnValue(chain as unknown as ReturnType<typeof db.update>)
 
     const req = new Request("https://test/api/knowledge-bases/kb-1", {
       method: "PATCH",
@@ -50,7 +50,7 @@ describe("PATCH /api/knowledge-bases/[id]", () => {
   it("returns 404 when KB not owned by user", async () => {
     vi.mocked(resolveAuthenticatedUserId).mockImplementation(mockResolveSessionUserId())
     const chain = mockDbWrite([])
-    vi.mocked(db.update).mockReturnValue(chain as ReturnType<typeof db.update>)
+    vi.mocked(db.update).mockReturnValue(chain as unknown as ReturnType<typeof db.update>)
 
     const req = new Request("https://test/api/knowledge-bases/other-kb", {
       method: "PATCH",

@@ -237,8 +237,7 @@ describe("Claude Code signal and timeout forwarding", () => {
       "claude-code",
       { action: "prompt", auth: {}, params: {} },
       "do a thing",
-      controller.signal,
-      30_000
+      controller.signal
     )
     expect(mocks.execFile).toHaveBeenCalledTimes(1)
     const opts = mocks.execFile.mock.calls[0][2] as { timeout: number; signal?: AbortSignal }
@@ -263,8 +262,7 @@ describe("Claude Code signal and timeout forwarding", () => {
       "claude-code",
       { action: "prompt", auth: {}, params: {} },
       "do a thing",
-      controller.signal,
-      30_000
+      controller.signal
     )
     expect(res.success).toBe(false)
     expect(res.raw).toContain("cancelled by user")

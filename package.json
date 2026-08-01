@@ -17,6 +17,7 @@
     "covenant:validate": "tsx scripts/covenant-validate.ts",
     "start": "next start",
     "lint": "eslint src/ --max-warnings 0",
+    "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file=.env.local scripts/migrate.ts",
     "db:studio": "drizzle-kit studio",
