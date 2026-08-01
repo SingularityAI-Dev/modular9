@@ -42,6 +42,7 @@ export const users = pgTable("users", {
   image: text("image"),
   defaultModel: text("default_model").default("nvidia/llama-3.3-nemotron-super-49b-v1"), // SETT-03
   jurisdiction: text("jurisdiction"), // User's operating jurisdiction (ISO 3166-1 alpha-2 or free text)
+  plan: text("plan").notNull().default("beta"), // Plan id; resolved through lib/billing/plans.ts, never compared inline
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 })

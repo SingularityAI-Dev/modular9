@@ -25,6 +25,7 @@ import { db } from "@/lib/db"
 import { workflowTriggers, workflows, executionHistory } from "@/lib/db/schema"
 import { verifyWebhookRequest, LEGACY_SIGNATURE_CUTOFF_ISO } from "@/lib/triggers/webhook"
 import { checkExecutionStartLimit } from "@/lib/execution/rate-limit"
+import { checkPlanQuota } from "@/lib/billing/usage"
 import { UnauthenticatedError, assertNonSentinelUserId } from "@/lib/auth"
 
 export const runtime = "nodejs" // crypto module needed for HMAC verification
@@ -132,6 +133,13 @@ export async function POST(
   const rate = await checkExecutionStartLimit(trigger.userId)
   if (!rate.ok) {
     return NextResponse.json(rate.body, { status: rate.status, headers: rate.headers })
+  }
+
+  // Plan quota is a separate gate from the rolling-hour rate limit: one bounds
+  // burst, the other bounds monthly spend. Both fail OPEN.
+  const quota = await checkPlanQuota(trigger.userId)
+  if (!quota.ok) {
+    return NextResponse.json(quota.body, { status: quota.status, headers: quota.headers })
   }
 
   // Step 6: Create executionHistory record with status='pending'

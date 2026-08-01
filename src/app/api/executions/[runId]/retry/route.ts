@@ -16,6 +16,7 @@ import { z } from "zod"
 import { eq, and } from "drizzle-orm"
 import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
 import { checkExecutionStartLimit } from "@/lib/execution/rate-limit"
+import { checkPlanQuota } from "@/lib/billing/usage"
 import { db } from "@/lib/db"
 import { workflows, executionHistory } from "@/lib/db/schema"
 import { getJurisdiction } from "@/actions/credentials"
@@ -50,6 +51,13 @@ export async function POST(
   const rate = await checkExecutionStartLimit(userId)
   if (!rate.ok) {
     return NextResponse.json(rate.body, { status: rate.status, headers: rate.headers })
+  }
+
+  // Plan quota is a separate gate from the rolling-hour rate limit: one bounds
+  // burst, the other bounds monthly spend. Both fail OPEN.
+  const quota = await checkPlanQuota(userId)
+  if (!quota.ok) {
+    return NextResponse.json(quota.body, { status: quota.status, headers: quota.headers })
   }
 
   // Step 2: Parse body

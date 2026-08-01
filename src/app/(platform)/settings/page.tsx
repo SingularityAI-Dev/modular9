@@ -5,6 +5,7 @@ import { ApiKeyRow } from "@/components/settings/api-key-row"
 import { ApiKeyForm } from "@/components/settings/api-key-form"
 import { DefaultModelSelector } from "@/components/settings/default-model-selector"
 import { JurisdictionSelector } from "@/components/settings/jurisdiction-selector"
+import { UsageCard } from "@/components/settings/usage-card"
 import { Separator } from "@/components/ui/separator"
 import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
@@ -47,6 +48,18 @@ export default async function SettingsPage() {
           </p>
         </div>
       </div>
+
+      <Separator />
+
+      <section className="space-y-4">
+        <div>
+          <h2 className="text-sm font-medium text-foreground">Usage</h2>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Tokens and runs recorded for the current period.
+          </p>
+        </div>
+        <UsageCard userId={session.user.id} />
+      </section>
 
       <Separator />
 

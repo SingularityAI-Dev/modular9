@@ -26,6 +26,7 @@ import { db } from "@/lib/db"
 import { workflows, executionHistory } from "@/lib/db/schema"
 import { matchWorkflow } from "@/lib/triggers/chat-matcher"
 import { checkExecutionStartLimit } from "@/lib/execution/rate-limit"
+import { checkPlanQuota } from "@/lib/billing/usage"
 
 export const runtime = "nodejs" // Required for Redis TCP connections
 export const maxDuration = 300 // 5 minutes max for inline execution on Vercel
@@ -71,6 +72,13 @@ export async function POST(request: Request) {
   const rate = await checkExecutionStartLimit(userId)
   if (!rate.ok) {
     return NextResponse.json(rate.body, { status: rate.status, headers: rate.headers })
+  }
+
+  // Plan quota is a separate gate from the rolling-hour rate limit: one bounds
+  // burst, the other bounds monthly spend. Both fail OPEN.
+  const quota = await checkPlanQuota(userId)
+  if (!quota.ok) {
+    return NextResponse.json(quota.body, { status: quota.status, headers: quota.headers })
   }
 
   // Step 2: Parse and validate request body
