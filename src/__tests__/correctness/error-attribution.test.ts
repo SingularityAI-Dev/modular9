@@ -5,8 +5,13 @@ import { resolve } from "path"
 /**
  * CONN-02: Error Attribution Tests
  *
- * Verifies that connector error handling writes failedNodeId to execution_history
- * and that specialist/LLM/KB error handlers do NOT set failedNodeId.
+ * Verifies that non-agent node failures write failedNodeId to execution_history
+ * through ONE shared helper, and that the specialist/LLM path does not.
+ *
+ * Attribution used to be inline in the connector catch block only, which is how
+ * the connector and knowledge-base branches drifted apart (connector halted
+ * with attribution, KB silently continued with none). Both now call
+ * recordNodeFailure, so the two cannot diverge again.
  *
  * The orchestration spine (connector catch block, updateRunError) now lives in
  * the shared DAG engine (src/lib/execution/dag-runner.ts), which BOTH execution
@@ -46,18 +51,32 @@ describe("CONN-02: Error Attribution", () => {
       expect(engineSrc).toMatch(/\.\.\.\(failedNodeId\s*\?\s*\{\s*failedNodeId\s*\}\s*:\s*\{\s*\}\)/)
     })
 
-    it("connector catch block writes failedNodeId: node.id to DB", () => {
-      // Extract the connector catch block region
-      const connCatchIdx = engineSrc.indexOf("catch (connErr")
-      expect(connCatchIdx).toBeGreaterThan(-1)
+    it("recordNodeFailure is the single writer of failedNodeId", () => {
+      const helperIdx = engineSrc.indexOf("async function recordNodeFailure")
+      expect(helperIdx).toBeGreaterThan(-1)
+      // Window rather than brace-matching: the signature's inline args type
+      // closes with its own "\n}" well before the function body does.
+      const helperBody = engineSrc.substring(helperIdx, helperIdx + 1600)
+      expect(helperBody).toContain("failedNodeId: nodeId")
+      expect(helperBody).toContain("CONN-02")
 
-      // Find the next 'continue' after the catch, which bounds the catch block
-      const afterCatch = engineSrc.substring(connCatchIdx)
-      const continueIdx = afterCatch.indexOf("continue")
-      const catchBlock = afterCatch.substring(0, continueIdx)
+      // No branch may write the column inline any more. The helper's own
+      // .set({ failedNodeId }) is the one permitted write, so search everywhere
+      // except the helper; updateRunError's optional spread only forwards what
+      // the caller already resolved.
+      const outsideHelper =
+        engineSrc.substring(0, helperIdx) + engineSrc.substring(helperIdx + 1600)
+      const inlineSets = outsideHelper.match(/set\(\{\s*failedNodeId/g) ?? []
+      expect(inlineSets.length).toBe(0)
+    })
 
-      expect(catchBlock).toContain("failedNodeId: node.id")
-      expect(catchBlock).toContain("CONN-02")
+    it("both the connector and KB catch blocks route through the helper", () => {
+      for (const marker of ["catch (connErr", "catch (kbErr"]) {
+        const idx = engineSrc.indexOf(marker)
+        expect(idx).toBeGreaterThan(-1)
+        const block = engineSrc.substring(idx, idx + 800)
+        expect(block).toContain("recordNodeFailure({")
+      }
     })
 
     it("outer catch (specialist/general error) does NOT pass failedNodeId", () => {
@@ -93,24 +112,22 @@ describe("CONN-02: Error Attribution", () => {
   })
 
   describe("scope boundary (D-05)", () => {
-    it("specialist/LLM node error handling does NOT contain failedNodeId in the engine", () => {
-      // Find the region AFTER the connector catch block up to the outer catch.
-      // The KB and specialist error handlers are between the connector section
-      // and the outer catch.
-      const connCatchIdx = engineSrc.indexOf("catch (connErr")
+    it("the specialist/LLM path never attributes a failed node", () => {
+      // KB nodes now attribute like connectors (deliberate, 2026-08-01: both
+      // branches share one policy path). The boundary that remains is the agent
+      // branch: an LLM failure is a run-level error, not a node the user can
+      // point at, so nothing between the KB attribution call and the outer
+      // catch may touch the column.
+      const kbCatchIdx = engineSrc.indexOf("catch (kbErr")
       const outerCatchIdx = engineSrc.lastIndexOf("} catch (err)")
+      expect(kbCatchIdx).toBeGreaterThan(-1)
+      expect(outerCatchIdx).toBeGreaterThan(kbCatchIdx)
 
-      expect(connCatchIdx).toBeGreaterThan(-1)
-      expect(outerCatchIdx).toBeGreaterThan(connCatchIdx)
-
-      // Skip past the connector catch block (find its closing brace + next section)
-      const afterConnector = engineSrc.substring(connCatchIdx)
-      const kbSectionIdx = afterConnector.indexOf("Knowledge Base")
-      expect(kbSectionIdx).toBeGreaterThan(-1)
-
-      const middleSection = engineSrc.substring(connCatchIdx + kbSectionIdx, outerCatchIdx)
-      // This region covers KB + specialist handlers and should NOT contain failedNodeId
-      expect(middleSection).not.toContain("failedNodeId")
+      const kbHelperIdx = engineSrc.indexOf("recordNodeFailure({", kbCatchIdx)
+      expect(kbHelperIdx).toBeGreaterThan(-1)
+      const agentRegion = engineSrc.substring(kbHelperIdx + 20, outerCatchIdx)
+      expect(agentRegion).not.toContain("recordNodeFailure")
+      expect(agentRegion).not.toContain("failedNodeId")
     })
   })
 })

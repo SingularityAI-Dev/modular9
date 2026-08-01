@@ -29,6 +29,10 @@ import { useCanvasStore } from '@/lib/canvas/store'
 import { CONNECTOR_IDS } from '@/lib/plugins/packs'
 import type { ConnectorConfig } from '@/lib/execution/connector-executor'
 import type { KBRetrievalConfig } from '@/lib/knowledge-base/retriever'
+import {
+  DEFAULT_NODE_FAILURE_POLICY,
+  type NodeFailurePolicy,
+} from '@/lib/execution/node-failure-policy'
 import type { LogicSpec } from '@logic-md/core'
 import { getErrorMessage } from '@/lib/error-message'
 
@@ -67,6 +71,7 @@ export const DEFAULT_KB_CONFIG: KBRetrievalConfig = {
   topK: 5,
   similarityThreshold: 0.7,
   contextPosition: 'before',
+  onFailure: DEFAULT_NODE_FAILURE_POLICY,
 }
 
 
@@ -1717,6 +1722,29 @@ export function AdvancedSettingsDialog({
                       <SelectItem value="replace" className="text-xs">Replace input</SelectItem>
                     </SelectContent>
                   </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-sm">On Retrieval Failure</Label>
+                  <Select
+                    value={kbConfig.onFailure ?? DEFAULT_NODE_FAILURE_POLICY}
+                    onValueChange={(v) =>
+                      setKbConfig((c) => ({ ...c, onFailure: v as NodeFailurePolicy }))
+                    }
+                  >
+                    <SelectTrigger className="h-8 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="halt" className="text-xs">Stop the run (default)</SelectItem>
+                      <SelectItem value="continue" className="text-xs">Continue without context</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <p className="text-[11px] leading-snug text-muted-foreground">
+                    {(kbConfig.onFailure ?? DEFAULT_NODE_FAILURE_POLICY) === 'halt'
+                      ? 'A retrieval failure stops the run and is attributed to this node, matching connector behaviour.'
+                      : 'Downstream specialists will run with no retrieved context, so the run can finish with ungrounded output.'}
+                  </p>
                 </div>
               </section>
 

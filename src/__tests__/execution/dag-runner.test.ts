@@ -16,6 +16,8 @@
  *    failedNodeId persisted, terminal status "error", downstream never runs.
  * 8. A post-summary DB failure never flips an already-persisted complete run
  *    to error (guarded summary persistence, Phase 3).
+ * 9. KB failure follows the SAME policy path as connectors: halt by default
+ *    with failedNodeId attribution, continue only when the node opts in.
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest"
@@ -547,5 +549,57 @@ describe("summary persistence failure does not flip a complete run", () => {
     expect(dbUpdateSets.some((s) => s.summary === "run summary")).toBe(true)
     expect(events.some((e) => e.event === "workflow:summary")).toBe(true)
     expect(dbUpdateSets.some((s) => s.status === "complete")).toBe(true)
+  })
+})
+
+// ---------------------------------------------------------------------------
+// (i) KB failure follows the unified policy (halt by default, opt-in continue)
+// ---------------------------------------------------------------------------
+
+describe("knowledge-base failure policy", () => {
+  it("halts the run by default, with the same attribution a connector gets", async () => {
+    const jobData = makeJobData({
+      nodes: [
+        specialistNode("K", { pluginId: "knowledge-base", kbConfig: { knowledgeBaseId: "kb-1" } }),
+        specialistNode("B"),
+      ],
+      edges: [edge("eKB", "K", "B")],
+    })
+    retrieveKnowledgeContextMock.mockRejectedValueOnce(new Error("pgvector unavailable"))
+    const { ctx, events } = makeCtx()
+
+    await runWorkflowDag(jobData, ctx)
+
+    // Downstream specialist must NOT run ungrounded
+    expect(runAgentNodeMock).not.toHaveBeenCalled()
+    expect(events.some((e) => e.event === "node:error" && e.data.nodeId === "K")).toBe(true)
+    expect(events.some((e) => e.event === "run:error")).toBe(true)
+    expect(events.some((e) => e.event === "run:complete")).toBe(false)
+    expect(dbUpdateSets.some((s) => s.failedNodeId === "K")).toBe(true)
+    expect(dbUpdateSets.some((s) => s.status === "error")).toBe(true)
+  })
+
+  it("continues past the failed KB node when that node opts in", async () => {
+    const jobData = makeJobData({
+      nodes: [
+        specialistNode("K", {
+          pluginId: "knowledge-base",
+          kbConfig: { knowledgeBaseId: "kb-1", onFailure: "continue" },
+        }),
+        specialistNode("B"),
+      ],
+      edges: [edge("eKB", "K", "B")],
+    })
+    retrieveKnowledgeContextMock.mockRejectedValueOnce(new Error("pgvector unavailable"))
+    const { ctx, events } = makeCtx()
+
+    await runWorkflowDag(jobData, ctx)
+
+    // Opted in: the failure is still recorded and attributed, but the run finishes
+    expect(runAgentNodeMock).toHaveBeenCalled()
+    expect(events.some((e) => e.event === "node:error" && e.data.nodeId === "K")).toBe(true)
+    expect(dbUpdateSets.some((s) => s.failedNodeId === "K")).toBe(true)
+    expect(dbUpdateSets.some((s) => s.status === "complete")).toBe(true)
+    expect(dbUpdateSets.some((s) => s.status === "error")).toBe(false)
   })
 })

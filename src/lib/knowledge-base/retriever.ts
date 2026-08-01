@@ -16,6 +16,8 @@ import { embedQuery } from "./embeddings"
 // Types
 // ---------------------------------------------------------------------------
 
+export type { NodeFailurePolicy } from "@/lib/execution/node-failure-policy"
+
 export interface KBRetrievalConfig {
   knowledgeBaseId: string
   topK: number
@@ -23,6 +25,8 @@ export interface KBRetrievalConfig {
   contextPosition: "before" | "after" | "replace"
   /** Phase 28 D-06: optional free-text override for retrieval query; falls back to nodeInput when empty/undefined. No templating. */
   queryOverride?: string
+  /** Failure policy for this node; defaults to DEFAULT_NODE_FAILURE_POLICY ("halt"). */
+  onFailure?: import("@/lib/execution/node-failure-policy").NodeFailurePolicy
 }
 
 export interface RetrievalResult {

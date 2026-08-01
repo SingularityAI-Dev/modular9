@@ -76,9 +76,39 @@ export function verifyHmacSignature(
 /** Max allowed clock skew for the timestamped scheme, in seconds. */
 export const WEBHOOK_TIMESTAMP_SKEW_SECONDS = 300
 
+/**
+ * End of life for legacy body-only webhook signatures: 2026-11-01T00:00:00Z.
+ *
+ * Body-only signatures replay forever, which is why the timestamped scheme
+ * (x-modular9-timestamp, shipped 613cc99 on 2026-07-23) exists. Senders got a
+ * deprecation warning from that date; from the cutoff a legacy signature is
+ * rejected with 403 like any other bad signature.
+ *
+ * Escape hatch for a sender that cannot migrate in time:
+ * ALLOW_LEGACY_WEBHOOK_SIGNATURES=true, which re-enables acceptance and logs on
+ * every use. It is a stopgap, not a supported configuration.
+ */
+export const LEGACY_SIGNATURE_CUTOFF_ISO = "2026-11-01T00:00:00Z"
+export const LEGACY_SIGNATURE_CUTOFF_SECONDS = Math.floor(
+  Date.parse(LEGACY_SIGNATURE_CUTOFF_ISO) / 1000
+)
+
+function legacySignaturesAllowed(nowSeconds: number): boolean {
+  if (process.env.ALLOW_LEGACY_WEBHOOK_SIGNATURES === "true") return true
+  return nowSeconds < LEGACY_SIGNATURE_CUTOFF_SECONDS
+}
+
 export type WebhookVerification =
   | { ok: true; legacy: boolean }
-  | { ok: false; reason: "missing-signature" | "bad-timestamp" | "stale-timestamp" | "bad-signature" }
+  | {
+      ok: false
+      reason:
+        | "missing-signature"
+        | "bad-timestamp"
+        | "stale-timestamp"
+        | "bad-signature"
+        | "legacy-retired"
+    }
 
 /**
  * Verify a webhook request under either scheme.
@@ -88,8 +118,9 @@ export type WebhookVerification =
  * A replayed capture fails once the window passes, and the timestamp cannot
  * be swapped without breaking the signature.
  *
- * Without `timestamp`: falls back to the legacy body-only signature.
- * Callers should log a deprecation warning when `legacy` is true.
+ * Without `timestamp`: falls back to the legacy body-only signature until
+ * LEGACY_SIGNATURE_CUTOFF_ISO, after which it is rejected as "legacy-retired".
+ * Callers should log a deprecation warning while `legacy` is still true.
  */
 export function verifyWebhookRequest(
   body: string,
@@ -109,6 +140,10 @@ export function verifyWebhookRequest(
     return verifyHmacSignature(`${timestamp}.${body}`, signature, secret)
       ? { ok: true, legacy: false }
       : { ok: false, reason: "bad-signature" }
+  }
+
+  if (!legacySignaturesAllowed(nowSeconds)) {
+    return { ok: false, reason: "legacy-retired" }
   }
 
   return verifyHmacSignature(body, signature, secret)

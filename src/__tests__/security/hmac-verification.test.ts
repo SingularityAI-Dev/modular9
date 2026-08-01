@@ -16,6 +16,7 @@ import {
   verifyHmacSignature,
   verifyWebhookRequest,
   WEBHOOK_TIMESTAMP_SKEW_SECONDS,
+  LEGACY_SIGNATURE_CUTOFF_SECONDS,
 } from "@/lib/triggers/webhook"
 
 // ---------------------------------------------------------------------------
@@ -125,5 +126,77 @@ describe("verifyWebhookRequest — timestamped scheme (replay protection)", () =
       now
     )
     expect(result).toEqual({ ok: false, reason: "bad-signature" })
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Legacy signature retirement (cutoff 2026-11-01T00:00:00Z)
+// ---------------------------------------------------------------------------
+
+describe("legacy body-only signature retirement", () => {
+  const secret = "webhook-secret-key"
+  const body = '{"event":"deploy"}'
+  const beforeCutoff = LEGACY_SIGNATURE_CUTOFF_SECONDS - 1
+  const afterCutoff = LEGACY_SIGNATURE_CUTOFF_SECONDS + 1
+
+  afterEach(() => {
+    delete process.env.ALLOW_LEGACY_WEBHOOK_SIGNATURES
+  })
+
+  it("accepts a legacy signature one second before the cutoff", () => {
+    const result = verifyWebhookRequest(
+      body,
+      computeHmac(body, secret),
+      null,
+      secret,
+      beforeCutoff
+    )
+    expect(result).toEqual({ ok: true, legacy: true })
+  })
+
+  it("rejects a legacy signature after the cutoff", () => {
+    const result = verifyWebhookRequest(
+      body,
+      computeHmac(body, secret),
+      null,
+      secret,
+      afterCutoff
+    )
+    expect(result).toEqual({ ok: false, reason: "legacy-retired" })
+  })
+
+  it("rejects on retirement before checking the signature, so a valid legacy HMAC is not a bypass", () => {
+    const wrongSecret = verifyWebhookRequest(
+      body,
+      computeHmac(body, "some-other-secret"),
+      null,
+      secret,
+      afterCutoff
+    )
+    expect(wrongSecret).toEqual({ ok: false, reason: "legacy-retired" })
+  })
+
+  it("re-accepts legacy signatures after the cutoff when the escape hatch is set", () => {
+    process.env.ALLOW_LEGACY_WEBHOOK_SIGNATURES = "true"
+    const result = verifyWebhookRequest(
+      body,
+      computeHmac(body, secret),
+      null,
+      secret,
+      afterCutoff
+    )
+    expect(result).toEqual({ ok: true, legacy: true })
+  })
+
+  it("leaves the timestamped scheme working after the cutoff", () => {
+    const ts = afterCutoff
+    const result = verifyWebhookRequest(
+      body,
+      computeHmac(`${ts}.${body}`, secret),
+      String(ts),
+      secret,
+      ts
+    )
+    expect(result).toEqual({ ok: true, legacy: false })
   })
 })

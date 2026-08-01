@@ -50,6 +50,7 @@ import { applyEvidenceFilter, EVIDENCE_BOUND_PLUGIN_IDS } from "@/lib/execution/
 import type { ExecutionJobData, ExecutionEvent, NodeLog, EdgeFilterLog } from "@/types/execution"
 import { CONNECTOR_PLUGIN_IDS, executeConnector, type ConnectorConfig } from "@/lib/execution/connector-executor"
 import { retrieveKnowledgeContext, type KBRetrievalConfig } from "@/lib/knowledge-base/retriever"
+import { DEFAULT_NODE_FAILURE_POLICY } from "@/lib/execution/node-failure-policy"
 import { isKnowledgeBaseEnabled } from "@/lib/feature-flags"
 import { summarizeRun } from "@/lib/execution/summarizer"
 import { resolveUtilityModelChain } from "@/lib/execution/model-resolver"
@@ -190,6 +191,45 @@ function getOutgoingEdges(nodeId: string, edges: Edge[]): Edge[] {
 /** Returns all edges whose target matches the given node ID (fan-in support). */
 function getIncomingEdges(nodeId: string, edges: Edge[]): Edge[] {
   return edges.filter((e) => e.target === nodeId)
+}
+
+/**
+ * Records a non-agent node failure identically for every node type: one error
+ * NodeLog, one node:error event, and failedNodeId attribution on the run.
+ *
+ * Both the connector branch and the knowledge-base branch call this, so the two
+ * cannot drift apart the way they did before (connector halted with
+ * attribution, KB silently continued with none). What the caller does next is
+ * the policy decision; this only records.
+ */
+async function recordNodeFailure(args: {
+  runId: string
+  nodeId: string
+  nodeName: string
+  input: string | null
+  errMsg: string
+  durationMs: number
+  nodeLogs: NodeLog[]
+  publish: (event: ExecutionEvent) => Promise<void>
+}): Promise<void> {
+  const { runId, nodeId, nodeName, input, errMsg, durationMs, nodeLogs, publish } = args
+
+  nodeLogs.push({
+    nodeId,
+    nodeName,
+    status: "error",
+    input,
+    output: null,
+    tokens: { prompt: 0, completion: 0 },
+    durationMs,
+    error: errMsg,
+  })
+
+  await publish({ event: "node:error", nodeId, error: errMsg })
+
+  // CONN-02: attribute the failure to the node that caused it. The run-level
+  // catch's updateRunError does not touch this column, so it survives.
+  await db.update(executionHistory).set({ failedNodeId: nodeId }).where(eq(executionHistory.id, runId))
 }
 
 // ---------------------------------------------------------------------------
@@ -509,34 +549,24 @@ export async function runWorkflowDag(jobData: ExecutionJobData, ctx: DagRunnerCo
 
           continue
         } catch (connErr) {
-          const durationMs = Date.now() - connectorStart
           const errMsg = getErrorMessage(connErr) || "Connector execution failed"
           console.error(`${logPrefix} Connector node ${node.id} failed:`, errMsg)
 
-          nodeLogs.push({
+          await recordNodeFailure({
+            runId,
             nodeId: node.id,
             nodeName,
-            status: "error",
             input: nodeInput,
-            output: null,
-            tokens: { prompt: 0, completion: 0 },
-            durationMs,
-            error: errMsg,
+            errMsg,
+            durationMs: Date.now() - connectorStart,
+            nodeLogs,
+            publish,
           })
-
-          await publish({ event: "node:error", nodeId: node.id, error: errMsg })
-
-          // CONN-02: attribute failure to the connector node
-          await db
-            .update(executionHistory)
-            .set({ failedNodeId: node.id })
-            .where(eq(executionHistory.id, runId))
 
           // Unified failure policy: a connector failure HALTS the run exactly
           // like an agent-node failure. Re-throw the original error so the
           // run-level catch classifies it (cancelled vs error) and persists the
-          // terminal state; the failedNodeId written above survives because the
-          // outer catch's updateRunError does not touch that column.
+          // terminal state.
           throw connErr
         }
       }
@@ -588,24 +618,31 @@ export async function runWorkflowDag(jobData: ExecutionJobData, ctx: DagRunnerCo
 
           continue
         } catch (kbErr) {
-          const durationMs = Date.now() - kbStart
           const errMsg = getErrorMessage(kbErr) || "Knowledge base retrieval failed"
           console.error(`${logPrefix} KB node ${node.id} failed:`, errMsg)
 
-          nodeLogs.push({
+          await recordNodeFailure({
+            runId,
             nodeId: node.id,
             nodeName,
-            status: "error",
             input: nodeInput,
-            output: null,
-            tokens: { prompt: 0, completion: 0 },
-            durationMs,
-            error: errMsg,
+            errMsg,
+            durationMs: Date.now() - kbStart,
+            nodeLogs,
+            publish,
           })
 
-          await publish({ event: "node:error", nodeId: node.id, error: errMsg })
-
           if (controller.signal.aborted) break
+
+          // Same policy path as every other node type: halt unless this node is
+          // explicitly configured to continue. Continuing means downstream
+          // specialists run with no retrieved context, so a run that silently
+          // produced ungrounded output used to look like a success.
+          const kbFailurePolicy =
+            (node.data as { kbConfig?: KBRetrievalConfig }).kbConfig?.onFailure ??
+            DEFAULT_NODE_FAILURE_POLICY
+          if (kbFailurePolicy === "halt") throw kbErr
+
           continue
         }
       }

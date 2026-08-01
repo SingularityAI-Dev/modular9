@@ -23,7 +23,7 @@ import { NextResponse, after } from "next/server"
 import { eq, and } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { workflowTriggers, workflows, executionHistory } from "@/lib/db/schema"
-import { verifyWebhookRequest } from "@/lib/triggers/webhook"
+import { verifyWebhookRequest, LEGACY_SIGNATURE_CUTOFF_ISO } from "@/lib/triggers/webhook"
 import { checkExecutionStartLimit } from "@/lib/execution/rate-limit"
 import { UnauthenticatedError, assertNonSentinelUserId } from "@/lib/auth"
 
@@ -79,11 +79,16 @@ export async function POST(
   // body-only signatures still verify but are deprecated.
   const verification = verifyWebhookRequest(body, signature, timestamp, config.webhookSecret)
   if (!verification.ok) {
+    if (verification.reason === "legacy-retired") {
+      console.warn(
+        `[webhook] trigger ${webhookId} rejected: body-only signatures were retired on ${LEGACY_SIGNATURE_CUTOFF_ISO}; sender must send x-modular9-timestamp`
+      )
+    }
     return new Response("Forbidden", { status: 403 })
   }
   if (verification.legacy) {
     console.warn(
-      `[webhook] trigger ${webhookId} verified via legacy body-only signature; sender should adopt x-modular9-timestamp (replay protection)`
+      `[webhook] trigger ${webhookId} verified via legacy body-only signature; this is retired on ${LEGACY_SIGNATURE_CUTOFF_ISO} — sender must adopt x-modular9-timestamp (replay protection) before then`
     )
   }
 
