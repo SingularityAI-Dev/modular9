@@ -1,0 +1,16 @@
+# Toolchain pins for local development, matched to CI and the Docker image.
+#
+# CI (.github/workflows/ci.yml) runs node-version 22 with pnpm/action-setup, and
+# the Dockerfile builds on node:22-alpine with corepack reading the
+# packageManager field below. Pinning the same pair here keeps a local `pnpm
+# test` / `pnpm build` honest about what CI and production will do.
+#
+# proto (https://moonrepo.dev/proto) reads this file per-directory. Without a
+# pinned node version, proto's shim falls back to whatever global node is on
+# PATH, which on a machine with a stale proto store aborts with
+# "proto::commands::run::fallback_loop" and takes down every child node spawn
+# (Turbopack's PostCSS worker, tsx subprocesses in tests).
+#
+# Setup on a fresh machine: `proto use` from the repo root installs both.
+node = "22.23.2"
+pnpm = "10.33.0"

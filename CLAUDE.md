@@ -41,11 +41,15 @@ pack if its id is in that pack's `pluginIds`.
 
 ## How to run and test
 
+- Toolchain: pinned in `.prototools` (node 22.23.2, pnpm 10.33.0), matched to CI
+  and `node:22-alpine` in the Dockerfile. `proto use` from the repo root installs
+  both. Without a pinned node, proto's shim falls back to global node and aborts
+  child spawns with `proto::commands::run::fallback_loop`, which reads as phantom
+  test/build failures (Turbopack PostCSS worker, tsx subprocesses).
 - Dev server: `pnpm dev` (port 3001). Worker: `pnpm worker:dev`.
-- Tests: `pnpm test` (vitest). Last verified run (2026-07-22): 442 passed, 2 todo
-  across 444 tests (~70s); the formerly stale/flaky failures (access-control
-  matcher, sse timers, covenant PATH, token-limit locale) are fixed. `pnpm lint`
-  is a zero-warning gate; warnings are being burned down, errors are zero.
+- Tests: `pnpm test` (vitest). Last verified run (2026-08-01): 470 passed, 1
+  skipped file (Docker-gated redis-budget), 2 todo across 473 tests (~6s). `pnpm
+  lint` is a zero-warning gate; warnings are being burned down, errors are zero.
 - CI: `.github/workflows/ci.yml` runs eslint (errors), vitest, and next build
   on every PR and main push.
 
