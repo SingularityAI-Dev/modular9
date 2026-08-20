@@ -264,11 +264,12 @@ describe("pinned output (Phase 32 parity)", () => {
       resolve(__dirname, "../../lib/execution/dag-runner.ts"),
       "utf-8"
     )
-    const pinnedIdx = engineSrc.indexOf("pinnedOutput")
-    expect(pinnedIdx).toBeGreaterThan(-1)
-    const pinnedSection = engineSrc.slice(pinnedIdx, pinnedIdx + 3000)
-    expect(pinnedSection).toContain("filteredInputs.set(outEdge.id, pinnedOutput)")
+    // All raw propagation (trigger/cached/pinned/connector/KB) flows through
+    // propagateRawOutput, which is the single place edge keying happens.
+    expect(engineSrc).toContain("filteredInputs.set(outEdge.id")
     expect(engineSrc).not.toContain("filteredInputs.set(outEdge.target")
+    // The pinned branch uses that canonical propagation path.
+    expect(engineSrc).toContain("propagateRawOutput(state, node.id, pinnedOutput)")
   })
 })
 

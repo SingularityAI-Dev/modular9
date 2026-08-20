@@ -81,7 +81,7 @@ describe("CONN-02: Error Attribution", () => {
 
     it("outer catch (specialist/general error) does NOT pass failedNodeId", () => {
       // Find the outer catch that calls updateRunError
-      const outerCatchPattern = /await updateRunError\(runId,\s*errorMsg,\s*nodeLogs\)/
+      const outerCatchPattern = /await updateRunError\((?:state\.)?runId,\s*errorMsg,\s*(?:state\.)?nodeLogs\)/
       expect(engineSrc).toMatch(outerCatchPattern)
 
       // Ensure no updateRunError call passes a 4th argument (failedNodeId)

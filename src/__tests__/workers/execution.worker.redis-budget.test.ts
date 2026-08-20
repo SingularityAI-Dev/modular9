@@ -30,18 +30,28 @@ function dockerAvailable(): boolean {
   }
 }
 
-async function waitForRedis(url: string, timeoutMs = 10_000): Promise<void> {
+// Timeout sized for full-suite load: the container start competes with every
+// other test file for CPU, and 10s flaked there while passing in isolation.
+async function waitForRedis(url: string, timeoutMs = 30_000): Promise<void> {
   const start = Date.now()
-   
+
   while (true) {
+    const probe = new Redis(url, { maxRetriesPerRequest: 1, lazyConnect: true })
+    // Swallow connection-retry noise: an unlistened ioredis "error" event is
+    // an unhandled error that fails the whole test FILE under vitest even
+    // when every test passes.
+    probe.on("error", () => {})
     try {
-      const probe = new Redis(url, { maxRetriesPerRequest: 1, lazyConnect: true })
       await probe.connect()
       const pong = await probe.ping()
-      await probe.quit()
-      if (pong === "PONG") return
+      if (pong === "PONG") {
+        await probe.quit()
+        return
+      }
     } catch {
       // still starting
+    } finally {
+      probe.disconnect()
     }
     if (Date.now() - start > timeoutMs) {
       throw new Error(`Redis at ${url} did not become ready within ${timeoutMs}ms`)

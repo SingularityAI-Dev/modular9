@@ -59,6 +59,9 @@ export default tseslint.config(
     files: ["src/__tests__/**"],
     rules: {
       "security/detect-non-literal-fs-filename": "off",
+      // Test-suite length scales with case coverage, not tangling; the
+      // complexity rule still applies to test helpers.
+      "max-lines": "off",
     },
   },
 
@@ -137,13 +140,15 @@ export default tseslint.config(
       "max-lines": "off",
     },
   },
-  // Tier 3: burn-down list (only shrinks; remove a file when its refactor
-  // lands). Remaining: dag-runner — Phase 8 of the remediation plan
-  // (golden-trace tests first, orchestrator target <=40).
+  // Tier 3: the execution engine. Post-Phase-8 the orchestrator sits at 22
+  // (was 85); bounded at 40 per the remediation rubric rather than 15 because
+  // the run loop legitimately dispatches across six node kinds + abort/cancel
+  // probes. max-lines off: repo policy keeps ALL execution logic in this one
+  // file (never in a transport), so it holds the engine + its node handlers.
   {
     files: ["src/lib/execution/dag-runner.ts"],
     rules: {
-      complexity: "off",
+      complexity: ["warn", 40],
       "max-lines": "off",
     },
   },
