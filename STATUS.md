@@ -1,23 +1,26 @@
 # Status
 
-> Updated: 2026-08-01
+> Updated: 2026-08-21
 
 ## Where we are
 
-The ranked-risk cycle (P0 through P5, from `docs/STATUS-AND-ROADMAP-2026-08-01.md`) is executed and pushed: eight commits, `350dd57` through `7fc9d17`. All four gates are green and all four now run in CI: `pnpm lint` (zero-warning, previously decorative at 135 warnings), `pnpm typecheck` (`tsc --noEmit`, previously 246 errors and ungateable), `pnpm test` (492 passed / 2 todo), `pnpm build`.
+The 2026-08-20 code-health remediation cycle is executed and pushed: 19 commits, `0f46768`..`f4d461d`, audit score 82 to 93 (evidence with per-row verification commands in `docs/audits/2026-08-refactor-evidence.md`). Every god-file and god-function from the audit is decomposed under an enforced eslint complexity/max-lines ratchet; real line coverage is wired and threshold-enforced; the per-token canvas re-render is fixed by SSE chunk coalescing; the canvas bundle dropped 17%. All four gates plus coverage are green locally with verified exit codes: `pnpm lint`, `pnpm typecheck`, `pnpm test:coverage` (577 passed / 2 todo, 66/66 files), `pnpm build`.
 
-Headlines: the workstation toolchain is pinned and reproducible (`.prototools`, node 22.23.2 + pnpm 10.33.0, matching CI and the Docker image) after proto shim recursion was manufacturing phantom test and build failures; lint triage found and closed a real path traversal in `getDocBySlug` (URL segments joined into a filesystem path unvalidated); every `catch (e: any)` is narrowed through `src/lib/error-message.ts`, which immediately exposed a latent bug where `agent.ts` read only `err.status` and missed the AI SDK's `statusCode`; connector and knowledge-base failures now share one policy path (`recordNodeFailure`, halt by default, KB can opt into `continue`); legacy body-only webhook signatures have a real cutoff date (2026-11-01) instead of an open-ended deprecation; `connector-executor.ts` went from 5,038 lines to 56 with the bodies split across 16 domain modules and a type-checked registry replacing the 100-line switch, verified as a pure move (65 of 69 declarations byte-identical, the 4 differences all intended); usage metering exists end to end (plan SSOT, period aggregation, quota gate on all four execution-start surfaces, `/api/usage`, settings card).
+GitHub Actions has been dead org-wide since 2026-07-23 (every run `startup_failure` before job creation; Actions billing/spending limit on the private repo). Geez is fixing billing now; the pipeline including the coverage step is already committed and will run unchanged once restored.
 
 ## Recent
 
-- 2026-08-01: P1 toolchain pins (`f37a99f`); P2 lint gate green + docs traversal fix (`fbbea13`) and typecheck gate in CI (`e724cec`); P3 node failure policy + webhook cutoff (`e6a2a68`), gotchas (`5ebbbb1`), connector split (`9842ead`); P4 metering (`7fc9d17`).
-- 2026-07-23: Fable audit cycle phases 0-7 + Brief 005 + security riders, seventeen commits `8cca9d7`..`db6c29e`.
+- 2026-08-20: Remediation phases 0-9 (see CHANGELOG entry): hotspot decompositions, auth-test registry, composer pure modules, canvas hooks, engine handler split with golden traces, perf pass, canonical helpers, coverage + complexity ratchets, evidence report re-scored 93.
+- 2026-08-20: Health audit written and committed (82/100, `docs/audits/code-health-2026-08-20.md`), which produced the remediation plan.
+- 2026-08-01: Ranked-risk cycle P1-P5 (toolchain pins, zero-warning lint gate, typecheck in CI, unified failure policy, connector split, usage metering).
 
 ## Next
 
-- **OPERATOR, OPEN: rotate the leaked Google credentials.** Confirmed still live on 2026-08-01: the service-account key `45386b24…` (never expires) minted a real access token, and the OAuth client secret is still accepted by Google's token endpoint. Both remain recoverable from public history at `a1226af`. The user is handling this directly; nothing in-repo can close it.
-- **OPERATOR, OPEN: apply migration `0012_usage_metering.sql`.** Not applied to any database. It could not be applied locally because Docker's disk is full (host at 99%, ~34GB reclaimable via `docker system prune -a --volumes`, destructive, operator's call). SQL is idempotent.
-- **TypeScript 7 is blocked upstream, not by this codebase.** `tsc` 7.0.2 typechecks the repo with 0 errors in ~0.6s, but `typescript-eslint@8.65` pins peer `typescript >=4.8.4 <6.1.0` and `next build` 16.2.4 rejects the TS7 package shape. Re-check with `npm view typescript-eslint@latest peerDependencies --json`.
-- **Brief 004 (Smart Skill Router wiring)**: the selection engine has shipped and is still unused; wiring is now a single site in `dag-runner.ts`.
+- **OPERATOR, IN PROGRESS: GitHub Actions billing** (startup_failure since 2026-07-23). Once restored, confirm one green run of ci.yml incl. the new coverage step.
+- **OPERATOR, OPEN: rotate the leaked Google credentials.** Confirmed still live 2026-08-01: service-account key `45386b24…` minted a real token; OAuth client secret still accepted. Recoverable from public history at `a1226af`. Nothing in-repo can close it.
+- **OPERATOR, OPEN: apply migration `0012_usage_metering.sql`** (idempotent; blocked before by full Docker disk).
+- 93 to 99 gap, remaining two items: one authenticated browser session (React Profiler on `/canvas/stress-test` during a streamed run + network first-load reading, closes R4/R5), then the RTL coverage lift across ~20 canvas components + route tests (closes R3; multi-day, separate effort).
+- Brief 004 (Smart Skill Router wiring): engine shipped, still unused; single wiring site in `dag-runner.ts`.
+- TypeScript 7 still blocked upstream (`typescript-eslint` peer range + Next TS integration); re-check `npm view typescript-eslint@latest peerDependencies --json`.
 - Owed UATs carried: grounded-audit line-number re-run; utility-LLM fallback live run.
-- Remaining long tail: dialog splits, white-block consolidation, look-ahead-filter model literal to SSOT, Google JWT base64url, dependency majors (`next-auth` beta, Baileys RC), self-host smoke CI, docs site.
+- Long tail: white-block consolidation, look-ahead-filter model literal to SSOT, dependency majors (`next-auth` beta, Baileys RC), self-host smoke CI, docs site. (Dialog splits: done 2026-08-20.)
