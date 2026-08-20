@@ -603,3 +603,100 @@ describe("knowledge-base failure policy", () => {
     expect(dbUpdateSets.some((s) => s.status === "error")).toBe(false)
   })
 })
+
+// ---------------------------------------------------------------------------
+// (j) Phase 8 golden traces: exact event sequences the decomposition must keep
+// ---------------------------------------------------------------------------
+
+describe("golden trace: linear trigger -> A -> B", () => {
+  it("emits the exact ordered event sequence with monotonic _eventId and correct totals", async () => {
+    const { ctx, events } = makeCtx()
+    const jobData = makeJobData({
+      nodes: [triggerNode("t"), specialistNode("A"), specialistNode("B")],
+      edges: [edge("e1", "t", "A"), edge("e2", "A", "B")],
+      payload: "hello",
+    })
+
+    await runWorkflowDag(jobData, ctx)
+
+    expect(events.map((e) => e.event)).toEqual([
+      "node:start",     // trigger
+      "node:complete",  // trigger passthrough
+      "node:start",     // A
+      "node:complete",  // A
+      "node:start",     // B
+      "node:complete",  // B
+      "run:complete",
+    ])
+
+    // _eventId is stamped monotonically from 0 on the tagged payload
+    expect(events.map((e) => e.data._eventId)).toEqual([0, 1, 2, 3, 4, 5, 6])
+
+    // Trigger passes the payload through; A receives it as input
+    expect(events[2]!.data.input).toBe("hello")
+    // B receives A's (unfiltered) output
+    expect(events[4]!.data.input).toBe("llm-output-A")
+
+    // run:complete carries node token totals (2 nodes x 1/1)
+    const runComplete = events.at(-1)!.data
+    expect(runComplete.totalTokens).toEqual({ prompt: 2, completion: 2 })
+    expect(runComplete.lookAheadTokens).toEqual({ prompt: 0, completion: 0 })
+
+    // DB terminal state: running first, then complete with tokenUsed 4
+    expect(dbUpdateSets[0]!.status).toBe("running")
+    const completeSet = dbUpdateSets.find((s) => s.status === "complete")!
+    expect(completeSet.tokenUsed).toBe(4)
+    expect((completeSet.nodeLogs as Array<{ nodeId: string }>).map((l) => l.nodeId)).toEqual(["t", "A", "B"])
+  })
+})
+
+describe("golden trace: pinned output (Phase 32)", () => {
+  it("skips the LLM for a pinned node and replays the pin downstream", async () => {
+    const { ctx, events } = makeCtx()
+    const jobData = makeJobData({
+      nodes: [
+        specialistNode("A", { pinnedOutput: "pinned-text" }),
+        specialistNode("B"),
+      ],
+      edges: [edge("e1", "A", "B")],
+    })
+
+    await runWorkflowDag(jobData, ctx)
+
+    // A never reached the agent runner; B did, with the pinned text as input
+    const agentCalls = runAgentNodeMock.mock.calls.map((c) => (c[0] as { node: { id: string } }).node.id)
+    expect(agentCalls).toEqual(["B"])
+    const bStart = events.find((e) => e.event === "node:start" && e.data.nodeId === "B")!
+    expect(bStart.data.input).toBe("pinned-text")
+
+    // A's replayed completion carries zero tokens and zero duration
+    const aComplete = events.find((e) => e.event === "node:complete" && e.data.nodeId === "A")!
+    expect(aComplete.data.output).toBe("pinned-text")
+    expect(aComplete.data.tokens).toEqual({ prompt: 0, completion: 0 })
+  })
+})
+
+describe("golden trace: token ceiling (EXEC-04)", () => {
+  it("halts the run with status error once node tokens exceed the ceiling", async () => {
+    runAgentNodeMock.mockImplementation(async ({ node }: { node: { id: string } }) => ({
+      text: `llm-output-${node.id}`,
+      usage: { promptTokens: 600, completionTokens: 600 },
+      durationMs: 5,
+    }))
+    const { ctx, events } = makeCtx()
+    const jobData = makeJobData({
+      tokenCeiling: 1000,
+      nodes: [specialistNode("A"), specialistNode("B")],
+      edges: [edge("e1", "A", "B")],
+    })
+
+    await runWorkflowDag(jobData, ctx)
+
+    // A completes (1200 tokens), the ceiling check then throws before B starts
+    expect(events.some((e) => e.event === "node:complete" && e.data.nodeId === "A")).toBe(true)
+    expect(events.some((e) => e.event === "node:start" && e.data.nodeId === "B")).toBe(false)
+    expect(events.at(-1)!.event).toBe("run:error")
+    const errorSet = dbUpdateSets.find((s) => s.status === "error")!
+    expect(String(errorSet.errorMessage)).toMatch(/token/i)
+  })
+})
