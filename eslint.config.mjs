@@ -142,7 +142,6 @@ export default tseslint.config(
       "src/components/settings/kb/kb-document-row.tsx",
       "src/hooks/use-execution-stream.ts",
       "src/lib/execution/agent-runner.ts",
-      "src/lib/execution/connectors/auth-test.ts",
       "src/lib/execution/connectors/cli.ts",
       "src/lib/execution/connectors/email.ts",
       "src/lib/execution/connectors/github.ts",

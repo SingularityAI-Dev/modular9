@@ -172,12 +172,62 @@ describe("error containment", () => {
     expect(result.message).toContain("ENOTFOUND")
   })
 
-  it("every connector id resolves to an explicit result (no silent unknowns)", async () => {
-    // Baseline before the registry refactor: ids without a probe fall through
-    // to "Unknown connector". The registry commit replaces this expectation
-    // with per-id coverage — see AUTH_TEST_REGISTRY.
+  it("an id outside the connector SSOT still gets the explicit unknown message", async () => {
+    const result = await testConnectorAuth("not-a-connector", {})
+    expect(result).toEqual({ ok: false, message: "Unknown connector: not-a-connector" })
+  })
+})
+
+describe("registry exhaustiveness (R6)", () => {
+  it("every CONNECTOR_PLUGIN_IDS entry has a tester — zero silent fallthrough", async () => {
+    const { AUTH_TEST_REGISTRY } = await import("@/lib/execution/connectors/auth-test-registry")
+    const { CONNECTOR_PLUGIN_IDS } = await import("@/lib/execution/connectors/types")
+    for (const id of CONNECTOR_PLUGIN_IDS) {
+      expect(typeof AUTH_TEST_REGISTRY[id], id).toBe("function")
+    }
+    expect(Object.keys(AUTH_TEST_REGISTRY).sort()).toEqual([...CONNECTOR_PLUGIN_IDS].sort())
+  })
+
+  it("previously-silent ids now probe (browserbase 401 shows status, not 'Unknown connector')", async () => {
+    mockFetchOnce({ ok: false, status: 401, statusText: "Unauthorized" })
     const result = await testConnectorAuth("browserbase", { api_key: "k" })
+    expect(result).toEqual({ ok: false, message: "401 Unauthorized" })
+  })
+
+  it.each([
+    ["browserbase", "Browserbase API key is required"],
+    ["vercel-connector", "Vercel API token is required"],
+    ["firecrawl", "Firecrawl API key is required"],
+    ["ahrefs-connector", "API Token is required"],
+    ["semrush-connector", "API Key is required"],
+    ["google-knowledge-graph", "API Key is required"],
+    ["google-safe-browsing", "API Key is required"],
+  ] as const)("%s guards its credential field", async (pluginId, message) => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal("fetch", fetchMock)
+    const result = await testConnectorAuth(pluginId, {})
+    expect(result).toEqual({ ok: false, message })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it("google-pagespeed is explicitly unsupported with a reason, not silent", async () => {
+    const result = await testConnectorAuth("google-pagespeed", { api_key: "k" })
     expect(result.ok).toBe(false)
-    expect(result.message).toBe("Unknown connector: browserbase")
+    expect(result.message).toContain("validated on the node's first run")
+  })
+
+  it("service-account Google APIs verify by minting the scoped token", async () => {
+    vi.doMock("@/lib/execution/connectors/google-auth", () => ({
+      getGoogleAccessToken: async () => "tok",
+      getGoogleAccessTokenWithScopes: async () => "tok",
+    }))
+    vi.resetModules()
+    const { testConnectorAuth: freshTest } = await import("@/lib/execution/connectors/auth-test")
+    const result = await freshTest("google-search-console", {
+      service_account_json: '{"client_email":"x","private_key":"y","token_uri":"z"}',
+    })
+    expect(result).toEqual({ ok: true, message: "Service account authenticated for Search Console" })
+    vi.doUnmock("@/lib/execution/connectors/google-auth")
+    vi.resetModules()
   })
 })
