@@ -24,6 +24,39 @@ interface Props {
   onViewChunks: (docId: string) => void
 }
 
+// Status badge + chunk count + failure/action errors under the source ref.
+function DocMetaLine({
+  status,
+  chunkCount,
+  errorMessage,
+  actionError,
+}: {
+  status: KbDocStatus
+  chunkCount: number | null
+  errorMessage: string | null
+  actionError: string | null
+}) {
+  return (
+    <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground flex-wrap">
+      <KbStatusBadge status={status} />
+      {chunkCount != null && <span>· {chunkCount} chunks</span>}
+      {status === 'failed' && errorMessage && (
+        <span className="text-destructive truncate">· {errorMessage}</span>
+      )}
+      {actionError && <span className="text-destructive">· {actionError}</span>}
+    </div>
+  )
+}
+
+// Same-origin document action with the API's error-body convention.
+async function docRequest(url: string, method: 'DELETE' | 'POST'): Promise<void> {
+  const res = await fetch(url, { method, credentials: 'same-origin' })
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({ error: `HTTP ${res.status}` }))
+    throw new Error((body as { error?: string }).error ?? `HTTP ${res.status}`)
+  }
+}
+
 export function KbDocumentRow({ kbId, doc, live, onViewChunks }: Props) {
   const router = useRouter()
   const [deleting, setDeleting] = useState(false)
@@ -41,14 +74,7 @@ export function KbDocumentRow({ kbId, doc, live, onViewChunks }: Props) {
     setError(null)
     try {
       // Phase 27 D-18: document DELETE has NO ?confirm=true param
-      const res = await fetch(`/api/knowledge-bases/${kbId}/documents/${doc.id}`, {
-        method: 'DELETE',
-        credentials: 'same-origin',
-      })
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({ error: `HTTP ${res.status}` }))
-        throw new Error((body as { error?: string }).error ?? `HTTP ${res.status}`)
-      }
+      await docRequest(`/api/knowledge-bases/${kbId}/documents/${doc.id}`, 'DELETE')
       setConfirmDeleteOpen(false)
       router.refresh()
     } catch (err) {
@@ -62,14 +88,7 @@ export function KbDocumentRow({ kbId, doc, live, onViewChunks }: Props) {
     setReindexing(true)
     setError(null)
     try {
-      const res = await fetch(`/api/knowledge-bases/${kbId}/documents/${doc.id}/reindex`, {
-        method: 'POST',
-        credentials: 'same-origin',
-      })
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({ error: `HTTP ${res.status}` }))
-        throw new Error((body as { error?: string }).error ?? `HTTP ${res.status}`)
-      }
+      await docRequest(`/api/knowledge-bases/${kbId}/documents/${doc.id}/reindex`, 'POST')
       router.refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Reindex failed')
@@ -84,14 +103,7 @@ export function KbDocumentRow({ kbId, doc, live, onViewChunks }: Props) {
 
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium text-foreground truncate">{doc.sourceRef}</p>
-        <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground flex-wrap">
-          <KbStatusBadge status={status} />
-          {chunkCount != null && <span>· {chunkCount} chunks</span>}
-          {status === 'failed' && errorMessage && (
-            <span className="text-destructive truncate">· {errorMessage}</span>
-          )}
-          {error && <span className="text-destructive">· {error}</span>}
-        </div>
+        <DocMetaLine status={status} chunkCount={chunkCount} errorMessage={errorMessage} actionError={error} />
       </div>
 
       <div className="flex items-center gap-1 flex-shrink-0">

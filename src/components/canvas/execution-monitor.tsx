@@ -213,6 +213,29 @@ interface ExecutionMonitorProps {
  *
  * Layout: VS Code terminal-style bottom panel with header + scrollable node log timeline.
  */
+// Running total line: node tokens + look-ahead filter tokens with cost
+// estimates when a rate is known.
+function buildCostDisplay(
+  totalTokens: { prompt: number; completion: number },
+  lookAheadTokens: { prompt: number; completion: number },
+): string {
+  const nodeTotalCount = totalTokens.prompt + totalTokens.completion
+  const filterTotalCount = lookAheadTokens.prompt + lookAheadTokens.completion
+  const combinedTotalCount = nodeTotalCount + filterTotalCount
+  if (combinedTotalCount === 0) return ''
+  const nodeCost = estimateCost(totalTokens.prompt, totalTokens.completion)
+  if (filterTotalCount === 0) {
+    return `Total: ${nodeTotalCount.toLocaleString()} tokens${nodeCost ? ` (${nodeCost})` : ''}`
+  }
+  const filterCost = estimateCost(lookAheadTokens.prompt, lookAheadTokens.completion)
+  let display = `${nodeTotalCount.toLocaleString()} node + ${filterTotalCount.toLocaleString()} filter = ${combinedTotalCount.toLocaleString()} tokens`
+  const parts: string[] = []
+  if (nodeCost !== '') parts.push(nodeCost)
+  if (filterCost !== '') parts.push(`${filterCost} filter`)
+  if (parts.length > 0) display += ` (${parts.join(', ')})`
+  return display
+}
+
 export function ExecutionMonitor({
   stream,
   onClose,
@@ -286,25 +309,7 @@ export function ExecutionMonitor({
   const filterTotalCount = lookAheadTokens.prompt + lookAheadTokens.completion
   const combinedTotalCount = nodeTotalCount + filterTotalCount
 
-  // Build cost display string
-  let costDisplay = ''
-  if (combinedTotalCount > 0) {
-    const nodeCost = estimateCost(totalTokens.prompt, totalTokens.completion)
-    const filterCost = estimateCost(lookAheadTokens.prompt, lookAheadTokens.completion)
-    if (filterTotalCount > 0) {
-      costDisplay = `${nodeTotalCount.toLocaleString()} node + ${filterTotalCount.toLocaleString()} filter = ${combinedTotalCount.toLocaleString()} tokens`
-      const hasNodeCost = nodeCost !== ''
-      const hasFilterCost = filterCost !== ''
-      if (hasNodeCost || hasFilterCost) {
-        const parts: string[] = []
-        if (hasNodeCost) parts.push(nodeCost)
-        if (hasFilterCost) parts.push(`${filterCost} filter`)
-        costDisplay += ` (${parts.join(', ')})`
-      }
-    } else {
-      costDisplay = `Total: ${nodeTotalCount.toLocaleString()} tokens${nodeCost ? ` (${nodeCost})` : ''}`
-    }
-  }
+  const costDisplay = buildCostDisplay(totalTokens, lookAheadTokens)
 
   // Whether the timeline has any items to render
   const hasTimelineItems = timelineOrder.length > 0

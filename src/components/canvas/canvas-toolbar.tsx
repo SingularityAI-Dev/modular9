@@ -38,6 +38,117 @@ interface CanvasToolbarProps {
   onNewWorkflow?: () => void
 }
 
+// Run/Stop toggle pair: Stop shows only during execution, Run otherwise.
+function RunStopButtons({
+  isExecuting,
+  stopping,
+  running,
+  canRun,
+  hasNodes,
+  onRun,
+  onStopClick,
+}: {
+  isExecuting: boolean
+  stopping: boolean
+  running: boolean
+  canRun: boolean
+  hasNodes: boolean
+  onRun: () => void
+  onStopClick: () => void
+}) {
+  if (isExecuting) {
+    return (
+      <Button
+        variant="destructive"
+        size="sm"
+        className="h-7 gap-1.5 text-xs"
+        onClick={onStopClick}
+        disabled={stopping}
+        title="Stop execution"
+      >
+        <Square className="size-3.5" />
+        {stopping ? 'Stopping…' : 'Stop'}
+      </Button>
+    )
+  }
+  return (
+    <Button
+      variant="default"
+      size="sm"
+      className={cn('h-7 gap-1.5 text-xs bg-green-600 hover:bg-green-700 text-white')}
+      onClick={onRun}
+      disabled={!canRun}
+      title={hasNodes ? 'Run workflow' : 'Add nodes to the canvas before running'}
+    >
+      <Play className="size-3.5" />
+      {running ? 'Starting…' : 'Run'}
+    </Button>
+  )
+}
+
+// Inline-editable workflow name with the unsaved-changes dot.
+function WorkflowNameEditor({
+  isEditing,
+  name,
+  nameValue,
+  isDirty,
+  inputRef,
+  onChange,
+  onCommit,
+  onCancel,
+  onStartEditing,
+}: {
+  isEditing: boolean
+  name: string
+  nameValue: string
+  isDirty: boolean
+  inputRef: React.RefObject<HTMLInputElement | null>
+  onChange: (v: string) => void
+  onCommit: () => void
+  onCancel: () => void
+  onStartEditing: () => void
+}) {
+  return (
+    <div className="flex-1 flex items-center min-w-0">
+      {isEditing ? (
+        <Input
+          ref={inputRef}
+          autoFocus
+          className="h-6 text-sm font-medium px-1 py-0 max-w-[240px]"
+          value={nameValue}
+          onChange={(e) => onChange(e.target.value)}
+          onBlur={onCommit}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.currentTarget.blur()
+            }
+            if (e.key === 'Escape') {
+              onCancel()
+            }
+          }}
+        />
+      ) : (
+        <button
+          className="text-sm font-medium text-foreground hover:text-primary truncate max-w-[240px] cursor-pointer"
+          onClick={onStartEditing}
+          title="Click to rename workflow"
+          type="button"
+        >
+          {name}
+        </button>
+      )}
+
+      {/* Unsaved dot indicator */}
+      {isDirty && !isEditing && (
+        <div
+          className="ml-1.5 size-1.5 rounded-full bg-orange-400 shrink-0"
+          title="Unsaved changes"
+        />
+      )}
+    </div>
+  )
+}
+
 export function CanvasToolbar({
   onToggleSidebar,
   onRun,
@@ -240,44 +351,17 @@ export function CanvasToolbar({
           New
         </Button>
 
-        {/* Workflow name — inline editable */}
-        <div className="flex-1 flex items-center min-w-0">
-          {isEditingName ? (
-            <Input
-              ref={inputRef}
-              autoFocus
-              className="h-6 text-sm font-medium px-1 py-0 max-w-[240px]"
-              value={nameValue}
-              onChange={(e) => setNameValue(e.target.value)}
-              onBlur={commitName}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.currentTarget.blur()
-                }
-                if (e.key === 'Escape') {
-                  setIsEditingName(false)
-                }
-              }}
-            />
-          ) : (
-            <button
-              className="text-sm font-medium text-foreground hover:text-primary truncate max-w-[240px] cursor-pointer"
-              onClick={startEditing}
-              title="Click to rename workflow"
-              type="button"
-            >
-              {workflow.name}
-            </button>
-          )}
-
-          {/* Unsaved dot indicator */}
-          {workflow.isDirty && !isEditingName && (
-            <div
-              className="ml-1.5 size-1.5 rounded-full bg-orange-400 shrink-0"
-              title="Unsaved changes"
-            />
-          )}
-        </div>
+        <WorkflowNameEditor
+          isEditing={isEditingName}
+          name={workflow.name}
+          nameValue={nameValue}
+          isDirty={workflow.isDirty}
+          inputRef={inputRef}
+          onChange={setNameValue}
+          onCommit={commitName}
+          onCancel={() => setIsEditingName(false)}
+          onStartEditing={startEditing}
+        />
 
         {/* Right section: Trigger | Run/Stop | Save */}
         <div className="flex items-center gap-2 shrink-0">
@@ -293,39 +377,15 @@ export function CanvasToolbar({
             Trigger
           </Button>
 
-          {/* Stop button — visible only during active execution */}
-          {isExecuting && (
-            <Button
-              variant="destructive"
-              size="sm"
-              className="h-7 gap-1.5 text-xs"
-              onClick={() => setStopDialogOpen(true)}
-              disabled={stopping}
-              title="Stop execution"
-            >
-              <Square className="size-3.5" />
-              {stopping ? 'Stopping…' : 'Stop'}
-            </Button>
-          )}
-
-          {/* Run button */}
-          {!isExecuting && (
-            <Button
-              variant="default"
-              size="sm"
-              className={cn('h-7 gap-1.5 text-xs bg-green-600 hover:bg-green-700 text-white')}
-              onClick={handleRun}
-              disabled={!canRun}
-              title={
-                nodes.length === 0
-                  ? 'Add nodes to the canvas before running'
-                  : 'Run workflow'
-              }
-            >
-              <Play className="size-3.5" />
-              {running ? 'Starting…' : 'Run'}
-            </Button>
-          )}
+          <RunStopButtons
+            isExecuting={isExecuting}
+            stopping={stopping}
+            running={running}
+            canRun={canRun}
+            hasNodes={nodes.length > 0}
+            onRun={handleRun}
+            onStopClick={() => setStopDialogOpen(true)}
+          />
 
           {/* Status flash */}
           {savedFlash && (

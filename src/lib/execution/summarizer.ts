@@ -62,25 +62,29 @@ function escapeXmlAttr(s: string): string {
 // Main export
 // ---------------------------------------------------------------------------
 
+/**
+ * XML-ish blocks over ALL nodeLogs entries, each output truncated to 4000
+ * chars; entries with no output are skipped. Empty string = nothing usable.
+ */
+function buildSummaryPrompt(nodeLogs: SummarizeRunArgs["nodeLogs"]): string {
+  const blocks: string[] = []
+  for (const log of nodeLogs) {
+    const raw = log.output ?? ""
+    if (!raw) continue // skip empty outputs — nothing to summarize from that node
+    const truncated = raw.length > NODE_OUTPUT_TRUNCATE_CHARS ? raw.slice(0, NODE_OUTPUT_TRUNCATE_CHARS) : raw
+    const name = log.nodeName || log.nodeId
+    blocks.push(`<node name="${escapeXmlAttr(name)}">\n${truncated}\n</node>`)
+  }
+  return blocks.join("\n\n")
+}
+
 export async function summarizeRun(args: SummarizeRunArgs): Promise<SummarizeRunResult | null> {
   const { runId, userId, nodeLogs } = args
 
   try {
-    // 1. Build the user prompt — iterate over ALL nodeLogs entries.
-    //    Truncate each output to 4000 chars. Skip entries with no output.
-    const blocks: string[] = []
-    for (const log of nodeLogs) {
-      const raw = log.output ?? ""
-      if (!raw) continue // skip empty outputs — nothing to summarize from that node
-      const truncated = raw.length > NODE_OUTPUT_TRUNCATE_CHARS ? raw.slice(0, NODE_OUTPUT_TRUNCATE_CHARS) : raw
-      const name = log.nodeName || log.nodeId
-      blocks.push(`<node name="${escapeXmlAttr(name)}">\n${truncated}\n</node>`)
-    }
-
-    // If we have zero usable node outputs, skip the LLM call entirely.
-    if (blocks.length === 0) return null
-
-    const userPrompt = blocks.join("\n\n")
+    // 1. Build the user prompt from all node outputs (empty -> skip the call).
+    const userPrompt = buildSummaryPrompt(nodeLogs)
+    if (!userPrompt) return null
 
     // 2. Call the LLM via the shared gateway, walking the credential-aware
     //    fallback chain so a single provider's transient failure (NIM 503) does

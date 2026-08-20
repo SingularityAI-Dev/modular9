@@ -19,6 +19,66 @@ interface Props {
   kbConfig?: KBRetrievalConfig
 }
 
+// D-04: contextPosition is hidden from UI and always "before".
+// D-05: queryOverride empty string -> undefined so worker falls back to nodeInput.
+function mergeKbConfig(
+  current: KBRetrievalConfig | undefined,
+  patch: Partial<KBRetrievalConfig>,
+): KBRetrievalConfig {
+  const merged: KBRetrievalConfig = {
+    knowledgeBaseId: patch.knowledgeBaseId ?? current?.knowledgeBaseId ?? '',
+    topK: patch.topK ?? current?.topK ?? DEFAULT_KB_TOP_K,
+    similarityThreshold: patch.similarityThreshold ?? current?.similarityThreshold ?? DEFAULT_KB_SIMILARITY_THRESHOLD,
+    contextPosition: 'before',
+  }
+  const rawOverride = patch.queryOverride !== undefined ? patch.queryOverride : current?.queryOverride
+  if (rawOverride && rawOverride.trim().length > 0) {
+    merged.queryOverride = rawOverride
+  }
+  return merged
+}
+
+// KB dropdown with its loading / error / empty states.
+function KbSelectField({
+  nodeId,
+  loading,
+  loadError,
+  options,
+  selectedId,
+  onSelect,
+}: {
+  nodeId: string
+  loading: boolean
+  loadError: string | null
+  options: Array<{ id: string; name: string; documentCount: number }>
+  selectedId: string
+  onSelect: (id: string) => void
+}) {
+  if (loading) return <p className="text-xs text-muted-foreground">Loading…</p>
+  if (loadError) return <p className="text-xs text-destructive">Failed to load: {loadError}</p>
+  if (options.length === 0) {
+    return (
+      <p className="text-xs text-muted-foreground">
+        No knowledge bases yet. Create one in Settings → Knowledge Bases.
+      </p>
+    )
+  }
+  return (
+    <Select value={selectedId || undefined} onValueChange={onSelect}>
+      <SelectTrigger id={`kb-select-${nodeId}`}>
+        <SelectValue placeholder="Pick a knowledge base" />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((opt) => (
+          <SelectItem key={opt.id} value={opt.id}>
+            {opt.name} ({opt.documentCount} docs)
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
+
 export function KnowledgeBaseConfigPanel({ nodeId, kbConfig }: Props) {
   const updateNodeData = useCanvasStore((s) => s.updateNodeData)
   const [options, setOptions] = useState<KbOption[]>([])
@@ -45,18 +105,7 @@ export function KnowledgeBaseConfigPanel({ nodeId, kbConfig }: Props) {
 
   const writeConfig = useCallback(
     (patch: Partial<KBRetrievalConfig>) => {
-      // D-04: contextPosition is hidden from UI and always "before"
-      // D-05: queryOverride empty string -> undefined so worker falls back to nodeInput
-      const merged: KBRetrievalConfig = {
-        knowledgeBaseId: patch.knowledgeBaseId ?? kbConfig?.knowledgeBaseId ?? '',
-        topK: patch.topK ?? kbConfig?.topK ?? DEFAULT_KB_TOP_K,
-        similarityThreshold: patch.similarityThreshold ?? kbConfig?.similarityThreshold ?? DEFAULT_KB_SIMILARITY_THRESHOLD,
-        contextPosition: 'before',
-      }
-      const rawOverride = patch.queryOverride !== undefined ? patch.queryOverride : kbConfig?.queryOverride
-      if (rawOverride && rawOverride.trim().length > 0) {
-        merged.queryOverride = rawOverride
-      }
+      const merged = mergeKbConfig(kbConfig, patch)
       // Cache the selected KB name for the on-canvas badge body
       const selectedKbName = options.find((o) => o.id === merged.knowledgeBaseId)?.name
       updateNodeData(nodeId, { kbConfig: merged, ...(selectedKbName ? { selectedKbName } : {}) })
@@ -76,31 +125,14 @@ export function KnowledgeBaseConfigPanel({ nodeId, kbConfig }: Props) {
     >
       <div className="space-y-1.5">
         <Label htmlFor={`kb-select-${nodeId}`}>Knowledge base</Label>
-        {loading ? (
-          <p className="text-xs text-muted-foreground">Loading…</p>
-        ) : loadError ? (
-          <p className="text-xs text-destructive">Failed to load: {loadError}</p>
-        ) : options.length === 0 ? (
-          <p className="text-xs text-muted-foreground">
-            No knowledge bases yet. Create one in Settings → Knowledge Bases.
-          </p>
-        ) : (
-          <Select
-            value={selectedId || undefined}
-            onValueChange={(value) => writeConfig({ knowledgeBaseId: value })}
-          >
-            <SelectTrigger id={`kb-select-${nodeId}`}>
-              <SelectValue placeholder="Pick a knowledge base" />
-            </SelectTrigger>
-            <SelectContent>
-              {options.map((opt) => (
-                <SelectItem key={opt.id} value={opt.id}>
-                  {opt.name} ({opt.documentCount} docs)
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
+        <KbSelectField
+          nodeId={nodeId}
+          loading={loading}
+          loadError={loadError}
+          options={options}
+          selectedId={selectedId}
+          onSelect={(value) => writeConfig({ knowledgeBaseId: value })}
+        />
       </div>
 
       <div className="grid grid-cols-2 gap-3">

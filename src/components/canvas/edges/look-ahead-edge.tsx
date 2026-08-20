@@ -15,6 +15,36 @@ import { CONNECTOR_IDS } from '@/lib/plugins/packs'
 /** Execution-time visual state for this edge. */
 type EdgeState = 'idle' | 'flowing' | 'complete' | 'success' | 'error'
 
+// Endpoint fields this edge renders from, selected narrowly so the edge only
+// rerenders when its own endpoints change.
+function selectEdgeEndpoints(
+  s: { nodes: Array<{ id: string; data?: unknown }>; edges: Array<{ source: string }> },
+  source: string,
+  target: string,
+) {
+  const src = s.nodes.find((n) => n.id === source)
+  const tgt = s.nodes.find((n) => n.id === target)
+  const srcData = src?.data as Record<string, unknown> | undefined
+  const tgtData = tgt?.data as Record<string, unknown> | undefined
+  const targetPluginId = (tgtData?.pluginId as string | undefined) ?? null
+  return {
+    sourceStatus: srcData?.status as string | undefined,
+    targetStatus: tgtData?.status as string | undefined,
+    sourcePluginName: (srcData?.pluginName as string | null) ?? null,
+    targetPluginName: (tgtData?.pluginName as string | null) ?? null,
+    // Same identification specialist-node.tsx uses for isConnectorNode —
+    // connectors are specialist nodes whose pluginId is in CONNECTOR_IDS.
+    // TERMINAL additionally requires the node to be a sink (no outgoing
+    // edges): a source connector (e.g. GitHub Read Files feeding the
+    // pipeline) must not get a green completion edge — green/red marks
+    // the final output only.
+    targetIsTerminalConnector:
+      !!targetPluginId &&
+      CONNECTOR_IDS.includes(targetPluginId) &&
+      !s.edges.some((e) => e.source === target),
+  }
+}
+
 // memo: parity with the three node types (all memoized). Edges re-render per
 // canvas commit otherwise, and this one runs a store subscription + path math.
 export const LookAheadEdge = memo(function LookAheadEdge({
@@ -35,27 +65,7 @@ export const LookAheadEdge = memo(function LookAheadEdge({
 
   // Narrow selector — rerenders only when this edge's own endpoint fields change
   const { sourceStatus, targetStatus, sourcePluginName, targetPluginName, targetIsTerminalConnector } = useCanvasStore(
-    useShallow((s) => {
-      const src = s.nodes.find((n) => n.id === source)
-      const tgt = s.nodes.find((n) => n.id === target)
-      const targetPluginId = ((tgt?.data as Record<string, unknown> | undefined)?.pluginId as string | undefined) ?? null
-      return {
-        sourceStatus: (src?.data as Record<string, unknown> | undefined)?.status as string | undefined,
-        targetStatus: (tgt?.data as Record<string, unknown> | undefined)?.status as string | undefined,
-        sourcePluginName: ((src?.data as Record<string, unknown> | undefined)?.pluginName as string | null) ?? null,
-        targetPluginName: ((tgt?.data as Record<string, unknown> | undefined)?.pluginName as string | null) ?? null,
-        // Same identification specialist-node.tsx uses for isConnectorNode —
-        // connectors are specialist nodes whose pluginId is in CONNECTOR_IDS.
-        // TERMINAL additionally requires the node to be a sink (no outgoing
-        // edges): a source connector (e.g. GitHub Read Files feeding the
-        // pipeline) must not get a green completion edge — green/red marks
-        // the final output only.
-        targetIsTerminalConnector:
-          !!targetPluginId &&
-          CONNECTOR_IDS.includes(targetPluginId) &&
-          !s.edges.some((e) => e.source === target),
-      }
-    })
+    useShallow((s) => selectEdgeEndpoints(s, source, target))
   )
 
   // Subscribe to target node flags — same array reference is kept by setNodeFlags

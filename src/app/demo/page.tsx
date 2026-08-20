@@ -24,6 +24,110 @@ import { DEFAULT_ADVANCED_SETTINGS } from '@/lib/canvas/advanced-settings-defaul
 
 const nodeTypes = { specialist: SpecialistNode, trigger: TriggerNode }
 
+// Defensive normalisation of model-emitted graph data: grid-fallback
+// positions, full specialist data defaults, and edges restricted to nodes
+// that actually exist.
+function sanitizeDemoNodes(rawNodes: Node[]): Node[] {
+  return rawNodes.map((node, index) => {
+    const baseNode = {
+      ...node,
+      position:
+        node.position && typeof node.position.x === 'number'
+          ? node.position
+          : { x: (index % 3) * 350 + 100, y: Math.floor(index / 3) * 250 + 100 },
+    }
+    if (node.type === 'specialist') {
+      return {
+        ...baseNode,
+        data: {
+          pluginId: null,
+          pluginName: 'Specialist',
+          pluginColor: '#6366f1',
+          pluginIcon: 'box',
+          skills: [],
+          selectedSkill: null,
+          selectedModel: null,
+          status: 'idle',
+          customPayload: null,
+          advancedSettings: DEFAULT_ADVANCED_SETTINGS,
+          ...node.data,
+        },
+      }
+    }
+    return { ...baseNode, data: node.data || {} }
+  })
+}
+
+function sanitizeDemoEdges(rawNodes: Node[], rawEdges: Edge[] | undefined): Edge[] {
+  const validNodeIds = new Set(rawNodes.map((n) => n.id))
+  return (rawEdges || [])
+    .filter((e) => validNodeIds.has(e.source) && validNodeIds.has(e.target))
+    .map((e) => ({ ...e, type: 'smoothstep', animated: false }))
+}
+
+// Hero + example chips shown until the first build starts.
+function DemoHero({ onExample }: { onExample: (prompt: string) => void }) {
+  return (
+    <>
+      <section className="text-center pt-12 pb-8">
+        <div className="inline-flex items-center gap-2 bg-purple-500/10 border border-purple-500/20 rounded-full px-3 py-1 mb-6">
+          <Sparkles className="w-3.5 h-3.5 text-purple-400" />
+          <span className="text-xs font-medium text-purple-300">Live Demo — No login required</span>
+        </div>
+        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3">
+          Build AI workflows in plain English
+        </h1>
+        <p className="text-muted-foreground max-w-lg mx-auto mb-8">
+          Describe what you need. Watch the AI architect design and connect your workflow in seconds.
+        </p>
+      </section>
+      <div className="flex flex-wrap justify-center gap-2 mb-8">
+        {COMPOSER_EXAMPLES.map((ex) => (
+          <button
+            key={ex}
+            onClick={() => onExample(ex)}
+            className="text-xs px-3 py-1.5 rounded-full border border-white/10 text-muted-foreground hover:text-foreground hover:border-white/20 hover:bg-white/5 transition-colors text-left max-w-xs truncate"
+          >
+            {ex}
+          </button>
+        ))}
+      </div>
+    </>
+  )
+}
+
+// Error + rate-limit banners above the canvas.
+function DemoBanners({
+  errorMessage,
+  rateLimited,
+  agentMessage,
+}: {
+  errorMessage: string | null
+  rateLimited: boolean
+  agentMessage: string | null
+}) {
+  return (
+    <>
+      {errorMessage && (
+        <div className="max-w-2xl mx-auto mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-sm text-red-300 text-center">
+          {errorMessage}
+        </div>
+      )}
+      {rateLimited && (
+        <div className="max-w-2xl mx-auto mb-4 p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 text-center">
+          <p className="text-sm text-amber-300 mb-2">{agentMessage}</p>
+          <Link href="/register">
+            <Button size="sm" className="bg-purple-600 hover:bg-purple-700 text-white">
+              Sign Up Free
+              <ArrowRight className="w-3.5 h-3.5 ml-1" />
+            </Button>
+          </Link>
+        </div>
+      )}
+    </>
+  )
+}
+
 /* ─── Component ────────────────────────────────────────────── */
 
 export default function DemoPage() {
@@ -67,45 +171,8 @@ export default function DemoPage() {
       }
 
       if (response.changes?.nodes?.length) {
-        const validNodeIds = new Set(response.changes.nodes.map((n) => n.id))
-
-        const sanitizedNodes = response.changes.nodes.map((node, index) => {
-          const baseNode = {
-            ...node,
-            position:
-              node.position && typeof node.position.x === 'number'
-                ? node.position
-                : { x: (index % 3) * 350 + 100, y: Math.floor(index / 3) * 250 + 100 },
-          }
-
-          if (node.type === 'specialist') {
-            return {
-              ...baseNode,
-              data: {
-                pluginId: null,
-                pluginName: 'Specialist',
-                pluginColor: '#6366f1',
-                pluginIcon: 'box',
-                skills: [],
-                selectedSkill: null,
-                selectedModel: null,
-                status: 'idle',
-                customPayload: null,
-                advancedSettings: DEFAULT_ADVANCED_SETTINGS,
-                ...node.data,
-              },
-            }
-          }
-
-          return { ...baseNode, data: node.data || {} }
-        })
-
-        const sanitizedEdges = (response.changes.edges || [])
-          .filter((e) => validNodeIds.has(e.source) && validNodeIds.has(e.target))
-          .map((e) => ({ ...e, type: 'smoothstep', animated: false }))
-
-        setNodes(sanitizedNodes)
-        setEdges(sanitizedEdges)
+        setNodes(sanitizeDemoNodes(response.changes.nodes))
+        setEdges(sanitizeDemoEdges(response.changes.nodes, response.changes.edges))
         setBuildComplete(true)
       }
 
@@ -150,36 +217,7 @@ export default function DemoPage() {
       </header>
 
       <main className="flex-1 flex flex-col max-w-5xl mx-auto w-full px-6 py-8">
-        {/* ── Hero ──────────────────────────────────────────── */}
-        {!hasCanvas && !isLoading && (
-          <section className="text-center pt-12 pb-8">
-            <div className="inline-flex items-center gap-2 bg-purple-500/10 border border-purple-500/20 rounded-full px-3 py-1 mb-6">
-              <Sparkles className="w-3.5 h-3.5 text-purple-400" />
-              <span className="text-xs font-medium text-purple-300">Live Demo — No login required</span>
-            </div>
-            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3">
-              Build AI workflows in plain English
-            </h1>
-            <p className="text-muted-foreground max-w-lg mx-auto mb-8">
-              Describe what you need. Watch the AI architect design and connect your workflow in seconds.
-            </p>
-          </section>
-        )}
-
-        {/* ── Example Chips ─────────────────────────────────── */}
-        {!hasCanvas && !isLoading && (
-          <div className="flex flex-wrap justify-center gap-2 mb-8">
-            {COMPOSER_EXAMPLES.map((ex) => (
-              <button
-                key={ex}
-                onClick={() => handleSubmit(ex)}
-                className="text-xs px-3 py-1.5 rounded-full border border-white/10 text-muted-foreground hover:text-foreground hover:border-white/20 hover:bg-white/5 transition-colors text-left max-w-xs truncate"
-              >
-                {ex}
-              </button>
-            ))}
-          </div>
-        )}
+        {!hasCanvas && !isLoading && <DemoHero onExample={handleSubmit} />}
 
         {/* ── Input ─────────────────────────────────────────── */}
         <div className="w-full max-w-2xl mx-auto mb-6">
@@ -229,25 +267,7 @@ export default function DemoPage() {
           )}
         </div>
 
-        {/* ── Error ─────────────────────────────────────────── */}
-        {errorMessage && (
-          <div className="max-w-2xl mx-auto mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-sm text-red-300 text-center">
-            {errorMessage}
-          </div>
-        )}
-
-        {/* ── Rate Limit ────────────────────────────────────── */}
-        {rateLimited && (
-          <div className="max-w-2xl mx-auto mb-4 p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 text-center">
-            <p className="text-sm text-amber-300 mb-2">{agentMessage}</p>
-            <Link href="/register">
-              <Button size="sm" className="bg-purple-600 hover:bg-purple-700 text-white">
-                Sign Up Free
-                <ArrowRight className="w-3.5 h-3.5 ml-1" />
-              </Button>
-            </Link>
-          </div>
-        )}
+        <DemoBanners errorMessage={errorMessage} rateLimited={rateLimited} agentMessage={agentMessage} />
 
         {/* ── Canvas ────────────────────────────────────────── */}
         {(hasCanvas || isLoading) && (

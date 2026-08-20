@@ -161,25 +161,35 @@ function findBestSplit(window: string): number {
   }
 
   // 2. Sentence boundary — scan backwards for sentence-ending punctuation.
-  for (let i = len - 1; i >= halfStart; i--) {
-    const ch = window[i];
-    if (ch === "." || ch === "!" || ch === "?") {
-      // Make sure it is followed by whitespace or end-of-window.
-      const next = i + 1 < len ? window[i + 1] : " ";
-      if (next === " " || next === "\n" || next === "\r" || next === "\t") {
-        return i + 1; // include the punctuation
-      }
-    }
-  }
+  const sentenceSplit = findSentenceSplit(window, halfStart);
+  if (sentenceSplit !== -1) return sentenceSplit;
 
   // 3. Last whitespace.
   for (let i = len - 1; i >= halfStart; i--) {
-    const ch = window[i];
-    if (ch === " " || ch === "\n" || ch === "\r" || ch === "\t") {
+    if (isWhitespaceChar(window[i]!)) {
       return i + 1;
     }
   }
 
   // 4. Hard split at full window length.
   return len;
+}
+
+function isWhitespaceChar(ch: string): boolean {
+  return ch === " " || ch === "\n" || ch === "\r" || ch === "\t";
+}
+
+/** Backwards scan for `.` `!` `?` followed by whitespace (or end); -1 if none in range. */
+function findSentenceSplit(window: string, halfStart: number): number {
+  const len = window.length;
+  for (let i = len - 1; i >= halfStart; i--) {
+    const ch = window[i];
+    if (ch === "." || ch === "!" || ch === "?") {
+      const next = i + 1 < len ? window[i + 1]! : " ";
+      if (isWhitespaceChar(next)) {
+        return i + 1; // include the punctuation
+      }
+    }
+  }
+  return -1;
 }

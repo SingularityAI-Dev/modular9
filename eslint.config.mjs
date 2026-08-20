@@ -112,20 +112,14 @@ export default tseslint.config(
       "max-lines": "off",
     },
   },
-  // Tier 2: burn-down list (2026-08-20 baseline: 42 files over complexity 15,
-  // 7 non-data files over 500 lines).
+  // Tier 2: enumerative-dispatch band. Connector executors and the SSE event
+  // dispatcher are flat switch/case tables — one case per action or event.
+  // Cyclomatic complexity counts every case, so the 15 gate would punish
+  // enumeration, not tangling (same reasoning as detect-object-injection
+  // above). Bounded at 50 instead of off: genuine tangling still trips it.
   {
     files: [
-      "src/app/demo/page.tsx",
-      "src/components/canvas/canvas-toolbar.tsx",
-      "src/components/canvas/edges/look-ahead-edge.tsx",
-      "src/components/canvas/execution-monitor.tsx",
-      "src/components/canvas/live-preview-drawer.tsx",
-      "src/components/canvas/nodes/knowledge-base-config-panel.tsx",
-      "src/components/canvas/nodes/logic-editor/raw-yaml-tab.tsx",
-      "src/components/settings/kb/kb-document-row.tsx",
       "src/hooks/use-execution-stream.ts",
-      "src/lib/execution/agent-runner.ts",
       "src/lib/execution/connectors/cli.ts",
       "src/lib/execution/connectors/email.ts",
       "src/lib/execution/connectors/github.ts",
@@ -137,11 +131,21 @@ export default tseslint.config(
       "src/lib/execution/connectors/social.ts",
       "src/lib/execution/connectors/web.ts",
       "src/lib/execution/connectors/workplace.ts",
+    ],
+    rules: {
+      complexity: ["warn", 50],
+      "max-lines": "off",
+    },
+  },
+  // Tier 3: burn-down list (only shrinks; remove a file when its refactor
+  // lands). Remaining: the execution engine trio. dag-runner is Phase 8 of
+  // the remediation plan (golden-trace tests first, target <=40).
+  {
+    files: [
+      "src/lib/execution/agent-runner.ts",
       "src/lib/execution/dag-runner.ts",
       "src/lib/execution/error-normalizer.ts",
       "src/lib/execution/llm-gateway.ts",
-      "src/lib/execution/summarizer.ts",
-      "src/lib/knowledge-base/chunker.ts",
     ],
     rules: {
       complexity: "off",
