@@ -343,6 +343,50 @@ function mergeSnapshot(
 // Upstash 500ms poll + worker batching without false-positive on healthy idle.
 const STALENESS_THRESHOLD_MS = 3000
 
+// node:chunk arrives per token; committing state per token re-renders the
+// whole canvas per token. Chunks buffer for up to this long before one
+// combined state commit; any non-chunk event (and stream end) flushes
+// immediately so terminal states are never delayed.
+const CHUNK_COALESCE_MS = 50
+
+/**
+ * Buffers node:chunk events and applies them in one batch. Exported for unit
+ * tests (fake timers); the hook owns one instance per connection effect.
+ */
+export function createChunkCoalescer(
+  applyBatch: (events: ExecutionEvent[]) => void,
+  delayMs: number = CHUNK_COALESCE_MS,
+) {
+  let pending: ExecutionEvent[] = []
+  let timer: ReturnType<typeof setTimeout> | null = null
+
+  const flush = () => {
+    if (timer) {
+      clearTimeout(timer)
+      timer = null
+    }
+    if (pending.length === 0) return
+    const batch = pending
+    pending = []
+    applyBatch(batch)
+  }
+
+  return {
+    push(event: ExecutionEvent) {
+      pending.push(event)
+      if (!timer) timer = setTimeout(flush, delayMs)
+    },
+    /** Apply buffered chunks now — call before any non-chunk state write to preserve event order. */
+    flush,
+    /** Drop buffer + timer without applying (run switch resets state anyway). */
+    dispose() {
+      if (timer) clearTimeout(timer)
+      timer = null
+      pending = []
+    },
+  }
+}
+
 export function useExecutionStream(runId: string | null): ExecutionStreamResult {
   const [state, setState] = useState<ExecutionStreamState>(INITIAL_STATE)
   const eventSourceRef = useRef<EventSource | null>(null)
@@ -384,6 +428,12 @@ export function useExecutionStream(runId: string | null): ExecutionStreamResult 
 
     // --- helpers scoped to this effect ---
 
+    // Per-token chunks coalesce into one state commit per window; everything
+    // else applies immediately (after flushing, so ordering is preserved).
+    const coalescer = createChunkCoalescer((batch) => {
+      setState((prev) => batch.reduce(dispatchEvent, prev))
+    })
+
     const applyEvent = (raw: MessageEvent) => {
       lastEventReceivedAtRef.current = Date.now()
       // Populate lastEventIdRef from native EventSource ID (from `id:` SSE frame)
@@ -397,6 +447,11 @@ export function useExecutionStream(runId: string | null): ExecutionStreamResult 
       } catch {
         return
       }
+      if (payload.event === 'node:chunk') {
+        coalescer.push(payload)
+        return
+      }
+      coalescer.flush()
       setState((prev) => dispatchEvent(prev, payload))
     }
 
@@ -472,7 +527,10 @@ export function useExecutionStream(runId: string | null): ExecutionStreamResult 
     const catchUp = async (): Promise<void> => {
       // Kill any zombie EventSource (frozen-but-OPEN from background-tab throttle)
       // before fetching the snapshot, so the catch-up path is the sole writer of
-      // state until reconnect() opens a fresh stream at the end.
+      // state until reconnect() opens a fresh stream at the end. Buffered chunks
+      // are dropped, not flushed: the snapshot already contains their text, and
+      // flushing after the merge would append it twice.
+      coalescer.dispose()
       close()
       setState((prev) => ({ ...prev, reconnecting: true }))
 
@@ -597,6 +655,7 @@ export function useExecutionStream(runId: string | null): ExecutionStreamResult 
 
     return () => {
       aborted = true
+      coalescer.dispose()
       document.removeEventListener('visibilitychange', onVisible)
       close()
     }
@@ -609,8 +668,10 @@ export function useExecutionStream(runId: string | null): ExecutionStreamResult 
     [state.nodeLogs],
   )
 
-  return {
-    ...state,
-    nodeLogsArray,
-  }
+  // Stable result identity: consumers receive this whole object as a prop
+  // (ExecutionMonitor), so a fresh object per render would defeat their memo.
+  return useMemo(
+    () => ({ ...state, nodeLogsArray }),
+    [state, nodeLogsArray],
+  )
 }

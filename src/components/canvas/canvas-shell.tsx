@@ -5,7 +5,7 @@
 // store bridge (use-execution-flag-sync), deep links and nav events; the
 // CanvasFlowArea below it owns the React Flow surface and its interactions.
 
-import { useState, useCallback, useEffect, useRef, useMemo } from 'react'
+import { useState, useCallback, useEffect, useRef, useMemo, memo } from 'react'
 import { UserIdProvider } from '@/lib/canvas/user-id-context'
 import { useSearchParams } from 'next/navigation'
 import { ReactFlow, Background, Controls, BackgroundVariant, useReactFlow, reconnectEdge } from '@xyflow/react'
@@ -22,13 +22,18 @@ import { SpecialistNode } from './nodes/specialist-node'
 import { TriggerNode } from './nodes/trigger-node'
 import { KnowledgeBaseNode } from './nodes/knowledge-base-node'
 import { LookAheadEdge } from './edges/look-ahead-edge'
+import dynamic from 'next/dynamic'
 import { CanvasSidebar } from './canvas-sidebar'
 import { CanvasToolbar } from './canvas-toolbar'
-import { ExecutionMonitor } from './execution-monitor'
 import { AgentChatInput } from './agent-chat-input'
 import { LivePreviewDrawer } from './live-preview-drawer'
-import { ComposerView } from './composer-view'
-import { OnboardingModal, shouldShowOnboarding } from './onboarding-modal'
+import { shouldShowOnboarding } from './onboarding-modal'
+// Conditionally-rendered surfaces load on first use, not in the eager bundle:
+// the monitor only exists during a run, the composer is an alternate
+// fullscreen view, onboarding renders once per browser.
+const ExecutionMonitor = dynamic(() => import('./execution-monitor').then((m) => m.ExecutionMonitor), { ssr: false })
+const ComposerView = dynamic(() => import('./composer-view').then((m) => m.ComposerView), { ssr: false })
+const OnboardingModal = dynamic(() => import('./onboarding-modal').then((m) => m.OnboardingModal), { ssr: false })
 import { EdgeContextMenu, useEdgeContextMenu } from './edge-context-menu'
 import { MonitorDragHandle } from './monitor-drag-handle'
 import type { TriggerNodeData } from './nodes/trigger-node'
@@ -47,7 +52,20 @@ const nodeTypes = {
 }
 const edgeTypes = { lookahead: LookAheadEdge }
 
-function CanvasFlowArea({
+// The same rule covers every non-primitive <ReactFlow> prop: a fresh identity
+// per render churns React Flow's internals per render — and CanvasShell
+// re-renders per SSE commit during a run.
+const SNAP_GRID: [number, number] = [16, 16]
+const DEFAULT_EDGE_OPTIONS = { type: 'lookahead', animated: false }
+const FIT_VIEW_OPTIONS = { maxZoom: 0.9, padding: 0.3 }
+const DELETE_KEY_CODES = ['Backspace', 'Delete']
+const isValidConnection = (connection: Connection | Edge) => connection.source !== connection.target
+const markDirtyOnDragStop = () => useCanvasStore.getState().markDirty()
+
+// memo: CanvasShell re-renders on every coalesced SSE commit; the flow area's
+// props are stable between commits, so the entire <ReactFlow> tree (the
+// dominant render cost) skips those re-renders.
+const CanvasFlowArea = memo(function CanvasFlowArea({
   sidebarOpen,
   onToggleSidebar,
   onRun,
@@ -89,7 +107,7 @@ function CanvasFlowArea({
   const [previewOpen, setPreviewOpen] = useState(false)
   const [agentSummary, setAgentSummary] = useState<string | null>(null)
 
-  const { nodes, edges, onNodesChange, onEdgesChange, onConnect, addNode, setEdges } = useCanvasStore(
+  const { nodes, edges, onNodesChange, onEdgesChange, onConnect, addNode } = useCanvasStore(
     useShallow((s) => ({
       nodes: s.nodes,
       edges: s.edges,
@@ -97,7 +115,6 @@ function CanvasFlowArea({
       onEdgesChange: s.onEdgesChange,
       onConnect: s.onConnect,
       addNode: s.addNode,
-      setEdges: s.setEdges,
     }))
   )
 
@@ -112,13 +129,16 @@ function CanvasFlowArea({
   }, [contextMenu, deleteElements, closeContextMenu])
 
   // --- Reconnectable edges (drag to disconnect/reconnect) ---
+  // Reads edges via getState() so the callback identity survives edge
+  // mutations (an [edges] dep re-created it on every connect/delete).
   const onReconnect = useCallback(
     (oldEdge: Edge, newConnection: Connection) => {
-      setEdges(reconnectEdge(oldEdge, newConnection, edges))
+      const store = useCanvasStore.getState()
+      store.setEdges(reconnectEdge(oldEdge, newConnection, store.edges))
       // A rewire is a real edit; setEdges alone does not mark dirty.
-      useCanvasStore.getState().markDirty()
+      store.markDirty()
     },
-    [edges, setEdges]
+    []
   )
 
   // Wrap onLoadTemplate to add fitView after nodes are set
@@ -253,16 +273,16 @@ function CanvasFlowArea({
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
           snapToGrid
-          snapGrid={[16, 16]}
-          defaultEdgeOptions={{ type: 'lookahead', animated: false }}
+          snapGrid={SNAP_GRID}
+          defaultEdgeOptions={DEFAULT_EDGE_OPTIONS}
           colorMode="dark"
           fitView
-          fitViewOptions={{ maxZoom: 0.9, padding: 0.3 }}
-          onNodeDragStop={() => useCanvasStore.getState().markDirty()}
-          deleteKeyCode={['Backspace', 'Delete']}
+          fitViewOptions={FIT_VIEW_OPTIONS}
+          onNodeDragStop={markDirtyOnDragStop}
+          deleteKeyCode={DELETE_KEY_CODES}
           onDragOver={handleDragOver}
           onDrop={handleDrop}
-          isValidConnection={(connection) => connection.source !== connection.target}
+          isValidConnection={isValidConnection}
           onEdgeContextMenu={onEdgeContextMenu}
           onPaneClick={closeContextMenu}
           onNodeDragStart={closeContextMenu}
@@ -319,7 +339,7 @@ function CanvasFlowArea({
       </div>
     </div>
   )
-}
+})
 
 // ---------------------------------------------------------------------------
 // CanvasShell

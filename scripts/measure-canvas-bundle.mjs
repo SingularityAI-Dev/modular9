@@ -5,6 +5,12 @@
 // the shared rootMainFiles, raw and gzipped.
 //
 // Usage: pnpm build && node scripts/measure-canvas-bundle.mjs
+//
+// CONSERVATIVE metric: the client-reference manifest lists every client-module
+// chunk the route can reach, INCLUDING next/dynamic lazy chunks that do not
+// load until first use. The number therefore understates the real first-load
+// improvement from lazy-loading; browser-measured network transfer is the
+// ground truth (captured in the evidence report).
 import fs from "node:fs"
 import zlib from "node:zlib"
 

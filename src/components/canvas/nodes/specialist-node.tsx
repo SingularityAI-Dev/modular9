@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useState, useEffect, useMemo } from 'react'
+import { memo, useState, useEffect, useMemo, useRef } from 'react'
 import { Handle, Position, type NodeProps } from '@xyflow/react'
 import { Code, Settings, Layers, Plug, CheckCircle2, AlertCircle, Pin, Flag } from 'lucide-react'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
@@ -19,8 +19,19 @@ import { useCanvasStore } from '@/lib/canvas/store'
 import { useShallow } from 'zustand/react/shallow'
 import type { PluginManifest } from '@/types/plugin'
 import { PLUGIN_PACKS, CONNECTOR_IDS } from '@/lib/plugins/packs'
-import { ContentEditorDialog } from './content-editor-dialog'
-import { AdvancedSettingsDialog } from './advanced-settings-dialog'
+import dynamic from 'next/dynamic'
+// Both dialogs render behind boolean open state and carry heavy payloads
+// (plugin example data, settings sections). next/dynamic keeps them out of
+// the canvas route's eager bundle; they load on first open. No loading
+// fallback: a dialog appearing one tick after click needs no spinner.
+const ContentEditorDialog = dynamic(
+  () => import('./content-editor-dialog').then((m) => m.ContentEditorDialog),
+  { ssr: false },
+)
+const AdvancedSettingsDialog = dynamic(
+  () => import('./advanced-settings-dialog').then((m) => m.AdvancedSettingsDialog),
+  { ssr: false },
+)
 import { DEFAULT_ADVANCED_SETTINGS } from '@/lib/canvas/advanced-settings-defaults'
 import { CONNECTOR_META } from '@/lib/canvas/connector-meta'
 import type { LookAheadEdgeData } from '@/lib/execution/look-ahead-filter'
@@ -277,6 +288,12 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
   // Dialog state
   const [contentEditorOpen, setContentEditorOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  // Latch: mount each dynamic dialog on its first open and keep it mounted
+  // after (preserves Radix close animation + instant re-open), so the dialog
+  // chunk only downloads when a user actually opens one.
+  const dialogsTouched = useRef({ editor: false, settings: false })
+  if (contentEditorOpen) dialogsTouched.current.editor = true
+  if (settingsOpen) dialogsTouched.current.settings = true
   // Controls which section of AdvancedSettingsDialog is scrolled into view on open.
   // 'logic' when the LogicBadge is clicked; 'general' for normal settings-icon entry.
   const [settingsInitialSection, setSettingsInitialSection] = useState<'general' | 'logic'>('general')
@@ -690,15 +707,15 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
       </div>
 
       {/* Dialogs — portaled to document.body, outside React Flow transform */}
-      <ContentEditorDialog
+      {dialogsTouched.current.editor && <ContentEditorDialog
         open={contentEditorOpen}
         onOpenChange={setContentEditorOpen}
         nodeId={id}
         initialValue={nodeData.customPayload ?? null}
         pluginName={nodeData.pluginName}
         pluginId={nodeData.pluginId}
-      />
-      <AdvancedSettingsDialog
+      />}
+      {dialogsTouched.current.settings && <AdvancedSettingsDialog
         open={settingsOpen}
         onOpenChange={setSettingsOpen}
         nodeId={id}
@@ -711,7 +728,7 @@ export const SpecialistNode = memo(({ id, data, selected }: NodeProps) => {
         initialKBConfig={nodeData.kbConfig}
         initialLogicConfig={nodeData.logicConfig}
         scrollToSection={settingsInitialSection}
-      />
+      />}
     </>
   )
 })

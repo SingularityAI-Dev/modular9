@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState, useMemo, memo } from 'react'
 import type { CSSProperties } from 'react'
 import { getSmoothStepPath, EdgeLabelRenderer, BaseEdge } from '@xyflow/react'
 import type { EdgeProps } from '@xyflow/react'
@@ -15,7 +15,9 @@ import { CONNECTOR_IDS } from '@/lib/plugins/packs'
 /** Execution-time visual state for this edge. */
 type EdgeState = 'idle' | 'flowing' | 'complete' | 'success' | 'error'
 
-export function LookAheadEdge({
+// memo: parity with the three node types (all memoized). Edges re-render per
+// canvas commit otherwise, and this one runs a store subscription + path math.
+export const LookAheadEdge = memo(function LookAheadEdge({
   id,
   source,
   target,
@@ -207,4 +209,4 @@ export function LookAheadEdge({
       </EdgeLabelRenderer>
     </>
   )
-}
+})

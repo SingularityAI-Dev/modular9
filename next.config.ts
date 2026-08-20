@@ -4,8 +4,14 @@ const nextConfig: NextConfig = {
   // Docker builds need the standalone server bundle (the Dockerfile copies
   // .next/standalone). Gated by env so Vercel keeps its default output.
   output: process.env.BUILD_STANDALONE === "true" ? "standalone" : undefined,
-  // Enable React Profiler in production builds for performance auditing.
-  reactProductionProfiling: true,
+  // React Profiler in production builds is opt-in: profiling-instrumented
+  // React carries real bundle + runtime cost, so it only ships when a perf
+  // audit sets ENABLE_REACT_PROFILING=1 at build time.
+  reactProductionProfiling: process.env.ENABLE_REACT_PROFILING === "1",
+  // lucide-react is barrel-heavy; rewrite imports to per-icon modules.
+  experimental: {
+    optimizePackageImports: ["lucide-react"],
+  },
   // Baileys (WhatsApp Web) is a Node.js-only library with optional native
   // deps (jimp, sharp, libsignal) that Turbopack cannot resolve.
   // Keep it out of the bundle — it runs server-side only via API routes.

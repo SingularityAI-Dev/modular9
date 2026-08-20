@@ -6,7 +6,13 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
 import { PluginLibrary } from './plugin-library'
 import { WorkflowList } from './workflow-list'
-import { TemplateList } from './template-list'
+import dynamic from 'next/dynamic'
+// TemplateList statically imports the full 26-template catalog (~60KB of
+// declarative data); load it when the templates tab first renders instead of
+// shipping it in the canvas route's eager bundle.
+const TemplateList = dynamic(() => import('./template-list').then((m) => m.TemplateList), {
+  ssr: false,
+})
 import { getUserWorkflows } from '@/actions/workflows'
 import { cn } from '@/lib/utils'
 import type { WorkflowTemplate } from '@/lib/templates'
