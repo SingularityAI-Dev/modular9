@@ -81,6 +81,92 @@ export default tseslint.config(
     },
   },
 
+  // ---------------------------------------------------------------------
+  // Structural ratchet (audit 2026-08-20, remediation plan R1/R2).
+  // complexity and max-lines run repo-wide under the zero-warning gate.
+  // Two override tiers below:
+  //   1. Permanent exemptions: declarative-data / generated modules that are
+  //      long by design (each carries a header doc-comment saying so).
+  //   2. Burn-down list: files over the gate when the rule landed. This list
+  //      only shrinks. Remove a file here the moment its refactor phase
+  //      lands; never add to it.
+  // ---------------------------------------------------------------------
+  {
+    files: ["src/**"],
+    rules: {
+      complexity: ["warn", 15],
+      "max-lines": ["warn", { max: 500, skipBlankLines: true, skipComments: true }],
+    },
+  },
+  // Tier 1: permanent data/generated exemptions (length only — complexity
+  // still applies; data modules have no business being complex).
+  {
+    files: [
+      "src/lib/templates/index.ts",
+      "src/lib/custom-skills.ts",
+      "src/lib/plugins/skills/design-md/generated.ts",
+      "src/lib/canvas/connector-meta.ts",
+      "src/lib/canvas/plugin-examples.ts",
+    ],
+    rules: {
+      "max-lines": "off",
+    },
+  },
+  // Tier 2: burn-down list (2026-08-20 baseline: 42 files over complexity 15,
+  // 7 non-data files over 500 lines).
+  {
+    files: [
+      "src/actions/agent.ts",
+      "src/actions/credentials.ts",
+      "src/actions/demo-agent.ts",
+      "src/app/api/executions/\\[runId\\]/retry/route.ts",
+      "src/app/api/executions/\\[runId\\]/state/route.ts",
+      "src/app/api/executions/route.ts",
+      "src/app/api/knowledge-bases/\\[id\\]/documents/\\[docId\\]/reindex/route.ts",
+      "src/app/api/knowledge-bases/\\[id\\]/documents/route.ts",
+      "src/app/api/knowledge-bases/\\[id\\]/documents/url/route.ts",
+      "src/app/api/triggers/webhook/\\[webhookId\\]/route.ts",
+      "src/app/api/whatsapp/session/route.ts",
+      "src/app/demo/page.tsx",
+      "src/components/canvas/canvas-shell.tsx",
+      "src/components/canvas/canvas-toolbar.tsx",
+      "src/components/canvas/edges/look-ahead-edge.tsx",
+      "src/components/canvas/execution-card.tsx",
+      "src/components/canvas/execution-monitor.tsx",
+      "src/components/canvas/live-preview-drawer.tsx",
+      "src/components/canvas/nodes/advanced-settings-dialog.tsx",
+      "src/components/canvas/nodes/content-editor-dialog.tsx",
+      "src/components/canvas/nodes/knowledge-base-config-panel.tsx",
+      "src/components/canvas/nodes/logic-editor/raw-yaml-tab.tsx",
+      "src/components/canvas/nodes/specialist-node.tsx",
+      "src/components/canvas/workflow-output-renderer.tsx",
+      "src/components/settings/kb/kb-document-row.tsx",
+      "src/hooks/use-execution-stream.ts",
+      "src/lib/execution/agent-runner.ts",
+      "src/lib/execution/connectors/auth-test.ts",
+      "src/lib/execution/connectors/cli.ts",
+      "src/lib/execution/connectors/email.ts",
+      "src/lib/execution/connectors/github.ts",
+      "src/lib/execution/connectors/google-apis.ts",
+      "src/lib/execution/connectors/google-workspace.ts",
+      "src/lib/execution/connectors/media.ts",
+      "src/lib/execution/connectors/platform.ts",
+      "src/lib/execution/connectors/seo.ts",
+      "src/lib/execution/connectors/social.ts",
+      "src/lib/execution/connectors/web.ts",
+      "src/lib/execution/connectors/workplace.ts",
+      "src/lib/execution/dag-runner.ts",
+      "src/lib/execution/error-normalizer.ts",
+      "src/lib/execution/llm-gateway.ts",
+      "src/lib/execution/summarizer.ts",
+      "src/lib/knowledge-base/chunker.ts",
+    ],
+    rules: {
+      complexity: "off",
+      "max-lines": "off",
+    },
+  },
+
   // Ignore generated/build directories
   {
     ignores: [

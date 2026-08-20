@@ -82,3 +82,4 @@ assets/yt-thumb-*.png
 .~lock.*#
 *.tmp
 **/.DS_Store
+coverage/

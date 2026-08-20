@@ -4,10 +4,39 @@ import path from "path"
 export default defineConfig({
   test: {
     environment: "node",
-    include: ["src/__tests__/**/*.test.ts", "src/**/*.test.tsx"],
+    // One glob pair covers both src/__tests__/ and colocated tests. The old
+    // ["src/__tests__/**/*.test.ts", "src/**/*.test.tsx"] pair silently
+    // skipped a colocated plain-.ts test (e.g. src/lib/foo.test.ts).
+    include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
     globals: true,
     testTimeout: 10000,
     setupFiles: ['src/__tests__/_setup/dom-setup.ts'],
+    coverage: {
+      provider: "v8",
+      // Coverage measures first-party app code. Excluded: tests themselves,
+      // vendored shadcn primitives, plugin data directories, and build-time
+      // generated files. packages/* are separate workspaces with own tests.
+      include: ["src/**"],
+      exclude: [
+        "src/__tests__/**",
+        "src/**/*.test.ts",
+        "src/**/*.test.tsx",
+        "src/components/ui/**",
+        "src/plugins/**",
+        "src/**/*.generated.ts",
+        "src/lib/plugins/skills/design-md/generated.ts",
+        "src/content/**",
+      ],
+      reporter: ["text-summary", "json-summary", "html"],
+      // Thresholds are a ratchet: pinned at measured baseline (2026-08-20) so
+      // CI cannot regress, raised as the remediation phases land tests.
+      thresholds: {
+        lines: 17,
+        branches: 73,
+        functions: 60,
+        statements: 17,
+      },
+    },
     env: {
       // Enable all feature-gated surfaces in the test suite so unit tests
       // can exercise auth, validation, and handler logic normally.
