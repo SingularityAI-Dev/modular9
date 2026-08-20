@@ -33,6 +33,39 @@ const EXT_FALLBACK: Record<string, string> = {
   ".txt": "text/plain",
 }
 
+/** Size + mime validation for the uploaded file; resolves mime from the extension fallback table. */
+function validateUploadFile(
+  fileField: FormDataEntryValue | null,
+): { file: File; mimeType: string } | { response: NextResponse } {
+  if (!(fileField instanceof File)) {
+    return { response: NextResponse.json({ error: "file field is required" }, { status: 400 }) }
+  }
+  if (fileField.size > MAX_UPLOAD_BYTES) {
+    return {
+      response: NextResponse.json(
+        { error: "File exceeds 4MB upload limit (Vercel Hobby cap)" },
+        { status: 413 },
+      ),
+    }
+  }
+  // Resolve mime: prefer file.type, fall back to extension
+  let mimeType = fileField.type
+  if (!MIME_WHITELIST.has(mimeType)) {
+    const ext = fileField.name.toLowerCase().match(/\.[^.]+$/)?.[0]
+    if (ext && EXT_FALLBACK[ext]) {
+      mimeType = EXT_FALLBACK[ext]
+    } else {
+      return {
+        response: NextResponse.json(
+          { error: "Unsupported file type. Allowed: pdf, docx, md, txt" },
+          { status: 415 },
+        ),
+      }
+    }
+  }
+  return { file: fileField, mimeType }
+}
+
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -74,30 +107,9 @@ export async function POST(
     return NextResponse.json({ error: "Invalid multipart body" }, { status: 400 })
   }
 
-  const file = form.get("file")
-  if (!(file instanceof File)) {
-    return NextResponse.json({ error: "file field is required" }, { status: 400 })
-  }
-  if (file.size > MAX_UPLOAD_BYTES) {
-    return NextResponse.json(
-      { error: "File exceeds 4MB upload limit (Vercel Hobby cap)" },
-      { status: 413 },
-    )
-  }
-
-  // Resolve mime: prefer file.type, fall back to extension
-  let mimeType = file.type
-  if (!MIME_WHITELIST.has(mimeType)) {
-    const ext = file.name.toLowerCase().match(/\.[^.]+$/)?.[0]
-    if (ext && EXT_FALLBACK[ext]) {
-      mimeType = EXT_FALLBACK[ext]
-    } else {
-      return NextResponse.json(
-        { error: "Unsupported file type. Allowed: pdf, docx, md, txt" },
-        { status: 415 },
-      )
-    }
-  }
+  const validated = validateUploadFile(form.get("file"))
+  if ("response" in validated) return validated.response
+  const { file, mimeType } = validated
 
   const buffer = Buffer.from(await file.arrayBuffer())
   const sourceRefRaw = form.get("sourceRef")

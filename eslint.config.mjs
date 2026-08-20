@@ -116,16 +116,6 @@ export default tseslint.config(
   // 7 non-data files over 500 lines).
   {
     files: [
-      "src/actions/credentials.ts",
-      "src/actions/demo-agent.ts",
-      "src/app/api/executions/\\[runId\\]/retry/route.ts",
-      "src/app/api/executions/\\[runId\\]/state/route.ts",
-      "src/app/api/executions/route.ts",
-      "src/app/api/knowledge-bases/\\[id\\]/documents/\\[docId\\]/reindex/route.ts",
-      "src/app/api/knowledge-bases/\\[id\\]/documents/route.ts",
-      "src/app/api/knowledge-bases/\\[id\\]/documents/url/route.ts",
-      "src/app/api/triggers/webhook/\\[webhookId\\]/route.ts",
-      "src/app/api/whatsapp/session/route.ts",
       "src/app/demo/page.tsx",
       "src/components/canvas/canvas-toolbar.tsx",
       "src/components/canvas/edges/look-ahead-edge.tsx",

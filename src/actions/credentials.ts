@@ -100,6 +100,55 @@ export async function deleteApiKey(provider: string) {
     )
 }
 
+// Model-list (or equivalent no-op) endpoints per provider: status-classified,
+// never model-pinned, so probes cannot go stale when a model retires (see the
+// anthropic note in git history). Gemini keys ride the query string by design.
+const PROVIDER_PROBES: Record<
+  string,
+  {
+    name: string
+    url: (key: string) => string
+    headers?: (key: string) => Record<string, string>
+    invalidStatuses: number[]
+  }
+> = {
+  openai: {
+    name: "OpenAI",
+    url: () => "https://api.openai.com/v1/models",
+    headers: (key) => ({ Authorization: `Bearer ${key}` }),
+    invalidStatuses: [401],
+  },
+  anthropic: {
+    name: "Anthropic",
+    url: () => "https://api.anthropic.com/v1/models",
+    headers: (key) => ({ "x-api-key": key, "anthropic-version": "2023-06-01" }),
+    invalidStatuses: [401],
+  },
+  gemini: {
+    name: "Gemini",
+    url: (key) => `https://generativelanguage.googleapis.com/v1beta/models?key=${key}`,
+    invalidStatuses: [400, 403],
+  },
+  openrouter: {
+    name: "OpenRouter",
+    url: () => "https://openrouter.ai/api/v1/models",
+    headers: (key) => ({ Authorization: `Bearer ${key}` }),
+    invalidStatuses: [401],
+  },
+  nvidia: {
+    name: "Nvidia NIM",
+    url: () => "https://integrate.api.nvidia.com/v1/models",
+    headers: (key) => ({ Authorization: `Bearer ${key}` }),
+    invalidStatuses: [401],
+  },
+  firecrawl: {
+    name: "Firecrawl",
+    url: () => "https://api.firecrawl.dev/v1/team/credit-usage",
+    headers: (key) => ({ Authorization: `Bearer ${key}` }),
+    invalidStatuses: [401, 403],
+  },
+}
+
 /**
  * Test whether a saved API key is valid by making a minimal API call.
  * Decrypts server-side, makes test call, returns success/error — never returns plaintext to caller.
@@ -133,75 +182,20 @@ export async function testConnection(
     return { success: false, message: "Key decryption failed. Re-enter your API key." }
   }
 
-  try {
-    if (provider === "openai") {
-      const response = await fetch("https://api.openai.com/v1/models", {
-        headers: { Authorization: `Bearer ${plaintext}` },
-        signal: AbortSignal.timeout(10000),
-      })
-      if (response.status === 401) return { success: false, message: "Invalid API key." }
-      if (!response.ok) return { success: false, message: `OpenAI returned ${response.status}.` }
-      return { success: true, message: "OpenAI connection successful." }
-    }
-
-    if (provider === "anthropic") {
-      // Probe the model-list endpoint, NOT a model-pinned /v1/messages call.
-      // GET /v1/models has no model dependency, so the test never goes stale
-      // when Anthropic retires a model (the bug that broke this in the first
-      // place). Classify by HTTP status: 200 = valid key, 401 = bad key.
-      const response = await fetch("https://api.anthropic.com/v1/models", {
-        headers: {
-          "x-api-key": plaintext,
-          "anthropic-version": "2023-06-01",
-        },
-        signal: AbortSignal.timeout(10000),
-      })
-      if (response.status === 401) return { success: false, message: "Invalid API key." }
-      if (response.ok) return { success: true, message: "Anthropic connection successful." }
-      return { success: false, message: `Anthropic returned ${response.status}.` }
-    }
-
-    if (provider === "gemini") {
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models?key=${plaintext}`,
-        { signal: AbortSignal.timeout(10000) }
-      )
-      if (response.status === 400 || response.status === 403) return { success: false, message: "Invalid API key." }
-      if (response.ok) return { success: true, message: "Gemini connection successful." }
-      return { success: false, message: `Gemini returned ${response.status}.` }
-    }
-
-    if (provider === "openrouter") {
-      const response = await fetch("https://openrouter.ai/api/v1/models", {
-        headers: { Authorization: `Bearer ${plaintext}` },
-        signal: AbortSignal.timeout(10000),
-      })
-      if (response.status === 401) return { success: false, message: "Invalid API key." }
-      if (response.ok) return { success: true, message: "OpenRouter connection successful." }
-      return { success: false, message: `OpenRouter returned ${response.status}.` }
-    }
-
-    if (provider === "nvidia") {
-      const response = await fetch("https://integrate.api.nvidia.com/v1/models", {
-        headers: { Authorization: `Bearer ${plaintext}` },
-        signal: AbortSignal.timeout(10000),
-      })
-      if (response.status === 401) return { success: false, message: "Invalid API key." }
-      if (response.ok) return { success: true, message: "Nvidia NIM connection successful." }
-      return { success: false, message: `Nvidia returned ${response.status}.` }
-    }
-
-    if (provider === "firecrawl") {
-      const response = await fetch("https://api.firecrawl.dev/v1/team/credit-usage", {
-        headers: { Authorization: `Bearer ${plaintext}` },
-        signal: AbortSignal.timeout(10000),
-      })
-      if (response.status === 401 || response.status === 403) return { success: false, message: "Invalid API key." }
-      if (response.ok) return { success: true, message: "Firecrawl connection successful." }
-      return { success: false, message: `Firecrawl returned ${response.status}.` }
-    }
-
+  const probe = PROVIDER_PROBES[provider]
+  if (!probe) {
     return { success: false, message: `Unknown provider: ${provider}` }
+  }
+  try {
+    const response = await fetch(probe.url(plaintext), {
+      ...(probe.headers ? { headers: probe.headers(plaintext) } : {}),
+      signal: AbortSignal.timeout(10000),
+    })
+    if (probe.invalidStatuses.includes(response.status)) {
+      return { success: false, message: "Invalid API key." }
+    }
+    if (response.ok) return { success: true, message: `${probe.name} connection successful.` }
+    return { success: false, message: `${probe.name} returned ${response.status}.` }
   } catch {
     return { success: false, message: "Connection test timed out. Check network or try again." }
   }

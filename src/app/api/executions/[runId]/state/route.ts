@@ -78,6 +78,95 @@ interface SnapshotState {
   lastEventId: number
 }
 
+function applyNodeEvent(state: SnapshotState, ev: ExecutionEvent): void {
+  switch (ev.event) {
+    case "node:start": {
+      state.nodeLogs[ev.nodeId] = {
+        nodeId: ev.nodeId,
+        nodeName: ev.nodeName,
+        status: "running",
+        input: ev.input ?? null,
+        output: null,
+        tokens: { prompt: 0, completion: 0 },
+        durationMs: 0,
+        error: null,
+        streamingOutput: "",
+      }
+      break
+    }
+    case "node:chunk": {
+      const existing = state.nodeLogs[ev.nodeId]
+      if (existing) existing.streamingOutput += ev.textDelta
+      break
+    }
+    case "node:complete": {
+      const existing = state.nodeLogs[ev.nodeId]
+      if (existing) {
+        existing.status = "complete"
+        existing.input = ev.input ?? existing.input
+        existing.output = ev.output
+        existing.tokens = ev.tokens
+        existing.durationMs = ev.durationMs
+      } else {
+        state.nodeLogs[ev.nodeId] = {
+          nodeId: ev.nodeId,
+          nodeName: "",
+          status: "complete",
+          input: ev.input ?? null,
+          output: ev.output,
+          tokens: ev.tokens,
+          durationMs: ev.durationMs,
+          error: null,
+          streamingOutput: "",
+        }
+      }
+      break
+    }
+    case "node:error": {
+      const existing = state.nodeLogs[ev.nodeId]
+      if (existing) {
+        existing.status = "error"
+        existing.error = ev.error
+      }
+      break
+    }
+    case "node:trace": {
+      state.traceData[ev.nodeId] = {
+        nodeId: ev.nodeId,
+        pluginId: ev.pluginId,
+        steps: ev.steps,
+        durationMs: ev.durationMs,
+        timestamp: ev.timestamp,
+      }
+      break
+    }
+    default:
+      break
+  }
+}
+
+function applyRunEvent(state: SnapshotState, ev: ExecutionEvent): void {
+  switch (ev.event) {
+    case "run:complete": {
+      state.status = "complete"
+      state.totalTokens = ev.totalTokens
+      if (ev.lookAheadTokens) state.lookAheadTokens = ev.lookAheadTokens
+      break
+    }
+    case "run:error": {
+      state.status = "error"
+      state.errorMessage = ev.error
+      break
+    }
+    case "run:cancelled": {
+      state.status = "cancelled"
+      break
+    }
+    default:
+      break
+  }
+}
+
 function reconstructFromEvents(rawEvents: string[]): SnapshotState {
   const state: SnapshotState = {
     status: "running",
@@ -100,88 +189,56 @@ function reconstructFromEvents(rawEvents: string[]): SnapshotState {
     if (typeof ev._eventId === "number") {
       state.lastEventId = ev._eventId
     }
-    switch (ev.event) {
-      case "node:start": {
-        state.nodeLogs[ev.nodeId] = {
-          nodeId: ev.nodeId,
-          nodeName: ev.nodeName,
-          status: "running",
-          input: ev.input ?? null,
-          output: null,
-          tokens: { prompt: 0, completion: 0 },
-          durationMs: 0,
-          error: null,
-          streamingOutput: "",
-        }
-        break
-      }
-      case "node:chunk": {
-        const existing = state.nodeLogs[ev.nodeId]
-        if (existing) existing.streamingOutput += ev.textDelta
-        break
-      }
-      case "node:complete": {
-        const existing = state.nodeLogs[ev.nodeId]
-        if (existing) {
-          existing.status = "complete"
-          existing.input = ev.input ?? existing.input
-          existing.output = ev.output
-          existing.tokens = ev.tokens
-          existing.durationMs = ev.durationMs
-        } else {
-          state.nodeLogs[ev.nodeId] = {
-            nodeId: ev.nodeId,
-            nodeName: "",
-            status: "complete",
-            input: ev.input ?? null,
-            output: ev.output,
-            tokens: ev.tokens,
-            durationMs: ev.durationMs,
-            error: null,
-            streamingOutput: "",
-          }
-        }
-        break
-      }
-      case "node:error": {
-        const existing = state.nodeLogs[ev.nodeId]
-        if (existing) {
-          existing.status = "error"
-          existing.error = ev.error
-        }
-        break
-      }
-      case "node:trace": {
-        state.traceData[ev.nodeId] = {
-          nodeId: ev.nodeId,
-          pluginId: ev.pluginId,
-          steps: ev.steps,
-          durationMs: ev.durationMs,
-          timestamp: ev.timestamp,
-        }
-        break
-      }
-      case "run:complete": {
-        state.status = "complete"
-        state.totalTokens = ev.totalTokens
-        if (ev.lookAheadTokens) state.lookAheadTokens = ev.lookAheadTokens
-        break
-      }
-      case "run:error": {
-        state.status = "error"
-        state.errorMessage = ev.error
-        break
-      }
-      case "run:cancelled": {
-        state.status = "cancelled"
-        break
-      }
-      default:
-        break
-    }
+    applyNodeEvent(state, ev)
+    applyRunEvent(state, ev)
   }
 
   return state
+}
+
+type RunRow = NonNullable<Awaited<ReturnType<typeof db.query.executionHistory.findFirst>>>
+
+/** Shared tail fields present in both live and fallback responses. */
+function summaryFields(run: RunRow) {
+  return {
+    summary: run.summary ?? null,
+    summaryGeneratedAt: run.summaryGeneratedAt ? run.summaryGeneratedAt.toISOString() : null,
+  }
+}
+
+function buildLiveResponse(runId: string, run: RunRow, snapshot: SnapshotState) {
+  // If DB says terminal but list says running, trust DB
+  const dbTerminal = run.status === "complete" || run.status === "error" || run.status === "cancelled"
+  if (dbTerminal && snapshot.status === "running") {
+    snapshot.status = run.status as RunStatus
+    if (run.status === "error") snapshot.errorMessage = run.errorMessage ?? null
+  }
+  return NextResponse.json({
+    runId,
+    status: snapshot.status,
+    nodeLogs: Object.values(snapshot.nodeLogs),
+    traceData: Object.values(snapshot.traceData),
+    lastEventId: snapshot.lastEventId,
+    totalTokens: snapshot.totalTokens,
+    lookAheadTokens: snapshot.lookAheadTokens,
+    errorMessage: snapshot.errorMessage ?? run.errorMessage ?? null,
+    ...summaryFields(run),
+  })
+}
+
+/** Fallback: events list missing (TTL expired or never populated) — DB row only. */
+function buildFallbackResponse(runId: string, run: RunRow) {
+  return NextResponse.json({
+    runId,
+    status: run.status as RunStatus,
+    nodeLogs: (run.nodeLogs as unknown as NodeLog[]) ?? [],
+    traceData: [],
+    lastEventId: -1,
+    totalTokens: { prompt: 0, completion: run.tokenUsed ?? 0 },
+    lookAheadTokens: { prompt: 0, completion: 0 },
+    errorMessage: run.errorMessage ?? null,
+    ...summaryFields(run),
+  })
 }
 
 export async function GET(
@@ -206,40 +263,8 @@ export async function GET(
 
   // Try to reconstruct from the live events list first (<50ms — single LRANGE)
   const rawEvents = await fetchEventsList(runId)
-
   if (rawEvents && rawEvents.length > 0) {
-    const snapshot = reconstructFromEvents(rawEvents)
-    // If DB says terminal but list says running, trust DB
-    const dbTerminal = run.status === "complete" || run.status === "error" || run.status === "cancelled"
-    if (dbTerminal && snapshot.status === "running") {
-      snapshot.status = run.status as RunStatus
-      if (run.status === "error") snapshot.errorMessage = run.errorMessage ?? null
-    }
-    return NextResponse.json({
-      runId,
-      status: snapshot.status,
-      nodeLogs: Object.values(snapshot.nodeLogs),
-      traceData: Object.values(snapshot.traceData),
-      lastEventId: snapshot.lastEventId,
-      totalTokens: snapshot.totalTokens,
-      lookAheadTokens: snapshot.lookAheadTokens,
-      errorMessage: snapshot.errorMessage ?? run.errorMessage ?? null,
-      summary: run.summary ?? null,
-      summaryGeneratedAt: run.summaryGeneratedAt ? run.summaryGeneratedAt.toISOString() : null,
-    })
+    return buildLiveResponse(runId, run, reconstructFromEvents(rawEvents))
   }
-
-  // Fallback: events list missing (TTL expired or never populated) — use DB row
-  return NextResponse.json({
-    runId,
-    status: run.status as RunStatus,
-    nodeLogs: (run.nodeLogs as unknown as NodeLog[]) ?? [],
-    traceData: [],
-    lastEventId: -1,
-    totalTokens: { prompt: 0, completion: run.tokenUsed ?? 0 },
-    lookAheadTokens: { prompt: 0, completion: 0 },
-    errorMessage: run.errorMessage ?? null,
-    summary: run.summary ?? null,
-    summaryGeneratedAt: run.summaryGeneratedAt ? run.summaryGeneratedAt.toISOString() : null,
-  })
+  return buildFallbackResponse(runId, run)
 }

@@ -13,11 +13,11 @@ import { NextResponse } from "next/server"
 import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
 import { checkKBRateLimit } from "@/lib/knowledge-base/rate-limit"
 import { db } from "@/lib/db"
-import { knowledgeBases, encryptedCredentials } from "@/lib/db/schema"
-import { decryptApiKey } from "@/lib/crypto"
+import { knowledgeBases } from "@/lib/db/schema"
 import { enqueueIngest } from "@/lib/queue/kb-ingest"
 import { isPublicHttpUrl } from "@/lib/knowledge-base/url-validation"
 import { isKnowledgeBaseEnabled } from "@/lib/feature-flags"
+import { scrapeUrlViaFirecrawl } from "@/lib/knowledge-base/firecrawl-scrape"
 
 export async function POST(
   request: Request,
@@ -65,65 +65,9 @@ export async function POST(
   })
   if (!kb) return NextResponse.json({ error: "Not found" }, { status: 404 })
 
-  // Resolve user's Firecrawl credential
-  const credential = await db.query.encryptedCredentials.findFirst({
-    where: and(
-      eq(encryptedCredentials.userId, userId),
-      eq(encryptedCredentials.provider, "firecrawl"),
-    ),
-  })
-  if (!credential) {
-    return NextResponse.json(
-      { error: "Firecrawl API key not configured. Add it in Settings → Credentials." },
-      { status: 400 },
-    )
-  }
-  let apiKey: string
-  try {
-    apiKey = decryptApiKey(credential.encryptedKey)
-  } catch (err) {
-    console.error("[api/knowledge-bases/[id]/documents/url] decryptApiKey error:", err)
-    return NextResponse.json(
-      { error: "Could not decrypt Firecrawl credential. Re-save it in Settings." },
-      { status: 500 },
-    )
-  }
-
-  // Firecrawl scrape (synchronous in route per D-13)
-  let fcRes: Response
-  try {
-    fcRes = await fetch("https://api.firecrawl.dev/v1/scrape", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ url, formats: ["markdown"] }),
-    })
-  } catch (err) {
-    console.error("[api/knowledge-bases/[id]/documents/url] fetch error:", err)
-    return NextResponse.json(
-      { error: "Failed to reach Firecrawl service" },
-      { status: 502 },
-    )
-  }
-  if (!fcRes.ok) {
-    const upstream = await fcRes.text().catch(() => "")
-    return NextResponse.json(
-      { error: `Firecrawl scrape failed (${fcRes.status}): ${upstream.slice(0, 200)}` },
-      { status: 502 },
-    )
-  }
-  const fcJson = (await fcRes.json().catch(() => null)) as
-    | { data?: { markdown?: string } }
-    | null
-  const markdown = fcJson?.data?.markdown
-  if (!markdown || markdown.trim().length === 0) {
-    return NextResponse.json(
-      { error: "Firecrawl returned no markdown content for this URL" },
-      { status: 502 },
-    )
-  }
+  const scraped = await scrapeUrlViaFirecrawl(userId, url, "[api/knowledge-bases/[id]/documents/url]")
+  if ("response" in scraped) return scraped.response
+  const { markdown } = scraped
 
   const buffer = Buffer.from(markdown, "utf-8")
   try {

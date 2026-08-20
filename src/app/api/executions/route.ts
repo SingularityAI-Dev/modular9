@@ -13,7 +13,7 @@
  * TRIG-01: Manual run trigger — the Run button calls this endpoint.
  */
 
-import { NextResponse, after } from "next/server"
+import { NextResponse } from "next/server"
 import { z } from "zod"
 import { eq, and } from "drizzle-orm"
 import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
@@ -22,25 +22,10 @@ import { checkPlanQuota } from "@/lib/billing/usage"
 import { db } from "@/lib/db"
 import { workflows, executionHistory } from "@/lib/db/schema"
 import { getJurisdiction } from "@/actions/credentials"
+import { enqueueExecutionRun } from "@/lib/execution/enqueue-run"
 
 export const runtime = "nodejs" // Required for Redis TCP connections
 export const maxDuration = 300 // 5 minutes max for inline execution on Vercel
-
-// ---------------------------------------------------------------------------
-// Environment detection
-// ---------------------------------------------------------------------------
-
-/**
- * Returns true only when FORCE_INLINE_EXECUTION is explicitly set.
- *
- * Vercel no longer auto-selects inline execution — the Render-hosted BullMQ
- * worker is the canonical execution path in all environments, and Vercel
- * enqueues to it over Upstash Redis. Local dev without a worker can still
- * set FORCE_INLINE_EXECUTION=true to run synchronously in-process.
- */
-function shouldRunInline(): boolean {
-  return !!process.env.FORCE_INLINE_EXECUTION
-}
 
 // ---------------------------------------------------------------------------
 // Request validation
@@ -146,26 +131,7 @@ export async function POST(request: Request) {
   }
 
   // Step 6: Execute — inline on Vercel, BullMQ queue on Docker
-  if (shouldRunInline()) {
-    // Inline execution: run the DAG directly using after() so the response
-    // returns immediately while execution continues in the background.
-    // The inline executor publishes SSE events to Redis pub/sub, which the
-    // existing /api/executions/[runId]/stream SSE route picks up.
-    after(async () => {
-      const { executeInline } = await import("@/lib/execution/inline-executor")
-      await executeInline({
-        jobData,
-        send: () => {
-          // No direct SSE send in after() mode — events go via Redis pub/sub
-          // which the SSE stream route forwards to the client.
-        },
-      })
-    })
-  } else {
-    // BullMQ queue: worker will pick this up and process it
-    const { getExecutionQueue } = await import("@/lib/execution/queue")
-    await getExecutionQueue().add("workflow-execution", jobData)
-  }
+  await enqueueExecutionRun(jobData)
 
   // Step 7: Return runId so the client can open the SSE stream
   return NextResponse.json({ runId }, { status: 201 })

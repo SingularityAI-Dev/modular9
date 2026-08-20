@@ -19,7 +19,7 @@
  * TRIG-04: Webhook trigger with HMAC-SHA256 verification
  */
 
-import { NextResponse, after } from "next/server"
+import { NextResponse } from "next/server"
 import { eq, and } from "drizzle-orm"
 import { db } from "@/lib/db"
 import { workflowTriggers, workflows, executionHistory } from "@/lib/db/schema"
@@ -27,21 +27,49 @@ import { verifyWebhookRequest, LEGACY_SIGNATURE_CUTOFF_ISO } from "@/lib/trigger
 import { checkExecutionStartLimit } from "@/lib/execution/rate-limit"
 import { checkPlanQuota } from "@/lib/billing/usage"
 import { UnauthenticatedError, assertNonSentinelUserId } from "@/lib/auth"
+import { enqueueExecutionRun } from "@/lib/execution/enqueue-run"
 
 export const runtime = "nodejs" // crypto module needed for HMAC verification
 export const maxDuration = 300 // 5 minutes max for inline execution on Vercel
 
 // ---------------------------------------------------------------------------
-// Environment detection
-// ---------------------------------------------------------------------------
-
-function shouldRunInline(): boolean {
-  return !!process.env.FORCE_INLINE_EXECUTION
-}
-
-// ---------------------------------------------------------------------------
 // POST handler
 // ---------------------------------------------------------------------------
+
+/** Signature verification + the legacy-scheme deprecation warnings. */
+function verifySignatureWithWarnings(
+  webhookId: string,
+  body: string,
+  signature: string,
+  timestamp: string | null,
+  secret: string,
+): boolean {
+  const verification = verifyWebhookRequest(body, signature, timestamp, secret)
+  if (!verification.ok) {
+    if (verification.reason === "legacy-retired") {
+      console.warn(
+        `[webhook] trigger ${webhookId} rejected: body-only signatures were retired on ${LEGACY_SIGNATURE_CUTOFF_ISO}; sender must send x-modular9-timestamp`
+      )
+    }
+    return false
+  }
+  if (verification.legacy) {
+    console.warn(
+      `[webhook] trigger ${webhookId} verified via legacy body-only signature; this is retired on ${LEGACY_SIGNATURE_CUTOFF_ISO} — sender must adopt x-modular9-timestamp (replay protection) before then`
+    )
+  }
+  return true
+}
+
+/** Best-effort JSON parse — non-JSON bodies pass through as { rawBody }. */
+function parseWebhookPayload(body: string): unknown {
+  if (!body) return undefined
+  try {
+    return JSON.parse(body)
+  } catch {
+    return { rawBody: body }
+  }
+}
 
 export async function POST(
   request: Request,
@@ -78,19 +106,8 @@ export async function POST(
   // Step 3: Verify signature — 403 on invalid, missing, or stale-timestamp.
   // Timestamped scheme (x-modular9-timestamp) is replay-protected; legacy
   // body-only signatures still verify but are deprecated.
-  const verification = verifyWebhookRequest(body, signature, timestamp, config.webhookSecret)
-  if (!verification.ok) {
-    if (verification.reason === "legacy-retired") {
-      console.warn(
-        `[webhook] trigger ${webhookId} rejected: body-only signatures were retired on ${LEGACY_SIGNATURE_CUTOFF_ISO}; sender must send x-modular9-timestamp`
-      )
-    }
+  if (!verifySignatureWithWarnings(webhookId, body, signature, timestamp, config.webhookSecret)) {
     return new Response("Forbidden", { status: 403 })
-  }
-  if (verification.legacy) {
-    console.warn(
-      `[webhook] trigger ${webhookId} verified via legacy body-only signature; this is retired on ${LEGACY_SIGNATURE_CUTOFF_ISO} — sender must adopt x-modular9-timestamp (replay protection) before then`
-    )
   }
 
   // Step 4: Load workflow to get tokenCeiling, timeoutMinutes, and canvas
@@ -105,15 +122,7 @@ export async function POST(
   const canvas = workflow.canvas as { nodes: unknown[]; edges: unknown[] }
 
   // Step 5: Parse request body (best-effort — some webhooks send non-JSON)
-  let parsedPayload: unknown
-  if (body) {
-    try {
-      parsedPayload = JSON.parse(body)
-    } catch {
-      // Non-JSON body — pass raw string as payload
-      parsedPayload = { rawBody: body }
-    }
-  }
+  const parsedPayload = parseWebhookPayload(body)
 
   // OPS-03: reject runs owned by the guest sentinel in production —
   // the trigger was created under an unauthenticated session and must
@@ -168,20 +177,7 @@ export async function POST(
   }
 
   // Step 7: Execute — inline on Vercel, BullMQ queue on Docker
-  if (shouldRunInline()) {
-    after(async () => {
-      const { executeInline } = await import("@/lib/execution/inline-executor")
-      await executeInline({
-        jobData,
-        send: () => {
-          // Events go via Redis pub/sub — SSE stream route picks them up
-        },
-      })
-    })
-  } else {
-    const { getExecutionQueue } = await import("@/lib/execution/queue")
-    await getExecutionQueue().add("workflow-execution", jobData)
-  }
+  await enqueueExecutionRun(jobData)
 
   return NextResponse.json({ runId: run.id }, { status: 200 })
 }

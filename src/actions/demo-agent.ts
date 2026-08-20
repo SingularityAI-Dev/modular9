@@ -15,22 +15,24 @@ const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000 // 1 hour
  * Uses a platform-level NVIDIA API key (no user auth required).
  * Rate-limited to 3 builds per hour via cookie.
  */
+/** Parse the rate-limit cookie and drop entries older than the window. */
+function readRecentBuilds(cookieValue: string | undefined, now: number): number[] {
+  let builds: number[] = []
+  if (cookieValue) {
+    try {
+      builds = JSON.parse(cookieValue) as number[]
+    } catch { /* corrupted cookie, reset */ }
+  }
+  return builds.filter((ts) => now - ts < RATE_LIMIT_WINDOW_MS)
+}
+
 export async function chatWithDemoAgent(
   prompt: string
 ): Promise<AgentResponse & { rateLimited?: boolean }> {
   // ── Rate limiting via cookie ──────────────────────────────
   const cookieStore = await cookies()
-  const rateCookie = cookieStore.get("modular9-demo-builds")
-  let builds: number[] = []
-
-  if (rateCookie?.value) {
-    try {
-      builds = JSON.parse(rateCookie.value) as number[]
-    } catch { /* corrupted cookie, reset */ }
-  }
-
   const now = Date.now()
-  builds = builds.filter((ts) => now - ts < RATE_LIMIT_WINDOW_MS)
+  const builds = readRecentBuilds(cookieStore.get("modular9-demo-builds")?.value, now)
 
   if (builds.length >= DEMO_RATE_LIMIT) {
     return {

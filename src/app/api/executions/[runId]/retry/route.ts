@@ -22,6 +22,7 @@ import { workflows, executionHistory } from "@/lib/db/schema"
 import { getJurisdiction } from "@/actions/credentials"
 import { collectAncestors } from "@/lib/execution/dag"
 import type { NodeLog } from "@/types/execution"
+import { enqueueExecutionRun } from "@/lib/execution/enqueue-run"
 
 export const runtime = "nodejs"
 
@@ -36,6 +37,57 @@ const retrySchema = z.object({
 // ---------------------------------------------------------------------------
 // POST handler
 // ---------------------------------------------------------------------------
+
+/**
+ * Steps 3-5: load run + workflow scoped to userId (IDOR protection) and
+ * verify the retry node exists in the original run's logs. Returns the
+ * error response directly when any lookup fails.
+ */
+async function loadRetryContext(runId: string, userId: string, nodeId: string) {
+  const originalRun = await db.query.executionHistory.findFirst({
+    where: and(
+      eq(executionHistory.id, runId),
+      eq(executionHistory.userId, userId)
+    ),
+  })
+  if (!originalRun) {
+    return { response: NextResponse.json({ error: "Execution not found" }, { status: 404 }) }
+  }
+
+  const nodeLogs = (originalRun.nodeLogs ?? []) as NodeLog[]
+  if (!nodeLogs.some((l) => l.nodeId === nodeId)) {
+    return { response: NextResponse.json({ error: "Node not found in original run" }, { status: 400 }) }
+  }
+
+  const workflow = await db.query.workflows.findFirst({
+    where: and(
+      eq(workflows.id, originalRun.workflowId),
+      eq(workflows.userId, userId)
+    ),
+  })
+  if (!workflow) {
+    return { response: NextResponse.json({ error: "Workflow not found" }, { status: 404 }) }
+  }
+
+  return { originalRun, workflow, nodeLogs }
+}
+
+/** Only cache outputs from successfully completed ancestor nodes. */
+function buildAncestorOutputCache(nodeLogs: NodeLog[], ancestorIds: Set<string>) {
+  const cachedOutputs: Record<string, string> = {}
+  for (const log of nodeLogs) {
+    if (log.status === "complete" && log.output != null && ancestorIds.has(log.nodeId)) {
+      cachedOutputs[log.nodeId] = log.output
+    }
+  }
+  return cachedOutputs
+}
+
+/** The trigger node log's output is the original payload, when present. */
+function extractOriginalPayload(nodeLogs: NodeLog[]): { payload?: string } {
+  const triggerLog = nodeLogs.find((l) => l.nodeName.startsWith("Trigger ("))
+  return triggerLog?.output ? { payload: triggerLog.output } : {}
+}
 
 export async function POST(
   request: Request,
@@ -78,39 +130,10 @@ export async function POST(
 
   const { nodeId } = parsed.data
 
-  // Step 3: Load original run scoped to userId — IDOR protection
-  const originalRun = await db.query.executionHistory.findFirst({
-    where: and(
-      eq(executionHistory.id, runId),
-      eq(executionHistory.userId, userId)
-    ),
-  })
-
-  if (!originalRun) {
-    return NextResponse.json({ error: "Execution not found" }, { status: 404 })
-  }
-
-  // Step 4: Verify the retry node exists in the original run's logs
-  const nodeLogs = (originalRun.nodeLogs ?? []) as NodeLog[]
-  const retryNodeLog = nodeLogs.find((l) => l.nodeId === nodeId)
-  if (!retryNodeLog) {
-    return NextResponse.json(
-      { error: "Node not found in original run" },
-      { status: 400 }
-    )
-  }
-
-  // Step 5: Load the workflow to get current canvas
-  const workflow = await db.query.workflows.findFirst({
-    where: and(
-      eq(workflows.id, originalRun.workflowId),
-      eq(workflows.userId, userId)
-    ),
-  })
-
-  if (!workflow) {
-    return NextResponse.json({ error: "Workflow not found" }, { status: 404 })
-  }
+  // Steps 3-5: load run + workflow, verify the node (IDOR-scoped)
+  const ctx = await loadRetryContext(runId, userId, nodeId)
+  if ('response' in ctx) return ctx.response
+  const { originalRun, workflow, nodeLogs } = ctx
 
   const canvas = workflow.canvas as
     | { nodes: unknown[]; edges: unknown[] }
@@ -128,13 +151,7 @@ export async function POST(
     edges as Array<{ source: string; target: string }>,
     nodeId
   )
-  const cachedOutputs: Record<string, string> = {}
-  for (const log of nodeLogs) {
-    // Only cache outputs from successfully completed ancestor nodes
-    if (log.status === "complete" && log.output != null && ancestorIds.has(log.nodeId)) {
-      cachedOutputs[log.nodeId] = log.output
-    }
-  }
+  const cachedOutputs = buildAncestorOutputCache(nodeLogs, ancestorIds)
 
   // Step 6: Create new execution record
   const [record] = await db
@@ -167,35 +184,11 @@ export async function POST(
     retryFromNodeId: nodeId,
     cachedOutputs,
     // Carry forward the original payload if it existed
-    ...(originalRun.nodeLogs
-      ? (() => {
-          // Find the trigger node log — its output is the original payload
-          const triggerLog = nodeLogs.find((l) =>
-            l.nodeName.startsWith("Trigger (")
-          )
-          return triggerLog?.output ? { payload: triggerLog.output } : {}
-        })()
-      : {}),
+    ...extractOriginalPayload(originalRun.nodeLogs ? nodeLogs : []),
   }
 
   // Step 8: Enqueue job
-  const shouldRunInline = !!process.env.FORCE_INLINE_EXECUTION
-
-  if (shouldRunInline) {
-    const { after } = await import("next/server")
-    after(async () => {
-      const { executeInline } = await import(
-        "@/lib/execution/inline-executor"
-      )
-      await executeInline({
-        jobData,
-        send: () => {},
-      })
-    })
-  } else {
-    const { getExecutionQueue } = await import("@/lib/execution/queue")
-    await getExecutionQueue().add("workflow-execution", jobData)
-  }
+  await enqueueExecutionRun(jobData)
 
   return NextResponse.json({ runId: newRunId }, { status: 201 })
 }
