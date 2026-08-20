@@ -59,9 +59,6 @@ export default tseslint.config(
     files: ["src/__tests__/**"],
     rules: {
       "security/detect-non-literal-fs-filename": "off",
-      // Test-suite length scales with case coverage, not tangling; the
-      // complexity rule still applies to test helpers.
-      "max-lines": "off",
     },
   },
 
@@ -149,6 +146,16 @@ export default tseslint.config(
     files: ["src/lib/execution/dag-runner.ts"],
     rules: {
       complexity: ["warn", 40],
+      "max-lines": "off",
+    },
+  },
+
+  // Test-suite length scales with case coverage, not tangling; the complexity
+  // rule still applies to test helpers. Must come AFTER the ratchet block —
+  // flat config applies later entries over earlier ones.
+  {
+    files: ["src/__tests__/**"],
+    rules: {
       "max-lines": "off",
     },
   },
