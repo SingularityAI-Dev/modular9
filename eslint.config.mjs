@@ -127,7 +127,6 @@ export default tseslint.config(
       "src/app/api/triggers/webhook/\\[webhookId\\]/route.ts",
       "src/app/api/whatsapp/session/route.ts",
       "src/app/demo/page.tsx",
-      "src/components/canvas/canvas-shell.tsx",
       "src/components/canvas/canvas-toolbar.tsx",
       "src/components/canvas/edges/look-ahead-edge.tsx",
       "src/components/canvas/execution-card.tsx",

@@ -1,19 +1,26 @@
 'use client'
 
+// Canvas route orchestrator. CanvasShell wires the composer/onboarding views,
+// the run lifecycle (use-canvas-run-orchestration), the SSE stream and its
+// store bridge (use-execution-flag-sync), deep links and nav events; the
+// CanvasFlowArea below it owns the React Flow surface and its interactions.
+
 import { useState, useCallback, useEffect, useRef, useMemo } from 'react'
 import { UserIdProvider } from '@/lib/canvas/user-id-context'
 import { useSearchParams } from 'next/navigation'
 import { ReactFlow, Background, Controls, BackgroundVariant, useReactFlow, reconnectEdge } from '@xyflow/react'
-import type { Node, Edge, Connection } from '@xyflow/react'
+import type { Edge, Connection } from '@xyflow/react'
 import { useShallow } from 'zustand/react/shallow'
-import { GripHorizontal } from 'lucide-react'
 import { useCanvasStore, stripRuntimeNodeState } from '@/lib/canvas/store'
-import { actionSeverity } from '@/lib/canvas/execution-flags'
-import type { NodeFlag } from '@/lib/canvas/execution-flags'
 import { useExecutionStream } from '@/hooks/use-execution-stream'
+import { useExecutionFlagSync } from '@/hooks/canvas/use-execution-flag-sync'
+import { useCanvasRunOrchestration } from '@/hooks/canvas/use-canvas-run-orchestration'
+import { useCanvasNavEvents } from '@/hooks/canvas/use-canvas-nav-events'
+import { useWorkflowDeepLink } from '@/hooks/canvas/use-workflow-deep-link'
+import { createNodeFromPlugin } from '@/lib/canvas/create-node-from-plugin'
 import { SpecialistNode } from './nodes/specialist-node'
 import { TriggerNode } from './nodes/trigger-node'
-import { KnowledgeBaseNode, type KnowledgeBaseNodeData } from './nodes/knowledge-base-node'
+import { KnowledgeBaseNode } from './nodes/knowledge-base-node'
 import { LookAheadEdge } from './edges/look-ahead-edge'
 import { CanvasSidebar } from './canvas-sidebar'
 import { CanvasToolbar } from './canvas-toolbar'
@@ -22,7 +29,8 @@ import { AgentChatInput } from './agent-chat-input'
 import { LivePreviewDrawer } from './live-preview-drawer'
 import { ComposerView } from './composer-view'
 import { OnboardingModal, shouldShowOnboarding } from './onboarding-modal'
-import type { SpecialistNodeData } from './nodes/specialist-node'
+import { EdgeContextMenu, useEdgeContextMenu } from './edge-context-menu'
+import { MonitorDragHandle } from './monitor-drag-handle'
 import type { TriggerNodeData } from './nodes/trigger-node'
 import type { PluginManifest } from '@/types/plugin'
 import type { AgentResponse } from '@/actions/agent'
@@ -95,49 +103,13 @@ function CanvasFlowArea({
 
   const { screenToFlowPosition, setCenter, getNode, fitView, deleteElements } = useReactFlow()
 
-  // --- Edge context menu (right-click) ---
-  const [contextMenu, setContextMenu] = useState<{
-    x: number
-    y: number
-    edgeId: string
-  } | null>(null)
-
-  const onEdgeContextMenu = useCallback(
-    (event: React.MouseEvent, edge: Edge) => {
-      event.preventDefault()
-      setContextMenu({
-        x: event.clientX,
-        y: event.clientY,
-        edgeId: edge.id,
-      })
-    },
-    []
-  )
-
-  const closeContextMenu = useCallback(() => {
-    setContextMenu(null)
-  }, [])
+  const { contextMenu, onEdgeContextMenu, closeContextMenu } = useEdgeContextMenu()
 
   const deleteEdgeFromMenu = useCallback(() => {
     if (!contextMenu) return
     deleteElements({ edges: [{ id: contextMenu.edgeId }] })
-    setContextMenu(null)
-  }, [contextMenu, deleteElements])
-
-  // Close context menu on outside click or Escape
-  useEffect(() => {
-    if (!contextMenu) return
-    const handleClick = () => setContextMenu(null)
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setContextMenu(null)
-    }
-    document.addEventListener('click', handleClick)
-    document.addEventListener('keydown', handleKeyDown)
-    return () => {
-      document.removeEventListener('click', handleClick)
-      document.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [contextMenu])
+    closeContextMenu()
+  }, [contextMenu, deleteElements, closeContextMenu])
 
   // --- Reconnectable edges (drag to disconnect/reconnect) ---
   const onReconnect = useCallback(
@@ -202,114 +174,17 @@ function CanvasFlowArea({
         return
       }
 
-      // D-01: KB plugin gets its own node type (not specialist) — isolates UX from specialist-node bloat.
-      if (plugin.id === 'knowledge-base') {
-        const pos = screenToFlowPosition({ x: event.clientX, y: event.clientY })
-        const snapped = { x: Math.round(pos.x / 16) * 16, y: Math.round(pos.y / 16) * 16 }
-        const kbData: KnowledgeBaseNodeData = {
-          pluginId: 'knowledge-base',
-          pluginName: plugin.name,
-          pluginColor: plugin.color,
-          pluginIcon: plugin.icon,
-          status: 'idle',
-        }
-        addNode({
-          id: crypto.randomUUID(),
-          type: 'knowledgeBase',
-          position: snapped,
-          data: kbData as unknown as Record<string, unknown>,
-        })
-        return
-      }
-
-      // Convert screen coords to flow coords and snap to 16px grid
       const pos = screenToFlowPosition({ x: event.clientX, y: event.clientY })
-      const snapped = {
-        x: Math.round(pos.x / 16) * 16,
-        y: Math.round(pos.y / 16) * 16,
-      }
-
-      const nodeData: SpecialistNodeData = {
-        pluginId: plugin.id,
-        pluginName: plugin.name,
-        pluginColor: plugin.color,
-        pluginIcon: plugin.icon,
-        skills: plugin.skills,
-        selectedSkill: null,
-        selectedModel: null,
-        status: 'idle',
-        customPayload: null,
-        advancedSettings: {
-          lookAheadEnabled: false,
-          lookAheadInstruction: '',
-          temperature: 0.7,
-          maxTokens: 4096,
-          systemPrompt: '',
-        },
-      }
-
-      addNode({
-        id: crypto.randomUUID(),
-        type: 'specialist',
-        position: snapped,
-        data: nodeData as unknown as Record<string, unknown>,
-      })
+      addNode(createNodeFromPlugin(plugin, pos))
     },
     [screenToFlowPosition, addNode]
   )
 
   const handleAddPlugin = useCallback(
     (plugin: PluginManifest) => {
-      // D-01: KB plugin gets its own node type (not specialist) — isolates UX from specialist-node bloat.
-      if (plugin.id === 'knowledge-base') {
-        const pos = screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 })
-        const snapped = { x: Math.round(pos.x / 16) * 16, y: Math.round(pos.y / 16) * 16 }
-        const kbData: KnowledgeBaseNodeData = {
-          pluginId: 'knowledge-base',
-          pluginName: plugin.name,
-          pluginColor: plugin.color,
-          pluginIcon: plugin.icon,
-          status: 'idle',
-        }
-        addNode({
-          id: crypto.randomUUID(),
-          type: 'knowledgeBase',
-          position: snapped,
-          data: kbData as unknown as Record<string, unknown>,
-        })
-        return
-      }
-
       // Place new node at center of viewport
       const pos = screenToFlowPosition({ x: window.innerWidth / 2, y: window.innerHeight / 2 })
-      const snapped = {
-        x: Math.round(pos.x / 16) * 16,
-        y: Math.round(pos.y / 16) * 16,
-      }
-      const nodeData: SpecialistNodeData = {
-        pluginId: plugin.id,
-        pluginName: plugin.name,
-        pluginColor: plugin.color,
-        pluginIcon: plugin.icon,
-        skills: plugin.skills,
-        selectedSkill: null,
-        selectedModel: null,
-        status: 'idle',
-        customPayload: null,
-        advancedSettings: {
-          lookAheadEnabled: false,
-          lookAheadInstruction: '',
-          temperature: 0.7,
-          maxTokens: 4096,
-          systemPrompt: '',
-        },
-      }
-      addNode({
-        id: crypto.randomUUID(),
-        type: 'specialist',
-        position: snapped,
-        data: nodeData as unknown as Record<string, unknown>,
-      })
+      addNode(createNodeFromPlugin(plugin, pos))
     },
     [screenToFlowPosition, addNode]
   )
@@ -406,47 +281,7 @@ function CanvasFlowArea({
           <Controls />
         </ReactFlow>
 
-        {/* Edge right-click context menu */}
-        {contextMenu && (
-          <div
-            style={{
-              position: 'fixed',
-              top: contextMenu.y,
-              left: contextMenu.x,
-              zIndex: 1000,
-              background: 'var(--color-background-primary, hsl(var(--background)))',
-              border: '0.5px solid var(--color-border-secondary, hsl(var(--border)))',
-              borderRadius: '8px',
-              padding: '4px',
-              boxShadow: 'none',
-              minWidth: '160px',
-            }}
-          >
-            <button
-              onClick={deleteEdgeFromMenu}
-              style={{
-                width: '100%',
-                padding: '8px 12px',
-                textAlign: 'left',
-                background: 'transparent',
-                border: 'none',
-                cursor: 'pointer',
-                fontSize: '13px',
-                color: 'var(--color-text-danger, hsl(var(--destructive)))',
-                borderRadius: '6px',
-              }}
-              onMouseEnter={(e) =>
-                (e.currentTarget.style.background =
-                  'var(--color-background-danger, hsl(var(--destructive) / 0.1))')
-              }
-              onMouseLeave={(e) =>
-                (e.currentTarget.style.background = 'transparent')
-              }
-            >
-              Remove connection
-            </button>
-          </div>
-        )}
+        {contextMenu && <EdgeContextMenu menu={contextMenu} onDelete={deleteEdgeFromMenu} />}
 
         {nodes.length === 0 && (
           <div
@@ -487,88 +322,14 @@ function CanvasFlowArea({
 }
 
 // ---------------------------------------------------------------------------
-// Drag-to-resize handle for the execution monitor
-// ---------------------------------------------------------------------------
-
-function DragHandle({ onDrag }: { onDrag: (deltaY: number) => void }) {
-  const dragging = useRef(false)
-  const lastY = useRef(0)
-
-  const handlePointerDown = useCallback((e: React.PointerEvent) => {
-    dragging.current = true
-    lastY.current = e.clientY
-    ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
-  }, [])
-
-  const handlePointerMove = useCallback(
-    (e: React.PointerEvent) => {
-      if (!dragging.current) return
-      const delta = lastY.current - e.clientY // negative = drag up = grow monitor
-      lastY.current = e.clientY
-      onDrag(delta)
-    },
-    [onDrag]
-  )
-
-  const handlePointerUp = useCallback(() => {
-    dragging.current = false
-  }, [])
-
-  return (
-    <div
-      className="h-2 shrink-0 flex items-center justify-center cursor-row-resize bg-border/40 hover:bg-primary/30 active:bg-primary/40 transition-colors select-none touch-none"
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-    >
-      <GripHorizontal className="size-4 text-muted-foreground" />
-    </div>
-  )
-}
-
-// ---------------------------------------------------------------------------
 // CanvasShell
 // ---------------------------------------------------------------------------
-
-const MIN_MONITOR_HEIGHT = 80
-const MAX_MONITOR_RATIO = 0.75
-const DEFAULT_MONITOR_HEIGHT = 280
 
 export function CanvasShell({ initialShowComposer = false, userId }: { initialShowComposer?: boolean; userId: string }) {
   const searchParams = useSearchParams()
   const sidebarParam = searchParams.get('sidebar')
   const viewParam = searchParams.get('view')
   const workflowIdParam = searchParams.get('workflowId')
-
-  // Open a workflow addressed by ?workflowId= (import flow navigates here).
-  // Runs once per param value; loads the same neutral state as WorkflowList.
-  useEffect(() => {
-    if (!workflowIdParam) return
-    let stale = false
-    ;(async () => {
-      try {
-        const { loadWorkflow } = await import('@/actions/workflows')
-        const result = await loadWorkflow(workflowIdParam)
-        if (stale) return
-        const canvas = result.canvas as { nodes: Node[]; edges: Edge[] } | null
-        const store = useCanvasStore.getState()
-        store.setNodes(stripRuntimeNodeState(canvas?.nodes ?? []))
-        store.setEdges(canvas?.edges ?? [])
-        store.clearNodeFlags()
-        store.clearLastGateFailures()
-        store.setWorkflow({ id: result.id, name: result.name })
-        store.markClean()
-        setShowComposer(false)
-        // Drop the param so refresh/back does not re-trigger the load.
-        window.history.replaceState({}, '', '/canvas')
-      } catch (err) {
-        console.error('[CanvasShell] Failed to open ?workflowId= workflow:', err)
-      }
-    })()
-    return () => {
-      stale = true
-    }
-  }, [workflowIdParam])
 
   // Composer state — shown for new users (zero workflows) or via nav action
   const [showComposer, setShowComposer] = useState(
@@ -582,112 +343,19 @@ export function CanvasShell({ initialShowComposer = false, userId }: { initialSh
   // Open sidebar if query param is present, otherwise default open
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [sidebarTab, setSidebarTab] = useState<string | null>(sidebarParam)
-  const [monitorOpen, setMonitorOpen] = useState(false)
-  const [monitorHeight, setMonitorHeight] = useState(DEFAULT_MONITOR_HEIGHT)
-  const [activeRunId, setActiveRunId] = useState<string | null>(null)
-  const [runActive, setRunActive] = useState(false)
-  const [currentNodeId, setCurrentNodeId] = useState<string | null>(null)
-  const [runJustCompleted, setRunJustCompleted] = useState(false)
   const shellRef = useRef<HTMLDivElement>(null)
+
+  const closeComposerAfterDeepLink = useCallback(() => setShowComposer(false), [])
+  useWorkflowDeepLink(workflowIdParam, closeComposerAfterDeepLink)
+
+  const run = useCanvasRunOrchestration(shellRef)
 
   // Shared execution stream — lifted here so both ExecutionMonitor
   // and LivePreviewDrawer (workflow output renderer) share the same data
-  const stream = useExecutionStream(activeRunId)
+  const stream = useExecutionStream(run.activeRunId)
 
-  // --- LogicBadge gate-failure signal ---
-  // Reads failures from traceData and writes them into the canvas store so the
-  // LogicBadge badge component can subscribe without prop drilling.
-  const recordGateFailure = useCanvasStore((s) => s.recordGateFailure)
-  const clearGateFailure = useCanvasStore((s) => s.clearGateFailure)
-  const clearLastGateFailures = useCanvasStore((s) => s.clearLastGateFailures)
-  const setNodeFlags = useCanvasStore((s) => s.setNodeFlags)
-  const clearNodeFlags = useCanvasStore((s) => s.clearNodeFlags)
-
-  // New run starting: reset all prior gate failures and node flags.
-  // Placed separately from handleRun (which is a callback, not an effect) so
-  // the clear fires synchronously when activeRunId changes, before traceData
-  // arrives, with no race against the traceData effect below.
-  useEffect(() => {
-    clearLastGateFailures()
-    clearNodeFlags()
-  }, [activeRunId, clearLastGateFailures, clearNodeFlags])
-
-  // Scan traceData on every update: find the most-recent failed gate per node.
-  // Iterates steps newest-to-oldest and records the first (latest) failure found.
-  // If a node has no failing gate, clears its entry so stale badges don't persist.
-  // Also derives NodeFlag arrays from all failed gate results across all steps,
-  // plus node-level error logs, and writes them into the store for Tasks B/C/D.
-  useEffect(() => {
-    // Build a working map of flags keyed by nodeId so error-log nodes that have
-    // no traceData entry are also covered.
-    const flagsMap = new Map<string, NodeFlag[]>()
-
-    for (const [nodeId, td] of stream.traceData) {
-      // --- Existing LogicBadge logic (unchanged) ---
-      let lastFailedGate: string | null = null
-      for (let i = td.steps.length - 1; i >= 0; i--) {
-        const step = td.steps[i]!
-        const failed = step.gateResults.find((g) => !g.passed)
-        if (failed) {
-          lastFailedGate = failed.gateName
-          break
-        }
-      }
-      if (lastFailedGate) {
-        recordGateFailure(nodeId, lastFailedGate)
-      } else {
-        clearGateFailure(nodeId)
-      }
-
-      // --- NodeFlag derivation: collect every failed gate result across all steps ---
-      const flags: NodeFlag[] = []
-      for (const step of td.steps) {
-        for (const gr of step.gateResults) {
-          if (!gr.passed) {
-            flags.push({
-              gateName: gr.gateName,
-              failureMessage: gr.failureMessage,
-              actionTaken: gr.actionTaken,
-              severity: actionSeverity(gr.actionTaken),
-            })
-          }
-        }
-      }
-      flagsMap.set(nodeId, flags)
-    }
-
-    // Execution-error flags are appended after gate failures deliberately:
-    // a node can have both gate failures and a terminal execution error.
-    for (const log of stream.nodeLogsArray) {
-      if (log.status === 'error') {
-        const existing = flagsMap.get(log.nodeId) ?? []
-        flagsMap.set(log.nodeId, [
-          ...existing,
-          {
-            gateName: 'execution',
-            failureMessage: log.error ?? 'Node execution failed',
-            actionTaken: null,
-            severity: 'critical' as const,
-          },
-        ])
-      }
-    }
-
-    // Clear flags for nodes no longer represented in this stream snapshot
-    const { nodeFlags } = useCanvasStore.getState()
-    for (const nodeId of nodeFlags.keys()) {
-      if (!flagsMap.has(nodeId)) {
-        flagsMap.set(nodeId, [])
-      }
-    }
-
-    // Write the complete desired state: one setNodeFlags call per node that
-    // appears in traceData or has an error log (including empty arrays so
-    // cleared states propagate and stale flags are removed).
-    for (const [nodeId, flags] of flagsMap) {
-      setNodeFlags(nodeId, flags)
-    }
-  }, [stream.traceData, stream.nodeLogsArray, recordGateFailure, clearGateFailure, setNodeFlags])
+  // LogicBadge gate-failure + node-flag bridge (stream -> canvas store)
+  useExecutionFlagSync(stream, run.activeRunId)
 
   // Build WorkflowOutputData from the execution stream for the output renderer.
   // Extract ordered node IDs from timeline items of type 'node'.
@@ -718,139 +386,19 @@ export function CanvasShell({ initialShowComposer = false, userId }: { initialSh
   }, [showComposer])
 
   // Listen for sidebar navigation events from the platform sidebar
-  useEffect(() => {
-    function handlePlugins() {
-      setSidebarTab('plugins')
-      setSidebarOpen(true)
-      setShowComposer(false)
-    }
-    function handleWorkflows() {
-      setSidebarTab('workflows')
-      setSidebarOpen(true)
-      setShowComposer(false)
-    }
-    function handleTemplates() {
-      setSidebarTab('templates')
-      setSidebarOpen(true)
-      setShowComposer(false)
-    }
-    function handleComposerOpen() {
-      setShowComposer(true)
-      setPendingPrompt(null)
-    }
-    window.addEventListener('modular9:sidebar:plugins', handlePlugins)
-    window.addEventListener('modular9:sidebar:workflows', handleWorkflows)
-    window.addEventListener('modular9:sidebar:templates', handleTemplates)
-    window.addEventListener('modular9:composer:open', handleComposerOpen)
-    return () => {
-      window.removeEventListener('modular9:sidebar:plugins', handlePlugins)
-      window.removeEventListener('modular9:sidebar:workflows', handleWorkflows)
-      window.removeEventListener('modular9:sidebar:templates', handleTemplates)
-      window.removeEventListener('modular9:composer:open', handleComposerOpen)
-    }
+  const openSidebarTab = useCallback((tab: 'plugins' | 'workflows' | 'templates') => {
+    setSidebarTab(tab)
+    setSidebarOpen(true)
+    setShowComposer(false)
   }, [])
+  const openComposer = useCallback(() => {
+    setShowComposer(true)
+    setPendingPrompt(null)
+  }, [])
+  useCanvasNavEvents({ openSidebarTab, openComposer })
 
   const toggleSidebar = useCallback(() => {
     setSidebarOpen((prev) => !prev)
-  }, [])
-
-  const handleRun = useCallback((runId: string) => {
-    setActiveRunId(runId)
-    setRunActive(true)
-    setMonitorOpen(true)
-    setRunJustCompleted(false)
-  }, [])
-
-  const handleStop = useCallback(() => {
-    // Optimistic UI: flip the toolbar back to "Run" immediately on confirm,
-    // independent of SSE delivery. The SSE run:cancelled event (from cancel
-    // route, or worker as backup) still arrives and triggers handleRunEnd
-    // for terminal-state bookkeeping (runJustCompleted etc.).
-    setRunActive(false)
-    setCurrentNodeId(null)
-  }, [])
-
-  // Called by ExecutionMonitor when the run reaches a terminal state.
-  // Clears runActive so the toolbar switches from Stop back to Run.
-  // activeRunId is kept so the monitor can still display results.
-  const handleRunEnd = useCallback(() => {
-    setRunActive(false)
-    setCurrentNodeId(null)
-    setRunJustCompleted(true)
-  }, [])
-
-  // Phase 32: Retry a failed node — calls the retry API and starts a new run
-  // Use a ref for activeRunId to avoid stale closures in the callback
-  const activeRunIdRef = useRef(activeRunId)
-  activeRunIdRef.current = activeRunId
-
-  const handleRetryNode = useCallback(async (nodeId: string) => {
-    const runId = activeRunIdRef.current
-    console.log('[CanvasShell] handleRetryNode called', { nodeId, runId })
-    if (!runId) {
-      console.error('[CanvasShell] Cannot retry — no activeRunId')
-      alert('Cannot retry — no active run. Please run the workflow first.')
-      return
-    }
-    try {
-      const url = `/api/executions/${runId}/retry`
-      console.log('[CanvasShell] Posting retry to', url)
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nodeId }),
-      })
-      if (!res.ok) {
-        const text = await res.text()
-        console.error('[CanvasShell] Retry failed:', res.status, text)
-        alert(`Retry failed (${res.status}): ${text}`)
-        return
-      }
-      const data = (await res.json()) as { runId: string }
-      console.log('[CanvasShell] Retry started new run:', data.runId)
-      // Start the new retry run
-      setActiveRunId(data.runId)
-      setRunActive(true)
-      setMonitorOpen(true)
-      setRunJustCompleted(false)
-    } catch (err) {
-      console.error('[CanvasShell] Retry request failed:', err)
-      alert(`Retry request failed: ${err instanceof Error ? err.message : String(err)}`)
-    }
-  }, []) // No deps — uses ref for activeRunId
-
-  const handleMonitorClose = useCallback(() => {
-    setMonitorOpen(false)
-    setActiveRunId(null)
-    setRunActive(false)
-    setCurrentNodeId(null)
-  }, [])
-
-  // Called by ExecutionMonitor when the active (currently-executing) node changes.
-  // Drives auto-pan in CanvasFlowArea.
-  const handleCurrentNodeChange = useCallback((nodeId: string | null) => {
-    setCurrentNodeId(nodeId)
-  }, [])
-
-  // Called by ExecutionMonitor when a node's status changes via SSE events.
-  // Updates the canvas store so specialist-node glow animations update in real-time.
-  // Runtime variant: status is not part of the definition, must not mark dirty,
-  // and the store no-ops when the status is unchanged (this fires per SSE event).
-  const handleNodeStatusChange = useCallback(
-    (nodeId: string, status: 'running' | 'complete' | 'error') => {
-      useCanvasStore.getState().updateNodeRuntimeData(nodeId, { status })
-    },
-    []
-  )
-
-  // Drag-to-resize handler: deltaY > 0 means drag up = grow monitor
-  const handleDrag = useCallback((deltaY: number) => {
-    setMonitorHeight((prev) => {
-      const shellHeight = shellRef.current?.clientHeight ?? 600
-      const maxHeight = shellHeight * MAX_MONITOR_RATIO
-      const next = prev + deltaY
-      return Math.max(MIN_MONITOR_HEIGHT, Math.min(maxHeight, next))
-    })
   }, [])
 
   // Template load handler — confirms if canvas has unsaved work, then replaces canvas state
@@ -936,7 +484,7 @@ export function CanvasShell({ initialShowComposer = false, userId }: { initialSh
 
   // Derive isExecuting from runActive flag — true while execution is in progress
   // Toolbar uses this for Run/Stop visibility
-  const isExecuting = monitorOpen && runActive
+  const isExecuting = run.monitorOpen && run.runActive
 
   // Composer view — fullscreen entry point for new/empty-state users
   if (showComposer) {
@@ -964,33 +512,33 @@ export function CanvasShell({ initialShowComposer = false, userId }: { initialSh
         <CanvasFlowArea
           sidebarOpen={sidebarOpen}
           onToggleSidebar={toggleSidebar}
-          onRun={handleRun}
+          onRun={run.handleRun}
           isExecuting={isExecuting}
-          activeRunId={activeRunId}
-          onStop={handleStop}
-          currentNodeId={currentNodeId}
+          activeRunId={run.activeRunId}
+          onStop={run.handleStop}
+          currentNodeId={run.currentNodeId}
           initialSidebarTab={sidebarTab}
           pendingPrompt={pendingPrompt}
           onPendingConsumed={handlePendingConsumed}
           onLoadTemplate={handleLoadTemplate}
           executionOutput={executionOutput}
-          runJustCompleted={runJustCompleted}
-          onRetryNode={handleRetryNode}
+          runJustCompleted={run.runJustCompleted}
+          onRetryNode={run.handleRetryNode}
         />
       </div>
 
       {/* Execution monitor panel — drag handle + fixed-height panel */}
-      {monitorOpen && (
+      {run.monitorOpen && (
         <>
-          <DragHandle onDrag={handleDrag} />
-          <div className="shrink-0 overflow-hidden" style={{ height: monitorHeight }}>
+          <MonitorDragHandle onDrag={run.handleMonitorDrag} />
+          <div className="shrink-0 overflow-hidden" style={{ height: run.monitorHeight }}>
             <ExecutionMonitor
               stream={stream}
-              onClose={handleMonitorClose}
-              onCurrentNodeChange={handleCurrentNodeChange}
-              onNodeStatusChange={handleNodeStatusChange}
-              onRunEnd={handleRunEnd}
-              onRetryNode={handleRetryNode}
+              onClose={run.handleMonitorClose}
+              onCurrentNodeChange={run.handleCurrentNodeChange}
+              onNodeStatusChange={run.handleNodeStatusChange}
+              onRunEnd={run.handleRunEnd}
+              onRetryNode={run.handleRetryNode}
             />
           </div>
         </>
