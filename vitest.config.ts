@@ -26,19 +26,27 @@ export default defineConfig({
         "src/**/*.generated.ts",
         "src/lib/plugins/skills/design-md/generated.ts",
         "src/content/**",
+        // Declarative-data modules (same list as the eslint R2 exemption):
+        // line coverage over data literals measures nothing.
+        "src/lib/templates/index.ts",
+        "src/lib/custom-skills.ts",
+        "src/lib/canvas/connector-meta.ts",
+        "src/lib/canvas/plugin-examples.ts",
       ],
       reporter: ["text-summary", "json-summary", "html"],
       // Thresholds are a ratchet: pinned just under measured actuals so CI
       // cannot regress, raised as remediation phases land tests.
-      // 2026-08-20 baseline: lines 17.2 / functions 61.6.
-      // 2026-08-20 post-phase-6: lines 24.4 / branches 74.0 / functions 58.2
-      // (functions dipped: the auth-test registry adds 46 small tester
-      // entries, a counting artifact of the table refactor, not lost tests).
+      // History (lines): 17.2 baseline 2026-08-20 -> 24.4 post-phase-6 ->
+      // 22.25 after excluding declarative-data modules from the denominator
+      // (data literals imported by tests counted as covered and inflated the
+      // number; this is the honest logic-only floor). Functions dipped at the
+      // auth-test registry refactor: 46 small tester entries, a counting
+      // artifact, not lost tests.
       thresholds: {
-        lines: 24,
+        lines: 22,
         branches: 73,
         functions: 57,
-        statements: 24,
+        statements: 22,
       },
     },
     env: {
