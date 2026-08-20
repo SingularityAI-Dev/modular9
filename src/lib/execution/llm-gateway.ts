@@ -124,6 +124,105 @@ export interface LLMCallResult {
 // Main gateway function
 // ---------------------------------------------------------------------------
 
+/** Look up + decrypt the user's provider key; throws typed credential errors. */
+async function resolveApiKey(userId: string, provider: string): Promise<string> {
+  const credential = await db.query.encryptedCredentials.findFirst({
+    where: and(
+      eq(encryptedCredentials.userId, userId),
+      eq(encryptedCredentials.provider, provider)
+    ),
+  })
+  if (!credential) {
+    throw new MissingCredentialError(provider, userId)
+  }
+  let apiKey: string
+  try {
+    apiKey = decryptApiKey(credential.encryptedKey)
+  } catch {
+    throw new CredentialDecryptionError(provider)
+  }
+  if (!apiKey || typeof apiKey !== "string") {
+    throw new CredentialDecryptionError(provider)
+  }
+  return apiKey
+}
+
+// --- NVIDIA SPECIAL HANDLING (Direct Fetch for Precision) ---
+// Non-streaming by design: agent logic prefers JSON stability. Bounded retry
+// on retryable statuses under the process-wide concurrency semaphore.
+async function callNvidia(
+  apiKey: string,
+  { model, system, prompt, maxOutputTokens, signal, onFinish }: {
+    model: string
+    system: string
+    prompt: string
+    maxOutputTokens: number
+    signal?: AbortSignal
+    onFinish?: LLMCallParams["onFinish"]
+  },
+): Promise<LLMCallResult> {
+  console.log(`[LLMGateway] Direct call to NVIDIA NIM for ${model}`)
+
+  await nvidiaSemaphore.acquire()
+  try {
+    for (let attempt = 1; attempt <= NVIDIA_MAX_ATTEMPTS; attempt++) {
+      const response = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model: model,
+          messages: [
+            { role: "system", content: system },
+            { role: "user", content: prompt },
+          ],
+          max_tokens: maxOutputTokens,
+          temperature: 0.1,
+          stream: false, // Agent logic prefers non-streaming for JSON stability
+        }),
+        signal,
+      })
+
+      if (!response.ok) {
+        const errorText = await response.text()
+        if (RETRYABLE_STATUSES.has(response.status) && attempt < NVIDIA_MAX_ATTEMPTS) {
+          const delay = NVIDIA_RETRY_BASE_DELAY_MS * 2 ** (attempt - 1)
+          console.warn(
+            `[LLMGateway] NVIDIA ${response.status} (attempt ${attempt}/${NVIDIA_MAX_ATTEMPTS}), retrying in ${delay}ms`
+          )
+          await sleep(delay, signal)
+          continue
+        }
+        console.error("[LLMGateway] NVIDIA API Error:", errorText)
+        const err = new Error(`NVIDIA API Error (${response.status}): ${errorText}`) as Error & { status: number; provider: string; model: string }
+        err.status = response.status
+        err.provider = "nvidia"
+        err.model = model
+        throw err
+      }
+
+      const data = await response.json()
+      const text = data.choices?.[0]?.message?.content || ""
+      const usage = {
+        promptTokens: data.usage?.prompt_tokens || 0,
+        completionTokens: data.usage?.completion_tokens || 0,
+      }
+
+      onFinish?.(usage)
+      return { text, usage }
+    }
+    // Unreachable: the loop always returns or throws on the final attempt
+    throw new Error("NVIDIA retry loop exited unexpectedly")
+  } catch (error) {
+    console.error("[LLMGateway] NVIDIA Fetch Error:", error)
+    throw error
+  } finally {
+    nvidiaSemaphore.release()
+  }
+}
+
 export async function callLLM({
   userId,
   model,
@@ -135,90 +234,10 @@ export async function callLLM({
   onFinish,
 }: LLMCallParams): Promise<LLMCallResult> {
   const provider = inferProvider(model)
+  const apiKey = await resolveApiKey(userId, provider)
 
-  const credential = await db.query.encryptedCredentials.findFirst({
-    where: and(
-      eq(encryptedCredentials.userId, userId),
-      eq(encryptedCredentials.provider, provider)
-    ),
-  })
-
-  if (!credential) {
-    throw new MissingCredentialError(provider, userId)
-  }
-
-  let apiKey: string
-  try {
-    apiKey = decryptApiKey(credential.encryptedKey)
-  } catch {
-    throw new CredentialDecryptionError(provider)
-  }
-  if (!apiKey || typeof apiKey !== "string") {
-    throw new CredentialDecryptionError(provider)
-  }
-
-  // --- NVIDIA SPECIAL HANDLING (Direct Fetch for Precision) ---
   if (provider === "nvidia") {
-    console.log(`[LLMGateway] Direct call to NVIDIA NIM for ${model}`)
-
-    await nvidiaSemaphore.acquire()
-    try {
-      for (let attempt = 1; attempt <= NVIDIA_MAX_ATTEMPTS; attempt++) {
-        const response = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${apiKey}`,
-          },
-          body: JSON.stringify({
-            model: model,
-            messages: [
-              { role: "system", content: system },
-              { role: "user", content: prompt },
-            ],
-            max_tokens: maxOutputTokens,
-            temperature: 0.1,
-            stream: false, // Agent logic prefers non-streaming for JSON stability
-          }),
-          signal,
-        })
-
-        if (!response.ok) {
-          const errorText = await response.text()
-          if (RETRYABLE_STATUSES.has(response.status) && attempt < NVIDIA_MAX_ATTEMPTS) {
-            const delay = NVIDIA_RETRY_BASE_DELAY_MS * 2 ** (attempt - 1)
-            console.warn(
-              `[LLMGateway] NVIDIA ${response.status} (attempt ${attempt}/${NVIDIA_MAX_ATTEMPTS}), retrying in ${delay}ms`
-            )
-            await sleep(delay, signal)
-            continue
-          }
-          console.error("[LLMGateway] NVIDIA API Error:", errorText)
-          const err = new Error(`NVIDIA API Error (${response.status}): ${errorText}`) as Error & { status: number; provider: string; model: string }
-          err.status = response.status
-          err.provider = "nvidia"
-          err.model = model
-          throw err
-        }
-
-        const data = await response.json()
-        const text = data.choices?.[0]?.message?.content || ""
-        const usage = {
-          promptTokens: data.usage?.prompt_tokens || 0,
-          completionTokens: data.usage?.completion_tokens || 0,
-        }
-
-        onFinish?.(usage)
-        return { text, usage }
-      }
-      // Unreachable: the loop always returns or throws on the final attempt
-      throw new Error("NVIDIA retry loop exited unexpectedly")
-    } catch (error) {
-      console.error("[LLMGateway] NVIDIA Fetch Error:", error)
-      throw error
-    } finally {
-      nvidiaSemaphore.release()
-    }
+    return callNvidia(apiKey, { model, system, prompt, maxOutputTokens, signal, onFinish })
   }
 
   // --- STANDARD PROVIDERS (AI SDK) ---

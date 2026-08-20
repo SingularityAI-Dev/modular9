@@ -95,41 +95,12 @@ function devSuffix(status: number | undefined, err: unknown): string {
  * 7. Network errors — connection error message
  * 8. Unknown — generic retry message
  */
-export function normalizeError(err: unknown): string {
-  // --- Credential errors: must bubble through with their own messages ---
-  if (err instanceof MissingCredentialError) return err.message
-  if (err instanceof CredentialDecryptionError) return err.message
-
-  // TokenLimitExceededError messages are already human-readable
-  if (err instanceof TokenLimitExceededError) return err.message
-
-  // User-initiated cancellation: must be checked BEFORE generic AbortError.
-  // Abort reasons are threaded end-to-end (connector mergedSignal, gateway
-  // retry sleep, execFile signal), so a cancel surfaces here as an error whose
-  // message carries "cancelled by user", the same marker the DAG engine's
-  // run-level catch matches on. Classification is by thrown abort REASON only,
-  // never by sniffing provider response bodies.
-  if (getErrorMessage(err).includes("cancelled by user")) {
-    return "Execution cancelled by user."
-  }
-
-  // AbortError / TimeoutError: an abort whose reason is NOT a user cancel is a
-  // timeout (AbortController wall-clock timeout, mergedSignal TimeoutError).
-  if (
-    err instanceof Error &&
-    (err.name === "AbortError" || err.name === "TimeoutError" || err.message.includes("aborted"))
-  ) {
-    return "Workflow timed out. Try reducing the number of nodes or increasing the timeout in workflow settings."
-  }
-
-  const msg = getErrorMessage(err).toLowerCase()
-
-  // Redis/BullMQ connection errors — detected before generic network errors
+// Redis/BullMQ, database, and plugin-config (Zod) failures — checked before
+// generic network errors so the specific guidance wins.
+function infrastructureMessage(err: unknown, msg: string): string | null {
   if (msg.includes("redis") || msg.includes("bullmq") || msg.includes("job queue")) {
     return "Job queue unavailable. Please try again in a moment."
   }
-
-  // Database connection errors
   if (
     msg.includes("database") ||
     (msg.includes("econnrefused") && msg.includes("5432")) ||
@@ -138,68 +109,104 @@ export function normalizeError(err: unknown): string {
   ) {
     return "Database connection failed. Please check your configuration."
   }
-
-  // Zod validation errors from plugin loading
   if (err instanceof Error && err.name === "ZodError") {
     return "Plugin configuration error: invalid plugin settings. Check the plugin configuration."
   }
+  return null
+}
 
-  // -------------------------------------------------------------------------
+// Per-status, per-provider message table. {model} is replaced with ": <model>"
+// (or removed) on the 404 row. 5xx collapses to one row.
+const STATUS_MESSAGES: Record<string, Record<string, string>> = {
+  "401": {
+    nvidia: "NVIDIA API key invalid. Update it in Settings → API Keys.",
+    openai: "OpenAI API key invalid. Update it in Settings → API Keys.",
+    anthropic: "Anthropic API key invalid. Update it in Settings → API Keys.",
+    unknown: "Invalid API key. Check your API key in Settings.",
+  },
+  "403": {
+    nvidia: "NVIDIA API key lacks access to this model, or the key is revoked. Check build.nvidia.com and update Settings → API Keys.",
+    openai: "OpenAI API key lacks access or has been revoked. Check your OpenAI account and update Settings → API Keys.",
+    anthropic: "Anthropic API key lacks access or has been revoked. Check your Anthropic account and update Settings → API Keys.",
+    unknown: "API key lacks access or has been revoked. Update it in Settings → API Keys.",
+  },
+  "402": {
+    openai: "OpenAI API key has insufficient credits. Check your OpenAI billing.",
+    anthropic: "Anthropic API key has insufficient credits. Check your Anthropic billing.",
+    nvidia: "NVIDIA API key has insufficient credits. Check your NVIDIA account.",
+    unknown: "API key has insufficient credits. Check your provider billing.",
+  },
+  "404": {
+    nvidia: "NVIDIA model not found{model}. The model name may be wrong or deprecated.",
+    openai: "OpenAI model not found{model}. The model name may be wrong or deprecated.",
+    anthropic: "Anthropic model not found{model}. The model name may be wrong or deprecated.",
+    unknown: "Model not found{model}. The model name may be wrong or deprecated.",
+  },
+  "429": {
+    nvidia: "NVIDIA rate limit hit. Retry shortly.",
+    openai: "OpenAI rate limit hit. Retry shortly.",
+    anthropic: "Anthropic rate limit hit. Retry shortly.",
+    unknown: "Rate limited by LLM provider. Retry shortly.",
+  },
+  "5xx": {
+    nvidia: "NVIDIA NIM is having issues. Retry in a few minutes.",
+    openai: "OpenAI is having issues. Retry in a few minutes.",
+    anthropic: "Anthropic is having issues. Retry in a few minutes.",
+    unknown: "LLM provider is having issues. Retry in a few minutes.",
+  },
+}
+
+function statusMessage(
+  status: number | null | undefined,
+  provider: string,
+  model: string | null | undefined,
+  err: unknown,
+): string | null {
+  if (status == null) return null
+  const key = status >= 500 ? "5xx" : String(status)
+  const group = STATUS_MESSAGES[key]
+  if (!group) return null
+  const template = group[provider] ?? group.unknown!
+  const modelStr = model ? `: ${model}` : ""
+  return template.replace("{model}", modelStr) + devSuffix(status, err)
+}
+
+// Errors whose own messages pass through (credential/token-limit classes) and
+// abort classification. User cancel is checked BEFORE generic AbortError:
+// abort reasons are threaded end-to-end (connector mergedSignal, gateway retry
+// sleep, execFile signal), so a cancel surfaces as an error whose message
+// carries "cancelled by user" — the marker the DAG engine's run-level catch
+// matches on. Classification is by thrown abort REASON only, never by
+// sniffing provider response bodies. An abort that is NOT a user cancel is a
+// timeout (AbortController wall-clock, mergedSignal TimeoutError).
+function passthroughOrAbortMessage(err: unknown): string | null {
+  if (err instanceof MissingCredentialError) return err.message
+  if (err instanceof CredentialDecryptionError) return err.message
+  if (err instanceof TokenLimitExceededError) return err.message
+  if (getErrorMessage(err).includes("cancelled by user")) {
+    return "Execution cancelled by user."
+  }
+  if (
+    err instanceof Error &&
+    (err.name === "AbortError" || err.name === "TimeoutError" || err.message.includes("aborted"))
+  ) {
+    return "Workflow timed out. Try reducing the number of nodes or increasing the timeout in workflow settings."
+  }
+  return null
+}
+
+export function normalizeError(err: unknown): string {
+  const passthrough = passthroughOrAbortMessage(err)
+  if (passthrough) return passthrough
+
+  const msg = getErrorMessage(err).toLowerCase()
+
+  const infra = infrastructureMessage(err, msg)
+  if (infra) return infra
+
   // HTTP status-based provider errors — primary classification path
-  // -------------------------------------------------------------------------
-  const status = getErrorStatus(err)
-  const provider = detectProvider(err)
-  const model = getErrorModel(err)
-  const dev = devSuffix(status, err)
-
-  // 401 — invalid API key
-  if (status === 401) {
-    if (provider === "nvidia") return `NVIDIA API key invalid. Update it in Settings \u2192 API Keys.${dev}`
-    if (provider === "openai") return `OpenAI API key invalid. Update it in Settings \u2192 API Keys.${dev}`
-    if (provider === "anthropic") return `Anthropic API key invalid. Update it in Settings \u2192 API Keys.${dev}`
-    return `Invalid API key. Check your API key in Settings.${dev}`
-  }
-
-  // 403 — revoked key or missing model access
-  if (status === 403) {
-    if (provider === "nvidia") return `NVIDIA API key lacks access to this model, or the key is revoked. Check build.nvidia.com and update Settings \u2192 API Keys.${dev}`
-    if (provider === "openai") return `OpenAI API key lacks access or has been revoked. Check your OpenAI account and update Settings \u2192 API Keys.${dev}`
-    if (provider === "anthropic") return `Anthropic API key lacks access or has been revoked. Check your Anthropic account and update Settings \u2192 API Keys.${dev}`
-    return `API key lacks access or has been revoked. Update it in Settings \u2192 API Keys.${dev}`
-  }
-
-  // 402 — insufficient credits
-  if (status === 402) {
-    if (provider === "openai") return `OpenAI API key has insufficient credits. Check your OpenAI billing.${dev}`
-    if (provider === "anthropic") return `Anthropic API key has insufficient credits. Check your Anthropic billing.${dev}`
-    if (provider === "nvidia") return `NVIDIA API key has insufficient credits. Check your NVIDIA account.${dev}`
-    return `API key has insufficient credits. Check your provider billing.${dev}`
-  }
-
-  // 404 — model not found (includes model string when available)
-  if (status === 404) {
-    const modelStr = model ? `: ${model}` : ""
-    if (provider === "nvidia") return `NVIDIA model not found${modelStr}. The model name may be wrong or deprecated.${dev}`
-    if (provider === "openai") return `OpenAI model not found${modelStr}. The model name may be wrong or deprecated.${dev}`
-    if (provider === "anthropic") return `Anthropic model not found${modelStr}. The model name may be wrong or deprecated.${dev}`
-    return `Model not found${modelStr}. The model name may be wrong or deprecated.${dev}`
-  }
-
-  // 429 — rate limit
-  if (status === 429) {
-    if (provider === "nvidia") return `NVIDIA rate limit hit. Retry shortly.${dev}`
-    if (provider === "openai") return `OpenAI rate limit hit. Retry shortly.${dev}`
-    if (provider === "anthropic") return `Anthropic rate limit hit. Retry shortly.${dev}`
-    return `Rate limited by LLM provider. Retry shortly.${dev}`
-  }
-
-  // 5xx — provider server error
-  if (status != null && status >= 500) {
-    if (provider === "nvidia") return `NVIDIA NIM is having issues. Retry in a few minutes.${dev}`
-    if (provider === "openai") return `OpenAI is having issues. Retry in a few minutes.${dev}`
-    if (provider === "anthropic") return `Anthropic is having issues. Retry in a few minutes.${dev}`
-    return `LLM provider is having issues. Retry in a few minutes.${dev}`
-  }
+  const statusMsg = statusMessage(getErrorStatus(err), detectProvider(err), getErrorModel(err), err)
+  if (statusMsg) return statusMsg
 
   // Network errors: ECONNREFUSED, ENOTFOUND, fetch failed, etc.
   if (

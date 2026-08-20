@@ -138,15 +138,10 @@ export default tseslint.config(
     },
   },
   // Tier 3: burn-down list (only shrinks; remove a file when its refactor
-  // lands). Remaining: the execution engine trio. dag-runner is Phase 8 of
-  // the remediation plan (golden-trace tests first, target <=40).
+  // lands). Remaining: dag-runner — Phase 8 of the remediation plan
+  // (golden-trace tests first, orchestrator target <=40).
   {
-    files: [
-      "src/lib/execution/agent-runner.ts",
-      "src/lib/execution/dag-runner.ts",
-      "src/lib/execution/error-normalizer.ts",
-      "src/lib/execution/llm-gateway.ts",
-    ],
+    files: ["src/lib/execution/dag-runner.ts"],
     rules: {
       complexity: "off",
       "max-lines": "off",
