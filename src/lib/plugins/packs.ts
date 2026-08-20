@@ -9,6 +9,8 @@
  * To add a new pack, append to PLUGIN_PACKS and PACK_ORDER.
  */
 
+import { CONNECTOR_PLUGIN_IDS } from '@/lib/execution/connectors/types'
+
 export interface PluginPack {
   /** Machine-readable slug (used as map key and collapse-state key) */
   id: string
@@ -253,55 +255,12 @@ export const PLUGIN_PACKS: PluginPack[] = [
  * Connector plugin IDs — shown in the Connectors tab, not in sidebar packs.
  * These bypass the LLM and call service APIs directly.
  */
-export const CONNECTOR_IDS: string[] = [
-  'slack',
-  'github',
-  'notion',
-  'hubspot',
-  'zendesk',
-  'google-drive',
-  'knowledge-base',
-  'gmail',
-  'outlook',
-  'mailchimp',
-  'sendgrid',
-  'mailerlite',
-  'klaviyo',
-  'webhook',
-  'twitter',
-  'linkedin-connector',
-  'instagram',
-  'youtube-connector',
-  'facebook-pages',
-  'supabase',
-  'storyforge-renderer',
-  'firecrawl',
-  'stitch',
-  'claude-code',
-  'browserbase',
-  'vercel-connector',
-  'whatsapp',
-  'telegram',
-  'discord',
-  'clickup',
-  'noyz-machine',
-  'neon',
-  'upstash',
-  'elevenlabs',
-  'trigger-dev',
-  'render',
-  'openclaw',
-  'notebooklm',
-  'vertex-ai',
-  'google-search-console',
-  'google-pagespeed',
-  'google-indexing',
-  'google-knowledge-graph',
-  'google-safe-browsing',
-  'google-site-verification',
-  'ahrefs-connector',
-  'semrush-connector',
-]
+// Derived from the connector SSOT (CONNECTOR_PLUGIN_IDS) plus the
+// knowledge-base node, which renders as a connector on the canvas but is not
+// an external-service connector, so it lives outside the executor registry.
+// Deriving (rather than re-listing) kills the third hand-maintained id list
+// the 2026-08-20 audit flagged.
+export const CONNECTOR_IDS: string[] = [...CONNECTOR_PLUGIN_IDS, 'knowledge-base']
 
 /** Ordered pack IDs — controls render order in sidebar and dropdowns */
 export const PACK_ORDER = PLUGIN_PACKS.map((p) => p.id)

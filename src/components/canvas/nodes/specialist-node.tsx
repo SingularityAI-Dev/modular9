@@ -20,11 +20,9 @@ import { useShallow } from 'zustand/react/shallow'
 import type { PluginManifest } from '@/types/plugin'
 import { PLUGIN_PACKS, CONNECTOR_IDS } from '@/lib/plugins/packs'
 import { ContentEditorDialog } from './content-editor-dialog'
-import {
-  AdvancedSettingsDialog,
-  DEFAULT_ADVANCED_SETTINGS,
-  CONNECTOR_META,
-} from './advanced-settings-dialog'
+import { AdvancedSettingsDialog } from './advanced-settings-dialog'
+import { DEFAULT_ADVANCED_SETTINGS } from '@/lib/canvas/advanced-settings-defaults'
+import { CONNECTOR_META } from '@/lib/canvas/connector-meta'
 import type { LookAheadEdgeData } from '@/lib/execution/look-ahead-filter'
 import { ANTHROPIC_MODELS } from '@/lib/execution/default-model'
 import type { ConnectorConfig } from '@/lib/execution/connector-executor'

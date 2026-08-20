@@ -18,7 +18,7 @@ import { COMPOSER_EXAMPLES } from '@/lib/composer/constants'
 import { chatWithDemoAgent } from '@/actions/demo-agent'
 import { TriggerNode } from '@/components/canvas/nodes/trigger-node'
 import { SpecialistNode } from '@/components/canvas/nodes/specialist-node'
-import { DEFAULT_ADVANCED_SETTINGS } from '@/components/canvas/nodes/advanced-settings-dialog'
+import { DEFAULT_ADVANCED_SETTINGS } from '@/lib/canvas/advanced-settings-defaults'
 
 /* ─── React Flow config (module-scope) ─────────────────────── */
 

@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { chatWithAgent, type AgentResponse } from '@/actions/agent'
 import { useCanvasStore } from '@/lib/canvas/store'
 import { useShallow } from 'zustand/react/shallow'
-import { DEFAULT_ADVANCED_SETTINGS } from './nodes/advanced-settings-dialog'
+import { DEFAULT_ADVANCED_SETTINGS } from '@/lib/canvas/advanced-settings-defaults'
 import { canonicalNodeType, repairEdgeHandles } from '@/lib/composer/repair-trigger'
 import { getErrorMessage } from '@/lib/error-message'
 

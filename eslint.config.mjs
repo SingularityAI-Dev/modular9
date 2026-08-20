@@ -135,7 +135,6 @@ export default tseslint.config(
       "src/components/canvas/execution-monitor.tsx",
       "src/components/canvas/live-preview-drawer.tsx",
       "src/components/canvas/nodes/advanced-settings-dialog.tsx",
-      "src/components/canvas/nodes/content-editor-dialog.tsx",
       "src/components/canvas/nodes/knowledge-base-config-panel.tsx",
       "src/components/canvas/nodes/logic-editor/raw-yaml-tab.tsx",
       "src/components/canvas/nodes/specialist-node.tsx",

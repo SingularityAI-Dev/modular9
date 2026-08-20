@@ -7,7 +7,7 @@
  */
 
 import type { LogicSpec } from '@logic-md/core'
-import type { AdvancedSettings } from '@/components/canvas/nodes/advanced-settings-dialog'
+import type { AdvancedSettings } from '@/lib/canvas/advanced-settings-defaults'
 import type { ConnectorConfig } from '@/lib/execution/connector-executor'
 import type { KBRetrievalConfig } from '@/lib/knowledge-base/retriever'
 
