@@ -61,11 +61,179 @@ interface ExecutionCardProps {
  * Shows compact summary row by default; expands to reveal
  * input, streaming/final output, tokens, and errors.
  */
+// Collapsible input section (owns its collapsed state).
+function InputSection({ input }: { input: string | null }) {
+  const [collapsed, setCollapsed] = useState(false)
+  return (
+    <div>
+      <button
+        type="button"
+        className="flex w-full items-center justify-between mb-1 text-left"
+        onClick={() => setCollapsed((v) => !v)}
+      >
+        <p className="text-xs font-semibold text-muted-foreground">Input</p>
+        <ChevronDown
+          className={cn(
+            'size-3 text-muted-foreground transition-transform',
+            collapsed && '-rotate-90'
+          )}
+        />
+      </button>
+      {!collapsed && (
+        input ? (
+          <pre className="text-xs font-mono bg-muted/50 p-2 rounded max-h-40 overflow-y-auto whitespace-pre-wrap break-words">
+            {input}
+          </pre>
+        ) : (
+          <p className="text-xs text-muted-foreground italic">First node — no input</p>
+        )
+      )}
+    </div>
+  )
+}
+
+// Output section with raw/rendered toggle and collapse (owns both states).
+function OutputSection({
+  hasOutput,
+  isStreaming,
+  displayOutput,
+}: {
+  hasOutput: boolean
+  isStreaming: boolean
+  displayOutput: string
+}) {
+  const [showRaw, setShowRaw] = useState(false)
+  const [collapsed, setCollapsed] = useState(false)
+  if (!hasOutput && !isStreaming) return null
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-1">
+        <p className="text-xs font-semibold text-muted-foreground">Output</p>
+        <div className="flex items-center gap-2">
+          {hasOutput && !isStreaming && (
+            <button
+              type="button"
+              className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+              onClick={() => setShowRaw((v) => !v)}
+            >
+              {showRaw ? 'Rendered' : 'Raw'}
+            </button>
+          )}
+          <button type="button" onClick={() => setCollapsed((v) => !v)}>
+            <ChevronDown
+              className={cn(
+                'size-3 text-muted-foreground transition-transform',
+                collapsed && '-rotate-90'
+              )}
+            />
+          </button>
+        </div>
+      </div>
+
+      {!collapsed && (showRaw || isStreaming ? (
+        <pre className="text-xs font-mono bg-muted/50 p-2 rounded max-h-60 overflow-y-auto whitespace-pre-wrap break-words">
+          {displayOutput}
+          {isStreaming && (
+            <span className="inline-block w-0.5 h-3 bg-foreground/70 ml-0.5 animate-pulse align-middle" />
+          )}
+        </pre>
+      ) : (
+        <div className="text-xs bg-muted/50 p-2 rounded max-h-60 overflow-y-auto prose prose-sm prose-invert max-w-none [&_code]:bg-muted [&_code]:px-1 [&_code]:rounded [&_h1]:text-sm [&_h2]:text-sm [&_h3]:text-xs">
+          <ReactMarkdown
+            remarkPlugins={[remarkGfm]}
+            components={{
+              // Flatten <pre> wrapper so ShikiCodeBlock owns its container.
+              pre: ({ children }) => <>{children}</>,
+              code: ({ className, children, ...props }) => {
+                const match = /language-(\w+)/.exec(className || '')
+                if (match) {
+                  return (
+                    <ShikiCodeBlock
+                      code={String(children).replace(/\n$/, '')}
+                      language={match[1]!}
+                    />
+                  )
+                }
+                return (
+                  <code className={className} {...props}>
+                    {children}
+                  </code>
+                )
+              },
+            }}
+          >
+            {displayOutput}
+          </ReactMarkdown>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// Collapsed header row: status dot, name, duration/token badges, chevron,
+// and the retry button for failed nodes (sibling to avoid nested buttons).
+function CardHeaderRow({
+  nodeLog,
+  expanded,
+  onToggle,
+  onRetry,
+}: {
+  nodeLog: NodeLogWithStreaming
+  expanded: boolean
+  onToggle: () => void
+  onRetry?: (nodeId: string) => void
+}) {
+  const { nodeId, nodeName, status, tokens, durationMs } = nodeLog
+  return (
+    <div className="flex items-center gap-2 px-3 py-1.5 hover:bg-muted/30 transition-colors">
+      <button
+        type="button"
+        className="flex flex-1 items-center gap-2 text-left min-w-0"
+        onClick={onToggle}
+        aria-expanded={expanded}
+        aria-controls={`exec-card-body-${nodeId}`}
+      >
+        <div
+          className={cn('size-2 shrink-0 rounded-full', statusDotClass(status))}
+          title={status}
+        />
+        <span className="flex-1 truncate text-sm font-medium">{nodeName}</span>
+        {durationMs > 0 && (
+          <span className="shrink-0 text-xs text-muted-foreground">
+            {formatDuration(durationMs)}
+          </span>
+        )}
+        {(tokens.prompt + tokens.completion) > 0 && (
+          <span className="shrink-0 text-xs text-muted-foreground">
+            {formatTokens(tokens.prompt + tokens.completion)}
+          </span>
+        )}
+        <ChevronDown
+          className={cn(
+            'size-3.5 shrink-0 text-muted-foreground transition-transform',
+            expanded && 'rotate-180'
+          )}
+        />
+      </button>
+
+      {/* Phase 32: Retry button for failed nodes — sibling to avoid nested buttons */}
+      {status === 'error' && onRetry && (
+        <button
+          type="button"
+          className="shrink-0 flex items-center gap-1 rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] font-medium text-red-300 hover:bg-red-500/30 hover:text-red-200 transition-colors"
+          onClick={() => onRetry(nodeId)}
+          title="Retry this node"
+        >
+          <RotateCcw className="size-2.5" />
+          Retry
+        </button>
+      )}
+    </div>
+  )
+}
+
 export function ExecutionCard({ nodeLog, isActive, defaultExpanded = false, trace, onRetry }: ExecutionCardProps) {
   const [expanded, setExpanded] = useState(defaultExpanded || isActive)
-  const [showRaw, setShowRaw] = useState(false)
-  const [inputCollapsed, setInputCollapsed] = useState(false)
-  const [outputCollapsed, setOutputCollapsed] = useState(false)
 
   // Auto-expand when this node becomes active, collapse when another node takes over
   useEffect(() => {
@@ -74,8 +242,7 @@ export function ExecutionCard({ nodeLog, isActive, defaultExpanded = false, trac
     }
   }, [isActive])
 
-  const { nodeId, nodeName, status, input, output, tokens, durationMs, error, streamingOutput } =
-    nodeLog
+  const { nodeId, status, input, output, tokens, error, streamingOutput } = nodeLog
 
   // Content displayed in the output section
   const displayOutput =
@@ -93,60 +260,12 @@ export function ExecutionCard({ nodeLog, isActive, defaultExpanded = false, trac
         isActive && 'border-blue-500/50'
       )}
     >
-      {/* Collapsed header row — always visible */}
-      <div className="flex items-center gap-2 px-3 py-1.5 hover:bg-muted/30 transition-colors">
-        <button
-          type="button"
-          className="flex flex-1 items-center gap-2 text-left min-w-0"
-          onClick={() => setExpanded((v) => !v)}
-          aria-expanded={expanded}
-          aria-controls={`exec-card-body-${nodeId}`}
-        >
-          {/* Status dot */}
-          <div
-            className={cn('size-2 shrink-0 rounded-full', statusDotClass(status))}
-            title={status}
-          />
-
-          {/* Node name */}
-          <span className="flex-1 truncate text-sm font-medium">{nodeName}</span>
-
-          {/* Duration */}
-          {durationMs > 0 && (
-            <span className="shrink-0 text-xs text-muted-foreground">
-              {formatDuration(durationMs)}
-            </span>
-          )}
-
-          {/* Token count */}
-          {(tokens.prompt + tokens.completion) > 0 && (
-            <span className="shrink-0 text-xs text-muted-foreground">
-              {formatTokens(tokens.prompt + tokens.completion)}
-            </span>
-          )}
-
-          {/* Chevron */}
-          <ChevronDown
-            className={cn(
-              'size-3.5 shrink-0 text-muted-foreground transition-transform',
-              expanded && 'rotate-180'
-            )}
-          />
-        </button>
-
-        {/* Phase 32: Retry button for failed nodes — sibling to avoid nested buttons */}
-        {status === 'error' && onRetry && (
-          <button
-            type="button"
-            className="shrink-0 flex items-center gap-1 rounded bg-red-500/20 px-1.5 py-0.5 text-[10px] font-medium text-red-300 hover:bg-red-500/30 hover:text-red-200 transition-colors"
-            onClick={() => onRetry(nodeId)}
-            title="Retry this node"
-          >
-            <RotateCcw className="size-2.5" />
-            Retry
-          </button>
-        )}
-      </div>
+      <CardHeaderRow
+        nodeLog={nodeLog}
+        expanded={expanded}
+        onToggle={() => setExpanded((v) => !v)}
+        onRetry={onRetry}
+      />
 
       {/* Expanded body */}
       {expanded && (
@@ -154,99 +273,13 @@ export function ExecutionCard({ nodeLog, isActive, defaultExpanded = false, trac
           id={`exec-card-body-${nodeId}`}
           className="border-t border-border px-3 py-2 space-y-2"
         >
-          {/* Input section */}
-          <div>
-            <button
-              type="button"
-              className="flex w-full items-center justify-between mb-1 text-left"
-              onClick={() => setInputCollapsed((v) => !v)}
-            >
-              <p className="text-xs font-semibold text-muted-foreground">Input</p>
-              <ChevronDown
-                className={cn(
-                  'size-3 text-muted-foreground transition-transform',
-                  inputCollapsed && '-rotate-90'
-                )}
-              />
-            </button>
-            {!inputCollapsed && (
-              input ? (
-                <pre className="text-xs font-mono bg-muted/50 p-2 rounded max-h-40 overflow-y-auto whitespace-pre-wrap break-words">
-                  {input}
-                </pre>
-              ) : (
-                <p className="text-xs text-muted-foreground italic">First node — no input</p>
-              )
-            )}
-          </div>
+          <InputSection input={input} />
 
-          {/* Output section */}
-          {(hasOutput || isStreaming) && (
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <p className="text-xs font-semibold text-muted-foreground">Output</p>
-                <div className="flex items-center gap-2">
-                  {hasOutput && !isStreaming && (
-                    <button
-                      type="button"
-                      className="text-xs text-muted-foreground hover:text-foreground transition-colors"
-                      onClick={() => setShowRaw((v) => !v)}
-                    >
-                      {showRaw ? 'Rendered' : 'Raw'}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setOutputCollapsed((v) => !v)}
-                  >
-                    <ChevronDown
-                      className={cn(
-                        'size-3 text-muted-foreground transition-transform',
-                        outputCollapsed && '-rotate-90'
-                      )}
-                    />
-                  </button>
-                </div>
-              </div>
-
-              {!outputCollapsed && (showRaw || isStreaming ? (
-                <pre className="text-xs font-mono bg-muted/50 p-2 rounded max-h-60 overflow-y-auto whitespace-pre-wrap break-words">
-                  {displayOutput}
-                  {isStreaming && (
-                    <span className="inline-block w-0.5 h-3 bg-foreground/70 ml-0.5 animate-pulse align-middle" />
-                  )}
-                </pre>
-              ) : (
-                <div className="text-xs bg-muted/50 p-2 rounded max-h-60 overflow-y-auto prose prose-sm prose-invert max-w-none [&_code]:bg-muted [&_code]:px-1 [&_code]:rounded [&_h1]:text-sm [&_h2]:text-sm [&_h3]:text-xs">
-                  <ReactMarkdown
-                    remarkPlugins={[remarkGfm]}
-                    components={{
-                      // Flatten <pre> wrapper so ShikiCodeBlock owns its container.
-                      pre: ({ children }) => <>{children}</>,
-                      code: ({ className, children, ...props }) => {
-                        const match = /language-(\w+)/.exec(className || '')
-                        if (match) {
-                          return (
-                            <ShikiCodeBlock
-                              code={String(children).replace(/\n$/, '')}
-                              language={match[1]!}
-                            />
-                          )
-                        }
-                        return (
-                          <code className={className} {...props}>
-                            {children}
-                          </code>
-                        )
-                      },
-                    }}
-                  >
-                    {displayOutput}
-                  </ReactMarkdown>
-                </div>
-              ))}
-            </div>
-          )}
+          <OutputSection
+            hasOutput={hasOutput}
+            isStreaming={isStreaming}
+            displayOutput={displayOutput}
+          />
 
           {/* Reasoning trace (Phase 11) */}
           {trace && trace.steps.length > 0 && (

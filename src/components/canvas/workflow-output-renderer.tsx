@@ -206,24 +206,173 @@ function MarkdownOutput({ content }: { content: string }) {
   )
 }
 
+// Pin/unpin + copy buttons overlaying the output block.
+function PinCopyControls({
+  log,
+  isTrigger,
+  isPinned,
+  displayOutput,
+  copied,
+  onCopy,
+}: {
+  log: NodeLogWithStreaming
+  isTrigger: boolean
+  isPinned: boolean
+  displayOutput: string
+  copied: boolean
+  onCopy: () => void
+}) {
+  function togglePin() {
+    const store = useCanvasStore.getState()
+    store.updateNodeData(log.nodeId, { pinnedOutput: isPinned ? null : displayOutput })
+  }
+  return (
+    <div className="absolute top-2 right-3 z-10 flex items-center gap-1">
+      {/* Phase 32: Pin/Unpin toggle */}
+      {log.status === 'complete' && !isTrigger && (
+        <button
+          type="button"
+          onClick={togglePin}
+          className={cn(
+            'flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] transition-colors',
+            isPinned
+              ? 'bg-primary/20 text-primary hover:bg-primary/30'
+              : 'bg-muted/80 text-muted-foreground hover:text-foreground hover:bg-muted'
+          )}
+          title={isPinned ? 'Unpin output (will re-execute on next run)' : 'Pin output (skip execution on next run)'}
+        >
+          {isPinned ? <PinOff className="size-2.5" /> : <Pin className="size-2.5" />}
+          {isPinned ? 'Unpin' : 'Pin'}
+        </button>
+      )}
+      <button
+        type="button"
+        onClick={onCopy}
+        className="flex items-center gap-1 rounded bg-muted/80 px-1.5 py-0.5 text-[10px] text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+        title="Copy output"
+      >
+        {copied ? <Check className="size-2.5" /> : <Copy className="size-2.5" />}
+        {copied ? 'Copied' : 'Copy'}
+      </button>
+    </div>
+  )
+}
+
+// Duration + token-count badges and the status indicator in the header row.
+function HeaderBadges({ durationMs, totalTokens, status }: { durationMs: number; totalTokens: number; status: string }) {
+  return (
+    <>
+      {durationMs > 0 && (
+        <span className="shrink-0 rounded bg-muted/60 px-1.5 py-0.5 text-[10px] text-muted-foreground tabular-nums">
+          {formatDuration(durationMs)}
+        </span>
+      )}
+      {totalTokens > 0 && (
+        <span className="shrink-0 rounded bg-muted/60 px-1.5 py-0.5 text-[10px] text-muted-foreground tabular-nums">
+          {formatTokens(totalTokens)} tok
+        </span>
+      )}
+      <StatusIndicator status={status} />
+    </>
+  )
+}
+
+// Expanded accordion body: streaming indicator, output (artifacts iframe /
+// streaming pre / markdown), pin + copy controls, error, token footer.
+function ExpandedOutputBody({
+  log,
+  isTrigger,
+  isStreaming,
+  isArtifacts,
+  isPinned,
+  displayOutput,
+  hasOutput,
+  totalTokens,
+  copied,
+  onCopy,
+}: {
+  log: NodeLogWithStreaming
+  isTrigger: boolean
+  isStreaming: boolean
+  isArtifacts: boolean
+  isPinned: boolean
+  displayOutput: string
+  hasOutput: boolean
+  totalTokens: number
+  copied: boolean
+  onCopy: () => void
+}) {
+  return (
+        <div className="border-t border-border">
+          {/* Streaming indicator */}
+          {isStreaming && (
+            <div className="flex items-center gap-2 px-3 pt-2">
+              <Loader2 className="size-3 text-blue-400 animate-spin" />
+              <span className="text-[10px] text-blue-400 font-medium">
+                Generating...
+              </span>
+            </div>
+          )}
+
+          {/* Output content with copy button */}
+          {(hasOutput || isStreaming) && (
+            <div className="relative px-3 py-2">
+              {hasOutput && !isStreaming && (
+                <PinCopyControls
+                  log={log}
+                  isTrigger={isTrigger}
+                  isPinned={isPinned}
+                  displayOutput={displayOutput}
+                  copied={copied}
+                  onCopy={onCopy}
+                />
+              )}
+
+              <div className="max-h-[400px] overflow-y-auto pr-14">
+                {isArtifacts && extractHtml(displayOutput) ? (
+                  <ArtifactsIframe html={extractHtml(displayOutput)!} />
+                ) : isStreaming && !log.output ? (
+                  <pre className="text-xs font-mono whitespace-pre-wrap break-words text-muted-foreground">
+                    {displayOutput}
+                    <span className="inline-block w-0.5 h-3 bg-foreground/70 ml-0.5 animate-pulse align-middle" />
+                  </pre>
+                ) : (
+                  <MarkdownOutput content={displayOutput} />
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Error display */}
+          {log.status === 'error' && log.error && (
+            <div className="mx-3 mb-2 rounded border border-red-800/40 bg-red-950/30 px-3 py-2 text-xs text-red-300">
+              <span className="font-semibold">Error: </span>
+              {log.error}
+            </div>
+          )}
+
+          {/* Token breakdown footer */}
+          {totalTokens > 0 && (
+            <div className="flex items-center gap-3 border-t border-border/50 px-3 py-1.5 text-[10px] text-muted-foreground">
+              <span>Prompt: {log.tokens.prompt.toLocaleString()}</span>
+              <span>Completion: {log.tokens.completion.toLocaleString()}</span>
+              <span className="font-medium text-foreground/70">
+                Total: {totalTokens.toLocaleString()}
+              </span>
+            </div>
+          )}
+        </div>
+  )
+}
+
 // ---------------------------------------------------------------------------
 // Single accordion item
 // ---------------------------------------------------------------------------
 
-function OutputAccordionItem({
-  log,
-  defaultExpanded,
-  isTrigger,
-  runStatus,
-  onRetryNode,
-}: {
-  log: NodeLogWithStreaming
-  defaultExpanded: boolean
-  isTrigger: boolean
-  runStatus: string
-  onRetryNode?: (nodeId: string) => void
-}) {
-  const [expanded, setExpanded] = useState(defaultExpanded)
+// Derived per-item state: token totals, display output, streaming/pin flags,
+// resolved color (execution-state override -> brand color -> default), and the
+// copy-to-clipboard interaction.
+function useAccordionItemState(log: NodeLogWithStreaming, runStatus: string) {
   const [copied, setCopied] = useState(false)
 
   const totalTokens = log.tokens.prompt + log.tokens.completion
@@ -259,6 +408,29 @@ function OutputAccordionItem({
       // clipboard API failure — non-fatal
     }
   }, [displayOutput])
+
+  return { totalTokens, displayOutput, hasOutput, isStreaming, isArtifacts, isPinned, color, copied, handleCopy }
+}
+
+
+// ---------------------------------------------------------------------------
+
+function OutputAccordionItem({
+  log,
+  defaultExpanded,
+  isTrigger,
+  runStatus,
+  onRetryNode,
+}: {
+  log: NodeLogWithStreaming
+  defaultExpanded: boolean
+  isTrigger: boolean
+  runStatus: string
+  onRetryNode?: (nodeId: string) => void
+}) {
+  const [expanded, setExpanded] = useState(defaultExpanded)
+  const item = useAccordionItemState(log, runStatus)
+  const { totalTokens, displayOutput, hasOutput, isStreaming, isArtifacts, isPinned, color, copied, handleCopy } = item
 
   // Trigger nodes have no LLM output — show as non-expandable row
   if (isTrigger) {
@@ -304,22 +476,7 @@ function OutputAccordionItem({
           {/* Node name */}
           <span className="flex-1 truncate text-xs font-medium">{log.nodeName}</span>
 
-          {/* Duration badge */}
-          {log.durationMs > 0 && (
-            <span className="shrink-0 rounded bg-muted/60 px-1.5 py-0.5 text-[10px] text-muted-foreground tabular-nums">
-              {formatDuration(log.durationMs)}
-            </span>
-          )}
-
-          {/* Token count badge */}
-          {totalTokens > 0 && (
-            <span className="shrink-0 rounded bg-muted/60 px-1.5 py-0.5 text-[10px] text-muted-foreground tabular-nums">
-              {formatTokens(totalTokens)} tok
-            </span>
-          )}
-
-          {/* Status indicator */}
-          <StatusIndicator status={log.status} />
+          <HeaderBadges durationMs={log.durationMs} totalTokens={totalTokens} status={log.status} />
 
           {/* Chevron */}
           <ChevronDown
@@ -344,95 +501,19 @@ function OutputAccordionItem({
         )}
       </div>
 
-      {/* Expanded content */}
       {expanded && (
-        <div className="border-t border-border">
-          {/* Streaming indicator */}
-          {isStreaming && (
-            <div className="flex items-center gap-2 px-3 pt-2">
-              <Loader2 className="size-3 text-blue-400 animate-spin" />
-              <span className="text-[10px] text-blue-400 font-medium">
-                Generating...
-              </span>
-            </div>
-          )}
-
-          {/* Output content with copy button */}
-          {(hasOutput || isStreaming) && (
-            <div className="relative px-3 py-2">
-              {/* Copy button — top-right */}
-              {hasOutput && !isStreaming && (
-                <div className="absolute top-2 right-3 z-10 flex items-center gap-1">
-                  {/* Phase 32: Pin/Unpin toggle */}
-                  {log.status === 'complete' && !isTrigger && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const store = useCanvasStore.getState()
-                        if (isPinned) {
-                          store.updateNodeData(log.nodeId, { pinnedOutput: null })
-                        } else {
-                          store.updateNodeData(log.nodeId, { pinnedOutput: displayOutput })
-                        }
-                      }}
-                      className={cn(
-                        'flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] transition-colors',
-                        isPinned
-                          ? 'bg-primary/20 text-primary hover:bg-primary/30'
-                          : 'bg-muted/80 text-muted-foreground hover:text-foreground hover:bg-muted'
-                      )}
-                      title={isPinned ? 'Unpin output (will re-execute on next run)' : 'Pin output (skip execution on next run)'}
-                    >
-                      {isPinned ? <PinOff className="size-2.5" /> : <Pin className="size-2.5" />}
-                      {isPinned ? 'Unpin' : 'Pin'}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={handleCopy}
-                    className="flex items-center gap-1 rounded bg-muted/80 px-1.5 py-0.5 text-[10px] text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                    title="Copy output"
-                  >
-                    {copied ? <Check className="size-2.5" /> : <Copy className="size-2.5" />}
-                    {copied ? 'Copied' : 'Copy'}
-                  </button>
-                </div>
-              )}
-
-              <div className="max-h-[400px] overflow-y-auto pr-14">
-                {isArtifacts && extractHtml(displayOutput) ? (
-                  <ArtifactsIframe html={extractHtml(displayOutput)!} />
-                ) : isStreaming && !log.output ? (
-                  <pre className="text-xs font-mono whitespace-pre-wrap break-words text-muted-foreground">
-                    {displayOutput}
-                    <span className="inline-block w-0.5 h-3 bg-foreground/70 ml-0.5 animate-pulse align-middle" />
-                  </pre>
-                ) : (
-                  <MarkdownOutput content={displayOutput} />
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Error display */}
-          {log.status === 'error' && log.error && (
-            <div className="mx-3 mb-2 rounded border border-red-800/40 bg-red-950/30 px-3 py-2 text-xs text-red-300">
-              <span className="font-semibold">Error: </span>
-              {log.error}
-            </div>
-          )}
-
-          {/* Token breakdown footer */}
-          {totalTokens > 0 && (
-            <div className="flex items-center gap-3 border-t border-border/50 px-3 py-1.5 text-[10px] text-muted-foreground">
-              <span>Prompt: {log.tokens.prompt.toLocaleString()}</span>
-              <span>Completion: {log.tokens.completion.toLocaleString()}</span>
-              <span className="font-medium text-foreground/70">
-                Total: {totalTokens.toLocaleString()}
-              </span>
-            </div>
-          )}
-        </div>
+        <ExpandedOutputBody
+          log={log}
+          isTrigger={isTrigger}
+          isStreaming={isStreaming}
+          isArtifacts={isArtifacts}
+          isPinned={isPinned}
+          displayOutput={displayOutput}
+          hasOutput={hasOutput}
+          totalTokens={totalTokens}
+          copied={copied}
+          onCopy={handleCopy}
+        />
       )}
     </div>
   )
