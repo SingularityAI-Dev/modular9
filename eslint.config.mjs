@@ -116,7 +116,6 @@ export default tseslint.config(
   // 7 non-data files over 500 lines).
   {
     files: [
-      "src/actions/agent.ts",
       "src/actions/credentials.ts",
       "src/actions/demo-agent.ts",
       "src/app/api/executions/\\[runId\\]/retry/route.ts",
