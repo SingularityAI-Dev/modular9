@@ -1,6 +1,13 @@
 import type { NextConfig } from "next"
 
 const nextConfig: NextConfig = {
+  // Pin the workspace root to this repo. Without it, Turbopack walks up the
+  // tree for lockfiles and a stray manifest above the repo (e.g. an
+  // accidental ~/package-lock.json) makes it crawl and watch the entire
+  // parent tree — resolution breaks and the file watcher eats the machine.
+  turbopack: {
+    root: __dirname,
+  },
   // Docker builds need the standalone server bundle (the Dockerfile copies
   // .next/standalone). Gated by env so Vercel keeps its default output.
   output: process.env.BUILD_STANDALONE === "true" ? "standalone" : undefined,
