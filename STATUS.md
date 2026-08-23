@@ -1,6 +1,6 @@
 # Status
 
-> Updated: 2026-08-21
+> Updated: 2026-08-22
 
 ## Where we are
 
@@ -10,9 +10,9 @@ GitHub Actions has been dead org-wide since 2026-07-23 (every run `startup_failu
 
 ## Recent
 
+- 2026-08-22: Production URL is now `modular9.vercel.app` (`m9.vercel.app` unavailable, claimed elsewhere); deployment protection narrowed to preview-only so production is public without the Vercel SSO wall.
 - 2026-08-20: Remediation phases 0-9 (see CHANGELOG entry): hotspot decompositions, auth-test registry, composer pure modules, canvas hooks, engine handler split with golden traces, perf pass, canonical helpers, coverage + complexity ratchets, evidence report re-scored 93.
 - 2026-08-20: Health audit written and committed (82/100, `docs/audits/code-health-2026-08-20.md`), which produced the remediation plan.
-- 2026-08-01: Ranked-risk cycle P1-P5 (toolchain pins, zero-warning lint gate, typecheck in CI, unified failure policy, connector split, usage metering).
 
 ## Next
 
