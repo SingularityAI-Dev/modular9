@@ -2,7 +2,7 @@
 
 ## Workflow Rules
 
-**ALWAYS commit AND push immediately after every code change** (fix, feature, edit), do not wait for the user to ask. In GSD orchestrator flows, `git push` after each wave's worktree merge, do not defer pushes until phase completion. Exception: user has said "don't commit yet", or the change is mid-implementation (partial work in progress).
+**ALWAYS commit AND push immediately after every code change** (fix, feature, edit), do not wait for the user to ask. Exception: user has said "don't commit yet", or the change is mid-implementation (partial work in progress).
 
 **When the user describes a problem or idea, DIAGNOSE first**, do not start coding until the user confirms the approach or explicitly asks for a fix. Present analysis, then wait. Feature suggestions embedded in bug reports ("it would be great if...") are NOT requests to implement, acknowledge and move on.
 
@@ -20,8 +20,6 @@
 
 **Prefer the jcodemunch MCP** for broad codebase exploration and symbol search.
 Use Grep/Read/Glob for targeted lookups when exact paths are already known.
-
-**GSD slash commands use colon form**, `/gsd:plan-phase`, `/gsd:execute-phase`, `/gsd:discuss-phase`, etc. Never `/gsd-plan-phase` (hyphen form), that returns `Unknown command`. Auto-correct any `/gsd-X` typing to `/gsd:X` before invoking.
 
 ## Project
 
@@ -47,13 +45,15 @@ pack if its id is in that pack's `pluginIds`.
   child spawns with `proto::commands::run::fallback_loop`, which reads as phantom
   test/build failures (Turbopack PostCSS worker, tsx subprocesses).
 - Dev server: `pnpm dev` (port 3001). Worker: `pnpm worker:dev`.
-- Tests: `pnpm test` (vitest). Last verified run (2026-08-01): 470 passed, 1
-  skipped file (Docker-gated redis-budget), 2 todo across 473 tests (~6s). `pnpm
-  lint` is a zero-warning gate; warnings are being burned down, errors are zero.
+- Tests: `pnpm test` (vitest). Last verified run (2026-08-20): 577 passed, 2
+  todo across 66 files (redis-budget flake fixed; sse timer flake documented).
+  `pnpm lint` is a zero-warning gate, errors are zero.
 - Gates: `pnpm lint` (eslint, zero-warning, green since 2026-08-01), `pnpm
-  typecheck` (`tsc --noEmit`, 0 errors including tests), `pnpm test`, `pnpm
-  build`. All four run in CI on every PR and main push
-  (`.github/workflows/ci.yml`).
+  typecheck` (`tsc --noEmit`, 0 errors including tests), `pnpm test:coverage`
+  (threshold-enforced), `pnpm build`. **GitHub Actions is DISABLED account-wide
+  (2026-08-22, operator decision, billing); CI never runs remotely.** Run all
+  four gates locally before declaring green. `.github/workflows/ci.yml` stays
+  committed and runs unchanged if Actions is ever re-enabled.
 
 ## Key Paths
 
@@ -111,4 +111,4 @@ The five canonical triage roles, label strings unchanged. See `docs/agents/triag
 
 ### Domain docs
 
-Single-context: one `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+Single-context: `docs/adr/` at the repo root (no `CONTEXT.md` exists yet). See `docs/agents/domain.md`.

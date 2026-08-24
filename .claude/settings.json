@@ -1,9 +1,4 @@
 {
-  "permissions": {
-    "allow": [
-      "Read(//Users/rainierpotgieter/.claude/get-shit-done/templates/**)"
-    ]
-  },
   "mcpServers": {
     "logic-md": {
       "command": "npx",
@@ -18,8 +13,7 @@
         "./packages/modular9-mcp/dist/index.js"
       ],
       "env": {
-        "MODULAR9_BASE_URL": "https://modular9.vercel.app",
-        "MODULAR9_API_KEY": "m9_b0b54e065f480cf605c26efdc27ef1f8e5b250665f7ed2a7cad5b986a8ef4b27"
+        "MODULAR9_BASE_URL": "https://modular9.vercel.app"
       }
     }
   }
