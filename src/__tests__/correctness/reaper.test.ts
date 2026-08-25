@@ -1,34 +1,24 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 
-// Capture calls to the update builder chain
-const captured: {
-  setArg?: Record<string, unknown>
-  whereArg?: unknown
-} = {}
+// Capture the raw SQL query passed to db.execute — reapStaleRuns now routes
+// through the reap_stale_runs() SECURITY DEFINER function (migration 0014)
+// rather than a direct db.update(executionHistory), since the low-privilege
+// app role has no other way to sweep across every user's stuck runs under RLS.
+const captured: { query?: unknown } = {}
 
 vi.mock("@/lib/db", () => ({
   db: {
-    update: vi.fn(() => ({
-      set: vi.fn((arg) => {
-        captured.setArg = arg
-        return {
-          where: vi.fn((arg) => {
-            captured.whereArg = arg
-            return {
-              returning: vi.fn(async () => [{ id: "row-1" }, { id: "row-2" }]),
-            }
-          }),
-        }
-      }),
-    })),
+    execute: vi.fn(async (query: unknown) => {
+      captured.query = query
+      return { rows: [{ id: "row-1" }, { id: "row-2" }] }
+    }),
   },
 }))
 
 import { reapStaleRuns, resolveStaleMinutes } from "@/lib/execution/reaper"
 
 beforeEach(() => {
-  captured.setArg = undefined
-  captured.whereArg = undefined
+  captured.query = undefined
 })
 
 describe("resolveStaleMinutes", () => {
@@ -59,12 +49,15 @@ describe("reapStaleRuns", () => {
     expect(result.staleMinutes).toBe(15)
     expect(result.cutoff).toBeInstanceOf(Date)
   })
-  it("SET clause sets status='failed' and failureReason='stale'", async () => {
+  it("calls db.execute with the reap_stale_runs() function and staleMinutes param", async () => {
     await reapStaleRuns(15)
-    expect(captured.setArg).toBeDefined()
-    expect(captured.setArg!.status).toBe("failed")
-    expect(captured.setArg!.failureReason).toBe("stale")
-    expect(captured.setArg!.completedAt).toBeInstanceOf(Date)
+    expect(captured.query).toBeDefined()
+    // drizzle's sql`` tag produces a query object with .queryChunks / a
+    // stringified template — assert the function name and param made it in,
+    // without coupling to drizzle's internal shape.
+    const serialized = JSON.stringify(captured.query)
+    expect(serialized).toContain("reap_stale_runs")
+    expect(serialized).toContain("15")
   })
   it("computes cutoff as now minus staleMinutes", async () => {
     const before = Date.now()
@@ -73,5 +66,11 @@ describe("reapStaleRuns", () => {
     const cutoffMs = result.cutoff.getTime()
     expect(cutoffMs).toBeGreaterThanOrEqual(before - 10 * 60 * 1000)
     expect(cutoffMs).toBeLessThanOrEqual(after - 10 * 60 * 1000)
+  })
+  it("returns zero reaped when the function returns no rows", async () => {
+    const { db } = await import("@/lib/db")
+    vi.mocked(db.execute).mockResolvedValueOnce({ rows: [] } as never)
+    const result = await reapStaleRuns(15)
+    expect(result.reaped).toBe(0)
   })
 })

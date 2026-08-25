@@ -12,7 +12,7 @@ import { and, eq } from "drizzle-orm"
 import { NextResponse } from "next/server"
 import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
 import { checkKBRateLimit } from "@/lib/knowledge-base/rate-limit"
-import { db } from "@/lib/db"
+import { withUserScope } from "@/lib/db/scoped"
 import { knowledgeBases } from "@/lib/db/schema"
 import { enqueueIngest } from "@/lib/queue/kb-ingest"
 import { isPublicHttpUrl } from "@/lib/knowledge-base/url-validation"
@@ -60,9 +60,11 @@ export async function POST(
   const sourceRef = url
 
   // IDOR
-  const kb = await db.query.knowledgeBases.findFirst({
-    where: and(eq(knowledgeBases.id, id), eq(knowledgeBases.userId, userId)),
-  })
+  const kb = await withUserScope(userId, (tx) =>
+    tx.query.knowledgeBases.findFirst({
+      where: and(eq(knowledgeBases.id, id), eq(knowledgeBases.userId, userId)),
+    })
+  )
   if (!kb) return NextResponse.json({ error: "Not found" }, { status: 404 })
 
   const scraped = await scrapeUrlViaFirecrawl(userId, url, "[api/knowledge-bases/[id]/documents/url]")

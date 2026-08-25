@@ -8,7 +8,7 @@
  * database.
  */
 
-import { db } from "@/lib/db"
+import { withUserScope } from "@/lib/db/scoped"
 import { encryptedCredentials } from "@/lib/db/schema"
 import { eq } from "drizzle-orm"
 import { pickUtilityModelChain } from "@/lib/execution/default-model"
@@ -23,10 +23,12 @@ import { pickUtilityModelChain } from "@/lib/execution/default-model"
  */
 export async function resolveUtilityModelChain(userId: string): Promise<string[]> {
   try {
-    const credentials = await db
-      .select({ provider: encryptedCredentials.provider })
-      .from(encryptedCredentials)
-      .where(eq(encryptedCredentials.userId, userId))
+    const credentials = await withUserScope(userId, (tx) =>
+      tx
+        .select({ provider: encryptedCredentials.provider })
+        .from(encryptedCredentials)
+        .where(eq(encryptedCredentials.userId, userId))
+    )
     return pickUtilityModelChain(new Set(credentials.map((c) => c.provider)))
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)

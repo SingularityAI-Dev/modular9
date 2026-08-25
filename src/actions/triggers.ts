@@ -13,7 +13,7 @@
  */
 
 import { getSessionUserId } from "@/lib/auth"
-import { db } from "@/lib/db"
+import { withUserScope } from "@/lib/db/scoped"
 import { workflowTriggers, workflows } from "@/lib/db/schema"
 import { eq, and } from "drizzle-orm"
 import {
@@ -56,12 +56,14 @@ export async function getTriggers(
 ): Promise<TriggerRecord[]> {
   const userId = await getSessionUserId()
 
-  const rows = await db.query.workflowTriggers.findMany({
-    where: and(
-      eq(workflowTriggers.workflowId, workflowId),
-      eq(workflowTriggers.userId, userId)
-    ),
-  })
+  const rows = await withUserScope(userId, (tx) =>
+    tx.query.workflowTriggers.findMany({
+      where: and(
+        eq(workflowTriggers.workflowId, workflowId),
+        eq(workflowTriggers.userId, userId)
+      ),
+    })
+  )
 
   return rows.map((row) => ({
     id: row.id,
@@ -96,12 +98,6 @@ export async function createTrigger(
 ): Promise<TriggerRecord> {
   const userId = await getSessionUserId()
 
-  // Verify workflow ownership before creating a trigger for it
-  const workflow = await db.query.workflows.findFirst({
-    where: and(eq(workflows.id, workflowId), eq(workflows.userId, userId)),
-  })
-  if (!workflow) throw new Error("Workflow not found")
-
   // Build the stored config based on type
   let storedConfig: Record<string, unknown> = { ...config }
 
@@ -113,17 +109,27 @@ export async function createTrigger(
     }
   }
 
-  // Insert trigger record
-  const [trigger] = await db
-    .insert(workflowTriggers)
-    .values({
-      workflowId,
-      userId,
-      type,
-      config: storedConfig,
-      enabled: true,
+  const trigger = await withUserScope(userId, async (tx) => {
+    // Verify workflow ownership before creating a trigger for it
+    const workflow = await tx.query.workflows.findFirst({
+      where: and(eq(workflows.id, workflowId), eq(workflows.userId, userId)),
     })
-    .returning()
+    if (!workflow) throw new Error("Workflow not found")
+
+    // Insert trigger record
+    const [inserted] = await tx
+      .insert(workflowTriggers)
+      .values({
+        workflowId,
+        userId,
+        type,
+        config: storedConfig,
+        enabled: true,
+      })
+      .returning()
+
+    return inserted
+  })
 
   // For cron triggers, schedule the BullMQ job immediately
   if (type === "cron" && trigger.enabled) {
@@ -162,26 +168,36 @@ export async function updateTrigger(
 ): Promise<TriggerRecord> {
   const userId = await getSessionUserId()
 
-  // Load trigger and verify ownership
-  const existing = await db.query.workflowTriggers.findFirst({
-    where: and(
-      eq(workflowTriggers.id, triggerId),
-      eq(workflowTriggers.userId, userId)
-    ),
+  const { existing, updated, mergedConfig } = await withUserScope(userId, async (tx) => {
+    // Load trigger and verify ownership
+    const existing = await tx.query.workflowTriggers.findFirst({
+      where: and(
+        eq(workflowTriggers.id, triggerId),
+        eq(workflowTriggers.userId, userId)
+      ),
+    })
+    if (!existing) throw new Error("Trigger not found")
+
+    // Merge config — preserve fields not explicitly updated (e.g., webhookSecret)
+    const mergedConfig = {
+      ...(existing.config as Record<string, unknown>),
+      ...config,
+    }
+
+    const [updated] = await tx
+      .update(workflowTriggers)
+      .set({ config: mergedConfig, updatedAt: new Date() })
+      .where(
+        and(
+          eq(workflowTriggers.id, triggerId),
+          eq(workflowTriggers.userId, userId)
+        )
+      )
+      .returning()
+    if (!updated) throw new Error("Trigger not found")
+
+    return { existing, updated, mergedConfig }
   })
-  if (!existing) throw new Error("Trigger not found")
-
-  // Merge config — preserve fields not explicitly updated (e.g., webhookSecret)
-  const mergedConfig = {
-    ...(existing.config as Record<string, unknown>),
-    ...config,
-  }
-
-  const [updated] = await db
-    .update(workflowTriggers)
-    .set({ config: mergedConfig, updatedAt: new Date() })
-    .where(eq(workflowTriggers.id, triggerId))
-    .returning()
 
   // Re-upsert cron scheduler with updated pattern
   if (existing.type === "cron" && updated.enabled) {
@@ -222,12 +238,14 @@ export async function deleteTrigger(triggerId: string): Promise<void> {
   const userId = await getSessionUserId()
 
   // Load trigger and verify ownership
-  const existing = await db.query.workflowTriggers.findFirst({
-    where: and(
-      eq(workflowTriggers.id, triggerId),
-      eq(workflowTriggers.userId, userId)
-    ),
-  })
+  const existing = await withUserScope(userId, (tx) =>
+    tx.query.workflowTriggers.findFirst({
+      where: and(
+        eq(workflowTriggers.id, triggerId),
+        eq(workflowTriggers.userId, userId)
+      ),
+    })
+  )
   if (!existing) throw new Error("Trigger not found")
 
   // Remove BullMQ scheduler before deleting DB record
@@ -235,9 +253,16 @@ export async function deleteTrigger(triggerId: string): Promise<void> {
     await removeCronTrigger(triggerId)
   }
 
-  await db
-    .delete(workflowTriggers)
-    .where(eq(workflowTriggers.id, triggerId))
+  await withUserScope(userId, (tx) =>
+    tx
+      .delete(workflowTriggers)
+      .where(
+        and(
+          eq(workflowTriggers.id, triggerId),
+          eq(workflowTriggers.userId, userId)
+        )
+      )
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -255,18 +280,27 @@ export async function toggleTrigger(
   const userId = await getSessionUserId()
 
   // Load trigger and verify ownership
-  const existing = await db.query.workflowTriggers.findFirst({
-    where: and(
-      eq(workflowTriggers.id, triggerId),
-      eq(workflowTriggers.userId, userId)
-    ),
-  })
+  const existing = await withUserScope(userId, (tx) =>
+    tx.query.workflowTriggers.findFirst({
+      where: and(
+        eq(workflowTriggers.id, triggerId),
+        eq(workflowTriggers.userId, userId)
+      ),
+    })
+  )
   if (!existing) throw new Error("Trigger not found")
 
-  await db
-    .update(workflowTriggers)
-    .set({ enabled, updatedAt: new Date() })
-    .where(eq(workflowTriggers.id, triggerId))
+  await withUserScope(userId, (tx) =>
+    tx
+      .update(workflowTriggers)
+      .set({ enabled, updatedAt: new Date() })
+      .where(
+        and(
+          eq(workflowTriggers.id, triggerId),
+          eq(workflowTriggers.userId, userId)
+        )
+      )
+  )
 
   // Sync BullMQ scheduler state with enabled flag
   if (existing.type === "cron") {

@@ -16,7 +16,7 @@ import {
   unformattedResponseCard,
   unexpectedErrorCard,
 } from "@/lib/composer/error-cards"
-import { db } from "@/lib/db"
+import { withUserScope } from "@/lib/db/scoped"
 import { encryptedCredentials } from "@/lib/db/schema"
 import { eq } from "drizzle-orm"
 import type { AgentResponse, CompressedNode, CompressedEdge } from "@/lib/composer/types"
@@ -37,10 +37,12 @@ export type { AgentResponse } from "@/lib/composer/types"
  * components, and this function touches the DB driver.
  */
 async function resolveComposerModel(userId: string): Promise<string> {
-  const credentials = await db
-    .select({ provider: encryptedCredentials.provider })
-    .from(encryptedCredentials)
-    .where(eq(encryptedCredentials.userId, userId))
+  const credentials = await withUserScope(userId, (tx) =>
+    tx
+      .select({ provider: encryptedCredentials.provider })
+      .from(encryptedCredentials)
+      .where(eq(encryptedCredentials.userId, userId))
+  )
   return pickComposerModel(new Set(credentials.map((c) => c.provider)))
 }
 

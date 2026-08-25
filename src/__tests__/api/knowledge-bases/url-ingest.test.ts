@@ -16,14 +16,17 @@ vi.mock("@/lib/api-key-auth", () => ({
   resolveAuthenticatedUserId: vi.fn(async () => ({ userId: "user-test-uuid" })),
 }))
 
-vi.mock("@/lib/db", () => ({
-  db: {
+vi.mock("@/lib/db", () => {
+  const db = {
     query: {
       knowledgeBases: { findFirst: mockFindFirstKb },
       encryptedCredentials: { findFirst: mockFindFirstCred },
     },
-  },
-}))
+    execute: vi.fn().mockResolvedValue(undefined),
+    transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
+  }
+  return { db }
+})
 
 vi.mock("@/lib/crypto", () => ({
   decryptApiKey: () => "fake-api-key",

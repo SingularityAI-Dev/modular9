@@ -9,7 +9,7 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 import { eq } from "drizzle-orm"
 import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
-import { db } from "@/lib/db"
+import { withUserScope } from "@/lib/db/scoped"
 import { workflows } from "@/lib/db/schema"
 import { getEnabledTemplates } from "@/lib/templates/server"
 
@@ -19,16 +19,18 @@ export async function GET(request: Request) {
   const auth = await resolveAuthenticatedUserId(request)
   if ('response' in auth) return auth.response
   const userId = auth.userId
-  const rows = await db
-    .select({
-      id: workflows.id,
-      name: workflows.name,
-      description: workflows.description,
-      updatedAt: workflows.updatedAt,
-      createdAt: workflows.createdAt,
-    })
-    .from(workflows)
-    .where(eq(workflows.userId, userId))
+  const rows = await withUserScope(userId, (tx) =>
+    tx
+      .select({
+        id: workflows.id,
+        name: workflows.name,
+        description: workflows.description,
+        updatedAt: workflows.updatedAt,
+        createdAt: workflows.createdAt,
+      })
+      .from(workflows)
+      .where(eq(workflows.userId, userId))
+  )
   return NextResponse.json(rows)
 }
 
@@ -62,20 +64,22 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Template not found" }, { status: 404 })
   }
 
-  const [created] = await db
-    .insert(workflows)
-    .values({
-      userId,
-      name: parsed.data.name ?? template.name,
-      description: template.description,
-      canvas: template.canvas,
-    })
-    .returning({
-      id: workflows.id,
-      name: workflows.name,
-      description: workflows.description,
-      createdAt: workflows.createdAt,
-    })
+  const [created] = await withUserScope(userId, (tx) =>
+    tx
+      .insert(workflows)
+      .values({
+        userId,
+        name: parsed.data.name ?? template.name,
+        description: template.description,
+        canvas: template.canvas,
+      })
+      .returning({
+        id: workflows.id,
+        name: workflows.name,
+        description: workflows.description,
+        createdAt: workflows.createdAt,
+      })
+  )
 
   return NextResponse.json(created, { status: 201 })
 }

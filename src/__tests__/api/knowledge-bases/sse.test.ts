@@ -65,8 +65,8 @@ vi.mock("@/lib/api-key-auth", () => ({
   resolveAuthenticatedUserId: mocks.mockResolveSessionUserId,
 }))
 
-vi.mock("@/lib/db", () => ({
-  db: {
+vi.mock("@/lib/db", () => {
+  const db = {
     query: {
       knowledgeBases: {
         findFirst: mocks.mockFindFirst,
@@ -80,8 +80,11 @@ vi.mock("@/lib/db", () => ({
         where: vi.fn(() => mocks.mockActiveDocCount()),
       })),
     })),
-  },
-}))
+    execute: vi.fn().mockResolvedValue(undefined),
+    transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
+  }
+  return { db }
+})
 
 // Mock @upstash/redis for Vercel path — use hoisted mockLrange so the spy is shared
 vi.mock("@upstash/redis", () => ({

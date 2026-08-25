@@ -22,6 +22,11 @@ echo "Generating crypto-grade secrets..."
 DB_PASSWORD=$(openssl rand -base64 32 | tr -d '/+=\n' | head -c 32)
 DB_USER="modular9"
 DB_NAME="modular9"
+# Low-privilege app runtime role — RLS Phase 1. DB_USER above owns every
+# table and always bypasses Row-Level Security; the app must connect as a
+# separate, non-superuser, non-BYPASSRLS role for policies to apply.
+APP_DB_USER="modular9_app"
+APP_DB_PASSWORD=$(openssl rand -base64 32 | tr -d '/+=\n' | head -c 32)
 NEXTAUTH_SECRET=$(openssl rand -base64 48 | tr -d '/+=\n' | head -c 48)
 # AES-256-GCM key must be 32 bytes -> 64 hex chars
 ENCRYPTION_KEY=$(openssl rand -hex 32)
@@ -48,6 +53,10 @@ ACME_EMAIL=${ACME_EMAIL}
 DB_USER=${DB_USER}
 DB_PASSWORD=${DB_PASSWORD}
 DB_NAME=${DB_NAME}
+
+# --- Database: low-privilege app runtime role (RLS Phase 1) ---
+APP_DB_USER=${APP_DB_USER}
+APP_DB_PASSWORD=${APP_DB_PASSWORD}
 
 # --- NextAuth ---
 NEXTAUTH_SECRET=${NEXTAUTH_SECRET}

@@ -35,7 +35,7 @@ export const maxDuration = 300
 
 import { eq, and } from "drizzle-orm"
 import { resolveSessionUserId } from "@/lib/api-key-auth"
-import { db } from "@/lib/db"
+import { withUserScope } from "@/lib/db/scoped"
 import { executionHistory } from "@/lib/db/schema"
 import type { ExecutionEvent } from "@/types/execution"
 import { subscribeLocal, isLocalInlineMode } from "@/lib/execution/local-event-bus"
@@ -69,12 +69,14 @@ export async function GET(
   const { runId } = await params
 
   // Step 2: Verify run ownership — IDOR protection
-  const run = await db.query.executionHistory.findFirst({
-    where: and(
-      eq(executionHistory.id, runId),
-      eq(executionHistory.userId, userId)
-    ),
-  })
+  const run = await withUserScope(userId, (tx) =>
+    tx.query.executionHistory.findFirst({
+      where: and(
+        eq(executionHistory.id, runId),
+        eq(executionHistory.userId, userId)
+      ),
+    })
+  )
 
   if (!run) {
     return new Response(JSON.stringify({ error: "Execution not found" }), {
@@ -103,7 +105,7 @@ export async function GET(
     ? buildLocalBusStream(request, runId, lastEventId)
     : isVercelEnvironment()
       ? buildUpstashPollingStream(request, runId, lastEventId)
-      : await buildRedisStream(request, runId, lastEventId)
+      : await buildRedisStream(request, runId, userId, lastEventId)
 
   // Step 4: Return Response immediately with stream — do NOT await
   return new Response(stream, {
@@ -355,7 +357,7 @@ function buildLocalBusStream(request: Request, runId: string, lastEventId: numbe
  * Uses dynamic import for ioredis to avoid loading it on Vercel where
  * Redis pub/sub is not used.
  */
-async function buildRedisStream(request: Request, runId: string, lastEventId: number): Promise<ReadableStream> {
+async function buildRedisStream(request: Request, runId: string, userId: string, lastEventId: number): Promise<ReadableStream> {
   const { Redis } = await import("ioredis")
   const subscriber = new Redis(
     process.env.REDIS_URL ?? "redis://localhost:6379"
@@ -430,11 +432,14 @@ async function buildRedisStream(request: Request, runId: string, lastEventId: nu
         // Race condition guard: the worker may finish BEFORE this subscription
         // is ready (e.g. fast error like missing skill/model). Re-check DB status
         // after subscribing — if already terminal, send the final event and close.
-        db.query.executionHistory
-          .findFirst({
+        // Independent short-lived scope — fires long after the pre-flight check's
+        // transaction above has already committed and closed.
+        withUserScope(userId, (tx) =>
+          tx.query.executionHistory.findFirst({
             where: eq(executionHistory.id, runId),
             columns: { status: true, errorMessage: true, tokenUsed: true },
           })
+        )
           .then((current) => {
             if (!current || closed) return
             if (current.status === "complete") {

@@ -6,7 +6,7 @@
 import { NextResponse } from "next/server"
 import { eq, and } from "drizzle-orm"
 import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
-import { db } from "@/lib/db"
+import { withUserScope } from "@/lib/db/scoped"
 import { workflows } from "@/lib/db/schema"
 
 export async function GET(
@@ -18,9 +18,11 @@ export async function GET(
   const userId = auth.userId
   const { id } = await params
 
-  const workflow = await db.query.workflows.findFirst({
-    where: and(eq(workflows.id, id), eq(workflows.userId, userId)),
-  })
+  const workflow = await withUserScope(userId, (tx) =>
+    tx.query.workflows.findFirst({
+      where: and(eq(workflows.id, id), eq(workflows.userId, userId)),
+    })
+  )
 
   if (!workflow) {
     return NextResponse.json({ error: "Workflow not found" }, { status: 404 })

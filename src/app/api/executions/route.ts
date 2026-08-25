@@ -19,7 +19,7 @@ import { eq, and } from "drizzle-orm"
 import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
 import { checkExecutionStartLimit } from "@/lib/execution/rate-limit"
 import { checkPlanQuota } from "@/lib/billing/usage"
-import { db } from "@/lib/db"
+import { withUserScope } from "@/lib/db/scoped"
 import { workflows, executionHistory } from "@/lib/db/schema"
 import { getJurisdiction } from "@/actions/credentials"
 import { enqueueExecutionRun } from "@/lib/execution/enqueue-run"
@@ -81,11 +81,29 @@ export async function POST(request: Request) {
   const { workflowId, source, payload } = parsed.data
 
   // Step 3: Load workflow scoped to userId — IDOR protection
-  const workflow = await db.query.workflows.findFirst({
-    where: and(eq(workflows.id, workflowId), eq(workflows.userId, userId)),
+  // Step 5: Create executionHistory record with status='pending'
+  const { workflow, runId } = await withUserScope(userId, async (tx) => {
+    const workflow = await tx.query.workflows.findFirst({
+      where: and(eq(workflows.id, workflowId), eq(workflows.userId, userId)),
+    })
+    if (!workflow) return { workflow: null, runId: null }
+
+    const [record] = await tx
+      .insert(executionHistory)
+      .values({
+        workflowId,
+        userId,
+        status: "pending",
+        source,
+        tokenCeiling: workflow.tokenCeiling ?? 100000,
+        tokenUsed: 0,
+      })
+      .returning({ id: executionHistory.id })
+
+    return { workflow, runId: record.id }
   })
 
-  if (!workflow) {
+  if (!workflow || !runId) {
     return NextResponse.json({ error: "Workflow not found" }, { status: 404 })
   }
 
@@ -98,21 +116,6 @@ export async function POST(request: Request) {
   const edges = canvas?.edges ?? []
 
   const nodes = rawNodes
-
-  // Step 5: Create executionHistory record with status='pending'
-  const [record] = await db
-    .insert(executionHistory)
-    .values({
-      workflowId,
-      userId,
-      status: "pending",
-      source,
-      tokenCeiling: workflow.tokenCeiling ?? 100000,
-      tokenUsed: 0,
-    })
-    .returning({ id: executionHistory.id })
-
-  const runId = record.id
 
   // Load user's jurisdiction for silent compliance prefix injection
   const jurisdiction = await getJurisdiction().catch(() => null)

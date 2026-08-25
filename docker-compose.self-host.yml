@@ -28,7 +28,7 @@ services:
   app:
     image: ghcr.io/modular9/modular9:${VERSION:-latest}
     environment:
-      DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@postgres:5432/${DB_NAME}
+      DATABASE_URL: postgresql://${APP_DB_USER:-modular9_app}:${APP_DB_PASSWORD}@postgres:5432/${DB_NAME}
       REDIS_URL: redis://redis:6379
       NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}
       NEXTAUTH_URL: https://${DOMAIN}
@@ -56,9 +56,9 @@ services:
 
   worker:
     image: ghcr.io/modular9/modular9:${VERSION:-latest}
-    command: ["npx", "tsx", "src/workers/execution.worker.ts"]
+    command: ["npx", "tsx", "--conditions=react-server", "src/workers/execution.worker.ts"]
     environment:
-      DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@postgres:5432/${DB_NAME}
+      DATABASE_URL: postgresql://${APP_DB_USER:-modular9_app}:${APP_DB_PASSWORD}@postgres:5432/${DB_NAME}
       REDIS_URL: redis://redis:6379
       ENCRYPTION_KEY: ${ENCRYPTION_KEY}
       NODE_ENV: production
@@ -109,14 +109,34 @@ services:
       - internal
     restart: unless-stopped
 
+  # RLS Phase 1: app/worker connect as a low-privilege, non-superuser,
+  # non-BYPASSRLS role so Row-Level Security policies actually apply — DB_USER
+  # below is the table owner and always bypasses RLS regardless of FORCE.
+  # Creates (or refreshes) APP_DB_USER; see scripts/create-app-role.ts. Runs
+  # BEFORE migrate: migration 0014 grants EXECUTE on its SECURITY DEFINER
+  # functions to this role, so it must already exist when migrate runs.
+  bootstrap-app-role:
+    image: ghcr.io/modular9/modular9:${VERSION:-latest}
+    command: ["npx", "tsx", "scripts/create-app-role.ts"]
+    environment:
+      MIGRATE_DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@postgres:5432/${DB_NAME}
+      APP_DB_ROLE: ${APP_DB_USER:-modular9_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - internal
+    restart: "no"
+
   migrate:
     image: ghcr.io/modular9/modular9:${VERSION:-latest}
     command: ["npx", "tsx", "scripts/migrate.ts"]
     environment:
       DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@postgres:5432/${DB_NAME}
     depends_on:
-      postgres:
-        condition: service_healthy
+      bootstrap-app-role:
+        condition: service_completed_successfully
     networks:
       - internal
     restart: "no"

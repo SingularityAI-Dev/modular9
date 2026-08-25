@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic"
 import { NextResponse } from "next/server"
 import { eq, and } from "drizzle-orm"
 import { resolveSessionUserId } from "@/lib/api-key-auth"
-import { db } from "@/lib/db"
+import { withUserScope } from "@/lib/db/scoped"
 import { executionHistory } from "@/lib/db/schema"
 import type { ExecutionEvent } from "@/types/execution"
 
@@ -66,12 +66,14 @@ export async function GET(
   const { runId } = await params
 
   // IDOR check
-  const run = await db.query.executionHistory.findFirst({
-    where: and(
-      eq(executionHistory.id, runId),
-      eq(executionHistory.userId, userId)
-    ),
-  })
+  const run = await withUserScope(userId, (tx) =>
+    tx.query.executionHistory.findFirst({
+      where: and(
+        eq(executionHistory.id, runId),
+        eq(executionHistory.userId, userId)
+      ),
+    })
+  )
   if (!run) {
     return NextResponse.json({ error: "Execution not found" }, { status: 404 })
   }

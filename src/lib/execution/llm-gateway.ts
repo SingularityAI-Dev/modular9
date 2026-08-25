@@ -9,7 +9,7 @@ import { createOpenAI } from "@ai-sdk/openai"
 import { createAnthropic } from "@ai-sdk/anthropic"
 import { eq, and } from "drizzle-orm"
 import { decryptApiKey } from "@/lib/crypto"
-import { db } from "@/lib/db"
+import { withUserScope } from "@/lib/db/scoped"
 import { encryptedCredentials } from "@/lib/db/schema"
 import { MissingCredentialError, CredentialDecryptionError } from "./errors"
 
@@ -126,12 +126,14 @@ export interface LLMCallResult {
 
 /** Look up + decrypt the user's provider key; throws typed credential errors. */
 async function resolveApiKey(userId: string, provider: string): Promise<string> {
-  const credential = await db.query.encryptedCredentials.findFirst({
-    where: and(
-      eq(encryptedCredentials.userId, userId),
-      eq(encryptedCredentials.provider, provider)
-    ),
-  })
+  const credential = await withUserScope(userId, (tx) =>
+    tx.query.encryptedCredentials.findFirst({
+      where: and(
+        eq(encryptedCredentials.userId, userId),
+        eq(encryptedCredentials.provider, provider)
+      ),
+    })
+  )
   if (!credential) {
     throw new MissingCredentialError(provider, userId)
   }

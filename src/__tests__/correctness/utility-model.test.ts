@@ -9,15 +9,18 @@ import {
 } from "@/lib/execution/default-model"
 
 // Reject the credential query so resolveUtilityModel's never-throw contract is exercised.
-vi.mock("@/lib/db", () => ({
-  db: {
+vi.mock("@/lib/db", () => {
+  const db = {
     select: vi.fn(() => ({
       from: vi.fn(() => ({
         where: vi.fn(() => Promise.reject(new Error("connection terminated unexpectedly"))),
       })),
     })),
-  },
-}))
+    execute: vi.fn().mockResolvedValue(undefined),
+    transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
+  }
+  return { db }
+})
 
 import { resolveUtilityModel } from "@/lib/execution/model-resolver"
 

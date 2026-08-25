@@ -22,9 +22,14 @@ vi.mock("ai", () => ({ generateText: generateTextMock, streamText: streamTextMoc
 vi.mock("@ai-sdk/openai", () => ({ createOpenAI: () => () => ({}) }))
 vi.mock("@ai-sdk/anthropic", () => ({ createAnthropic: () => () => ({}) }))
 vi.mock("@/lib/crypto", () => ({ decryptApiKey: () => "decrypted-test-key" }))
-vi.mock("@/lib/db", () => ({
-  db: { query: { encryptedCredentials: { findFirst: findFirstMock } } },
-}))
+vi.mock("@/lib/db", () => {
+  const db = {
+    query: { encryptedCredentials: { findFirst: findFirstMock } },
+    execute: vi.fn().mockResolvedValue(undefined),
+    transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
+  }
+  return { db }
+})
 
 import { callLLM } from "@/lib/execution/llm-gateway"
 

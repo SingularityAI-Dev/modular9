@@ -1,6 +1,7 @@
 "use server"
 import { getSessionUserId } from "@/lib/auth"
 import { db } from "@/lib/db"
+import { withUserScope } from "@/lib/db/scoped"
 import { encryptedCredentials, users } from "@/lib/db/schema"
 import { encryptApiKey, decryptApiKey, maskApiKey } from "@/lib/crypto"
 import { eq, and } from "drizzle-orm"
@@ -46,22 +47,24 @@ export async function saveApiKey(provider: string, rawKey: string) {
   const encrypted = encryptApiKey(trimmedKey)
   const masked = maskApiKey(trimmedKey)
 
-  await db
-    .insert(encryptedCredentials)
-    .values({
-      userId,
-      provider,
-      encryptedKey: encrypted,
-      maskedKey: masked,
-    })
-    .onConflictDoUpdate({
-      target: [encryptedCredentials.userId, encryptedCredentials.provider],
-      set: {
+  await withUserScope(userId, (tx) =>
+    tx
+      .insert(encryptedCredentials)
+      .values({
+        userId,
+        provider,
         encryptedKey: encrypted,
         maskedKey: masked,
-        updatedAt: new Date(),
-      },
-    })
+      })
+      .onConflictDoUpdate({
+        target: [encryptedCredentials.userId, encryptedCredentials.provider],
+        set: {
+          encryptedKey: encrypted,
+          maskedKey: masked,
+          updatedAt: new Date(),
+        },
+      })
+  )
 
   return { maskedKey: masked }
 }
@@ -73,15 +76,17 @@ export async function saveApiKey(provider: string, rawKey: string) {
 export async function getApiKeys() {
   const userId = await getSessionUserId()
 
-  return db
-    .select({
-      id: encryptedCredentials.id,
-      provider: encryptedCredentials.provider,
-      maskedKey: encryptedCredentials.maskedKey,
-      updatedAt: encryptedCredentials.updatedAt,
-    })
-    .from(encryptedCredentials)
-    .where(eq(encryptedCredentials.userId, userId))
+  return withUserScope(userId, (tx) =>
+    tx
+      .select({
+        id: encryptedCredentials.id,
+        provider: encryptedCredentials.provider,
+        maskedKey: encryptedCredentials.maskedKey,
+        updatedAt: encryptedCredentials.updatedAt,
+      })
+      .from(encryptedCredentials)
+      .where(eq(encryptedCredentials.userId, userId))
+  )
 }
 
 /**
@@ -90,14 +95,16 @@ export async function getApiKeys() {
 export async function deleteApiKey(provider: string) {
   const userId = await getSessionUserId()
 
-  await db
-    .delete(encryptedCredentials)
-    .where(
-      and(
-        eq(encryptedCredentials.userId, userId),
-        eq(encryptedCredentials.provider, provider)
+  await withUserScope(userId, (tx) =>
+    tx
+      .delete(encryptedCredentials)
+      .where(
+        and(
+          eq(encryptedCredentials.userId, userId),
+          eq(encryptedCredentials.provider, provider)
+        )
       )
-    )
+  )
 }
 
 // Model-list (or equivalent no-op) endpoints per provider: status-classified,
@@ -158,18 +165,23 @@ export async function testConnection(
 ): Promise<{ success: boolean; message: string }> {
   const userId = await getSessionUserId()
 
-  const [credential] = await db
-    .select({
-      encryptedKey: encryptedCredentials.encryptedKey,
-    })
-    .from(encryptedCredentials)
-    .where(
-      and(
-        eq(encryptedCredentials.userId, userId),
-        eq(encryptedCredentials.provider, provider)
+  // DB read only — decrypt + the external probe fetch happen outside the
+  // scope so a slow/timed-out provider never holds a pooled connection open.
+  const credential = await withUserScope(userId, async (tx) => {
+    const [row] = await tx
+      .select({
+        encryptedKey: encryptedCredentials.encryptedKey,
+      })
+      .from(encryptedCredentials)
+      .where(
+        and(
+          eq(encryptedCredentials.userId, userId),
+          eq(encryptedCredentials.provider, provider)
+        )
       )
-    )
-    .limit(1)
+      .limit(1)
+    return row
+  })
 
   if (!credential) {
     return { success: false, message: "No API key saved for this provider." }

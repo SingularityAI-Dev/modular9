@@ -12,9 +12,8 @@
 
 import { createHash, timingSafeEqual } from "node:crypto"
 import { NextResponse } from "next/server"
-import { eq } from "drizzle-orm"
+import { sql } from "drizzle-orm"
 import { db } from "@/lib/db"
-import { apiKeys } from "@/lib/db/schema"
 import {
   getSessionUserId,
   UnauthenticatedError,
@@ -47,17 +46,28 @@ export async function resolveApiKeyUserId(request: Request): Promise<string | nu
 
   const incomingHash = createHash("sha256").update(keyValue).digest("hex")
 
-  // Look up by hash — index on hashed_key makes this a single-row indexed scan
-  const record = await db.query.apiKeys.findFirst({
-    where: eq(apiKeys.hashedKey, incomingHash),
-  })
+  // Identity resolution — this IS how userId gets discovered, so there's no
+  // session/RLS scope to run it inside. Goes through a SECURITY DEFINER
+  // function (resolve_api_key, migration 0014) instead of a direct table
+  // read: it executes with the table owner's privileges regardless of the
+  // caller's role, so the low-privilege app role can look up a key by hash
+  // without needing broader access to api_keys. Also folds in the lastUsedAt
+  // update atomically (previously a separate unawaited fire-and-forget write).
+  const result = await db.execute(sql`SELECT * FROM resolve_api_key(${incomingHash})`)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const rows = ((result as any).rows ?? result ?? []) as Array<{
+    id: string
+    user_id: string
+    hashed_key: string
+  }>
+  const record = rows[0]
 
   if (!record) return null
 
   // Timing-safe comparison as defense-in-depth (DB already matched by value).
   // timingSafeEqual throws if buffers differ in length — hex strings from sha256
   // are always 64 chars, but we defensively guard anyway.
-  const storedBuf = Buffer.from(record.hashedKey, "hex")
+  const storedBuf = Buffer.from(record.hashed_key, "hex")
   const incomingBuf = Buffer.from(incomingHash, "hex")
   if (
     storedBuf.length !== incomingBuf.length ||
@@ -66,13 +76,7 @@ export async function resolveApiKeyUserId(request: Request): Promise<string | nu
     return null
   }
 
-  // Update lastUsedAt async — fire and forget, do not block auth on this write.
-  void db
-    .update(apiKeys)
-    .set({ lastUsedAt: new Date() })
-    .where(eq(apiKeys.id, record.id))
-
-  return record.userId
+  return record.user_id
 }
 
 /**

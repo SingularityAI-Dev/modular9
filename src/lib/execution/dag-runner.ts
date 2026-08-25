@@ -36,7 +36,7 @@ import { eq, and, isNull } from "drizzle-orm"
 import type { Node, Edge } from "@xyflow/react"
 import type { Redis as IoRedisClient } from "ioredis"
 
-import { db } from "@/lib/db"
+import { withUserScope } from "@/lib/db/scoped"
 import { executionHistory } from "@/lib/db/schema"
 import { topologicalSort } from "@/lib/execution/dag"
 import { runAgentNode } from "@/lib/execution/agent-runner"
@@ -116,67 +116,78 @@ const NOOP_FILTER_CACHE = {
  * Sets the run status to 'running' and records the start timestamp.
  * Called at the beginning of each run before any node execution.
  */
-async function updateRunStatus(runId: string, status: "running"): Promise<void> {
-  await db
-    .update(executionHistory)
-    .set({
-      status,
-      startedAt: new Date(),
-    })
-    .where(eq(executionHistory.id, runId))
+async function updateRunStatus(runId: string, userId: string, status: "running"): Promise<void> {
+  await withUserScope(userId, (tx) =>
+    tx
+      .update(executionHistory)
+      .set({
+        status,
+        startedAt: new Date(),
+      })
+      .where(eq(executionHistory.id, runId))
+  )
 }
 
 /** Marks a run as complete: sets status, completedAt, total tokens, and node logs. */
 async function updateRunComplete(
   runId: string,
+  userId: string,
   totalTokens: { prompt: number; completion: number },
   nodeLogs: NodeLog[]
 ): Promise<void> {
-  await db
-    .update(executionHistory)
-    .set({
-      status: "complete",
-      completedAt: new Date(),
-      tokenUsed: totalTokens.prompt + totalTokens.completion,
-      nodeLogs: nodeLogs as unknown as typeof executionHistory.$inferInsert["nodeLogs"],
-    })
-    .where(eq(executionHistory.id, runId))
+  await withUserScope(userId, (tx) =>
+    tx
+      .update(executionHistory)
+      .set({
+        status: "complete",
+        completedAt: new Date(),
+        tokenUsed: totalTokens.prompt + totalTokens.completion,
+        nodeLogs: nodeLogs as unknown as typeof executionHistory.$inferInsert["nodeLogs"],
+      })
+      .where(eq(executionHistory.id, runId))
+  )
 }
 
 /** Marks a run as errored: sets status, completedAt, error message, and partial node logs. */
 async function updateRunError(
   runId: string,
+  userId: string,
   errorMessage: string,
   nodeLogs: NodeLog[],
   failedNodeId?: string | null
 ): Promise<void> {
-  await db
-    .update(executionHistory)
-    .set({
-      status: "error",
-      completedAt: new Date(),
-      errorMessage,
-      nodeLogs: nodeLogs as unknown as typeof executionHistory.$inferInsert["nodeLogs"],
-      ...(failedNodeId ? { failedNodeId } : {}),
-    })
-    .where(eq(executionHistory.id, runId))
+  await withUserScope(userId, (tx) =>
+    tx
+      .update(executionHistory)
+      .set({
+        status: "error",
+        completedAt: new Date(),
+        errorMessage,
+        nodeLogs: nodeLogs as unknown as typeof executionHistory.$inferInsert["nodeLogs"],
+        ...(failedNodeId ? { failedNodeId } : {}),
+      })
+      .where(eq(executionHistory.id, runId))
+  )
 }
 
 /** Marks a run as cancelled: sets status, completedAt, error message, and partial node logs. */
 async function updateRunCancelled(
   runId: string,
+  userId: string,
   errorMessage: string,
   nodeLogs: NodeLog[]
 ): Promise<void> {
-  await db
-    .update(executionHistory)
-    .set({
-      status: "cancelled",
-      completedAt: new Date(),
-      errorMessage,
-      nodeLogs: nodeLogs as unknown as typeof executionHistory.$inferInsert["nodeLogs"],
-    })
-    .where(eq(executionHistory.id, runId))
+  await withUserScope(userId, (tx) =>
+    tx
+      .update(executionHistory)
+      .set({
+        status: "cancelled",
+        completedAt: new Date(),
+        errorMessage,
+        nodeLogs: nodeLogs as unknown as typeof executionHistory.$inferInsert["nodeLogs"],
+      })
+      .where(eq(executionHistory.id, runId))
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -204,6 +215,7 @@ function getIncomingEdges(nodeId: string, edges: Edge[]): Edge[] {
  */
 async function recordNodeFailure(args: {
   runId: string
+  userId: string
   nodeId: string
   nodeName: string
   input: string | null
@@ -212,7 +224,7 @@ async function recordNodeFailure(args: {
   nodeLogs: NodeLog[]
   publish: (event: ExecutionEvent) => Promise<void>
 }): Promise<void> {
-  const { runId, nodeId, nodeName, input, errMsg, durationMs, nodeLogs, publish } = args
+  const { runId, userId, nodeId, nodeName, input, errMsg, durationMs, nodeLogs, publish } = args
 
   nodeLogs.push({
     nodeId,
@@ -229,7 +241,9 @@ async function recordNodeFailure(args: {
 
   // CONN-02: attribute the failure to the node that caused it. The run-level
   // catch's updateRunError does not touch this column, so it survives.
-  await db.update(executionHistory).set({ failedNodeId: nodeId }).where(eq(executionHistory.id, runId))
+  await withUserScope(userId, (tx) =>
+    tx.update(executionHistory).set({ failedNodeId: nodeId }).where(eq(executionHistory.id, runId))
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -438,6 +452,7 @@ async function runConnectorNode(
 
     await recordNodeFailure({
       runId: state.runId,
+      userId: state.userId,
       nodeId: node.id,
       nodeName,
       input: nodeInput,
@@ -490,6 +505,7 @@ async function runKbNode(
 
     await recordNodeFailure({
       runId: state.runId,
+      userId: state.userId,
       nodeId: node.id,
       nodeName,
       input: nodeInput,
@@ -718,7 +734,7 @@ async function finalizeRunComplete(state: RunState): Promise<void> {
       completion: state.totalLookAheadTokens.completion,
     },
   })
-  await updateRunComplete(state.runId, state.totalTokens, state.nodeLogs)
+  await updateRunComplete(state.runId, state.userId, state.totalTokens, state.nodeLogs)
 
   // summarizeRun() catches all errors internally and returns null on failure;
   // resolveUtilityModelChain() never throws (degrades to the no-keys default).
@@ -734,15 +750,17 @@ async function finalizeRunComplete(state: RunState): Promise<void> {
   // which would flip the completed run to "error". Log and continue.
   try {
     const generatedAt = new Date()
-    const updated = await db
-      .update(executionHistory)
-      .set({
-        summary: summarizerResult.summary,
-        summaryGeneratedAt: generatedAt,
-        summaryTokens: summarizerResult.tokens,
-      })
-      .where(and(eq(executionHistory.id, state.runId), isNull(executionHistory.summary)))
-      .returning({ id: executionHistory.id })
+    const updated = await withUserScope(state.userId, (tx) =>
+      tx
+        .update(executionHistory)
+        .set({
+          summary: summarizerResult.summary,
+          summaryGeneratedAt: generatedAt,
+          summaryTokens: summarizerResult.tokens,
+        })
+        .where(and(eq(executionHistory.id, state.runId), isNull(executionHistory.summary)))
+        .returning({ id: executionHistory.id })
+    )
 
     if (updated.length > 0) {
       await state.publish({
@@ -774,10 +792,10 @@ async function handleRunTermination(state: RunState, err: unknown): Promise<void
   if (isCancelled) {
     console.log(`${state.logPrefix} run ${state.runId} cancelled, publishing run:cancelled`)
     await state.publish({ event: "run:cancelled", runId: state.runId })
-    await updateRunCancelled(state.runId, errorMsg, state.nodeLogs)
+    await updateRunCancelled(state.runId, state.userId, errorMsg, state.nodeLogs)
   } else {
     await state.publish({ event: "run:error", runId: state.runId, error: errorMsg })
-    await updateRunError(state.runId, errorMsg, state.nodeLogs)
+    await updateRunError(state.runId, state.userId, errorMsg, state.nodeLogs)
   }
 }
 
@@ -836,7 +854,7 @@ export async function runWorkflowDag(jobData: ExecutionJobData, ctx: DagRunnerCo
 
   try {
     // Mark run as running in DB before any node execution
-    await updateRunStatus(runId, "running")
+    await updateRunStatus(runId, userId, "running")
 
     // Topological sort: deterministic execution order (EXEC-01, EXEC-06)
     const sortedNodes = topologicalSort(nodes as Node[], state.typedEdges)

@@ -9,11 +9,14 @@ vi.mock("@/lib/api-key-auth", () => ({
   resolveAuthenticatedUserId: vi.fn(),
 }))
 
-vi.mock("@/lib/db", () => ({
-  db: {
+vi.mock("@/lib/db", () => {
+  const db = {
     delete: vi.fn(),
-  },
-}))
+    execute: vi.fn().mockResolvedValue(undefined),
+    transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
+  }
+  return { db }
+})
 
 vi.mock("@/lib/db/schema", () => ({
   kbDocuments: { id: "id", kbId: "kbId", userId: "userId" },
@@ -22,6 +25,7 @@ vi.mock("@/lib/db/schema", () => ({
 vi.mock("drizzle-orm", () => ({
   and: vi.fn((...args) => args),
   eq: vi.fn((col, val) => ({ col, val })),
+  sql: vi.fn(),
 }))
 
 // ---------------------------------------------------------------------------

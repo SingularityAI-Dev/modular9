@@ -17,7 +17,7 @@ import { eq, and } from "drizzle-orm"
 import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
 import { checkExecutionStartLimit } from "@/lib/execution/rate-limit"
 import { checkPlanQuota } from "@/lib/billing/usage"
-import { db } from "@/lib/db"
+import { withUserScope } from "@/lib/db/scoped"
 import { workflows, executionHistory } from "@/lib/db/schema"
 import { getJurisdiction } from "@/actions/credentials"
 import { collectAncestors } from "@/lib/execution/dag"
@@ -44,32 +44,34 @@ const retrySchema = z.object({
  * error response directly when any lookup fails.
  */
 async function loadRetryContext(runId: string, userId: string, nodeId: string) {
-  const originalRun = await db.query.executionHistory.findFirst({
-    where: and(
-      eq(executionHistory.id, runId),
-      eq(executionHistory.userId, userId)
-    ),
+  return withUserScope(userId, async (tx) => {
+    const originalRun = await tx.query.executionHistory.findFirst({
+      where: and(
+        eq(executionHistory.id, runId),
+        eq(executionHistory.userId, userId)
+      ),
+    })
+    if (!originalRun) {
+      return { response: NextResponse.json({ error: "Execution not found" }, { status: 404 }) }
+    }
+
+    const nodeLogs = (originalRun.nodeLogs ?? []) as NodeLog[]
+    if (!nodeLogs.some((l) => l.nodeId === nodeId)) {
+      return { response: NextResponse.json({ error: "Node not found in original run" }, { status: 400 }) }
+    }
+
+    const workflow = await tx.query.workflows.findFirst({
+      where: and(
+        eq(workflows.id, originalRun.workflowId),
+        eq(workflows.userId, userId)
+      ),
+    })
+    if (!workflow) {
+      return { response: NextResponse.json({ error: "Workflow not found" }, { status: 404 }) }
+    }
+
+    return { originalRun, workflow, nodeLogs }
   })
-  if (!originalRun) {
-    return { response: NextResponse.json({ error: "Execution not found" }, { status: 404 }) }
-  }
-
-  const nodeLogs = (originalRun.nodeLogs ?? []) as NodeLog[]
-  if (!nodeLogs.some((l) => l.nodeId === nodeId)) {
-    return { response: NextResponse.json({ error: "Node not found in original run" }, { status: 400 }) }
-  }
-
-  const workflow = await db.query.workflows.findFirst({
-    where: and(
-      eq(workflows.id, originalRun.workflowId),
-      eq(workflows.userId, userId)
-    ),
-  })
-  if (!workflow) {
-    return { response: NextResponse.json({ error: "Workflow not found" }, { status: 404 }) }
-  }
-
-  return { originalRun, workflow, nodeLogs }
 }
 
 /** Only cache outputs from successfully completed ancestor nodes. */
@@ -154,17 +156,19 @@ export async function POST(
   const cachedOutputs = buildAncestorOutputCache(nodeLogs, ancestorIds)
 
   // Step 6: Create new execution record
-  const [record] = await db
-    .insert(executionHistory)
-    .values({
-      workflowId: originalRun.workflowId,
-      userId,
-      status: "pending",
-      source: "manual",
-      tokenCeiling: workflow.tokenCeiling ?? 100000,
-      tokenUsed: 0,
-    })
-    .returning({ id: executionHistory.id })
+  const [record] = await withUserScope(userId, (tx) =>
+    tx
+      .insert(executionHistory)
+      .values({
+        workflowId: originalRun.workflowId,
+        userId,
+        status: "pending",
+        source: "manual",
+        tokenCeiling: workflow.tokenCeiling ?? 100000,
+        tokenUsed: 0,
+      })
+      .returning({ id: executionHistory.id })
+  )
 
   const newRunId = record.id
 

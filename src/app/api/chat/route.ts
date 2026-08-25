@@ -22,7 +22,7 @@ import {
   UnauthenticatedError,
   assertNonSentinelUserId,
 } from "@/lib/auth"
-import { db } from "@/lib/db"
+import { withUserScope } from "@/lib/db/scoped"
 import { workflows, executionHistory } from "@/lib/db/schema"
 import { matchWorkflow } from "@/lib/triggers/chat-matcher"
 import { checkExecutionStartLimit } from "@/lib/execution/rate-limit"
@@ -98,10 +98,12 @@ export async function POST(request: Request) {
   }
 
   // Step 3: Load all user's workflows for fuzzy matching
-  const userWorkflows = await db.query.workflows.findMany({
-    where: eq(workflows.userId, userId),
-    columns: { id: true, name: true, description: true, canvas: true },
-  })
+  const userWorkflows = await withUserScope(userId, (tx) =>
+    tx.query.workflows.findMany({
+      where: eq(workflows.userId, userId),
+      columns: { id: true, name: true, description: true, canvas: true },
+    })
+  )
 
   if (userWorkflows.length === 0) {
     return NextResponse.json({
@@ -134,17 +136,19 @@ export async function POST(request: Request) {
   const canvas = workflow.canvas as { nodes: unknown[]; edges: unknown[] }
 
   // Step 6: Create executionHistory record with source='chat'
-  const [run] = await db
-    .insert(executionHistory)
-    .values({
-      workflowId: match.workflowId,
-      userId,
-      status: "pending",
-      source: "chat",
-      tokenCeiling: 100000,
-      tokenUsed: 0,
-    })
-    .returning({ id: executionHistory.id })
+  const [run] = await withUserScope(userId, (tx) =>
+    tx
+      .insert(executionHistory)
+      .values({
+        workflowId: match.workflowId,
+        userId,
+        status: "pending",
+        source: "chat",
+        tokenCeiling: 100000,
+        tokenUsed: 0,
+      })
+      .returning({ id: executionHistory.id })
+  )
 
   const jobData = {
     runId: run.id,

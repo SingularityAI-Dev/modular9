@@ -16,8 +16,8 @@ const { selectMock, usageRows, planRows } = vi.hoisted(() => {
   return { selectMock: vi.fn(), usageRows, planRows }
 })
 
-vi.mock("@/lib/db", () => ({
-  db: {
+vi.mock("@/lib/db", () => {
+  const db = {
     select: (fields: Record<string, unknown>) => {
       selectMock(fields)
       const isPlanQuery = "plan" in fields
@@ -30,8 +30,11 @@ vi.mock("@/lib/db", () => ({
       }
       return chain
     },
-  },
-}))
+    execute: vi.fn().mockResolvedValue(undefined),
+    transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
+  }
+  return { db }
+})
 
 import {
   currentBillingPeriod,

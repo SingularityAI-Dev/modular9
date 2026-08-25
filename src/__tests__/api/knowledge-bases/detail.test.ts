@@ -2,12 +2,15 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 import { mockResolveSessionUserId, mockResolveSessionUserIdUnauth, mockDbSelect } from "./_helpers"
 
 vi.mock("@/lib/api-key-auth", () => ({ resolveAuthenticatedUserId: vi.fn() }))
-vi.mock("@/lib/db", () => ({
-  db: {
+vi.mock("@/lib/db", () => {
+  const db = {
     query: { knowledgeBases: { findFirst: vi.fn() } },
     select: vi.fn(),
-  },
-}))
+    execute: vi.fn().mockResolvedValue(undefined),
+    transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
+  }
+  return { db }
+})
 vi.mock("@/lib/db/schema", () => ({
   knowledgeBases: { id: "id", userId: "userId" },
   kbDocuments: { kbId: "kbId", createdAt: "createdAt" },
@@ -16,6 +19,7 @@ vi.mock("drizzle-orm", () => ({
   and: vi.fn((...args: unknown[]) => ({ __and: args })),
   eq: vi.fn((a: unknown, b: unknown) => ({ __eq: true, a, b })),
   desc: vi.fn((col: unknown) => ({ __desc: col })),
+  sql: vi.fn(),
 }))
 
 import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"

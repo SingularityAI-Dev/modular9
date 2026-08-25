@@ -19,9 +19,14 @@ vi.mock("bullmq", () => ({
   })),
 }))
 
-vi.mock("@/lib/db", () => ({
-  db: { insert: mockInsert },
-}))
+vi.mock("@/lib/db", () => {
+  const db = {
+    insert: mockInsert,
+    execute: vi.fn().mockResolvedValue(undefined),
+    transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
+  }
+  return { db }
+})
 
 import { enqueueIngest } from "@/lib/queue/kb-ingest"
 import { MAX_INGEST_BUFFER_BYTES } from "@/types/kb-ingest"

@@ -14,7 +14,7 @@
  * First transactional write site in the codebase — see RESEARCH §Pattern 2 / §Pitfall 4.
  */
 import { and, eq, sql } from "drizzle-orm"
-import { db } from "@/lib/db"
+import { withUserScope } from "@/lib/db/scoped"
 import { knowledgeBases, knowledgeChunks } from "@/lib/db/schema"
 import { extractByMime } from "./extract"
 import { chunkText } from "./chunker"
@@ -54,7 +54,10 @@ export async function ingestDocument(params: IngestParams): Promise<IngestResult
   const embeddings = await embed(chunks, userId)
 
   // ---- INSIDE tx: ownership check + writes ----
-  return db.transaction(async (tx) => {
+  // withUserScope, not a bare db.transaction: this INSERT/UPDATE hits RLS's
+  // WITH CHECK clause and throws outright without app.user_id set (unlike a
+  // SELECT, which would just filter to zero rows).
+  return withUserScope(userId, async (tx) => {
     // T-25-03 IDOR mitigation: verify kbId belongs to userId INSIDE the tx
     // (race-safe against concurrent KB delete).
     const kb = await tx.query.knowledgeBases.findFirst({

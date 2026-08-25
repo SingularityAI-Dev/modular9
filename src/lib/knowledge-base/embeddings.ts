@@ -12,7 +12,7 @@
  *   embedTexts(texts, apiKey)   — legacy shim for /api/knowledge-base/ingest/route.ts; throws on failure (Phase 27 rewrites the caller)
  */
 import { and, eq } from "drizzle-orm"
-import { db } from "@/lib/db"
+import { withUserScope } from "@/lib/db/scoped"
 import { encryptedCredentials } from "@/lib/db/schema"
 import { decryptApiKey } from "@/lib/crypto"
 import { MissingCredentialError } from "@/lib/execution/errors"
@@ -29,12 +29,14 @@ const RETRY_DELAYS_MS = [1000, 2000, 4000]
 const MAX_INPUT_CHARS = 1800
 
 async function getNvidiaApiKey(userId: string): Promise<string> {
-  const cred = await db.query.encryptedCredentials.findFirst({
-    where: and(
-      eq(encryptedCredentials.userId, userId),
-      eq(encryptedCredentials.provider, "nvidia"),
-    ),
-  })
+  const cred = await withUserScope(userId, (tx) =>
+    tx.query.encryptedCredentials.findFirst({
+      where: and(
+        eq(encryptedCredentials.userId, userId),
+        eq(encryptedCredentials.provider, "nvidia"),
+      ),
+    })
+  )
   if (!cred) throw new MissingCredentialError("nvidia", userId)
   return decryptApiKey(cred.encryptedKey)
 }

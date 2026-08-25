@@ -12,9 +12,18 @@ const { credFindFirst, kbFindFirst, txInsert, txUpdate, txTransaction, lastSet }
   const lastSet = { payload: null as Record<string, unknown> | null }
   const txTransaction = vi.fn(async (cb: (tx: unknown) => Promise<unknown>) => {
     const tx = {
-      query: { knowledgeBases: { findFirst: kbFindFirst } },
+      // encryptedCredentials: embed()'s own withUserScope call (getNvidiaApiKey,
+      // resolved BEFORE ingestDocument's tx even opens) shares this same
+      // db.transaction mock, so the synthesized tx needs both query shapes.
+      query: {
+        knowledgeBases: { findFirst: kbFindFirst },
+        encryptedCredentials: { findFirst: credFindFirst },
+      },
       insert: txInsert,
       update: txUpdate,
+      // withUserScope calls tx.execute(sql`SELECT set_config(...)`) before
+      // handing the tx to the caller's own callback.
+      execute: vi.fn().mockResolvedValue(undefined),
     }
     return cb(tx)
   })
@@ -77,7 +86,10 @@ describe("ingestDocument — happy path", () => {
 
     expect(result.chunksAdded).toBeGreaterThanOrEqual(1)
     expect(nim.mockFetch).toHaveBeenCalledTimes(1)
-    expect(txTransaction).toHaveBeenCalledTimes(1)
+    // Called twice: once for embed()'s own credential-lookup scope, once for
+    // ingestDocument's own write scope — both are independent withUserScope
+    // transactions, per RLS Phase 2's short-scope-per-call design.
+    expect(txTransaction).toHaveBeenCalledTimes(2)
     expect(txInsert).toHaveBeenCalledTimes(1)
     expect(txUpdate).toHaveBeenCalledTimes(1)
   })
@@ -130,7 +142,11 @@ describe("ingestDocument — embed failure before tx", () => {
         mimeType: "text/plain",
       }),
     ).rejects.toBeInstanceOf(MissingCredentialError)
-    expect(txTransaction).not.toHaveBeenCalled()
+    // embed()'s own credential-lookup scope still fires (and finds no key,
+    // which is what throws) — the assertion that matters is that
+    // ingestDocument's OWN write transaction never opens.
+    expect(txInsert).not.toHaveBeenCalled()
+    expect(txUpdate).not.toHaveBeenCalled()
   })
 
   it("429 exhaustion throws and does not open tx", async () => {
@@ -153,7 +169,11 @@ describe("ingestDocument — embed failure before tx", () => {
     await vi.advanceTimersByTimeAsync(2000)
     await vi.advanceTimersByTimeAsync(4000)
     await expect(p).rejects.toThrow(/NIM API error 429/)
-    expect(txTransaction).not.toHaveBeenCalled()
+    // embed()'s own credential-lookup scope fires (the key resolves fine);
+    // the NIM 429 exhaustion happens after that, so ingestDocument's OWN
+    // write transaction is what must never open.
+    expect(txInsert).not.toHaveBeenCalled()
+    expect(txUpdate).not.toHaveBeenCalled()
     vi.useRealTimers()
   })
 })

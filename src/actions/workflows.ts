@@ -1,6 +1,6 @@
 "use server"
 import { getSessionUserId } from "@/lib/auth"
-import { db } from "@/lib/db"
+import { withUserScope } from "@/lib/db/scoped"
 import { workflows } from "@/lib/db/schema"
 import { eq, and, desc } from "drizzle-orm"
 
@@ -25,25 +25,27 @@ export async function saveWorkflow(
   }
 
   try {
-    if (workflowId) {
-      await db
-        .update(workflows)
-        .set({ name, canvas, updatedAt: new Date() })
-        .where(
-          and(
-            eq(workflows.id, workflowId),
-            eq(workflows.userId, userId)
+    return await withUserScope(userId, async (tx) => {
+      if (workflowId) {
+        await tx
+          .update(workflows)
+          .set({ name, canvas, updatedAt: new Date() })
+          .where(
+            and(
+              eq(workflows.id, workflowId),
+              eq(workflows.userId, userId)
+            )
           )
-        )
-      return workflowId
-    }
+        return workflowId
+      }
 
-    const [inserted] = await db
-      .insert(workflows)
-      .values({ userId, name, canvas })
-      .returning({ id: workflows.id })
+      const [inserted] = await tx
+        .insert(workflows)
+        .values({ userId, name, canvas })
+        .returning({ id: workflows.id })
 
-    return inserted.id
+      return inserted.id
+    })
   } catch (err) {
     console.error(
       "[saveWorkflow] DB write failed",
@@ -63,15 +65,17 @@ export async function getUserWorkflows(): Promise<
 > {
   const userId = await getSessionUserId()
 
-  return db
-    .select({
-      id: workflows.id,
-      name: workflows.name,
-      updatedAt: workflows.updatedAt,
-    })
-    .from(workflows)
-    .where(eq(workflows.userId, userId))
-    .orderBy(desc(workflows.updatedAt))
+  return withUserScope(userId, (tx) =>
+    tx
+      .select({
+        id: workflows.id,
+        name: workflows.name,
+        updatedAt: workflows.updatedAt,
+      })
+      .from(workflows)
+      .where(eq(workflows.userId, userId))
+      .orderBy(desc(workflows.updatedAt))
+  )
 }
 
 /**
@@ -85,20 +89,23 @@ export async function loadWorkflow(workflowId: string): Promise<{
 }> {
   const userId = await getSessionUserId()
 
-  const [workflow] = await db
-    .select({
-      id: workflows.id,
-      name: workflows.name,
-      canvas: workflows.canvas,
-    })
-    .from(workflows)
-    .where(
-      and(
-        eq(workflows.id, workflowId),
-        eq(workflows.userId, userId)
+  const workflow = await withUserScope(userId, async (tx) => {
+    const [row] = await tx
+      .select({
+        id: workflows.id,
+        name: workflows.name,
+        canvas: workflows.canvas,
+      })
+      .from(workflows)
+      .where(
+        and(
+          eq(workflows.id, workflowId),
+          eq(workflows.userId, userId)
+        )
       )
-    )
-    .limit(1)
+      .limit(1)
+    return row
+  })
 
   if (!workflow) throw new Error("Workflow not found")
 
@@ -116,33 +123,35 @@ export async function loadWorkflow(workflowId: string): Promise<{
 export async function duplicateWorkflow(workflowId: string): Promise<string> {
   const userId = await getSessionUserId()
 
-  const [source] = await db
-    .select({
-      id: workflows.id,
-      name: workflows.name,
-      canvas: workflows.canvas,
-    })
-    .from(workflows)
-    .where(
-      and(
-        eq(workflows.id, workflowId),
-        eq(workflows.userId, userId)
+  return withUserScope(userId, async (tx) => {
+    const [source] = await tx
+      .select({
+        id: workflows.id,
+        name: workflows.name,
+        canvas: workflows.canvas,
+      })
+      .from(workflows)
+      .where(
+        and(
+          eq(workflows.id, workflowId),
+          eq(workflows.userId, userId)
+        )
       )
-    )
-    .limit(1)
+      .limit(1)
 
-  if (!source) throw new Error("Workflow not found")
+    if (!source) throw new Error("Workflow not found")
 
-  const [inserted] = await db
-    .insert(workflows)
-    .values({
-      userId,
-      name: `${source.name} (copy)`,
-      canvas: source.canvas,
-    })
-    .returning({ id: workflows.id })
+    const [inserted] = await tx
+      .insert(workflows)
+      .values({
+        userId,
+        name: `${source.name} (copy)`,
+        canvas: source.canvas,
+      })
+      .returning({ id: workflows.id })
 
-  return inserted.id
+    return inserted.id
+  })
 }
 
 /**
@@ -151,14 +160,16 @@ export async function duplicateWorkflow(workflowId: string): Promise<string> {
 export async function deleteWorkflow(workflowId: string): Promise<void> {
   const userId = await getSessionUserId()
 
-  await db
-    .delete(workflows)
-    .where(
-      and(
-        eq(workflows.id, workflowId),
-        eq(workflows.userId, userId)
+  await withUserScope(userId, (tx) =>
+    tx
+      .delete(workflows)
+      .where(
+        and(
+          eq(workflows.id, workflowId),
+          eq(workflows.userId, userId)
+        )
       )
-    )
+  )
 }
 
 /**
@@ -170,15 +181,17 @@ export async function renameWorkflow(
 ): Promise<void> {
   const userId = await getSessionUserId()
 
-  await db
-    .update(workflows)
-    .set({ name, updatedAt: new Date() })
-    .where(
-      and(
-        eq(workflows.id, workflowId),
-        eq(workflows.userId, userId)
+  await withUserScope(userId, (tx) =>
+    tx
+      .update(workflows)
+      .set({ name, updatedAt: new Date() })
+      .where(
+        and(
+          eq(workflows.id, workflowId),
+          eq(workflows.userId, userId)
+        )
       )
-    )
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -199,11 +212,14 @@ export async function exportWorkflow(workflowId: string): Promise<{
 }> {
   const userId = await getSessionUserId()
 
-  const [workflow] = await db
-    .select({ name: workflows.name, canvas: workflows.canvas })
-    .from(workflows)
-    .where(and(eq(workflows.id, workflowId), eq(workflows.userId, userId)))
-    .limit(1)
+  const workflow = await withUserScope(userId, async (tx) => {
+    const [row] = await tx
+      .select({ name: workflows.name, canvas: workflows.canvas })
+      .from(workflows)
+      .where(and(eq(workflows.id, workflowId), eq(workflows.userId, userId)))
+      .limit(1)
+    return row
+  })
 
   if (!workflow) throw new Error("Workflow not found")
 
@@ -249,15 +265,18 @@ export async function importWorkflow(exportJson: string): Promise<string> {
   if (!data.workflow?.name) throw new Error("Missing workflow name")
 
   const canvas = data.workflow.canvas ?? { nodes: [], edges: [] }
+  const importedName = `${data.workflow.name} (imported)`
 
-  const [inserted] = await db
-    .insert(workflows)
-    .values({
-      userId,
-      name: `${data.workflow.name} (imported)`,
-      canvas: canvas as (typeof workflows.$inferInsert)["canvas"],
-    })
-    .returning({ id: workflows.id })
+  return withUserScope(userId, async (tx) => {
+    const [inserted] = await tx
+      .insert(workflows)
+      .values({
+        userId,
+        name: importedName,
+        canvas: canvas as (typeof workflows.$inferInsert)["canvas"],
+      })
+      .returning({ id: workflows.id })
 
-  return inserted.id
+    return inserted.id
+  })
 }

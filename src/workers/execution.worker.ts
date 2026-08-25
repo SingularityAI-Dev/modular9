@@ -24,7 +24,7 @@ import { Worker, UnrecoverableError, type Job } from "bullmq"
 import { Redis } from "ioredis"
 import { eq } from "drizzle-orm"
 
-import { db } from "@/lib/db"
+import { withUserScope } from "@/lib/db/scoped"
 import { kbDocuments, knowledgeChunks } from "@/lib/db/schema"
 import { runWorkflowDag, type DagRunnerContext } from "@/lib/execution/dag-runner"
 import { MissingCredentialError, CredentialDecryptionError } from "@/lib/execution/errors"
@@ -372,9 +372,9 @@ const kbIngestWorker = new Worker<KBIngestJobData>(
       )
       // Per Phase 27 D-05: chunks now carry document_id FK. Delete scoped by docId
       // is correct, idempotent, and avoids fragile JSON metadata string matching.
-      await db
-        .delete(knowledgeChunks)
-        .where(eq(knowledgeChunks.documentId, documentId))
+      await withUserScope(userId, (tx) =>
+        tx.delete(knowledgeChunks).where(eq(knowledgeChunks.documentId, documentId))
+      )
       // Note: we do NOT decrement knowledge_bases.chunkCount/documentCount here.
       // If the previous attempt's tx committed, counters were incremented; now we
       // increment again on success. The result is counters inflated by the number
@@ -410,10 +410,9 @@ const kbIngestWorker = new Worker<KBIngestJobData>(
     }
 
     // ---- Transition to 'processing' ----
-    await db
-      .update(kbDocuments)
-      .set({ status: "processing" })
-      .where(eq(kbDocuments.id, documentId))
+    await withUserScope(userId, (tx) =>
+      tx.update(kbDocuments).set({ status: "processing" }).where(eq(kbDocuments.id, documentId))
+    )
     await publishKBProgress(kbId, { type: "processing", documentId })
 
     // ---- Decode buffer + call Phase 25 engine ----
@@ -435,14 +434,16 @@ const kbIngestWorker = new Worker<KBIngestJobData>(
     }
 
     // ---- Success: transition to 'indexed' ----
-    await db
-      .update(kbDocuments)
-      .set({
-        status: "indexed",
-        chunkCount: result.chunksAdded,
-        indexedAt: new Date(),
-      })
-      .where(eq(kbDocuments.id, documentId))
+    await withUserScope(userId, (tx) =>
+      tx
+        .update(kbDocuments)
+        .set({
+          status: "indexed",
+          chunkCount: result.chunksAdded,
+          indexedAt: new Date(),
+        })
+        .where(eq(kbDocuments.id, documentId))
+    )
     await publishKBProgress(kbId, {
       type: "indexed",
       documentId,
@@ -468,6 +469,27 @@ kbIngestWorker.on("error", (err) => {
   )
 })
 
+/** Isolated so the "failed" listener below stays under the complexity gate. */
+async function markDocumentFailed(
+  userId: string,
+  documentId: string,
+  humanMessage: string,
+): Promise<void> {
+  try {
+    await withUserScope(userId, (tx) =>
+      tx
+        .update(kbDocuments)
+        .set({ status: "failed", errorMessage: humanMessage })
+        .where(eq(kbDocuments.id, documentId))
+    )
+  } catch (dbErr) {
+    console.error(
+      `[kb-worker] Failed to write failure state for documentId=${documentId}:`,
+      dbErr instanceof Error ? dbErr.message : dbErr,
+    )
+  }
+}
+
 /**
  * Terminal-failure handler: fires when BullMQ gives up on a job (either because
  * attempts=3 was exhausted OR because the handler threw UnrecoverableError).
@@ -476,6 +498,7 @@ kbIngestWorker.on("error", (err) => {
 kbIngestWorker.on("failed", async (job, err) => {
   const documentId = job?.data?.documentId
   const kbId = job?.data?.kbId
+  const userId = job?.data?.userId
   const humanMessage = humanizeIngestError(err)
 
   console.error(
@@ -483,23 +506,12 @@ kbIngestWorker.on("failed", async (job, err) => {
       `(attempts=${job?.attemptsMade ?? "?"}): ${humanMessage}`,
   )
 
-  if (!documentId || !kbId) {
+  if (!documentId || !kbId || !userId) {
     // Defensive: malformed job data; nothing to update.
     return
   }
 
-  try {
-    await db
-      .update(kbDocuments)
-      .set({ status: "failed", errorMessage: humanMessage })
-      .where(eq(kbDocuments.id, documentId))
-  } catch (dbErr) {
-    console.error(
-      `[kb-worker] Failed to write failure state for documentId=${documentId}:`,
-      dbErr instanceof Error ? dbErr.message : dbErr,
-    )
-  }
-
+  await markDocumentFailed(userId, documentId, humanMessage)
   await publishKBProgress(kbId, { type: "failed", documentId, error: humanMessage })
 })
 

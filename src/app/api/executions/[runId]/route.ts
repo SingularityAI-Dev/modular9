@@ -13,7 +13,7 @@
 import { NextResponse } from "next/server"
 import { eq, and } from "drizzle-orm"
 import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
-import { db } from "@/lib/db"
+import { withUserScope } from "@/lib/db/scoped"
 import { executionHistory } from "@/lib/db/schema"
 
 export async function GET(
@@ -26,12 +26,14 @@ export async function GET(
   const { runId } = await params
 
   // Step 2: Load execution scoped to userId — IDOR protection
-  const run = await db.query.executionHistory.findFirst({
-    where: and(
-      eq(executionHistory.id, runId),
-      eq(executionHistory.userId, userId)
-    ),
-  })
+  const run = await withUserScope(userId, (tx) =>
+    tx.query.executionHistory.findFirst({
+      where: and(
+        eq(executionHistory.id, runId),
+        eq(executionHistory.userId, userId)
+      ),
+    })
+  )
 
   if (!run) {
     return NextResponse.json({ error: "Execution not found" }, { status: 404 })

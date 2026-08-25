@@ -44,7 +44,7 @@ describe("CONN-02: Error Attribution", () => {
 
   describe("dag-runner.ts (shared engine)", () => {
     it("updateRunError accepts optional failedNodeId parameter", () => {
-      expect(engineSrc).toMatch(/updateRunError\(\s*\n?\s*runId:\s*string,\s*\n?\s*errorMessage:\s*string,\s*\n?\s*nodeLogs:\s*NodeLog\[\],\s*\n?\s*failedNodeId\?:\s*string\s*\|\s*null/)
+      expect(engineSrc).toMatch(/updateRunError\(\s*\n?\s*runId:\s*string,\s*\n?\s*userId:\s*string,\s*\n?\s*errorMessage:\s*string,\s*\n?\s*nodeLogs:\s*NodeLog\[\],\s*\n?\s*failedNodeId\?:\s*string\s*\|\s*null/)
     })
 
     it("updateRunError spreads failedNodeId into the .set() call", () => {
@@ -81,16 +81,18 @@ describe("CONN-02: Error Attribution", () => {
 
     it("outer catch (specialist/general error) does NOT pass failedNodeId", () => {
       // Find the outer catch that calls updateRunError
-      const outerCatchPattern = /await updateRunError\((?:state\.)?runId,\s*errorMsg,\s*(?:state\.)?nodeLogs\)/
+      const outerCatchPattern = /await updateRunError\((?:state\.)?runId,\s*(?:state\.)?userId,\s*errorMsg,\s*(?:state\.)?nodeLogs\)/
       expect(engineSrc).toMatch(outerCatchPattern)
 
-      // Ensure no updateRunError call passes a 4th argument (failedNodeId)
+      // Ensure no updateRunError call passes a 5th argument (failedNodeId) —
+      // runId, userId, errorMsg, nodeLogs is the full 4-arg outer-catch call
+      // since RLS Phase 3 threaded userId through for session scoping.
       const updateRunErrorCalls = engineSrc.match(/updateRunError\([^)]+\)/g) ?? []
       for (const call of updateRunErrorCalls) {
-        // The call in the outer catch should only have 3 args
+        // The call in the outer catch should only have 4 args
         if (call.includes("errorMsg")) {
           const argCount = call.split(",").length
-          expect(argCount).toBe(3)
+          expect(argCount).toBe(4)
         }
       }
     })

@@ -92,6 +92,20 @@
       "when": 1787582266000,
       "tag": "0012_usage_metering",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1787592431066,
+      "tag": "0013_row_level_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1787624632329,
+      "tag": "0014_security_definer_functions",
+      "breakpoints": true
     }
   ]
 }

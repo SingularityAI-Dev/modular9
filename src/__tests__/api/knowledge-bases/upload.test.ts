@@ -16,13 +16,16 @@ vi.mock("@/lib/api-key-auth", () => ({
   resolveAuthenticatedUserId: mockResolveSessionUserId(),
 }))
 
-vi.mock("@/lib/db", () => ({
-  db: {
+vi.mock("@/lib/db", () => {
+  const db = {
     query: {
       knowledgeBases: { findFirst: mockFindFirst },
     },
-  },
-}))
+    execute: vi.fn().mockResolvedValue(undefined),
+    transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
+  }
+  return { db }
+})
 
 vi.mock("@/lib/queue/kb-ingest", () => ({
   enqueueIngest: mockEnqueueIngest,

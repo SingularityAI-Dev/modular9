@@ -7,7 +7,7 @@
 
 import { NextResponse } from "next/server"
 import { and, eq } from "drizzle-orm"
-import { db } from "@/lib/db"
+import { withUserScope } from "@/lib/db/scoped"
 import { encryptedCredentials } from "@/lib/db/schema"
 import { decryptApiKey } from "@/lib/crypto"
 
@@ -16,12 +16,14 @@ export async function scrapeUrlViaFirecrawl(
   url: string,
   logPrefix: string,
 ): Promise<{ markdown: string } | { response: NextResponse }> {
-  const credential = await db.query.encryptedCredentials.findFirst({
-    where: and(
-      eq(encryptedCredentials.userId, userId),
-      eq(encryptedCredentials.provider, "firecrawl"),
-    ),
-  })
+  const credential = await withUserScope(userId, (tx) =>
+    tx.query.encryptedCredentials.findFirst({
+      where: and(
+        eq(encryptedCredentials.userId, userId),
+        eq(encryptedCredentials.provider, "firecrawl"),
+      ),
+    })
+  )
   if (!credential) {
     return {
       response: NextResponse.json(

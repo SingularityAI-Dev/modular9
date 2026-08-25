@@ -9,8 +9,8 @@ vi.mock("@/lib/api-key-auth", () => ({
   resolveAuthenticatedUserId: vi.fn(),
 }))
 
-vi.mock("@/lib/db", () => ({
-  db: {
+vi.mock("@/lib/db", () => {
+  const db = {
     query: {
       kbDocuments: {
         findFirst: vi.fn(),
@@ -19,9 +19,11 @@ vi.mock("@/lib/db", () => ({
         findFirst: vi.fn(),
       },
     },
-    transaction: vi.fn(),
-  },
-}))
+    execute: vi.fn().mockResolvedValue(undefined),
+    transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
+  }
+  return { db }
+})
 
 vi.mock("@/lib/db/schema", () => ({
   kbDocuments: { id: "id", kbId: "kbId", userId: "userId", sourceType: "sourceType" },
@@ -32,6 +34,7 @@ vi.mock("@/lib/db/schema", () => ({
 vi.mock("drizzle-orm", () => ({
   and: vi.fn((...args) => args),
   eq: vi.fn((col, val) => ({ col, val })),
+  sql: vi.fn(),
 }))
 
 vi.mock("@/lib/crypto", () => ({
@@ -77,11 +80,15 @@ const FIRECRAWL_RESPONSE = {
 describe("POST /api/knowledge-bases/[id]/documents/[docId]/reindex", () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    // Default: transaction executes callback immediately
+    // Default: transaction executes callback immediately. Used both for the
+    // pre-transaction ownership read and the chunk-delete/row-reset work —
+    // withUserScope calls tx.execute() (set_config) before the real callback.
     vi.mocked(db.transaction).mockImplementation(async (cb) => {
       return cb({
+        query: db.query,
         delete: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue([]) }),
         update: vi.fn().mockReturnValue({ set: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue([]) }) }),
+        execute: vi.fn().mockResolvedValue(undefined),
       } as never)
     })
   })
@@ -119,8 +126,9 @@ describe("POST /api/knowledge-bases/[id]/documents/[docId]/reindex", () => {
       "ingest",
       expect.objectContaining({ documentId: "doc-uuid" }),
     )
-    // Verify transaction was called (chunk delete + row reset)
-    expect(db.transaction).toHaveBeenCalledOnce()
+    // Verify transaction machinery was used (ownership read + chunk delete/row
+    // reset each run in their own RLS-scoped transaction, so this fires twice)
+    expect(db.transaction).toHaveBeenCalled()
   })
 
   it("file source: returns 400 'Reindex requires re-upload for file sources'", async () => {

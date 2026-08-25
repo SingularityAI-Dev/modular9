@@ -20,9 +20,10 @@
  */
 
 import { NextResponse } from "next/server"
-import { eq, and } from "drizzle-orm"
+import { eq, and, sql } from "drizzle-orm"
 import { db } from "@/lib/db"
-import { workflowTriggers, workflows, executionHistory } from "@/lib/db/schema"
+import { withUserScope } from "@/lib/db/scoped"
+import { workflows, executionHistory } from "@/lib/db/schema"
 import { verifyWebhookRequest, LEGACY_SIGNATURE_CUTOFF_ISO } from "@/lib/triggers/webhook"
 import { checkExecutionStartLimit } from "@/lib/execution/rate-limit"
 import { checkPlanQuota } from "@/lib/billing/usage"
@@ -81,14 +82,21 @@ export async function POST(
   const signature = request.headers.get("x-modular9-signature") ?? ""
   const timestamp = request.headers.get("x-modular9-timestamp")
 
-  // Step 1: Look up the webhook trigger by ID
-  const trigger = await db.query.workflowTriggers.findFirst({
-    where: and(
-      eq(workflowTriggers.id, webhookId),
-      eq(workflowTriggers.type, "webhook"),
-      eq(workflowTriggers.enabled, true)
-    ),
-  })
+  // Step 1: Look up the webhook trigger by ID. This IS how userId gets
+  // discovered, so there's no session/RLS scope to run it inside yet — goes
+  // through a SECURITY DEFINER function (resolve_webhook_trigger, migration
+  // 0014) instead of a direct table read. The caller isn't trusted yet at
+  // this point either way; trust comes from the HMAC check in Step 3.
+  const triggerResult = await db.execute(sql`SELECT * FROM resolve_webhook_trigger(${webhookId})`)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const triggerRows = ((triggerResult as any).rows ?? triggerResult ?? []) as Array<{
+    id: string
+    workflow_id: string
+    user_id: string
+    config: unknown
+    enabled: boolean
+  }>
+  const trigger = triggerRows[0]
 
   if (!trigger) {
     return new Response("Not found", { status: 404 })
@@ -110,10 +118,15 @@ export async function POST(
     return new Response("Forbidden", { status: 403 })
   }
 
-  // Step 4: Load workflow to get tokenCeiling, timeoutMinutes, and canvas
-  const workflow = await db.query.workflows.findFirst({
-    where: eq(workflows.id, trigger.workflowId),
-  })
+  // Step 4: Load workflow to get tokenCeiling, timeoutMinutes, and canvas.
+  // trigger.user_id is known now (from Step 1), so this can run inside the
+  // normal RLS scope — also closes a gap nothing previously checked: that
+  // the workflow actually belongs to the trigger's own owner.
+  const workflow = await withUserScope(trigger.user_id, (tx) =>
+    tx.query.workflows.findFirst({
+      where: and(eq(workflows.id, trigger.workflow_id), eq(workflows.userId, trigger.user_id)),
+    })
+  )
 
   if (!workflow || !workflow.canvas) {
     return new Response("Workflow not found", { status: 404 })
@@ -129,7 +142,7 @@ export async function POST(
   // not be allowed to emit new executionHistory rows (D-08 / D-10).
   // In dev/test this assertion is a no-op, preserving local demo flows.
   try {
-    assertNonSentinelUserId(trigger.userId)
+    assertNonSentinelUserId(trigger.user_id)
   } catch (err) {
     if (err instanceof UnauthenticatedError) {
       return new Response("Forbidden", { status: 403 })
@@ -139,35 +152,37 @@ export async function POST(
 
   // Rate limit by the trigger owner: a valid signature still may not enqueue
   // unbounded runs (fail-open on Redis errors)
-  const rate = await checkExecutionStartLimit(trigger.userId)
+  const rate = await checkExecutionStartLimit(trigger.user_id)
   if (!rate.ok) {
     return NextResponse.json(rate.body, { status: rate.status, headers: rate.headers })
   }
 
   // Plan quota is a separate gate from the rolling-hour rate limit: one bounds
   // burst, the other bounds monthly spend. Both fail OPEN.
-  const quota = await checkPlanQuota(trigger.userId)
+  const quota = await checkPlanQuota(trigger.user_id)
   if (!quota.ok) {
     return NextResponse.json(quota.body, { status: quota.status, headers: quota.headers })
   }
 
   // Step 6: Create executionHistory record with status='pending'
-  const [run] = await db
-    .insert(executionHistory)
-    .values({
-      workflowId: trigger.workflowId,
-      userId: trigger.userId,
-      status: "pending",
-      source: "webhook",
-      tokenCeiling: workflow.tokenCeiling ?? 100000,
-      tokenUsed: 0,
-    })
-    .returning({ id: executionHistory.id })
+  const [run] = await withUserScope(trigger.user_id, (tx) =>
+    tx
+      .insert(executionHistory)
+      .values({
+        workflowId: trigger.workflow_id,
+        userId: trigger.user_id,
+        status: "pending",
+        source: "webhook",
+        tokenCeiling: workflow.tokenCeiling ?? 100000,
+        tokenUsed: 0,
+      })
+      .returning({ id: executionHistory.id })
+  )
 
   const jobData = {
     runId: run.id,
-    workflowId: trigger.workflowId,
-    userId: trigger.userId,
+    workflowId: trigger.workflow_id,
+    userId: trigger.user_id,
     source: "webhook" as const,
     tokenCeiling: workflow.tokenCeiling ?? 100000,
     timeoutMinutes: workflow.timeoutMinutes ?? 15,

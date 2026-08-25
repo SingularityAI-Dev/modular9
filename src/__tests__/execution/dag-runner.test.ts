@@ -46,8 +46,8 @@ const {
   }
 })
 
-vi.mock("@/lib/db", () => ({
-  db: {
+vi.mock("@/lib/db", () => {
+  const db = {
     update: vi.fn(() => ({
       set: (vals: Record<string, unknown>) => {
         // Simulated transient DB failure scoped to the post-completion summary
@@ -66,8 +66,11 @@ vi.mock("@/lib/db", () => ({
         }
       },
     })),
-  },
-}))
+    execute: vi.fn().mockResolvedValue(undefined),
+    transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
+  }
+  return { db }
+})
 
 vi.mock("@/lib/execution/agent-runner", () => ({
   runAgentNode: runAgentNodeMock,

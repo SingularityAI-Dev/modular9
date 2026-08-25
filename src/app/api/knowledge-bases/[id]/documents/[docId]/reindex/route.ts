@@ -12,7 +12,7 @@ export const maxDuration = 300
 import { and, eq } from "drizzle-orm"
 import { NextResponse } from "next/server"
 import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
-import { db } from "@/lib/db"
+import { withUserScope } from "@/lib/db/scoped"
 import { kbDocuments, knowledgeChunks } from "@/lib/db/schema"
 import { getIngestQueue } from "@/lib/queue/kb-ingest"
 import { isPublicHttpUrl } from "@/lib/knowledge-base/url-validation"
@@ -32,13 +32,15 @@ export async function POST(
   const { id, docId } = await params
 
   // IDOR + fetch doc
-  const doc = await db.query.kbDocuments.findFirst({
-    where: and(
-      eq(kbDocuments.id, docId),
-      eq(kbDocuments.kbId, id),
-      eq(kbDocuments.userId, userId),
-    ),
-  })
+  const doc = await withUserScope(userId, (tx) =>
+    tx.query.kbDocuments.findFirst({
+      where: and(
+        eq(kbDocuments.id, docId),
+        eq(kbDocuments.kbId, id),
+        eq(kbDocuments.userId, userId),
+      ),
+    })
+  )
   if (!doc) return NextResponse.json({ error: "Not found" }, { status: 404 })
   if (doc.sourceType !== "url") {
     return NextResponse.json(
@@ -65,7 +67,7 @@ export async function POST(
 
   // Clear existing chunks + reset row (single transaction)
   try {
-    await db.transaction(async (tx) => {
+    await withUserScope(userId, async (tx) => {
       await tx.delete(knowledgeChunks).where(eq(knowledgeChunks.documentId, docId))
       await tx
         .update(kbDocuments)

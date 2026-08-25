@@ -2,7 +2,14 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 import { mockResolveSessionUserId, mockResolveSessionUserIdUnauth, mockDbWrite } from "./_helpers"
 
 vi.mock("@/lib/api-key-auth", () => ({ resolveAuthenticatedUserId: vi.fn() }))
-vi.mock("@/lib/db", () => ({ db: { insert: vi.fn() } }))
+vi.mock("@/lib/db", () => {
+  const db = {
+    insert: vi.fn(),
+    execute: vi.fn().mockResolvedValue(undefined),
+    transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
+  }
+  return { db }
+})
 vi.mock("@/lib/db/schema", () => ({
   knowledgeBases: {},
   kbDocuments: {},

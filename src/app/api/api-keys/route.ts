@@ -19,7 +19,7 @@ import { createHash, randomBytes } from "node:crypto"
 import { z } from "zod"
 import { eq, and } from "drizzle-orm"
 import { resolveSessionUserId } from "@/lib/api-key-auth"
-import { db } from "@/lib/db"
+import { withUserScope } from "@/lib/db/scoped"
 import { apiKeys } from "@/lib/db/schema"
 
 export const runtime = "nodejs"
@@ -33,15 +33,17 @@ export async function GET() {
   const auth = await resolveSessionUserId()
   if ('response' in auth) return auth.response
   const { userId } = auth
-  const keys = await db
-    .select({
-      id: apiKeys.id,
-      name: apiKeys.name,
-      createdAt: apiKeys.createdAt,
-      lastUsedAt: apiKeys.lastUsedAt,
-    })
-    .from(apiKeys)
-    .where(eq(apiKeys.userId, userId))
+  const keys = await withUserScope(userId, (tx) =>
+    tx
+      .select({
+        id: apiKeys.id,
+        name: apiKeys.name,
+        createdAt: apiKeys.createdAt,
+        lastUsedAt: apiKeys.lastUsedAt,
+      })
+      .from(apiKeys)
+      .where(eq(apiKeys.userId, userId))
+  )
   return NextResponse.json(keys)
 }
 
@@ -78,18 +80,20 @@ export async function POST(request: Request) {
   const plaintext = randomBytes(32).toString("hex")
   const hashedKey = createHash("sha256").update(plaintext).digest("hex")
 
-  const [record] = await db
-    .insert(apiKeys)
-    .values({
-      userId,
-      name: parsed.data.name,
-      hashedKey,
-    })
-    .returning({
-      id: apiKeys.id,
-      name: apiKeys.name,
-      createdAt: apiKeys.createdAt,
-    })
+  const [record] = await withUserScope(userId, (tx) =>
+    tx
+      .insert(apiKeys)
+      .values({
+        userId,
+        name: parsed.data.name,
+        hashedKey,
+      })
+      .returning({
+        id: apiKeys.id,
+        name: apiKeys.name,
+        createdAt: apiKeys.createdAt,
+      })
+  )
 
   // Return plaintext key ONCE. The client must surface it to the user immediately;
   // the server has no way to retrieve it again after this response.
@@ -130,10 +134,12 @@ export async function DELETE(request: Request) {
 
   // IDOR protection — DELETE scoped to (id AND userId). A user cannot
   // revoke another user's key even by guessing the UUID.
-  const deleted = await db
-    .delete(apiKeys)
-    .where(and(eq(apiKeys.id, parsed.data.id), eq(apiKeys.userId, userId)))
-    .returning({ id: apiKeys.id })
+  const deleted = await withUserScope(userId, (tx) =>
+    tx
+      .delete(apiKeys)
+      .where(and(eq(apiKeys.id, parsed.data.id), eq(apiKeys.userId, userId)))
+      .returning({ id: apiKeys.id })
+  )
 
   if (deleted.length === 0) {
     return NextResponse.json({ error: "API key not found" }, { status: 404 })

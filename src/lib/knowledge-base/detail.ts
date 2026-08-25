@@ -6,7 +6,7 @@
  */
 import "server-only"
 import { and, eq, desc } from "drizzle-orm"
-import { db } from "@/lib/db"
+import { withUserScope } from "@/lib/db/scoped"
 import { knowledgeBases, kbDocuments } from "@/lib/db/schema"
 
 export interface KbDocumentRow {
@@ -35,29 +35,36 @@ export async function getKnowledgeBaseDetail(
   userId: string,
   kbId: string,
 ): Promise<KbDetail | null> {
-  const kbRow = await db
-    .select()
-    .from(knowledgeBases)
-    .where(and(eq(knowledgeBases.id, kbId), eq(knowledgeBases.userId, userId)))
-    .limit(1)
+  const result = await withUserScope(userId, async (tx) => {
+    const kbRow = await tx
+      .select()
+      .from(knowledgeBases)
+      .where(and(eq(knowledgeBases.id, kbId), eq(knowledgeBases.userId, userId)))
+      .limit(1)
 
-  if (kbRow.length === 0) return null
+    if (kbRow.length === 0) return null
 
-  const kb = kbRow[0]
-  const docs = await db
-    .select({
-      id: kbDocuments.id,
-      sourceRef: kbDocuments.sourceRef,
-      sourceType: kbDocuments.sourceType,
-      status: kbDocuments.status,
-      chunkCount: kbDocuments.chunkCount,
-      errorMessage: kbDocuments.errorMessage,
-      createdAt: kbDocuments.createdAt,
-      indexedAt: kbDocuments.indexedAt,
-    })
-    .from(kbDocuments)
-    .where(eq(kbDocuments.kbId, kbId))
-    .orderBy(desc(kbDocuments.createdAt))
+    const kb = kbRow[0]
+    const docs = await tx
+      .select({
+        id: kbDocuments.id,
+        sourceRef: kbDocuments.sourceRef,
+        sourceType: kbDocuments.sourceType,
+        status: kbDocuments.status,
+        chunkCount: kbDocuments.chunkCount,
+        errorMessage: kbDocuments.errorMessage,
+        createdAt: kbDocuments.createdAt,
+        indexedAt: kbDocuments.indexedAt,
+      })
+      .from(kbDocuments)
+      .where(eq(kbDocuments.kbId, kbId))
+      .orderBy(desc(kbDocuments.createdAt))
+
+    return { kb, docs }
+  })
+
+  if (!result) return null
+  const { kb, docs } = result
 
   return {
     id: kb.id,

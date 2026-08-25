@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic"
 import { and, eq } from "drizzle-orm"
 import { NextResponse } from "next/server"
 import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
-import { db } from "@/lib/db"
+import { withUserScope } from "@/lib/db/scoped"
 import { kbDocuments } from "@/lib/db/schema"
 import { isKnowledgeBaseEnabled } from "@/lib/feature-flags"
 
@@ -27,16 +27,18 @@ export async function DELETE(
   const { id, docId } = await params
 
   try {
-    const deleted = await db
-      .delete(kbDocuments)
-      .where(
-        and(
-          eq(kbDocuments.id, docId),
-          eq(kbDocuments.kbId, id),
-          eq(kbDocuments.userId, userId),
-        ),
-      )
-      .returning({ id: kbDocuments.id })
+    const deleted = await withUserScope(userId, (tx) =>
+      tx
+        .delete(kbDocuments)
+        .where(
+          and(
+            eq(kbDocuments.id, docId),
+            eq(kbDocuments.kbId, id),
+            eq(kbDocuments.userId, userId),
+          ),
+        )
+        .returning({ id: kbDocuments.id })
+    )
     if (deleted.length === 0) {
       return NextResponse.json({ error: "Not found" }, { status: 404 })
     }

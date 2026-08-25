@@ -21,7 +21,7 @@ import { eq } from "drizzle-orm"
 
 import { DEFAULT_NVIDIA_MODEL, DEFAULT_OPENAI_MODEL, DEFAULT_ANTHROPIC_MODEL } from "./default-model"
 import { callLLM } from "@/lib/execution/llm-gateway"
-import { db } from "@/lib/db"
+import { withUserScope } from "@/lib/db/scoped"
 import { encryptedCredentials } from "@/lib/db/schema"
 import type { ExecutionEvent } from "@/types/execution"
 
@@ -357,10 +357,12 @@ export function isTrivialFilterInstruction(instruction: string): boolean {
 }
 
 export async function resolveFilterModel(userId: string): Promise<string> {
-  const credentials = await db
-    .select({ provider: encryptedCredentials.provider })
-    .from(encryptedCredentials)
-    .where(eq(encryptedCredentials.userId, userId))
+  const credentials = await withUserScope(userId, (tx) =>
+    tx
+      .select({ provider: encryptedCredentials.provider })
+      .from(encryptedCredentials)
+      .where(eq(encryptedCredentials.userId, userId))
+  )
 
   const providers = new Set(credentials.map((c) => c.provider))
 

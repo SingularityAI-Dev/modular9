@@ -29,7 +29,7 @@ export const maxDuration = 300
 
 import { eq, and, count, inArray } from "drizzle-orm"
 import { resolveAuthenticatedUserId } from "@/lib/api-key-auth"
-import { db } from "@/lib/db"
+import { withUserScope } from "@/lib/db/scoped"
 import { knowledgeBases, kbDocuments } from "@/lib/db/schema"
 import type { KBProgressEvent } from "@/types/kb-ingest"
 import { isKnowledgeBaseEnabled } from "@/lib/feature-flags"
@@ -65,12 +65,28 @@ export async function GET(
   const { userId } = auth
   const { id: kbId } = await params
 
-  // Verify KB ownership — IDOR protection
-  const kb = await db.query.knowledgeBases.findFirst({
-    where: and(
-      eq(knowledgeBases.id, kbId),
-      eq(knowledgeBases.userId, userId),
-    ),
+  // Verify KB ownership — IDOR protection. Both pre-stream reads share one
+  // scope; no DB calls happen once the stream itself opens.
+  const { kb, activeDocCount } = await withUserScope(userId, async (tx) => {
+    const kb = await tx.query.knowledgeBases.findFirst({
+      where: and(
+        eq(knowledgeBases.id, kbId),
+        eq(knowledgeBases.userId, userId),
+      ),
+    })
+    if (!kb) return { kb: null, activeDocCount: 0 }
+
+    const [{ value: activeDocCount }] = await tx
+      .select({ value: count() })
+      .from(kbDocuments)
+      .where(
+        and(
+          eq(kbDocuments.kbId, kbId),
+          inArray(kbDocuments.status, ["queued", "processing"]),
+        ),
+      )
+
+    return { kb, activeDocCount }
   })
 
   if (!kb) {
@@ -101,18 +117,9 @@ export async function GET(
   // once and close — no pump scheduled. Runs AFTER IDOR check (kbId already
   // proven to belong to userId; mitigates T-28.1-05). Only applies on the
   // Vercel/Upstash path: the Docker pub/sub path is event-driven, not
-  // LRANGE-driven, so it has no burn problem to fix.
+  // LRANGE-driven, so it has no burn problem to fix. activeDocCount was
+  // already resolved above, in the same scope as the ownership check.
   if (useUpstashPolling) {
-    const [{ value: activeDocCount }] = await db
-      .select({ value: count() })
-      .from(kbDocuments)
-      .where(
-        and(
-          eq(kbDocuments.kbId, kbId),
-          inArray(kbDocuments.status, ["queued", "processing"]),
-        ),
-      )
-
     if (activeDocCount === 0) {
       const shortCircuitStream = await buildShortCircuitStream(kbId, lastIndex)
       return new Response(shortCircuitStream, {

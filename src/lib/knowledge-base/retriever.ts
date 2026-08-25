@@ -9,7 +9,7 @@
  */
 
 import { sql } from "drizzle-orm"
-import { db } from "@/lib/db"
+import { withUserScope } from "@/lib/db/scoped"
 import { embedQuery } from "./embeddings"
 
 // ---------------------------------------------------------------------------
@@ -73,17 +73,23 @@ export async function retrieveKnowledgeContext(
     // We convert to similarity score: 1 - distance.
     const embeddingStr = `[${queryEmbedding.join(",")}]`
 
-    const results = await db.execute(sql`
-      SELECT
-        content,
-        metadata,
-        1 - (embedding <=> ${embeddingStr}::vector) AS score
-      FROM knowledge_chunks
-      WHERE knowledge_base_id = ${config.knowledgeBaseId}
-        AND 1 - (embedding <=> ${embeddingStr}::vector) >= ${config.similarityThreshold}
-      ORDER BY embedding <=> ${embeddingStr}::vector
-      LIMIT ${config.topK}
-    `)
+    // knowledge_chunks has no user_id column of its own — this query filters
+    // only by knowledge_base_id, so RLS's subquery policy (knowledge_base_id
+    // IN (SELECT id FROM knowledge_bases WHERE user_id = ...)) is the ONLY
+    // tenant boundary here. Get this scope right.
+    const results = await withUserScope(userId, (tx) =>
+      tx.execute(sql`
+        SELECT
+          content,
+          metadata,
+          1 - (embedding <=> ${embeddingStr}::vector) AS score
+        FROM knowledge_chunks
+        WHERE knowledge_base_id = ${config.knowledgeBaseId}
+          AND 1 - (embedding <=> ${embeddingStr}::vector) >= ${config.similarityThreshold}
+        ORDER BY embedding <=> ${embeddingStr}::vector
+        LIMIT ${config.topK}
+      `)
+    )
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const rows = (results as any).rows ?? results ?? []

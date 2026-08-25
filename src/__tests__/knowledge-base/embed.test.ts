@@ -5,13 +5,16 @@ import { makeNimMock, makeNimEmbeddingResponse } from "./_helpers"
 // references are defined before the mock factory runs.
 const { credFindFirst } = vi.hoisted(() => ({ credFindFirst: vi.fn() }))
 
-vi.mock("@/lib/db", () => ({
-  db: {
+vi.mock("@/lib/db", () => {
+  const db = {
     query: {
       encryptedCredentials: { findFirst: credFindFirst },
     },
-  },
-}))
+    execute: vi.fn().mockResolvedValue(undefined),
+    transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(db)),
+  }
+  return { db }
+})
 vi.mock("@/lib/crypto", () => ({ decryptApiKey: () => "fake-nvidia-key" }))
 
 const nim = makeNimMock()

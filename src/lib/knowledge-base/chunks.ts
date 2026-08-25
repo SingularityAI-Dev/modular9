@@ -5,7 +5,7 @@
  */
 import "server-only"
 import { and, eq, asc, count as countFn } from "drizzle-orm"
-import { db } from "@/lib/db"
+import { withUserScope } from "@/lib/db/scoped"
 import { kbDocuments, knowledgeChunks } from "@/lib/db/schema"
 
 export interface ChunkRow {
@@ -28,44 +28,46 @@ export async function getChunksForDocument(
   docId: string,
   limit = 200,
 ): Promise<ChunkRow[]> {
-  // IDOR: confirm the document belongs to the requesting user
-  const docRow = await db.query.kbDocuments.findFirst({
-    where: and(
-      eq(kbDocuments.id, docId),
-      eq(kbDocuments.kbId, kbId),
-      eq(kbDocuments.userId, userId),
-    ),
-  })
-  if (!docRow) return []
-
-  // Get total chunk count for this document
-  const totalResult = await db
-    .select({ total: countFn() })
-    .from(knowledgeChunks)
-    .where(eq(knowledgeChunks.documentId, docId))
-
-  const total = totalResult[0]?.total ?? 0
-
-  if (total === 0) return []
-
-  // Fetch up to `limit` chunks ordered by chunkIndex (metadata.chunkIndex)
-  const rows = await db
-    .select({
-      id: knowledgeChunks.id,
-      content: knowledgeChunks.content,
-      metadata: knowledgeChunks.metadata,
-      documentId: knowledgeChunks.documentId,
+  return withUserScope(userId, async (tx) => {
+    // IDOR: confirm the document belongs to the requesting user
+    const docRow = await tx.query.kbDocuments.findFirst({
+      where: and(
+        eq(kbDocuments.id, docId),
+        eq(kbDocuments.kbId, kbId),
+        eq(kbDocuments.userId, userId),
+      ),
     })
-    .from(knowledgeChunks)
-    .where(eq(knowledgeChunks.documentId, docId))
-    .orderBy(asc(knowledgeChunks.createdAt))
-    .limit(Math.min(limit, 200))
+    if (!docRow) return []
 
-  return rows.map((row, idx) => ({
-    id: row.id,
-    text: row.content,
-    sourceRef: docRow.sourceRef,
-    position: idx + 1,
-    total,
-  }))
+    // Get total chunk count for this document
+    const totalResult = await tx
+      .select({ total: countFn() })
+      .from(knowledgeChunks)
+      .where(eq(knowledgeChunks.documentId, docId))
+
+    const total = totalResult[0]?.total ?? 0
+
+    if (total === 0) return []
+
+    // Fetch up to `limit` chunks ordered by chunkIndex (metadata.chunkIndex)
+    const rows = await tx
+      .select({
+        id: knowledgeChunks.id,
+        content: knowledgeChunks.content,
+        metadata: knowledgeChunks.metadata,
+        documentId: knowledgeChunks.documentId,
+      })
+      .from(knowledgeChunks)
+      .where(eq(knowledgeChunks.documentId, docId))
+      .orderBy(asc(knowledgeChunks.createdAt))
+      .limit(Math.min(limit, 200))
+
+    return rows.map((row, idx) => ({
+      id: row.id,
+      text: row.content,
+      sourceRef: docRow.sourceRef,
+      position: idx + 1,
+      total,
+    }))
+  })
 }

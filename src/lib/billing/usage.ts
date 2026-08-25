@@ -14,6 +14,7 @@
 
 import { and, eq, gte, lt, sql } from "drizzle-orm"
 import { db } from "@/lib/db"
+import { withUserScope } from "@/lib/db/scoped"
 import { executionHistory, users } from "@/lib/db/schema"
 import { getPlan, type Plan } from "./plans"
 
@@ -54,19 +55,21 @@ export async function getPeriodUsage(
   userId: string,
   period: BillingPeriod
 ): Promise<{ tokensUsed: number; runs: number }> {
-  const [row] = await db
-    .select({
-      tokensUsed: sql<number>`COALESCE(SUM(${executionHistory.tokenUsed}), 0)::int`,
-      runs: sql<number>`COUNT(*)::int`,
-    })
-    .from(executionHistory)
-    .where(
-      and(
-        eq(executionHistory.userId, userId),
-        gte(executionHistory.createdAt, period.start),
-        lt(executionHistory.createdAt, period.end)
+  const [row] = await withUserScope(userId, (tx) =>
+    tx
+      .select({
+        tokensUsed: sql<number>`COALESCE(SUM(${executionHistory.tokenUsed}), 0)::int`,
+        runs: sql<number>`COUNT(*)::int`,
+      })
+      .from(executionHistory)
+      .where(
+        and(
+          eq(executionHistory.userId, userId),
+          gte(executionHistory.createdAt, period.start),
+          lt(executionHistory.createdAt, period.end)
+        )
       )
-    )
+  )
 
   return { tokensUsed: Number(row?.tokensUsed ?? 0), runs: Number(row?.runs ?? 0) }
 }

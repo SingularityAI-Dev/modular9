@@ -7,7 +7,7 @@
  */
 import "server-only"
 import { eq, desc } from "drizzle-orm"
-import { db } from "@/lib/db"
+import { withUserScope } from "@/lib/db/scoped"
 import { knowledgeBases } from "@/lib/db/schema"
 
 export interface KnowledgeBaseListRow {
@@ -21,18 +21,20 @@ export interface KnowledgeBaseListRow {
 }
 
 export async function listKnowledgeBasesForUser(userId: string): Promise<KnowledgeBaseListRow[]> {
-  const rows = await db
-    .select({
-      id: knowledgeBases.id,
-      name: knowledgeBases.name,
-      description: knowledgeBases.description,
-      documentCount: knowledgeBases.documentCount,
-      chunkCount: knowledgeBases.chunkCount,
-      updatedAt: knowledgeBases.updatedAt,
-      createdAt: knowledgeBases.createdAt,
-    })
-    .from(knowledgeBases)
-    .where(eq(knowledgeBases.userId, userId))
-    .orderBy(desc(knowledgeBases.updatedAt))
+  const rows = await withUserScope(userId, (tx) =>
+    tx
+      .select({
+        id: knowledgeBases.id,
+        name: knowledgeBases.name,
+        description: knowledgeBases.description,
+        documentCount: knowledgeBases.documentCount,
+        chunkCount: knowledgeBases.chunkCount,
+        updatedAt: knowledgeBases.updatedAt,
+        createdAt: knowledgeBases.createdAt,
+      })
+      .from(knowledgeBases)
+      .where(eq(knowledgeBases.userId, userId))
+      .orderBy(desc(knowledgeBases.updatedAt))
+  )
   return rows as KnowledgeBaseListRow[]
 }

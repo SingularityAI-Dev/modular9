@@ -23,7 +23,7 @@
  */
 
 import { Queue } from "bullmq"
-import { db } from "@/lib/db"
+import { withUserScope } from "@/lib/db/scoped"
 import { kbDocuments } from "@/lib/db/schema"
 import {
   type KBIngestJobData,
@@ -157,16 +157,18 @@ export async function enqueueIngest(
 
   // 1. INSERT kb_documents row with status='queued' — returns documentId.
   //    If this throws, nothing is enqueued (caller sees the error).
-  const inserted = await db
-    .insert(kbDocuments)
-    .values({
-      kbId,
-      userId,
-      sourceRef,
-      sourceType,
-      status: "queued",
-    })
-    .returning({ id: kbDocuments.id })
+  const inserted = await withUserScope(userId, (tx) =>
+    tx
+      .insert(kbDocuments)
+      .values({
+        kbId,
+        userId,
+        sourceRef,
+        sourceType,
+        status: "queued",
+      })
+      .returning({ id: kbDocuments.id })
+  )
 
   const documentId = inserted[0]?.id
   if (!documentId) {
