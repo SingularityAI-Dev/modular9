@@ -54,9 +54,36 @@ export function assertNonSentinelUserId(userId: string): void {
  * the guest user row exists (FK requirement on workflows/credentials).
  */
 let guestEnsured = false
+// Track which session user IDs have been confirmed/upserted in the local DB
+const ensuredSessionUsers = new Set<string>()
+
 export async function getSessionUserId(): Promise<string> {
   const session = await auth()
-  if (session?.user?.id) return session.user.id
+
+  if (session?.user?.id) {
+    const userId = session.user.id
+
+    // Dev-only: if the JWT user doesn't exist in the local DB (e.g. after
+    // switching from Neon cloud → local Postgres), upsert them so FK
+    // constraints on encrypted_credentials etc. never fail. This is a no-op
+    // when the user already exists (onConflictDoNothing). Production is
+    // unaffected — the DrizzleAdapter always creates the user row on first
+    // OAuth sign-in against the same DB the session JWT was issued for.
+    if (process.env.NODE_ENV !== "production" && !ensuredSessionUsers.has(userId)) {
+      await db
+        .insert(users)
+        .values({
+          id: userId,
+          email: session.user.email ?? `${userId}@synced.local`,
+          name: session.user.name ?? null,
+          image: session.user.image ?? null,
+        })
+        .onConflictDoNothing()
+      ensuredSessionUsers.add(userId)
+    }
+
+    return userId
+  }
 
   if (process.env.NODE_ENV === "production") {
     throw new UnauthenticatedError()

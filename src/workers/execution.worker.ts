@@ -535,46 +535,48 @@ const httpServer = createServer((req, res) => {
   res.writeHead(404).end()
 })
 
-httpServer.listen(PORT, () => {
-  console.log(`[worker] HTTP keepalive server listening on :${PORT}`)
-})
-
 // ---------------------------------------------------------------------------
-// Self-ping keepalive — prevents Render free-tier 15-min spin-down.
-// RENDER_EXTERNAL_URL is injected automatically by Render for web services.
-// Locally this is a no-op (env var unset).
+// Runtime-only side effects: HTTP server, keepalive, and signal handlers.
+// Guarded so that importing this module in Vitest (for `publishKBProgress`
+// testability) does not bind a port or install process-level handlers.
 // ---------------------------------------------------------------------------
 
-const KEEPALIVE_INTERVAL_MS = 10 * 60 * 1000
-const externalUrl = process.env.RENDER_EXTERNAL_URL
-const keepaliveTimer: NodeJS.Timeout | null = externalUrl
-  ? setInterval(() => {
-      fetch(`${externalUrl}/health`)
-        .then((r) => console.log(`[worker] keepalive ping ${r.status}`))
-        .catch((e: unknown) => {
-          const msg = e instanceof Error ? e.message : String(e)
-          console.warn(`[worker] keepalive ping failed:`, msg)
-        })
-    }, KEEPALIVE_INTERVAL_MS)
-  : null
+if (!process.env.VITEST) {
+  httpServer.listen(PORT, () => {
+    console.log(`[worker] HTTP keepalive server listening on :${PORT}`)
+  })
 
-// ---------------------------------------------------------------------------
-// Graceful shutdown
-// ---------------------------------------------------------------------------
+  // Self-ping keepalive — prevents Render free-tier 15-min spin-down.
+  // RENDER_EXTERNAL_URL is injected automatically by Render for web services.
+  // Locally this is a no-op (env var unset).
+  const KEEPALIVE_INTERVAL_MS = 10 * 60 * 1000
+  const externalUrl = process.env.RENDER_EXTERNAL_URL
+  const keepaliveTimer: NodeJS.Timeout | null = externalUrl
+    ? setInterval(() => {
+        fetch(`${externalUrl}/health`)
+          .then((r) => console.log(`[worker] keepalive ping ${r.status}`))
+          .catch((e: unknown) => {
+            const msg = e instanceof Error ? e.message : String(e)
+            console.warn(`[worker] keepalive ping failed:`, msg)
+          })
+      }, KEEPALIVE_INTERVAL_MS)
+    : null
 
-async function shutdown(signal: string): Promise<void> {
-  console.log(`[worker] Received ${signal} — shutting down gracefully`)
-  if (keepaliveTimer) clearInterval(keepaliveTimer)
-  await new Promise<void>((resolve) => httpServer.close(() => resolve()))
-  await worker.close()
-  await kbIngestWorker.close()  // Phase 26: close kb-ingest worker alongside main worker
-  process.exit(0)
+  // Graceful shutdown
+  async function shutdown(signal: string): Promise<void> {
+    console.log(`[worker] Received ${signal} — shutting down gracefully`)
+    if (keepaliveTimer) clearInterval(keepaliveTimer)
+    await new Promise<void>((resolve) => httpServer.close(() => resolve()))
+    await worker.close()
+    await kbIngestWorker.close()  // Phase 26: close kb-ingest worker alongside main worker
+    process.exit(0)
+  }
+
+  process.on("SIGTERM", () => {
+    void shutdown("SIGTERM")
+  })
+
+  process.on("SIGINT", () => {
+    void shutdown("SIGINT")
+  })
 }
-
-process.on("SIGTERM", () => {
-  void shutdown("SIGTERM")
-})
-
-process.on("SIGINT", () => {
-  void shutdown("SIGINT")
-})

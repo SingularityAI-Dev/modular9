@@ -37,9 +37,10 @@ describe("pickComposerModel", () => {
     expect(pickComposerModel(new Set(["nvidia", "openai"]))).toBe(COMPOSER_MODELS.openai)
   })
 
-  it("falls back to the NIM default (qwen3-coder) with only an NVIDIA key", () => {
-    expect(pickComposerModel(new Set(["nvidia"]))).toBe(DEFAULT_COMPOSER_MODEL)
-    expect(DEFAULT_COMPOSER_MODEL).toBe("qwen/qwen3-coder-480b-a35b-instruct")
+  it("falls back to the NIM default with only an NVIDIA key", () => {
+    // NVIDIA is the fallback
+    expect(DEFAULT_COMPOSER_MODEL).toBe("nvidia/llama-3.3-nemotron-super-49b-v1")
+    expect(pickComposerModel(new Set(["nvidia"]))).toBe("nvidia/llama-3.3-nemotron-super-49b-v1")
   })
 
   it("falls back to the NIM default when no BYOK keys exist", () => {

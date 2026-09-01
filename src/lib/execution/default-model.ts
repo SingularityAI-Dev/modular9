@@ -37,7 +37,7 @@ export const DEFAULT_SUMMARIZER_MODEL = "meta/llama-3.3-70b-instruct"
  * 57s (over the 60s timeout). qwen3-coder-480b: 7/7 completion, 6/7 clean, 3/3
  * destination connectors, median 45s.
  */
-export const DEFAULT_COMPOSER_MODEL = "qwen/qwen3-coder-480b-a35b-instruct"
+export const DEFAULT_COMPOSER_MODEL = "nvidia/llama-3.3-nemotron-super-49b-v1"
 
 /**
  * Curated per-provider Composer models for the credential-aware resolver

@@ -75,7 +75,6 @@ export const SUPPORTED_MODEL_GROUPS = [
       { value: 'qwen/qwen3.5-397b-a17b', label: 'Qwen 3.5 397B' },
       { value: 'qwen/qwen3.5-122b-a10b', label: 'Qwen 3.5 122B' },
       { value: 'qwen/qwq-32b', label: 'QwQ 32B' },
-      { value: 'qwen/qwen3-coder-480b-a35b-instruct', label: 'Qwen3 Coder 480B' },
       { value: 'qwen/qwen3-next-80b-a3b-instruct', label: 'Qwen3 Next 80B' },
       { value: 'qwen/qwen2.5-72b-instruct', label: 'Qwen 2.5 72B' },
       { value: 'qwen/qwen2.5-coder-32b-instruct', label: 'Qwen 2.5 Coder 32B' },

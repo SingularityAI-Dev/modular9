@@ -101,7 +101,7 @@ export default async function SettingsPage() {
             Used as the default for new nodes. Override per-node on the canvas.
           </p>
         </div>
-        <DefaultModelSelector currentModel={defaultModel} />
+        <DefaultModelSelector currentModel={defaultModel} savedProviders={savedKeys.map((k) => k.provider)} />
       </section>
 
       <Separator />

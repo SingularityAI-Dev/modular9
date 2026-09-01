@@ -12,23 +12,32 @@ type Provider = (typeof SUPPORTED_PROVIDERS)[number]
 
 // Anthropic entries derive from the SSOT (default-model.ts) so retiring a model
 // is a one-line change there, never a hardcode to chase across files.
-const SUPPORTED_MODELS: string[] = [
-  "gpt-4o-mini",
-  "gpt-4o",
-  ...ANTHROPIC_MODELS.map((m) => m.value),
-  "gemini-2.0-flash",
-  "gemini-1.5-pro",
-  "openrouter/auto",
-  "deepseek-ai/deepseek-v3.2",
+// All other groups mirror the DefaultModelSelector groups exactly so the
+// allowed-model set can never drift from what the UI presents.
+const SUPPORTED_MODELS: ReadonlySet<string> = new Set([
+  // NVIDIA NIM (free tier — always available)
   "nvidia/llama-3.3-nemotron-super-49b-v1",
   "nvidia/llama-3.1-nemotron-ultra-253b-v1",
   "meta/llama-4-maverick-17b-128e-instruct",
   "meta/llama-4-scout-17b-16e-instruct",
   "meta/llama-3.3-70b-instruct",
+  "deepseek-ai/deepseek-v3.2",
   "mistralai/mistral-large-2-instruct",
   "qwen/qwen3.5-122b-a10b",
   "qwen/qwq-32b",
-]
+  // OpenAI
+  "gpt-4o-mini",
+  "gpt-4o",
+  // Anthropic (SSOT)
+  ...ANTHROPIC_MODELS.map((m) => m.value),
+  // Google Gemini
+  "gemini-2.5-pro",
+  "gemini-2.5-flash",
+  "gemini-2.0-flash",
+  "gemini-1.5-pro",
+  // OpenRouter
+  "openrouter/auto",
+])
 
 /**
  * Save or update an API key for a provider. Encrypts before storage.
@@ -220,7 +229,7 @@ export async function testConnection(
 export async function saveDefaultModel(model: string) {
   const userId = await getSessionUserId()
 
-  if (!SUPPORTED_MODELS.includes(model)) {
+  if (!SUPPORTED_MODELS.has(model)) {
     throw new Error(`Unsupported model: ${model}`)
   }
 
