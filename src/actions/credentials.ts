@@ -7,7 +7,11 @@ import { encryptApiKey, decryptApiKey, maskApiKey } from "@/lib/crypto"
 import { eq, and } from "drizzle-orm"
 import { getAllowedModelValues } from "@/lib/models/catalog"
 
-const SUPPORTED_PROVIDERS = ["openai", "anthropic", "gemini", "openrouter", "nvidia", "firecrawl"] as const
+const SUPPORTED_PROVIDERS = [
+  "anthropic", "openai", "gemini", "openrouter",
+  "huggingface", "groq", "mistral", "cerebras", "together", "deepinfra",
+  "nvidia", "firecrawl",
+] as const
 type Provider = (typeof SUPPORTED_PROVIDERS)[number]
 
 
@@ -140,6 +144,46 @@ const PROVIDER_PROBES: Record<
     url: () => "https://api.firecrawl.dev/v1/team/credit-usage",
     headers: (key) => ({ Authorization: `Bearer ${key}` }),
     invalidStatuses: [401, 403],
+  },
+  // Groq/Mistral/Cerebras/Together/DeepInfra reject a bad key on /models, so
+  // the model list itself validates the key (verified 2026-09-02). Hugging
+  // Face's /v1/models is public, so its key test hits the authenticated
+  // whoami-v2 instead, or any string would pass.
+  huggingface: {
+    name: "Hugging Face",
+    url: () => "https://huggingface.co/api/whoami-v2",
+    headers: (key) => ({ Authorization: `Bearer ${key}` }),
+    invalidStatuses: [401],
+  },
+  groq: {
+    name: "Groq",
+    url: () => "https://api.groq.com/openai/v1/models",
+    headers: (key) => ({ Authorization: `Bearer ${key}` }),
+    invalidStatuses: [401],
+  },
+  mistral: {
+    name: "Mistral AI",
+    url: () => "https://api.mistral.ai/v1/models",
+    headers: (key) => ({ Authorization: `Bearer ${key}` }),
+    invalidStatuses: [401],
+  },
+  cerebras: {
+    name: "Cerebras",
+    url: () => "https://api.cerebras.ai/v1/models",
+    headers: (key) => ({ Authorization: `Bearer ${key}` }),
+    invalidStatuses: [401, 403],
+  },
+  together: {
+    name: "Together AI",
+    url: () => "https://api.together.xyz/v1/models",
+    headers: (key) => ({ Authorization: `Bearer ${key}` }),
+    invalidStatuses: [401],
+  },
+  deepinfra: {
+    name: "DeepInfra",
+    url: () => "https://api.deepinfra.com/v1/openai/models",
+    headers: (key) => ({ Authorization: `Bearer ${key}` }),
+    invalidStatuses: [401],
   },
 }
 

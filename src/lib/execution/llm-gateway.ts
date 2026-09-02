@@ -39,6 +39,12 @@ export function inferProvider(model: string): ProviderId {
 const OPENAI_COMPATIBLE_BASE_URLS: Partial<Record<ProviderId, string>> = {
   gemini: "https://generativelanguage.googleapis.com/v1beta/openai/",
   openrouter: "https://openrouter.ai/api/v1",
+  huggingface: "https://router.huggingface.co/v1",
+  groq: "https://api.groq.com/openai/v1",
+  mistral: "https://api.mistral.ai/v1",
+  cerebras: "https://api.cerebras.ai/v1",
+  together: "https://api.together.xyz/v1",
+  deepinfra: "https://api.deepinfra.com/v1/openai",
 }
 
 // ---------------------------------------------------------------------------

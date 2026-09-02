@@ -11,11 +11,17 @@ import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 
 const PROVIDERS = [
-  { id: "openai", label: "OpenAI" },
   { id: "anthropic", label: "Anthropic" },
+  { id: "openai", label: "OpenAI" },
   { id: "gemini", label: "Google Gemini" },
   { id: "openrouter", label: "OpenRouter" },
-  { id: "nvidia", label: "Nvidia NIM" },
+  { id: "huggingface", label: "Hugging Face" },
+  { id: "groq", label: "Groq" },
+  { id: "mistral", label: "Mistral AI" },
+  { id: "cerebras", label: "Cerebras" },
+  { id: "together", label: "Together AI" },
+  { id: "deepinfra", label: "DeepInfra" },
+  { id: "nvidia", label: "Nvidia NIM (models may not run on your account)" },
   { id: "firecrawl", label: "Firecrawl" },
 ]
 

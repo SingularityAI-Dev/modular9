@@ -88,8 +88,47 @@ const NON_CHAT_MARKERS = [
   "vila",
   "neva",
   "cosmos",
-  "ising",
-  "muse",
+  "ising-calibration",
+  "muse-glimmer",
+  // Image / audio / embedding families seen on Together, DeepInfra and the HF
+  // router. The picker is chat-only; anything here would fail if selected.
+  "chatterbox",
+  "speech",
+  "audio",
+  "flux",
+  "stable-diffusion",
+  "sdxl",
+  "sd3",
+  "bark",
+  "kokoro",
+  "musicgen",
+  "wav2vec",
+  "bge-",
+  "bge_",
+  "e5-",
+  "gte-",
+  "sentence-transformers",
+  "all-minilm",
+  "clip-",
+  "flux.1",
+  "playground-v",
+  "-vae",
+  "t2v",
+  "i2v",
+  "pixverse",
+  "-video",
+  "cogvideo",
+  "hunyuan-video",
+  "seedance",
+  "ltx-video",
+  "thinking",
+  "tuned",
+  "learnlm",
+  "embedding",
+  "-ocr",
+  "guard",
+  "-tts",
+  "asr",
 ]
 
 function looksLikeChatModel(id: string): boolean {
@@ -169,9 +208,75 @@ const CATALOG_SOURCES: Record<ProviderId, CatalogSource> = {
         .filter((m) => m.id),
     isChatModel: looksLikeChatModel,
   },
+  // All six below are standard OpenAI-compatible providers. Their model list
+  // and their inference share one authorization, so a key that lists can run
+  // (the opposite of NVIDIA). Verified 2026-09-02: groq/mistral/cerebras/
+  // together reject a bad key on /models (401/403), so the list validates the
+  // key; deepinfra rejects a bad key too; huggingface's /v1/models is public,
+  // so it carries a verifyUrl precondition (whoami-v2) like OpenRouter.
+  huggingface: {
+    url: () => "https://router.huggingface.co/v1/models",
+    verifyUrl: () => "https://huggingface.co/api/whoami-v2",
+    headers: (key) => ({ Authorization: `Bearer ${key}` }),
+    parse: (body) =>
+      asArray(body, "data")
+        .map((row) => ({ id: readString(row, "id") ?? "" }))
+        .filter((m) => m.id),
+    isChatModel: looksLikeChatModel,
+  },
+  groq: {
+    url: () => "https://api.groq.com/openai/v1/models",
+    headers: (key) => ({ Authorization: `Bearer ${key}` }),
+    parse: (body) =>
+      asArray(body, "data")
+        .map((row) => ({ id: readString(row, "id") ?? "" }))
+        .filter((m) => m.id),
+    isChatModel: looksLikeChatModel,
+  },
+  mistral: {
+    url: () => "https://api.mistral.ai/v1/models",
+    headers: (key) => ({ Authorization: `Bearer ${key}` }),
+    parse: (body) =>
+      asArray(body, "data")
+        .map((row) => ({ id: readString(row, "id") ?? "" }))
+        .filter((m) => m.id),
+    isChatModel: looksLikeChatModel,
+  },
+  cerebras: {
+    url: () => "https://api.cerebras.ai/v1/models",
+    headers: (key) => ({ Authorization: `Bearer ${key}` }),
+    parse: (body) =>
+      asArray(body, "data")
+        .map((row) => ({ id: readString(row, "id") ?? "" }))
+        .filter((m) => m.id),
+    isChatModel: looksLikeChatModel,
+  },
+  together: {
+    url: () => "https://api.together.xyz/v1/models",
+    headers: (key) => ({ Authorization: `Bearer ${key}` }),
+    // Together has historically returned a bare array as well as {data:[]};
+    // accept either so a shape change on their side does not blank the group.
+    parse: (body) => {
+      const rows = Array.isArray(body) ? (body as unknown[]) : asArray(body, "data")
+      return rows.map((row) => ({ id: readString(row, "id") ?? "" })).filter((m) => m.id)
+    },
+    isChatModel: looksLikeChatModel,
+  },
+  deepinfra: {
+    url: () => "https://api.deepinfra.com/v1/openai/models",
+    headers: (key) => ({ Authorization: `Bearer ${key}` }),
+    parse: (body) =>
+      asArray(body, "data")
+        .map((row) => ({ id: readString(row, "id") ?? "" }))
+        .filter((m) => m.id),
+    isChatModel: looksLikeChatModel,
+  },
 }
 
 const CATALOG_FETCH_TIMEOUT_MS = 10_000
+
+/** Keep the picker usable when a provider lists hundreds of models. */
+const MAX_MODELS_PER_PROVIDER = 200
 
 /**
  * Fetch one provider's model list with the given key. Throws on any non-OK
@@ -209,6 +314,7 @@ export async function fetchProviderModels(
     .filter((m) => (seen.has(m.id) ? false : (seen.add(m.id), true)))
     .map((m) => ({ value: qualifyModel(provider, m.id), label: m.label ?? m.id }))
     .sort((a, b) => a.label.localeCompare(b.label))
+    .slice(0, MAX_MODELS_PER_PROVIDER)
 }
 
 // ---------------------------------------------------------------------------

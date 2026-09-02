@@ -17,12 +17,10 @@
 
 import { createHash } from "node:crypto"
 import { Redis } from "ioredis"
-import { eq } from "drizzle-orm"
 
-import { DEFAULT_NVIDIA_MODEL, DEFAULT_OPENAI_MODEL, DEFAULT_ANTHROPIC_MODEL } from "./default-model"
+import { pickComposerModelFromCatalog, DEFAULT_MODEL } from "./default-model"
+import { getUserModelCatalog } from "@/lib/models/catalog"
 import { callLLM } from "@/lib/execution/llm-gateway"
-import { withUserScope } from "@/lib/db/scoped"
-import { encryptedCredentials } from "@/lib/db/schema"
 import type { ExecutionEvent } from "@/types/execution"
 
 // ---------------------------------------------------------------------------
@@ -35,12 +33,7 @@ const LOOK_AHEAD_TOKEN_CEILING = 8000
 /** Characters-per-token approximation (÷4 heuristic — safe over-estimate) */
 const CHARS_PER_TOKEN_ESTIMATE = 4
 
-/** Preferred filter model per provider — NVIDIA is free, so it's first choice */
-const FILTER_MODELS: Record<string, string> = {
-  nvidia: DEFAULT_NVIDIA_MODEL,
-  openai: DEFAULT_OPENAI_MODEL,
-  anthropic: DEFAULT_ANTHROPIC_MODEL,
-}
+
 
 /**
  * Patterns that indicate a pass-through filter instruction — no LLM call needed.
@@ -357,23 +350,15 @@ export function isTrivialFilterInstruction(instruction: string): boolean {
 }
 
 export async function resolveFilterModel(userId: string): Promise<string> {
-  const credentials = await withUserScope(userId, (tx) =>
-    tx
-      .select({ provider: encryptedCredentials.provider })
-      .from(encryptedCredentials)
-      .where(eq(encryptedCredentials.userId, userId))
-  )
-
-  const providers = new Set(credentials.map((c) => c.provider))
-
-  // Prefer NVIDIA (free tier), then OpenAI, then Anthropic
-  for (const preferred of ["nvidia", "openai", "anthropic"] as const) {
-    if (providers.has(preferred)) {
-       
-      return FILTER_MODELS[preferred]!
-    }
+  // Same selection as the Composer: a fast, non-reasoning model from the
+  // tenant's live catalog in priority order (NVIDIA last). The look-ahead
+  // filter is a quick transform, so a reasoning model would be wasteful; it is
+  // excluded by pickComposerModelFromCatalog. On no reachable model, fall back
+  // to the platform default so callLLM surfaces the missing-credential error.
+  try {
+    const groups = await getUserModelCatalog(userId)
+    return pickComposerModelFromCatalog(groups) ?? DEFAULT_MODEL
+  } catch {
+    return DEFAULT_MODEL
   }
-
-  // No BYOK keys at all — return default (callLLM will surface the error to the user)
-  return "gpt-4o-mini"
 }

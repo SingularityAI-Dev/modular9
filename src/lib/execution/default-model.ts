@@ -81,13 +81,18 @@ export const COMPOSER_MODEL_PREFERENCES: ReadonlyArray<{
   { provider: "gemini", patterns: [/pro$/i, /pro\b/i, /flash$/i, /flash\b/i] },
   {
     provider: "openrouter",
-    patterns: [/^anthropic\/.*sonnet/i, /^openai\/gpt-4o$/i, /^openai\/gpt-4/i, /^google\/.*pro/i],
+    patterns: [/^anthropic\/.*sonnet/i, /^openai\/gpt-4o$/i, /^openai\/gpt-4/i, /^google\/.*pro/i, /-70b/i],
   },
+  { provider: "huggingface", patterns: [/llama-3\.3-70b/i, /qwen.*72b/i, /qwen3.*(80b|122b|235b)/i, /-70b/i] },
+  { provider: "groq", patterns: [/llama-3\.3-70b/i, /llama-3\.1-70b/i, /qwen.*32b/i, /-70b/i] },
+  { provider: "mistral", patterns: [/mistral-large/i, /mistral-medium/i, /-large/i] },
+  { provider: "cerebras", patterns: [/llama-3\.3-70b/i, /llama-3\.1-70b/i, /qwen.*(32b|235b)/i, /-70b/i] },
+  { provider: "together", patterns: [/llama-3\.3-70b/i, /qwen.*72b/i, /mixtral-8x22b/i, /-70b/i] },
+  { provider: "deepinfra", patterns: [/llama-3\.3-70b/i, /qwen.*72b/i, /-70b/i] },
   {
     provider: "nvidia",
-    // Instruct-tuned, non-reasoning families NIM serves as of 2026-09-02.
-    // "nemotron-super" is deliberately NOT here any more: the only super left
-    // on NIM is nemotron-3-super-120b, which is reasoning-mandatory.
+    // Last resort. Instruct-tuned, non-reasoning families NIM serves as of
+    // 2026-09-02, IF the account is provisioned to run them (many are not).
     patterns: [
       /llama-3\.1-nemotron-70b-instruct/i,
       /nemotron-51b-instruct/i,
@@ -189,44 +194,24 @@ export function pickDefaultModelFromCatalog(
 }
 
 /**
- * Utility tier for background/cheap call sites (workflow summarizer,
- * improve-prompt). FREE-FIRST ordering (nvidia, then openai, then anthropic),
- * the same ordering as the look-ahead filter and the INVERSE of
- * COMPOSER_MODEL_PREFERENCES' reliability-first ordering: these are low-stakes utility
- * calls where a free NVIDIA key should win when present. Values compose
- * strictly from the existing exported constants, no new model strings.
+ * Utility-model fallback chain from the tenant's live catalog: one eligible
+ * chat model per provider, in the SAME priority order as the Composer
+ * (COMPOSER_MODEL_PREFERENCES, NVIDIA last), so a low-stakes summarizer or
+ * improve-prompt call runs on whatever the tenant can actually reach and never
+ * defaults to NVIDIA's list-but-cannot-run models. Reasoning models are
+ * excluded (a summarizer does not need <think>). Returns [] when the catalog is
+ * empty; the caller then uses DEFAULT_SUMMARIZER_MODEL, preserving the old
+ * no-keys behaviour where callLLM surfaces MissingCredentialError.
  */
-export const UTILITY_MODELS: { nvidia: string; openai: string; anthropic: string } = {
-  nvidia: DEFAULT_SUMMARIZER_MODEL,
-  openai: DEFAULT_OPENAI_MODEL,
-  anthropic: DEFAULT_ANTHROPIC_MODEL,
-}
-
-/**
- * Pure selection for the credential-aware utility model: given the providers a
- * user holds BYOK keys for, pick the utility model in free-first order. Falls
- * back to DEFAULT_SUMMARIZER_MODEL when the user has no keys, preserving the
- * prior behavior: callLLM surfaces the missing-credential error as before.
- * Split out from the DB query (resolveUtilityModel in model-resolver.ts) so it
- * is unit-testable without a database.
- */
-export function pickUtilityModel(providers: Set<string>): string {
-  return pickUtilityModelChain(providers)[0]
-}
-
-/**
- * Ordered fallback chain for utility calls: every utility model the user can
- * actually reach, in free-first order (nvidia, then openai, then anthropic).
- * The caller (callUtilityLLMWithFallback) walks the chain, advancing to the
- * next provider when one fails transiently. When the user holds no BYOK keys
- * the chain is the single DEFAULT_SUMMARIZER_MODEL, preserving prior behavior:
- * callLLM surfaces the missing-credential error exactly as before. Values
- * compose strictly from the existing SSOT constants, no new model strings.
- */
-export function pickUtilityModelChain(providers: Set<string>): string[] {
+export function pickUtilityModelChainFromCatalog(
+  groups: ReadonlyArray<ComposerCatalogGroup>
+): string[] {
   const chain: string[] = []
-  if (providers.has("nvidia")) chain.push(UTILITY_MODELS.nvidia)
-  if (providers.has("openai")) chain.push(UTILITY_MODELS.openai)
-  if (providers.has("anthropic")) chain.push(UTILITY_MODELS.anthropic)
-  return chain.length > 0 ? chain : [DEFAULT_SUMMARIZER_MODEL]
+  for (const preference of COMPOSER_MODEL_PREFERENCES) {
+    const group = groups.find((g) => g.provider === preference.provider)
+    if (!group || group.models.length === 0) continue
+    const hit = group.models.find((m) => !COMPOSER_EXCLUDED_MODEL_PATTERN.test(wireId(m.value)))
+    if (hit) chain.push(hit.value)
+  }
+  return chain
 }

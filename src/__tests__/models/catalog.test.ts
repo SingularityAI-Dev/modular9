@@ -161,6 +161,68 @@ describe("nvidia", () => {
   })
 })
 
+describe("new OpenAI-compatible providers", () => {
+  it("groq: qualifies chat models and drops whisper/guard", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        data: [
+          { id: "llama-3.3-70b-versatile" },
+          { id: "whisper-large-v3" },
+          { id: "meta-llama/llama-guard-4-12b" },
+        ],
+      })
+    )
+    const models = await fetchProviderModels("groq", "gsk-test")
+    expect(models.map((m) => m.value)).toEqual(["groq:llama-3.3-70b-versatile"])
+  })
+
+  it("together: tolerates a bare-array response shape", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => [
+        { id: "meta-llama/Llama-3.3-70B-Instruct-Turbo" },
+        { id: "BAAI/bge-large-en-v1.5" },
+      ],
+    } as Response)
+    const models = await fetchProviderModels("together", "sk-test")
+    expect(models.map((m) => m.value)).toEqual([
+      "together:meta-llama/Llama-3.3-70B-Instruct-Turbo",
+    ])
+  })
+
+  it("deepinfra: drops audio/image models, keeps chat", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        data: [
+          { id: "meta-llama/Llama-3.3-70B-Instruct" },
+          { id: "ResembleAI/chatterbox-turbo" },
+          { id: "black-forest-labs/FLUX.1-dev" },
+        ],
+      })
+    )
+    const models = await fetchProviderModels("deepinfra", "sk-test")
+    expect(models.map((m) => m.value)).toEqual(["deepinfra:meta-llama/Llama-3.3-70B-Instruct"])
+  })
+
+  it("huggingface: validates the key against whoami-v2 before trusting the public list", async () => {
+    // The HF router /v1/models is public, so without the precondition a bad key
+    // would fill the picker. whoami-v2 401s on a bad token.
+    fetchMock.mockResolvedValueOnce(jsonResponse({ error: "invalid" }, 401))
+    await expect(fetchProviderModels("huggingface", "bad")).rejects.toThrow(
+      /rejected the saved API key \(401\)/
+    )
+    expect(fetchMock.mock.calls[0][0]).toBe("https://huggingface.co/api/whoami-v2")
+  })
+
+  it("huggingface: lists chat models once the key checks out", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ name: "geez" }))
+    fetchMock.mockResolvedValue(jsonResponse({ data: [{ id: "zai-org/GLM-5.3-Flash" }] }))
+    const models = await fetchProviderModels("huggingface", "hf_test")
+    expect(models.map((m) => m.value)).toEqual(["huggingface:zai-org/GLM-5.3-Flash"])
+  })
+})
+
 describe("shared behaviour", () => {
   it("de-duplicates repeated ids", async () => {
     fetchMock.mockResolvedValue(

@@ -8,10 +8,8 @@
  * database.
  */
 
-import { withUserScope } from "@/lib/db/scoped"
-import { encryptedCredentials } from "@/lib/db/schema"
-import { eq } from "drizzle-orm"
-import { pickUtilityModelChain } from "@/lib/execution/default-model"
+import { pickUtilityModelChainFromCatalog, DEFAULT_SUMMARIZER_MODEL } from "@/lib/execution/default-model"
+import { getUserModelCatalog } from "@/lib/models/catalog"
 
 /**
  * NEVER-THROW CONTRACT: callers sit in post-complete worker paths (summary
@@ -23,17 +21,15 @@ import { pickUtilityModelChain } from "@/lib/execution/default-model"
  */
 export async function resolveUtilityModelChain(userId: string): Promise<string[]> {
   try {
-    const credentials = await withUserScope(userId, (tx) =>
-      tx
-        .select({ provider: encryptedCredentials.provider })
-        .from(encryptedCredentials)
-        .where(eq(encryptedCredentials.userId, userId))
-    )
-    return pickUtilityModelChain(new Set(credentials.map((c) => c.provider)))
+    const groups = await getUserModelCatalog(userId)
+    const chain = pickUtilityModelChainFromCatalog(groups)
+    // Empty chain = no reachable provider; the DEFAULT keeps the old no-keys
+    // behaviour (callLLM surfaces MissingCredentialError) instead of throwing.
+    return chain.length > 0 ? chain : [DEFAULT_SUMMARIZER_MODEL]
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    console.error("[model-resolver] credential lookup failed, using default:", message)
-    return pickUtilityModelChain(new Set())
+    console.error("[model-resolver] catalog lookup failed, using default:", message)
+    return [DEFAULT_SUMMARIZER_MODEL]
   }
 }
 

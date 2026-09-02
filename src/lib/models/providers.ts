@@ -19,18 +19,43 @@
  * they fall through to inferProviderFromModelId, which is the old heuristic.
  */
 
-export const PROVIDER_IDS = ["openai", "anthropic", "nvidia", "gemini", "openrouter"] as const
+export const PROVIDER_IDS = [
+  // Priority order, reliable providers first. This drives picker group order
+  // AND the resolver's provider preference everywhere. NVIDIA is LAST on
+  // purpose: its /v1/models is a public catalog that does NOT reflect what a
+  // key can invoke (verified 2026-09-02: a bogus key lists 82 models; a real
+  // key lists but returns 403 "Authorization failed" / 404 "function not found
+  // for account" at inference). Every other provider here gates listing and
+  // invocation together, so a key that appears in the picker can actually run.
+  "anthropic",
+  "openai",
+  "gemini",
+  "openrouter",
+  "huggingface",
+  "groq",
+  "mistral",
+  "cerebras",
+  "together",
+  "deepinfra",
+  "nvidia",
+] as const
 
 export type ProviderId = (typeof PROVIDER_IDS)[number]
 
 const PROVIDER_ID_SET: ReadonlySet<string> = new Set(PROVIDER_IDS)
 
 export const PROVIDER_LABELS: Record<ProviderId, string> = {
-  openai: "OpenAI",
   anthropic: "Anthropic",
-  nvidia: "NVIDIA NIM",
+  openai: "OpenAI",
   gemini: "Google Gemini",
   openrouter: "OpenRouter",
+  huggingface: "Hugging Face",
+  groq: "Groq",
+  mistral: "Mistral AI",
+  cerebras: "Cerebras",
+  together: "Together AI",
+  deepinfra: "DeepInfra",
+  nvidia: "NVIDIA NIM (unmetered list, may not run)",
 }
 
 /**

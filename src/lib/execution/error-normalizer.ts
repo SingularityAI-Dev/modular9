@@ -17,7 +17,7 @@
  */
 
 import { TokenLimitExceededError } from "./limits"
-import { PROVIDER_IDS, type ProviderId } from "@/lib/models/providers"
+import { PROVIDER_IDS, PROVIDER_LABELS, type ProviderId } from "@/lib/models/providers"
 import { MissingCredentialError, CredentialDecryptionError } from "./errors"
 import { getErrorMessage, getErrorStatus } from "@/lib/error-message"
 
@@ -130,7 +130,7 @@ const STATUS_MESSAGES: Record<string, Record<string, string>> = {
     unknown: "Invalid API key. Check your API key in Settings.",
   },
   "403": {
-    nvidia: "NVIDIA API key lacks access to this model, or the key is revoked. Check build.nvidia.com and update Settings → API Keys.",
+    nvidia: "Your NVIDIA account is not provisioned to run this model. NVIDIA lists many models it will not let a given key invoke. Pick a different model, or use another provider (Gemini, OpenRouter, Groq, and others) in Settings → API Keys.",
     openai: "OpenAI API key lacks access or has been revoked. Check your OpenAI account and update Settings → API Keys.",
     anthropic: "Anthropic API key lacks access or has been revoked. Check your Anthropic account and update Settings → API Keys.",
     gemini: "Google Gemini API key lacks access to this model, or the key is restricted. Check your Google AI Studio key and update Settings → API Keys.",
@@ -146,7 +146,7 @@ const STATUS_MESSAGES: Record<string, Record<string, string>> = {
     unknown: "API key has insufficient credits. Check your provider billing.",
   },
   "404": {
-    nvidia: "NVIDIA model not found{model}. The model name may be wrong or deprecated.",
+    nvidia: "NVIDIA could not run this model for your account{model}. It may not be provisioned for your key, or it was retired. Pick a different model, or use another provider in Settings → API Keys.",
     openai: "OpenAI model not found{model}. The model name may be wrong or deprecated.",
     anthropic: "Anthropic model not found{model}. The model name may be wrong or deprecated.",
     gemini: "Gemini model not found{model}. The model name may be wrong or deprecated.",
@@ -171,6 +171,33 @@ const STATUS_MESSAGES: Record<string, Record<string, string>> = {
   },
 }
 
+/**
+ * Provider-named message for any provider not explicitly in STATUS_MESSAGES,
+ * built from PROVIDER_LABELS. Keeps the table short while every current and
+ * future provider still gets a message with its own name instead of the
+ * generic "LLM provider" fallback.
+ */
+function labelledFallback(provider: string, statusKey: string): string | null {
+  const label = PROVIDER_LABELS[provider as ProviderId]
+  if (!label) return null
+  switch (statusKey) {
+    case "401":
+      return `${label} API key invalid. Update it in Settings → API Keys.`
+    case "403":
+      return `${label} API key lacks access or has been revoked. Update it in Settings → API Keys.`
+    case "402":
+      return `${label} account has insufficient credits. Check your ${label} billing.`
+    case "404":
+      return `${label} model not found{model}. The model name may be wrong or deprecated.`
+    case "429":
+      return `${label} rate limit hit. Retry shortly.`
+    case "5xx":
+      return `${label} is having issues. Retry in a few minutes.`
+    default:
+      return null
+  }
+}
+
 function statusMessage(
   status: number | null | undefined,
   provider: string,
@@ -181,7 +208,7 @@ function statusMessage(
   const key = status >= 500 ? "5xx" : String(status)
   const group = STATUS_MESSAGES[key]
   if (!group) return null
-  const template = group[provider] ?? group.unknown!
+  const template = group[provider] ?? labelledFallback(provider, key) ?? group.unknown!
   const modelStr = model ? `: ${model}` : ""
   return template.replace("{model}", modelStr) + devSuffix(status, err)
 }
