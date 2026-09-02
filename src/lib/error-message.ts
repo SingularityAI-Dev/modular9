@@ -40,6 +40,28 @@ export function getErrorStatus(err: unknown): number | undefined {
 }
 
 /**
+ * Extracts the raw HTTP response body from an unknown thrown value; "" when
+ * absent.
+ *
+ * The AI SDK's APICallError keeps the provider's body on `responseBody` and
+ * out of `message`, so a caller reading only `getErrorMessage` sees "Not Found"
+ * and nothing else. Google's 404 body names the model that replaced the dead
+ * one; that suggestion is only reachable through this field.
+ *
+ * This exists so a message can be ENRICHED with a narrow, validated detail —
+ * never so an error can be classified by its body text. Classification stays on
+ * HTTP status (see error-normalizer.ts), and a raw body must never be shown to
+ * a user: some providers echo request headers into it.
+ */
+export function getErrorResponseBody(err: unknown): string {
+  if (err && typeof err === "object" && "responseBody" in err) {
+    const body = (err as { responseBody: unknown }).responseBody
+    if (typeof body === "string") return body
+  }
+  return ""
+}
+
+/**
  * Extracts the `name` of an unknown thrown value, for the abort/timeout checks
  * that key off `AbortError` and `TimeoutError`. Returns "" when absent.
  */

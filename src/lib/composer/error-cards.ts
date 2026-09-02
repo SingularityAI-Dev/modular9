@@ -10,6 +10,7 @@
 import type { AgentResponse } from "./types"
 import { getErrorMessage, getErrorName, getErrorStatus } from "@/lib/error-message"
 import { normalizeError } from "@/lib/execution/error-normalizer"
+import { MissingCredentialError, CredentialDecryptionError } from "@/lib/execution/errors"
 
 /** Classify a failed callLLM into the card the user should see. Total — always returns a card. */
 export function composerLlmErrorCard(llmError: unknown, timeoutLabel: string): AgentResponse {
@@ -32,7 +33,16 @@ export function composerLlmErrorCard(llmError: unknown, timeoutLabel: string): A
   // API key. normalizeError names the provider and the model instead.
   const message = normalizeError(llmError)
   const status = getErrorStatus(llmError)
-  const isCredential = /api key|could not be decrypted|credential/i.test(message)
+  // Heading follows the error CLASS and HTTP status, never the normalized text.
+  // The old `/api key|credential/i.test(message)` matched any message that
+  // merely pointed the user at Settings → API Keys, so an NVIDIA 403
+  // ("your account is not provisioned") and a Gemini 404 (retired model) both
+  // came back headed "API Key Problem" and sent the user to rotate a working
+  // key. Same body-sniffing failure this module's header warns about.
+  const isCredential =
+    llmError instanceof MissingCredentialError ||
+    llmError instanceof CredentialDecryptionError ||
+    status === 401
   const heading = isCredential ? "### API Key Problem" : "### Could not build the workflow"
   console.error("[Agent] Composer LLM error:", rawMsg)
   return {

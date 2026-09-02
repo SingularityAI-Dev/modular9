@@ -67,6 +67,22 @@ describe("composerLlmErrorCard", () => {
     const card = composerLlmErrorCard(err, "60")
     expect(card.message).toContain("not provisioned")
     expect(card.summary).toContain("HTTP 403")
+    // The heading must follow the error class and status, not the words in the
+    // message: this one says "Settings → API Keys" and is NOT a key problem.
+    expect(card.summary).toContain("### Could not build the workflow")
+  })
+
+  it("a Gemini 403 blames the denied project, not the key, and keeps the build-failure heading", () => {
+    const err = Object.assign(new Error("Forbidden"), {
+      statusCode: 403,
+      provider: "gemini",
+      model: "gemini-3.6-flash",
+      responseBody:
+        '[{ "error": { "code": 403, "message": "Your project has been denied access. Please contact support.", "status": "PERMISSION_DENIED" } } ]',
+    })
+    const card = composerLlmErrorCard(err, "60")
+    expect(card.message.toLowerCase()).toContain("project")
+    expect(card.summary).toContain("### Could not build the workflow")
   })
 
   it("an NVIDIA 429 does not blame the key", () => {

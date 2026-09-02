@@ -162,6 +162,24 @@ async function resolveApiKey(userId: string, provider: string): Promise<string> 
 // --- NVIDIA SPECIAL HANDLING (Direct Fetch for Precision) ---
 // Non-streaming by design: agent logic prefers JSON stability. Bounded retry
 // on retryable statuses under the process-wide concurrency semaphore.
+/**
+ * Attach the active provider and wire model to a thrown error.
+ *
+ * The AI SDK's APICallError carries `statusCode` but neither field, while the
+ * NVIDIA direct-fetch path has always stamped both. error-normalizer reads
+ * `provider` and `model` off the error instead of sniffing the message text, so
+ * without this stamp every non-NVIDIA "model not found" message rendered an
+ * empty `{model}` slot: it named the provider but never the model that failed.
+ *
+ * Additive only — never overwrite a field the thrower already set, never
+ * reshape the error.
+ */
+function stampProviderContext(error: unknown, provider: ProviderId, model: string): void {
+  if (!error || typeof error !== "object") return
+  if (!("provider" in error)) (error as { provider?: string }).provider = provider
+  if (!("model" in error)) (error as { model?: string }).model = model
+}
+
 async function callNvidia(
   apiKey: string,
   { model, system, prompt, maxOutputTokens, signal, onFinish }: {
@@ -263,10 +281,8 @@ export async function callLLM({
     modelInstance = createOpenAI(baseURL ? { apiKey, baseURL } : { apiKey })(wireModel)
   }
 
-  // The AI SDK's APICallError carries statusCode but no provider, so stamp the
-  // active provider on any thrown error here (mirrors the NVIDIA path above).
-  // error-normalizer's detectProvider reads this field instead of sniffing the
-  // message text. Additive only: never overwrite, never reshape the error.
+  // See stampProviderContext: the AI SDK's APICallError carries statusCode but
+  // neither provider nor model, and the normalizer reads both off the error.
   try {
     if (onChunk) {
       const result = streamText({
@@ -320,9 +336,7 @@ export async function callLLM({
       }
     }
   } catch (error) {
-    if (error && typeof error === "object" && !("provider" in error)) {
-      ;(error as { provider?: string }).provider = provider
-    }
+    stampProviderContext(error, provider, wireModel)
     throw error
   }
 }

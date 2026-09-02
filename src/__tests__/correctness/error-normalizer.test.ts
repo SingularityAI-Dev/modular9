@@ -383,3 +383,89 @@ describe("normalizeError: Redis/BullMQ connection errors", () => {
     ).toBe(true)
   })
 })
+
+// ---------------------------------------------------------------------------
+// Gemini: retired-model 404 and denied-project 403
+//
+// Grounded in payloads captured live from generativelanguage.googleapis.com on
+// 2026-09-03 against a real key. Google's model LIST and its chat endpoint
+// disagree: the list advertises retired ids with identical metadata to live
+// ones, so the picker cannot filter them and the user only finds out at invoke.
+// The 404 body names the replacement; the normalizer must surface that id and
+// nothing else from the body.
+// ---------------------------------------------------------------------------
+
+const GEMINI_RETIRED_404_BODY =
+  '[{ "error": { "code": 404, "message": "This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.6-flash for the latest features and improvements. We recommend you to use the Interactions API.", "status": "NOT_FOUND" } } ]'
+
+const GEMINI_DENIED_403_BODY =
+  '[{ "error": { "code": 403, "message": "Your project has been denied access. Please contact support.", "status": "PERMISSION_DENIED" } } ]'
+
+function geminiError(statusCode: number, responseBody: string, model = "gemini-2.5-flash"): Error {
+  const err = new Error("Not Found") as Error & {
+    statusCode: number
+    provider: string
+    model: string
+    responseBody: string
+  }
+  err.name = "AI_APICallError"
+  err.statusCode = statusCode
+  err.provider = "gemini"
+  err.model = model
+  err.responseBody = responseBody
+  return err
+}
+
+describe("normalizeError: Gemini retired-model 404", () => {
+  it("names the model that failed", () => {
+    expect(normalizeError(geminiError(404, GEMINI_RETIRED_404_BODY))).toContain("gemini-2.5-flash")
+  })
+
+  it("surfaces the replacement model Google names in the body", () => {
+    expect(normalizeError(geminiError(404, GEMINI_RETIRED_404_BODY))).toContain(
+      "The provider names gemini-3.6-flash as its replacement."
+    )
+  })
+
+  it("never suggests the dead model back to the user", () => {
+    // The dead id appears in the SAME sentence as the replacement, so an
+    // unanchored `models/` match would echo the corpse. The extractor anchors
+    // on "use models/" for exactly this reason.
+    expect(normalizeError(geminiError(404, GEMINI_RETIRED_404_BODY))).not.toContain(
+      "names gemini-2.5-flash as its replacement"
+    )
+  })
+
+  it("does not leak raw provider body text into the user message", () => {
+    const result = normalizeError(geminiError(404, GEMINI_RETIRED_404_BODY))
+    expect(result).not.toContain("Interactions API")
+    expect(result).not.toContain("NOT_FOUND")
+  })
+
+  it("emits no replacement hint when the body names none", () => {
+    const result = normalizeError(geminiError(404, '{"error":{"message":"Not Found"}}'))
+    expect(result).toContain("Gemini model not found")
+    expect(result).not.toContain("replacement")
+  })
+
+  it("does not attach the 404 replacement hint to a non-404 status", () => {
+    // Enrichment is scoped to the status branch that earned it; classification
+    // itself stays on HTTP status and never reads the body.
+    expect(normalizeError(geminiError(403, GEMINI_RETIRED_404_BODY))).not.toContain("replacement")
+  })
+})
+
+describe("normalizeError: Gemini denied-project 403", () => {
+  it("names the Google Cloud project as a cause, not just the key", () => {
+    const result = normalizeError(geminiError(403, GEMINI_DENIED_403_BODY, "gemini-3.6-flash"))
+    expect(result.toLowerCase()).toContain("project")
+    expect(result).toContain("gemini-3.6-flash")
+  })
+
+  it("does not tell the user their key is invalid", () => {
+    // A denied project fails every model while the key still tests fine, so
+    // "update your API key" sends the user to rotate a credential that works.
+    const result = normalizeError(geminiError(403, GEMINI_DENIED_403_BODY, "gemini-3.6-flash"))
+    expect(result.toLowerCase()).not.toContain("key invalid")
+  })
+})

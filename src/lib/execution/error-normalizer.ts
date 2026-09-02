@@ -19,7 +19,7 @@
 import { TokenLimitExceededError } from "./limits"
 import { PROVIDER_IDS, PROVIDER_LABELS, type ProviderId } from "@/lib/models/providers"
 import { MissingCredentialError, CredentialDecryptionError } from "./errors"
-import { getErrorMessage, getErrorStatus } from "@/lib/error-message"
+import { getErrorMessage, getErrorResponseBody, getErrorStatus } from "@/lib/error-message"
 
 // ---------------------------------------------------------------------------
 // Error field extraction helpers
@@ -133,7 +133,7 @@ const STATUS_MESSAGES: Record<string, Record<string, string>> = {
     nvidia: "Your NVIDIA account is not provisioned to run this model. NVIDIA lists many models it will not let a given key invoke. Pick a different model, or use another provider (Gemini, OpenRouter, Groq, and others) in Settings → API Keys.",
     openai: "OpenAI API key lacks access or has been revoked. Check your OpenAI account and update Settings → API Keys.",
     anthropic: "Anthropic API key lacks access or has been revoked. Check your Anthropic account and update Settings → API Keys.",
-    gemini: "Google Gemini API key lacks access to this model, or the key is restricted. Check your Google AI Studio key and update Settings → API Keys.",
+    gemini: "Google denied this Gemini model{model} to your account. Either the key is restricted, or the Google Cloud project behind it is not allowed to run the model — a denied project fails this way on every Gemini model while the key itself still tests fine. Try another model, or another provider, in Settings → API Keys.",
     openrouter: "OpenRouter API key lacks access or has been revoked. Check your OpenRouter account and update Settings → API Keys.",
     unknown: "API key lacks access or has been revoked. Update it in Settings → API Keys.",
   },
@@ -149,7 +149,7 @@ const STATUS_MESSAGES: Record<string, Record<string, string>> = {
     nvidia: "NVIDIA could not run this model for your account{model}. It may not be provisioned for your key, or it was retired. Pick a different model, or use another provider in Settings → API Keys.",
     openai: "OpenAI model not found{model}. The model name may be wrong or deprecated.",
     anthropic: "Anthropic model not found{model}. The model name may be wrong or deprecated.",
-    gemini: "Gemini model not found{model}. The model name may be wrong or deprecated.",
+    gemini: "Gemini model not found{model}. Google's model list includes retired ids that its chat endpoint refuses, so a model can appear in the picker and still 404. Pick a different model in Settings → API Keys.",
     openrouter: "OpenRouter model not found{model}. The model name may be wrong or deprecated.",
     unknown: "Model not found{model}. The model name may be wrong or deprecated.",
   },
@@ -198,6 +198,26 @@ function labelledFallback(provider: string, statusKey: string): string | null {
   }
 }
 
+/**
+ * A provider's 404 body sometimes names the model that REPLACED the one that
+ * was called. Google does exactly this — "This model models/gemini-2.5-flash is
+ * no longer available to new users. Please update your code to use
+ * models/gemini-3.6-flash" — and discarding it left the user with a dead model
+ * and no idea which live one to switch to.
+ *
+ * This does NOT classify anything: the status branch has already decided the
+ * call was a 404. Only a strict model-id shape anchored on "use models/" is
+ * extracted, so no free-form provider text reaches the user (a raw body can
+ * echo request headers). The anchor also matters for correctness: the dead
+ * model appears in that same sentence, so an unanchored `models/` match would
+ * suggest the corpse back to the user.
+ */
+function suggestedReplacementModel(err: unknown): string | null {
+  const haystack = `${getErrorMessage(err)} ${getErrorResponseBody(err)}`
+  const match = haystack.match(/\buse\s+models\/([a-z0-9][a-z0-9.-]{2,60})/i)
+  return match ? match[1] : null
+}
+
 function statusMessage(
   status: number | null | undefined,
   provider: string,
@@ -210,7 +230,9 @@ function statusMessage(
   if (!group) return null
   const template = group[provider] ?? labelledFallback(provider, key) ?? group.unknown!
   const modelStr = model ? `: ${model}` : ""
-  return template.replace("{model}", modelStr) + devSuffix(status, err)
+  const replacement = key === "404" ? suggestedReplacementModel(err) : null
+  const hint = replacement ? ` The provider names ${replacement} as its replacement.` : ""
+  return template.replace("{model}", modelStr) + hint + devSuffix(status, err)
 }
 
 // Errors whose own messages pass through (credential/token-limit classes) and
