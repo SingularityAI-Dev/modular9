@@ -5,6 +5,8 @@ import {
   DEFAULT_COMPOSER_MODEL,
   DEFAULT_NVIDIA_MODEL,
   DEFAULT_SUMMARIZER_MODEL,
+  COMPOSER_EXCLUDED_MODEL_PATTERN,
+  COMPOSER_JSON_UNSAFE_PATTERN,
   type ComposerCatalogGroup,
 } from "@/lib/execution/default-model"
 
@@ -152,5 +154,26 @@ describe("last-resort constants", () => {
     expect(DEFAULT_NVIDIA_MODEL).toBe("nvidia/llama-3.1-nemotron-70b-instruct")
     expect(DEFAULT_COMPOSER_MODEL).toBe(DEFAULT_NVIDIA_MODEL)
     expect(DEFAULT_SUMMARIZER_MODEL).toBe(DEFAULT_NVIDIA_MODEL)
+  })
+})
+
+describe("composer model exclusion patterns", () => {
+  it("the AUTO-pick pattern keeps :free and preview OUT (reliability when we choose)", () => {
+    expect(COMPOSER_EXCLUDED_MODEL_PATTERN.test("minimax/minimax-m2.7:free")).toBe(true)
+    expect(COMPOSER_EXCLUDED_MODEL_PATTERN.test("gemini-2.5-pro-preview-06")).toBe(true)
+  })
+
+  it("the user-default guard ALLOWS :free and preview (the user's informed choice)", () => {
+    expect(COMPOSER_JSON_UNSAFE_PATTERN.test("minimax/minimax-m2.7:free")).toBe(false)
+    expect(COMPOSER_JSON_UNSAFE_PATTERN.test("gemini-2.5-pro-preview-06")).toBe(false)
+    expect(COMPOSER_JSON_UNSAFE_PATTERN.test("openai/gpt-4o-mini")).toBe(false)
+  })
+
+  it("both patterns reject reasoning and non-chat models that cannot produce JSON", () => {
+    for (const p of [COMPOSER_EXCLUDED_MODEL_PATTERN, COMPOSER_JSON_UNSAFE_PATTERN]) {
+      expect(p.test("deepseek-ai/deepseek-r1")).toBe(true)
+      expect(p.test("nvidia/nemotron-3-super-120b-a12b")).toBe(true)
+      expect(p.test("openai/text-embedding-3-large")).toBe(true)
+    }
   })
 })

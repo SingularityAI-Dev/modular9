@@ -3,7 +3,7 @@
 import { getSessionUserId } from "@/lib/auth"
 import { loadEnabledPlugins } from "@/lib/plugins/registry"
 import { callLLM } from "@/lib/execution/llm-gateway"
-import { pickComposerModelFromCatalog, DEFAULT_COMPOSER_MODEL, COMPOSER_EXCLUDED_MODEL_PATTERN } from "@/lib/execution/default-model"
+import { pickComposerModelFromCatalog, DEFAULT_COMPOSER_MODEL, COMPOSER_JSON_UNSAFE_PATTERN } from "@/lib/execution/default-model"
 import { getUserModelCatalog } from "@/lib/models/catalog"
 import { parseModelRef, qualifyModel } from "@/lib/models/providers"
 import { db } from "@/lib/db"
@@ -58,11 +58,12 @@ async function resolveComposerModel(userId: string): Promise<string> {
     const userDefault = user?.defaultModel ?? ""
     if (userDefault) {
       const { provider, model } = parseModelRef(userDefault)
-      // Honour the default only when the catalog can run it AND it is a sane
-      // structured-JSON model. A reasoning / :free / preview default would
-      // corrupt the Composer's one-shot JSON (or 404), so those fall through to
-      // the curated pick here, while still being honoured for node execution.
-      if (allowed.has(qualifyModel(provider, model)) && !COMPOSER_EXCLUDED_MODEL_PATTERN.test(model)) {
+      // Honour the default when the catalog can run it and it can actually
+      // produce the one-shot JSON. Only reasoning / non-chat models are
+      // rejected here (they corrupt the parse); a ":free" or preview default is
+      // the user's informed choice and IS honoured, so a free OpenRouter model
+      // can drive the Composer. The AUTO pick (step 2) still avoids :free.
+      if (allowed.has(qualifyModel(provider, model)) && !COMPOSER_JSON_UNSAFE_PATTERN.test(model)) {
         return userDefault
       }
     }

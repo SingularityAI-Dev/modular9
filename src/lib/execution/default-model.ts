@@ -111,6 +111,19 @@ export const COMPOSER_MODEL_PREFERENCES: ReadonlyArray<{
  * <think> blocks that blow the 60s greenfield timeout and corrupt JSON parsing
  * (commit c89588c); the rest are not general chat models at all.
  */
+/**
+ * Models that literally cannot produce the Composer's one-shot structured JSON:
+ * reasoning models (emit <think> and corrupt the parse) and non-chat families
+ * (embeddings, image, audio, guard/safety). Used to guard the USER'S EXPLICIT
+ * default: a reasoning or non-chat default falls back to the curated pick, but
+ * a ":free" or preview model is the user's informed choice and is HONOURED
+ * (they accept the rate-limit / availability tradeoff to run for free). The
+ * broader COMPOSER_EXCLUDED_MODEL_PATTERN below still keeps :free/preview out of
+ * the AUTO pick, where reliability matters because the app is choosing.
+ */
+export const COMPOSER_JSON_UNSAFE_PATTERN =
+  /reasoning|thinking|-r1\b|qwq|nemotron-3-super|nemotron-3-ultra|guard|safety|reward|embed|rerank|translate|parse|vision|vila|neva|clip|detector|cosmos|ising-calibration|muse-glimmer|whisper|-tts|stable-diffusion|flux|imagen|veo|musicgen|bark|kokoro/i
+
 export const COMPOSER_EXCLUDED_MODEL_PATTERN =
   // Excluded from the Composer's AUTO pick (NOT from a user's explicit default).
   // Reasoning/utility/non-chat families as before, PLUS: reasoning-mandatory NIM
