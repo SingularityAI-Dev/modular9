@@ -78,7 +78,10 @@ export const COMPOSER_MODEL_PREFERENCES: ReadonlyArray<{
 }> = [
   { provider: "anthropic", patterns: [/sonnet/i, /opus/i, /haiku/i] },
   { provider: "openai", patterns: [/^gpt-4o$/i, /^gpt-4\.?\d*$/i, /^gpt-4/i, /^o3/i] },
-  { provider: "gemini", patterns: [/pro$/i, /pro\b/i, /flash$/i, /flash\b/i] },
+  // Prefer a CURRENT versioned Gemini (2.x/3.x) before a bare "pro"/"flash":
+  // the native model list includes deprecated ids (gemini-1.0-pro,
+  // gemini-pro-vision) that 404 on the OpenAI-compatible chat endpoint.
+  { provider: "gemini", patterns: [/gemini-[23]\.\d.*pro/i, /gemini-[23]\.\d.*flash/i, /pro$/i, /flash$/i] },
   {
     provider: "openrouter",
     patterns: [/^anthropic\/.*sonnet/i, /^openai\/gpt-4o$/i, /^openai\/gpt-4/i, /^google\/.*pro/i, /-70b/i],
@@ -109,13 +112,13 @@ export const COMPOSER_MODEL_PREFERENCES: ReadonlyArray<{
  * (commit c89588c); the rest are not general chat models at all.
  */
 export const COMPOSER_EXCLUDED_MODEL_PATTERN =
-  // Word-flagged reasoning/utility models, PLUS named NIM families that are
-  // reasoning-mandatory yet advertise nothing in their id: nemotron-3-super and
-  // nemotron-3-ultra burn the whole token budget on <think> before emitting and
-  // corrupt the Composer's JSON (recorded reasoning-mandatory in the stack's
-  // gotcha ledger). Their ids contain no "reasoning" marker, so they must be
-  // named explicitly or tier-2 fallback would hand one to the Composer.
-  /reasoning|thinking|-r1\b|qwq|nemotron-3-super|nemotron-3-ultra|guard|safety|reward|embed|rerank|translate|parse|vision|vila|neva|clip|detector|cosmos|ising|codellama|muse/i
+  // Excluded from the Composer's AUTO pick (NOT from a user's explicit default).
+  // Reasoning/utility/non-chat families as before, PLUS: reasoning-mandatory NIM
+  // families that advertise nothing in their id (nemotron-3-super/ultra burn the
+  // token budget on <think> and corrupt the JSON); ":free" OpenRouter variants
+  // (gated/rotated, unreliable for a one-shot structured-JSON step); and
+  // preview/experimental variants (often 404 on the provider's stable endpoint).
+  /reasoning|thinking|-r1\b|qwq|nemotron-3-super|nemotron-3-ultra|guard|safety|reward|embed|rerank|translate|parse|vision|vila|neva|clip|detector|cosmos|ising|codellama|muse|:free\b|preview|-exp\b|-exp-|experimental/i
 
 /** Minimal shape the model resolvers need from the catalog. */
 export interface ComposerCatalogGroup {

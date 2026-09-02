@@ -3,8 +3,12 @@
 import { getSessionUserId } from "@/lib/auth"
 import { loadEnabledPlugins } from "@/lib/plugins/registry"
 import { callLLM } from "@/lib/execution/llm-gateway"
-import { pickComposerModelFromCatalog, DEFAULT_COMPOSER_MODEL } from "@/lib/execution/default-model"
+import { pickComposerModelFromCatalog, DEFAULT_COMPOSER_MODEL, COMPOSER_EXCLUDED_MODEL_PATTERN } from "@/lib/execution/default-model"
 import { getUserModelCatalog } from "@/lib/models/catalog"
+import { parseModelRef, qualifyModel } from "@/lib/models/providers"
+import { db } from "@/lib/db"
+import { users } from "@/lib/db/schema"
+import { eq } from "drizzle-orm"
 import { CUSTOM_SKILLS } from "@/lib/custom-skills"
 import { buildComposerSystemPrompt } from "@/lib/composer/system-prompt"
 import { repairTriggerInvariant, normalizeGraphChanges } from "@/lib/composer/repair-trigger"
@@ -39,6 +43,31 @@ export type { AgentResponse } from "@/lib/composer/types"
 async function resolveComposerModel(userId: string): Promise<string> {
   try {
     const groups = await getUserModelCatalog(userId)
+    const allowed = new Set(groups.flatMap((g) => g.models.map((m) => m.value)))
+
+    // 1. Respect the user's explicit default model when their catalog can run
+    //    it. The Composer used to IGNORE the user's selection and always pick
+    //    its own curated model, so changing the model in Settings did nothing
+    //    and a bad auto-pick could not be worked around. Now the user is in
+    //    control; the curated pick is only the fallback when no default is set.
+    const [user] = await db
+      .select({ defaultModel: users.defaultModel })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1)
+    const userDefault = user?.defaultModel ?? ""
+    if (userDefault) {
+      const { provider, model } = parseModelRef(userDefault)
+      // Honour the default only when the catalog can run it AND it is a sane
+      // structured-JSON model. A reasoning / :free / preview default would
+      // corrupt the Composer's one-shot JSON (or 404), so those fall through to
+      // the curated pick here, while still being honoured for node execution.
+      if (allowed.has(qualifyModel(provider, model)) && !COMPOSER_EXCLUDED_MODEL_PATTERN.test(model)) {
+        return userDefault
+      }
+    }
+
+    // 2. Curated auto-pick: reliable, non-reasoning, non-free, non-preview.
     return pickComposerModelFromCatalog(groups) ?? DEFAULT_COMPOSER_MODEL
   } catch {
     // A provider outage must not take the Composer down with it: fall back to

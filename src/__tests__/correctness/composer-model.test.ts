@@ -83,9 +83,40 @@ describe("pickComposerModelFromCatalog", () => {
   })
 
   it("degrades within provider priority: an unmatched Anthropic entry beats an unmatched NVIDIA one", () => {
-    const odd = group("anthropic", "claude-experimental-x")
+    const odd = group("anthropic", "claude-x1")
     const unmatched = group("nvidia", "01-ai/yi-large")
-    expect(pickComposerModelFromCatalog([unmatched, odd])).toBe("anthropic:claude-experimental-x")
+    expect(pickComposerModelFromCatalog([unmatched, odd])).toBe("anthropic:claude-x1")
+  })
+
+  it("prefers a current Gemini 2.x over a deprecated bare 'pro' that 404s on the compat endpoint", () => {
+    // gemini-1.0-pro / gemini-pro-vision are listed by the native endpoint but
+    // 404 on the OpenAI-compatible chat endpoint. The versioned pattern wins.
+    expect(
+      pickComposerModelFromCatalog([group("gemini", "gemini-1.0-pro", "gemini-2.5-flash")])
+    ).toBe("gemini:gemini-2.5-flash")
+  })
+
+  it("excludes OpenRouter :free variants from the auto pick (gated/unreliable)", () => {
+    expect(
+      pickComposerModelFromCatalog([group("openrouter", "minimax/minimax-m2.7:free")])
+    ).toBeNull()
+  })
+
+  it("excludes preview/experimental variants from the auto pick", () => {
+    expect(
+      pickComposerModelFromCatalog([group("gemini", "gemini-2.5-pro-preview-06-05")])
+    ).toBeNull()
+    expect(
+      pickComposerModelFromCatalog([group("openai", "gpt-5-preview"), group("openrouter", "openai/o1-exp")])
+    ).toBeNull()
+  })
+
+  it("still picks a non-free, non-preview OpenRouter model when one exists", () => {
+    expect(
+      pickComposerModelFromCatalog([
+        group("openrouter", "minimax/minimax-m2.7:free", "openai/gpt-4o"),
+      ])
+    ).toBe("openrouter:openai/gpt-4o")
   })
 
   it("returns null on an empty catalog so the caller owns the fallback", () => {

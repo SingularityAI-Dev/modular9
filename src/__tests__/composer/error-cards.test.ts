@@ -17,10 +17,6 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {})
 })
 
-function statusError(message: string, status: number): Error & { status: number } {
-  return Object.assign(new Error(message), { status })
-}
-
 describe("composerLlmErrorCard", () => {
   it("missing-credential error names the provider and gets the API-key heading", () => {
     const card = composerLlmErrorCard(new MissingCredentialError("gemini", "user-1"), "60")
