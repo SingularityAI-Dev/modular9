@@ -4,6 +4,7 @@ import { Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { TestConnectionButton } from "./test-connection-button"
 import { deleteApiKey } from "@/actions/credentials"
+import { invalidateClientModelCatalog } from "@/lib/models/use-model-catalog"
 import { useRouter } from "next/navigation"
 
 interface ApiKeyRowProps {
@@ -19,6 +20,9 @@ export function ApiKeyRow({ provider, maskedKey, keyId: _keyId }: ApiKeyRowProps
   function handleDelete() {
     startTransition(async () => {
       await deleteApiKey(provider)
+      // The model pickers read a shared client-side catalog; a key change alters
+      // which providers (and models) this tenant can reach, so refetch it.
+      invalidateClientModelCatalog()
       router.refresh()
     })
   }

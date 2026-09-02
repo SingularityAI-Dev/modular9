@@ -12,29 +12,33 @@ import { decryptApiKey } from "@/lib/crypto"
 import { withUserScope } from "@/lib/db/scoped"
 import { encryptedCredentials } from "@/lib/db/schema"
 import { MissingCredentialError, CredentialDecryptionError } from "./errors"
+import { parseModelRef, type ProviderId } from "@/lib/models/providers"
 
 // ---------------------------------------------------------------------------
 // Provider inference
 // ---------------------------------------------------------------------------
 
-export function inferProvider(model: string): "openai" | "anthropic" | "nvidia" {
-  if (model.startsWith("claude")) return "anthropic"
-  if (
-    model.startsWith("gpt") ||
-    model.startsWith("o1") ||
-    model.startsWith("o3")
-  )
-    return "openai"
-  if (
-    model.startsWith("nvidia/") ||
-    model.startsWith("deepseek") ||
-    model.startsWith("meta/") ||
-    model.startsWith("mistralai/") ||
-    model.startsWith("qwen/") ||
-    model.includes("nemotron")
-  )
-    return "nvidia"
-  return "openai"
+/**
+ * Resolve a stored model value to its provider.
+ *
+ * Prefers the explicit `<provider>:<model>` qualifier written by the live
+ * catalog; falls back to the legacy prefix heuristic for bare values saved
+ * before the catalog existed. See src/lib/models/providers.ts.
+ */
+export function inferProvider(model: string): ProviderId {
+  return parseModelRef(model).provider
+}
+
+/**
+ * OpenAI-compatible base URLs for the providers that are not the OpenAI API
+ * itself. Both Google and OpenRouter publish a first-party OpenAI-compatible
+ * chat-completions surface, so they ride the existing AI SDK path instead of
+ * pulling in a provider package each: one code path, one set of error shapes,
+ * one place for the abort/usage plumbing to stay correct.
+ */
+const OPENAI_COMPATIBLE_BASE_URLS: Partial<Record<ProviderId, string>> = {
+  gemini: "https://generativelanguage.googleapis.com/v1beta/openai/",
+  openrouter: "https://openrouter.ai/api/v1",
 }
 
 // ---------------------------------------------------------------------------
@@ -235,19 +239,22 @@ export async function callLLM({
   onChunk,
   onFinish,
 }: LLMCallParams): Promise<LLMCallResult> {
-  const provider = inferProvider(model)
+  // `model` may be qualified ("openrouter:anthropic/claude-sonnet-4.6"); the
+  // provider comes from the qualifier and `wireModel` is what goes on the wire.
+  const { provider, model: wireModel } = parseModelRef(model)
   const apiKey = await resolveApiKey(userId, provider)
 
   if (provider === "nvidia") {
-    return callNvidia(apiKey, { model, system, prompt, maxOutputTokens, signal, onFinish })
+    return callNvidia(apiKey, { model: wireModel, system, prompt, maxOutputTokens, signal, onFinish })
   }
 
   // --- STANDARD PROVIDERS (AI SDK) ---
   let modelInstance
   if (provider === "anthropic") {
-    modelInstance = createAnthropic({ apiKey })(model)
+    modelInstance = createAnthropic({ apiKey })(wireModel)
   } else {
-    modelInstance = createOpenAI({ apiKey })(model)
+    const baseURL = OPENAI_COMPATIBLE_BASE_URLS[provider]
+    modelInstance = createOpenAI(baseURL ? { apiKey, baseURL } : { apiKey })(wireModel)
   }
 
   // The AI SDK's APICallError carries statusCode but no provider, so stamp the

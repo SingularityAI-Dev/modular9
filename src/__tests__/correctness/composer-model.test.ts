@@ -1,49 +1,83 @@
 import { describe, it, expect } from "vitest"
 import {
-  pickComposerModel,
-  COMPOSER_MODELS,
+  pickComposerModelFromCatalog,
   DEFAULT_COMPOSER_MODEL,
+  type ComposerCatalogGroup,
 } from "@/lib/execution/default-model"
 
 /**
  * Credential-aware Composer model resolver (pure selection half).
  *
- * The Composer was hard-pinned to a NIM-only model (qwen3-coder), so a user
- * with a working Anthropic key still hit the timeout-prone NIM endpoint and a
- * 180s abort. pickComposerModel routes DAG generation to a reliable BYOK
- * provider in reliability-first order, falling back to NIM only when no strong
- * key exists.
+ * Two regressions this locks down:
+ *  1. The Composer was hard-pinned to a NIM-only model (qwen3-coder-480b) that
+ *     later stopped being served, and nothing noticed. Selection is now by
+ *     model FAMILY against the tenant's live catalog, so a version bump is
+ *     picked up and a retirement removes the option instead of 404ing.
+ *  2. The fallback was NVIDIA-only, so a tenant holding just a Gemini or
+ *     OpenRouter key was routed to an endpoint they had no key for and every
+ *     Composer call died with MissingCredentialError.
  */
-describe("pickComposerModel", () => {
-  it("routes to Anthropic (claude-sonnet-4-6) when an Anthropic key is present", () => {
-    expect(pickComposerModel(new Set(["anthropic"]))).toBe(COMPOSER_MODELS.anthropic)
-    expect(COMPOSER_MODELS.anthropic).toBe("claude-sonnet-4-6")
-  })
 
-  it("routes to OpenAI (gpt-4o) when OpenAI is present but Anthropic is not", () => {
-    expect(pickComposerModel(new Set(["openai"]))).toBe(COMPOSER_MODELS.openai)
-    expect(COMPOSER_MODELS.openai).toBe("gpt-4o")
+function group(provider: string, ...ids: string[]): ComposerCatalogGroup {
+  return { provider, models: ids.map((id) => ({ value: `${provider}:${id}` })) }
+}
+
+const ANTHROPIC = group("anthropic", "claude-haiku-4-5-20251001", "claude-sonnet-4-6")
+const OPENAI = group("openai", "gpt-4o-mini", "gpt-4o", "o3-mini")
+const GEMINI = group("gemini", "gemini-2.5-flash", "gemini-2.5-pro")
+const OPENROUTER = group("openrouter", "meta-llama/llama-4", "anthropic/claude-sonnet-4.6")
+const NVIDIA = group("nvidia", "meta/llama-3.3-70b-instruct", "nvidia/llama-3.3-nemotron-super-49b-v1")
+
+describe("pickComposerModelFromCatalog", () => {
+  it("prefers a Sonnet-family model when Anthropic is reachable", () => {
+    expect(pickComposerModelFromCatalog([ANTHROPIC])).toBe("anthropic:claude-sonnet-4-6")
   })
 
   it("is reliability-first, not free-first: Anthropic beats NVIDIA", () => {
-    expect(pickComposerModel(new Set(["nvidia", "anthropic"]))).toBe(COMPOSER_MODELS.anthropic)
+    expect(pickComposerModelFromCatalog([NVIDIA, ANTHROPIC])).toBe("anthropic:claude-sonnet-4-6")
   })
 
-  it("prefers Anthropic over OpenAI when both are held", () => {
-    expect(pickComposerModel(new Set(["openai", "anthropic"]))).toBe(COMPOSER_MODELS.anthropic)
+  it("prefers Anthropic over OpenAI when both are reachable", () => {
+    expect(pickComposerModelFromCatalog([OPENAI, ANTHROPIC])).toBe("anthropic:claude-sonnet-4-6")
   })
 
-  it("prefers OpenAI over NVIDIA when no Anthropic key", () => {
-    expect(pickComposerModel(new Set(["nvidia", "openai"]))).toBe(COMPOSER_MODELS.openai)
+  it("prefers gpt-4o over gpt-4o-mini when only OpenAI is reachable", () => {
+    expect(pickComposerModelFromCatalog([OPENAI])).toBe("openai:gpt-4o")
   })
 
-  it("falls back to the NIM default with only an NVIDIA key", () => {
-    // NVIDIA is the fallback
+  it("routes a Gemini-only tenant to Gemini, never to a NIM model they cannot reach", () => {
+    expect(pickComposerModelFromCatalog([GEMINI])).toBe("gemini:gemini-2.5-pro")
+  })
+
+  it("routes an OpenRouter-only tenant to an OpenRouter-qualified model", () => {
+    expect(pickComposerModelFromCatalog([OPENROUTER])).toBe("openrouter:anthropic/claude-sonnet-4.6")
+  })
+
+  it("picks a non-reasoning NIM model when NVIDIA is the only provider", () => {
+    expect(pickComposerModelFromCatalog([NVIDIA])).toBe(
+      "nvidia:nvidia/llama-3.3-nemotron-super-49b-v1"
+    )
+  })
+
+  it("returns null on an empty catalog so the caller owns the fallback", () => {
+    expect(pickComposerModelFromCatalog([])).toBeNull()
+  })
+
+  it("returns null when a provider group is present but empty", () => {
+    expect(pickComposerModelFromCatalog([{ provider: "anthropic", models: [] }])).toBeNull()
+  })
+
+  it("returns null when no catalog entry matches any preference family", () => {
+    expect(pickComposerModelFromCatalog([group("openai", "text-babbage-001")])).toBeNull()
+  })
+
+  it("never matches a preference against the provider qualifier itself", () => {
+    // "openai:" prefixes every OpenAI entry; an /openai/ pattern must not match
+    // the qualifier, or every OpenRouter entry would look like an OpenAI model.
+    expect(pickComposerModelFromCatalog([group("openrouter", "mistralai/mistral-large")])).toBeNull()
+  })
+
+  it("keeps the NIM fallback constant available for callers with no catalog", () => {
     expect(DEFAULT_COMPOSER_MODEL).toBe("nvidia/llama-3.3-nemotron-super-49b-v1")
-    expect(pickComposerModel(new Set(["nvidia"]))).toBe("nvidia/llama-3.3-nemotron-super-49b-v1")
-  })
-
-  it("falls back to the NIM default when no BYOK keys exist", () => {
-    expect(pickComposerModel(new Set())).toBe(DEFAULT_COMPOSER_MODEL)
   })
 })

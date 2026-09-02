@@ -5,6 +5,7 @@ import { Check } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { saveApiKey } from "@/actions/credentials"
+import { invalidateClientModelCatalog } from "@/lib/models/use-model-catalog"
 
 interface ApiKeyFormProps {
   provider: string
@@ -29,6 +30,9 @@ export function ApiKeyForm({ provider, hasExisting }: ApiKeyFormProps) {
     startTransition(async () => {
       try {
         await saveApiKey(provider, value.trim())
+        // The model pickers read a shared client-side catalog; a key change alters
+        // which providers (and models) this tenant can reach, so refetch it.
+        invalidateClientModelCatalog()
         setValue("")
         setSaved(true)
         setTimeout(() => setSaved(false), 3000)

@@ -5,39 +5,12 @@ import { withUserScope } from "@/lib/db/scoped"
 import { encryptedCredentials, users } from "@/lib/db/schema"
 import { encryptApiKey, decryptApiKey, maskApiKey } from "@/lib/crypto"
 import { eq, and } from "drizzle-orm"
-import { DEFAULT_MODEL, ANTHROPIC_MODELS } from "@/lib/execution/default-model"
+import { DEFAULT_MODEL } from "@/lib/execution/default-model"
+import { getAllowedModelValues } from "@/lib/models/catalog"
 
 const SUPPORTED_PROVIDERS = ["openai", "anthropic", "gemini", "openrouter", "nvidia", "firecrawl"] as const
 type Provider = (typeof SUPPORTED_PROVIDERS)[number]
 
-// Anthropic entries derive from the SSOT (default-model.ts) so retiring a model
-// is a one-line change there, never a hardcode to chase across files.
-// All other groups mirror the DefaultModelSelector groups exactly so the
-// allowed-model set can never drift from what the UI presents.
-const SUPPORTED_MODELS: ReadonlySet<string> = new Set([
-  // NVIDIA NIM (free tier — always available)
-  "nvidia/llama-3.3-nemotron-super-49b-v1",
-  "nvidia/llama-3.1-nemotron-ultra-253b-v1",
-  "meta/llama-4-maverick-17b-128e-instruct",
-  "meta/llama-4-scout-17b-16e-instruct",
-  "meta/llama-3.3-70b-instruct",
-  "deepseek-ai/deepseek-v3.2",
-  "mistralai/mistral-large-2-instruct",
-  "qwen/qwen3.5-122b-a10b",
-  "qwen/qwq-32b",
-  // OpenAI
-  "gpt-4o-mini",
-  "gpt-4o",
-  // Anthropic (SSOT)
-  ...ANTHROPIC_MODELS.map((m) => m.value),
-  // Google Gemini
-  "gemini-2.5-pro",
-  "gemini-2.5-flash",
-  "gemini-2.0-flash",
-  "gemini-1.5-pro",
-  // OpenRouter
-  "openrouter/auto",
-])
 
 /**
  * Save or update an API key for a provider. Encrypts before storage.
@@ -75,6 +48,9 @@ export async function saveApiKey(provider: string, rawKey: string) {
       })
   )
 
+  // No cache invalidation needed: getUserModelCatalog keys its cache on a
+  // fingerprint of the tenant's credential rows, so this write is picked up by
+  // every instance on its next read. See src/lib/models/catalog.ts.
   return { maskedKey: masked }
 }
 
@@ -147,7 +123,10 @@ const PROVIDER_PROBES: Record<
   },
   openrouter: {
     name: "OpenRouter",
-    url: () => "https://openrouter.ai/api/v1/models",
+    // NOT /v1/models: that endpoint is public and returns 200 for any key
+    // (verified 2026-09-02), so the key test could never fail. /v1/key is
+    // authenticated and 401s on a bad key.
+    url: () => "https://openrouter.ai/api/v1/key",
     headers: (key) => ({ Authorization: `Bearer ${key}` }),
     invalidStatuses: [401],
   },
@@ -224,13 +203,21 @@ export async function testConnection(
 
 /**
  * Save the user's default LLM model preference.
- * Phase 1 uses a hardcoded list; Phase 3 will formalize supported models.
+ *
+ * Validated against the tenant's LIVE catalog (the providers they hold keys
+ * for, and the models those providers currently serve) rather than a static
+ * allow-list. The static list was wrong in both directions: it went stale when
+ * a provider retired a model, and it accepted models the tenant had no key to
+ * run. See src/lib/models/catalog.ts.
  */
 export async function saveDefaultModel(model: string) {
   const userId = await getSessionUserId()
 
-  if (!SUPPORTED_MODELS.has(model)) {
-    throw new Error(`Unsupported model: ${model}`)
+  const allowed = await getAllowedModelValues(userId)
+  if (!allowed.has(model)) {
+    throw new Error(
+      `Model not available for your saved API keys: ${model}. Add or update the provider key in Settings.`
+    )
   }
 
   await db

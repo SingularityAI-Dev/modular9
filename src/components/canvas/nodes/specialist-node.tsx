@@ -27,7 +27,8 @@ import type { ConnectorConfig } from '@/lib/execution/connector-executor'
 import { LogicBadge } from '@/components/logic/logic-badge'
 import { ExecutionFlagChip } from './execution-flag-chip'
 import { ConnectorNodeBody } from './connector-node-body'
-import { SpecialistNodeTabs, VALID_MODEL_VALUES } from './specialist-node-tabs'
+import { SpecialistNodeTabs } from './specialist-node-tabs'
+import { useModelCatalog } from '@/lib/models/use-model-catalog'
 import { useLogicConfig } from '@/components/logic/use-logic-config'
 import { useLogicExecutionState } from '@/components/logic/use-logic-execution-state'
 import { emitBadgeClicked, emitTabOpened } from '@/lib/logic/telemetry'
@@ -219,20 +220,29 @@ function resolvePluginColor(plugins: PluginManifest[], nodeData: SpecialistNodeD
   return plugins.find((p) => p.id === nodeData.pluginId)?.color || nodeData.pluginColor || '#6366f1'
 }
 
-// Auto-clear orphaned selectedModel on mount — if the persisted value is not
-// in the current dropdown options, reset to null (use default) so the canvas
-// JSON stays in sync with what the UI displays. updateNodeData sets isDirty.
+// Auto-clear orphaned selectedModel: if the persisted value is not in the
+// tenant's live catalog, reset to null (use default) so the canvas JSON stays
+// in sync with what the UI can actually offer. updateNodeData sets isDirty.
+//
+// Gated on a SUCCESSFUL, NON-EMPTY catalog. The allowlist used to be a static
+// constant that was always present; it is now a network fetch, and treating a
+// failed or still-loading fetch as "not in the list" would silently wipe every
+// node's model on a transient /api/models error.
 function useOrphanedModelReset(id: string, selectedModel: string | null) {
+  const catalog = useModelCatalog()
+
   useEffect(() => {
-    if (selectedModel && !VALID_MODEL_VALUES.has(selectedModel)) {
-      if (process.env.NODE_ENV === 'development') {
-        console.warn(`[SpecialistNode] Orphaned model on node ${id}: "${selectedModel}". Cleared to null.`)
-      }
-      useCanvasStore.getState().updateNodeData(id, { selectedModel: null })
+    if (!selectedModel) return
+    if (catalog.status !== 'ready') return
+    const values = new Set(catalog.groups.flatMap((g) => g.models.map((m) => m.value)))
+    if (values.size === 0) return
+    if (values.has(selectedModel)) return
+
+    if (process.env.NODE_ENV === 'development') {
+      console.warn(`[SpecialistNode] Orphaned model on node ${id}: "${selectedModel}". Cleared to null.`)
     }
-    // Run once on mount — id is a stable ref
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+    useCanvasStore.getState().updateNodeData(id, { selectedModel: null })
+  }, [catalog, id, selectedModel])
 }
 
 // Active custom skills count badge (hidden at zero).

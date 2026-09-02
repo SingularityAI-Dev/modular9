@@ -54,8 +54,65 @@ export function assertNonSentinelUserId(userId: string): void {
  * the guest user row exists (FK requirement on workflows/credentials).
  */
 let guestEnsured = false
-// Track which session user IDs have been confirmed/upserted in the local DB
-const ensuredSessionUsers = new Set<string>()
+// Maps a JWT session user id to the user id that actually exists in THIS
+// database. Usually identity; differs only in dev when the local DB minted a
+// different uuid for the same person (see resolveDevUserId).
+const resolvedSessionUsers = new Map<string, string>()
+
+/** Test seam: clears the dev session-user reconciliation cache. */
+export function __resetDevUserCache(): void {
+  resolvedSessionUsers.clear()
+  guestEnsured = false
+}
+
+/**
+ * Dev-only reconciliation between a JWT-carried user id and the local database.
+ *
+ * A session JWT minted against the cloud (Neon) database carries a user id that
+ * the local Postgres has never seen, so every FK to users.id fails. The previous
+ * fix inserted the JWT id with `onConflictDoNothing()` and NO conflict target,
+ * which Postgres applies to *any* unique violation: when the local DB already
+ * held the same email under a different uuid, the insert was silently swallowed,
+ * no row for the JWT id was ever created, and the caller still got a dangling id.
+ *
+ * Order matters: look up by id first (the common case), then by email (the same
+ * human under a locally-minted uuid, return THAT id so existing local workflows
+ * and credentials stay reachable), and only insert when neither exists.
+ *
+ * Never runs in production: there the DrizzleAdapter creates the row in the same
+ * database that issued the JWT, so id and row always agree.
+ */
+export async function resolveDevUserId(
+  userId: string,
+  email: string | null | undefined,
+  name: string | null | undefined,
+  image: string | null | undefined
+): Promise<string> {
+  const [byId] = await db.select({ id: users.id }).from(users).where(eq(users.id, userId)).limit(1)
+  if (byId) return byId.id
+
+  if (email) {
+    const [byEmail] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, email))
+      .limit(1)
+    if (byEmail) return byEmail.id
+  }
+
+  const [inserted] = await db
+    .insert(users)
+    .values({
+      id: userId,
+      email: email ?? `${userId}@synced.local`,
+      name: name ?? null,
+      image: image ?? null,
+    })
+    .onConflictDoNothing({ target: users.id })
+    .returning({ id: users.id })
+
+  return inserted?.id ?? userId
+}
 
 export async function getSessionUserId(): Promise<string> {
   const session = await auth()
@@ -63,26 +120,19 @@ export async function getSessionUserId(): Promise<string> {
   if (session?.user?.id) {
     const userId = session.user.id
 
-    // Dev-only: if the JWT user doesn't exist in the local DB (e.g. after
-    // switching from Neon cloud → local Postgres), upsert them so FK
-    // constraints on encrypted_credentials etc. never fail. This is a no-op
-    // when the user already exists (onConflictDoNothing). Production is
-    // unaffected — the DrizzleAdapter always creates the user row on first
-    // OAuth sign-in against the same DB the session JWT was issued for.
-    if (process.env.NODE_ENV !== "production" && !ensuredSessionUsers.has(userId)) {
-      await db
-        .insert(users)
-        .values({
-          id: userId,
-          email: session.user.email ?? `${userId}@synced.local`,
-          name: session.user.name ?? null,
-          image: session.user.image ?? null,
-        })
-        .onConflictDoNothing()
-      ensuredSessionUsers.add(userId)
-    }
+    if (process.env.NODE_ENV === "production") return userId
 
-    return userId
+    const cached = resolvedSessionUsers.get(userId)
+    if (cached) return cached
+
+    const resolved = await resolveDevUserId(
+      userId,
+      session.user.email,
+      session.user.name,
+      session.user.image
+    )
+    resolvedSessionUsers.set(userId, resolved)
+    return resolved
   }
 
   if (process.env.NODE_ENV === "production") {

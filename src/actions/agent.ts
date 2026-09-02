@@ -3,7 +3,8 @@
 import { getSessionUserId } from "@/lib/auth"
 import { loadEnabledPlugins } from "@/lib/plugins/registry"
 import { callLLM } from "@/lib/execution/llm-gateway"
-import { pickComposerModel } from "@/lib/execution/default-model"
+import { pickComposerModelFromCatalog, DEFAULT_COMPOSER_MODEL } from "@/lib/execution/default-model"
+import { getUserModelCatalog } from "@/lib/models/catalog"
 import { CUSTOM_SKILLS } from "@/lib/custom-skills"
 import { buildComposerSystemPrompt } from "@/lib/composer/system-prompt"
 import { repairTriggerInvariant, normalizeGraphChanges } from "@/lib/composer/repair-trigger"
@@ -16,34 +17,35 @@ import {
   unformattedResponseCard,
   unexpectedErrorCard,
 } from "@/lib/composer/error-cards"
-import { withUserScope } from "@/lib/db/scoped"
-import { encryptedCredentials } from "@/lib/db/schema"
-import { eq } from "drizzle-orm"
 import type { AgentResponse, CompressedNode, CompressedEdge } from "@/lib/composer/types"
 
 export type { AgentResponse } from "@/lib/composer/types"
 
 /**
- * Credential-aware Composer model: route DAG generation to a reliable BYOK
- * provider the user actually holds, instead of staying captive to the
- * timeout-prone shared NIM endpoint. Reliability-first (anthropic → openai),
- * the inverse of the look-ahead filter's free-first ordering — the Composer is
- * a quality-critical, one-shot structured-JSON step where a saturated endpoint
- * kills the whole generation. Curated models only (see COMPOSER_MODELS); never
- * the user's arbitrary default, which may be a weak/reasoning model that
- * corrupts the JSON. Falls back to the NIM default when no strong key exists.
+ * Credential-aware Composer model: route DAG generation to the most reliable
+ * provider the tenant can actually reach, chosen from their LIVE catalog.
+ *
+ * Previously this picked from a two-entry curated table (anthropic → openai)
+ * and otherwise fell back to a NIM model, so a tenant holding only a Gemini or
+ * OpenRouter key was sent to an endpoint they had no key for, and every
+ * Composer call failed with MissingCredentialError. Preference order and the
+ * reasoning-model exclusions live in COMPOSER_MODEL_PREFERENCES; matching is by
+ * model FAMILY against the catalog, so a pinned id can never rot again (it was
+ * a pinned id, qwen3-coder-480b, that left the NIM catalog unnoticed).
  *
  * Stays here (not in default-model.ts): that module is imported by client
- * components, and this function touches the DB driver.
+ * components, and the catalog touches the DB driver.
  */
 async function resolveComposerModel(userId: string): Promise<string> {
-  const credentials = await withUserScope(userId, (tx) =>
-    tx
-      .select({ provider: encryptedCredentials.provider })
-      .from(encryptedCredentials)
-      .where(eq(encryptedCredentials.userId, userId))
-  )
-  return pickComposerModel(new Set(credentials.map((c) => c.provider)))
+  try {
+    const groups = await getUserModelCatalog(userId)
+    return pickComposerModelFromCatalog(groups) ?? DEFAULT_COMPOSER_MODEL
+  } catch {
+    // A provider outage must not take the Composer down with it: fall back to
+    // the platform default, which surfaces MissingCredentialError exactly as
+    // the pre-catalog code did when the tenant holds no usable key.
+    return DEFAULT_COMPOSER_MODEL
+  }
 }
 
 export async function chatWithAgent(

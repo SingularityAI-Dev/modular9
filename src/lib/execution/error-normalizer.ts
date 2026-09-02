@@ -17,6 +17,7 @@
  */
 
 import { TokenLimitExceededError } from "./limits"
+import { PROVIDER_IDS, type ProviderId } from "@/lib/models/providers"
 import { MissingCredentialError, CredentialDecryptionError } from "./errors"
 import { getErrorMessage, getErrorStatus } from "@/lib/error-message"
 
@@ -45,21 +46,23 @@ function getErrorModel(err: unknown): string | undefined {
 /**
  * Detects the LLM provider from an error object.
  */
-function detectProvider(err: unknown): "openai" | "anthropic" | "nvidia" | "unknown" {
+function detectProvider(err: unknown): ProviderId | "unknown" {
   if (!err || typeof err !== "object") return "unknown"
   // Check explicit provider field first. llm-gateway stamps `provider` on every
-  // LLM error (nvidia/openai/anthropic) at the call boundary; the message-text
-  // sniffing below is a vestigial last resort for un-stamped errors.
+  // LLM error at the call boundary; the message-text sniffing below is a
+  // vestigial last resort for un-stamped errors.
   if ("provider" in err) {
     const provider = (err as { provider: unknown }).provider
-    if (provider === "openai") return "openai"
-    if (provider === "anthropic") return "anthropic"
-    if (provider === "nvidia") return "nvidia"
+    if (typeof provider === "string" && (PROVIDER_IDS as readonly string[]).includes(provider)) {
+      return provider as ProviderId
+    }
   }
   const msg = getErrorMessage(err).toLowerCase()
   if (msg.includes("openai")) return "openai"
   if (msg.includes("anthropic")) return "anthropic"
   if (msg.includes("nvidia")) return "nvidia"
+  if (msg.includes("openrouter")) return "openrouter"
+  if (msg.includes("gemini") || msg.includes("generativelanguage")) return "gemini"
   return "unknown"
 }
 
@@ -122,36 +125,48 @@ const STATUS_MESSAGES: Record<string, Record<string, string>> = {
     nvidia: "NVIDIA API key invalid. Update it in Settings → API Keys.",
     openai: "OpenAI API key invalid. Update it in Settings → API Keys.",
     anthropic: "Anthropic API key invalid. Update it in Settings → API Keys.",
+    gemini: "Google Gemini API key invalid. Update it in Settings → API Keys.",
+    openrouter: "OpenRouter API key invalid. Update it in Settings → API Keys.",
     unknown: "Invalid API key. Check your API key in Settings.",
   },
   "403": {
     nvidia: "NVIDIA API key lacks access to this model, or the key is revoked. Check build.nvidia.com and update Settings → API Keys.",
     openai: "OpenAI API key lacks access or has been revoked. Check your OpenAI account and update Settings → API Keys.",
     anthropic: "Anthropic API key lacks access or has been revoked. Check your Anthropic account and update Settings → API Keys.",
+    gemini: "Google Gemini API key lacks access to this model, or the key is restricted. Check your Google AI Studio key and update Settings → API Keys.",
+    openrouter: "OpenRouter API key lacks access or has been revoked. Check your OpenRouter account and update Settings → API Keys.",
     unknown: "API key lacks access or has been revoked. Update it in Settings → API Keys.",
   },
   "402": {
     openai: "OpenAI API key has insufficient credits. Check your OpenAI billing.",
     anthropic: "Anthropic API key has insufficient credits. Check your Anthropic billing.",
     nvidia: "NVIDIA API key has insufficient credits. Check your NVIDIA account.",
+    gemini: "Google Gemini quota or billing is exhausted. Check your Google Cloud billing.",
+    openrouter: "OpenRouter credits exhausted. Top up at openrouter.ai/credits.",
     unknown: "API key has insufficient credits. Check your provider billing.",
   },
   "404": {
     nvidia: "NVIDIA model not found{model}. The model name may be wrong or deprecated.",
     openai: "OpenAI model not found{model}. The model name may be wrong or deprecated.",
     anthropic: "Anthropic model not found{model}. The model name may be wrong or deprecated.",
+    gemini: "Gemini model not found{model}. The model name may be wrong or deprecated.",
+    openrouter: "OpenRouter model not found{model}. The model name may be wrong or deprecated.",
     unknown: "Model not found{model}. The model name may be wrong or deprecated.",
   },
   "429": {
     nvidia: "NVIDIA rate limit hit. Retry shortly.",
     openai: "OpenAI rate limit hit. Retry shortly.",
     anthropic: "Anthropic rate limit hit. Retry shortly.",
+    gemini: "Google Gemini rate limit hit. Retry shortly.",
+    openrouter: "OpenRouter rate limit hit. Retry shortly.",
     unknown: "Rate limited by LLM provider. Retry shortly.",
   },
   "5xx": {
     nvidia: "NVIDIA NIM is having issues. Retry in a few minutes.",
     openai: "OpenAI is having issues. Retry in a few minutes.",
     anthropic: "Anthropic is having issues. Retry in a few minutes.",
+    gemini: "Google Gemini is having issues. Retry in a few minutes.",
+    openrouter: "OpenRouter is having issues. Retry in a few minutes.",
     unknown: "LLM provider is having issues. Retry in a few minutes.",
   },
 }

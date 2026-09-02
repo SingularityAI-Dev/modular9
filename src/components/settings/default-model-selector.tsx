@@ -1,7 +1,7 @@
 "use client"
-import { useState, useTransition, useMemo } from "react"
+import { useMemo, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
-import { Check } from "lucide-react"
+import { Check, RefreshCw } from "lucide-react"
 import {
   Select,
   SelectContent,
@@ -12,113 +12,127 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { saveDefaultModel } from "@/actions/credentials"
-import { ANTHROPIC_MODELS } from "@/lib/execution/default-model"
+import { parseModelRef, PROVIDER_LABELS } from "@/lib/models/providers"
+import {
+  invalidateClientModelCatalog,
+  useModelCatalog,
+  type CatalogGroup,
+  type CatalogModel,
+} from "@/lib/models/use-model-catalog"
 
 // ---------------------------------------------------------------------------
-// All models, grouped by provider. Each group only appears when the user has
-// a saved API key for that provider. NVIDIA/NIM is always available (free tier).
+// The model list is fetched live from /api/models: one group per provider the
+// tenant holds a key for, populated from that provider's own model-list
+// endpoint. There is deliberately no hardcoded model array in this file, the
+// previous one showed every tenant the same options regardless of their keys,
+// and went stale whenever a provider retired a model.
 // ---------------------------------------------------------------------------
-
-const NVIDIA_MODELS = [
-  { value: "nvidia/llama-3.3-nemotron-super-49b-v1", label: "Nemotron Super 49B" },
-  { value: "nvidia/llama-3.1-nemotron-ultra-253b-v1", label: "Nemotron Ultra 253B" },
-  { value: "meta/llama-4-maverick-17b-128e-instruct", label: "Llama 4 Maverick" },
-  { value: "meta/llama-4-scout-17b-16e-instruct", label: "Llama 4 Scout" },
-  { value: "meta/llama-3.3-70b-instruct", label: "Llama 3.3 70B" },
-  { value: "deepseek-ai/deepseek-v3.2", label: "DeepSeek V3.2" },
-  { value: "mistralai/mistral-large-2-instruct", label: "Mistral Large 2" },
-  { value: "qwen/qwen3.5-122b-a10b", label: "Qwen 3.5 122B" },
-  { value: "qwen/qwq-32b", label: "QwQ 32B" },
-]
-
-const OPENAI_MODELS = [
-  { value: "gpt-4o-mini", label: "GPT-4o Mini" },
-  { value: "gpt-4o", label: "GPT-4o" },
-]
-
-// Anthropic SSOT — see default-model.ts
-const ANTHROPIC_MODEL_LIST = ANTHROPIC_MODELS
-
-const GEMINI_MODELS = [
-  { value: "gemini-2.5-pro", label: "Gemini 2.5 Pro" },
-  { value: "gemini-2.5-flash", label: "Gemini 2.5 Flash" },
-  { value: "gemini-2.0-flash", label: "Gemini 2.0 Flash" },
-  { value: "gemini-1.5-pro", label: "Gemini 1.5 Pro" },
-]
-
-const OPENROUTER_MODELS = [
-  { value: "openrouter/auto", label: "OpenRouter Auto" },
-]
 
 interface DefaultModelSelectorProps {
   currentModel: string
-  /** Providers the user has a saved API key for. Used to gate model groups. */
-  savedProviders: string[]
 }
 
-export function DefaultModelSelector({ currentModel, savedProviders }: DefaultModelSelectorProps) {
+/**
+ * A saved default that predates the catalog (a bare model string) or whose
+ * provider key has since been removed is still offered, labelled as such, so
+ * the trigger never renders blank and the user can see what they are replacing.
+ */
+function buildGhostOption(currentModel: string, allModels: CatalogModel[]): CatalogModel | null {
+  if (!currentModel) return null
+  if (allModels.some((m) => m.value === currentModel)) return null
+  const { provider, model } = parseModelRef(currentModel)
+  const label = PROVIDER_LABELS[provider] ?? provider
+  return { value: currentModel, label: `${model} (${label}, no active key)` }
+}
+
+function CatalogNotices({
+  showEmpty,
+  loadError,
+  saveError,
+  failed,
+}: {
+  showEmpty: boolean
+  loadError: string | null
+  saveError: string | null
+  failed: CatalogGroup[]
+}) {
+  return (
+    <>
+      {showEmpty && (
+        <p className="text-xs text-muted-foreground">
+          No models available. Add an API key above and the models that key unlocks will appear here.
+        </p>
+      )}
+      {loadError && <p className="text-xs text-red-400">{loadError}</p>}
+      {saveError && <p className="text-xs text-red-400">{saveError}</p>}
+      {failed.map((group) => (
+        <p key={group.provider} className="text-xs text-amber-400">
+          {group.label}: {group.error}
+        </p>
+      ))}
+    </>
+  )
+}
+
+export function DefaultModelSelector({ currentModel }: DefaultModelSelectorProps) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [saved, setSaved] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
 
-  const providerSet = useMemo(() => new Set(savedProviders), [savedProviders])
+  // Shared with the canvas node pickers: one fetch per page, refetched by
+  // invalidateClientModelCatalog() whenever a key is saved or deleted above.
+  const catalog = useModelCatalog()
+  const groups: CatalogGroup[] | null = catalog.status === "ready" ? catalog.groups : null
+  const loadError = catalog.status === "error" ? catalog.message : null
 
-  // Build the filtered model groups
-  const groups = useMemo(() => {
-    const result: Array<{ label: string; models: { value: string; label: string }[] }> = []
+  const populated = useMemo(() => (groups ?? []).filter((g) => g.models.length > 0), [groups])
+  const allModels = useMemo(() => populated.flatMap((g) => g.models), [populated])
+  const failed = useMemo(() => (groups ?? []).filter((g) => g.error), [groups])
 
-    // NVIDIA/NIM always available (free tier)
-    result.push({ label: "NVIDIA NIM (Free)", models: NVIDIA_MODELS })
-
-    if (providerSet.has("openai")) {
-      result.push({ label: "OpenAI", models: OPENAI_MODELS })
-    }
-    if (providerSet.has("anthropic")) {
-      result.push({ label: "Anthropic", models: ANTHROPIC_MODEL_LIST as { value: string; label: string }[] })
-    }
-    if (providerSet.has("gemini")) {
-      result.push({ label: "Google Gemini", models: GEMINI_MODELS })
-    }
-    if (providerSet.has("openrouter")) {
-      result.push({ label: "OpenRouter", models: OPENROUTER_MODELS })
-    }
-
-    return result
-  }, [providerSet])
-
-  // Flatten for validation
-  const allModels = useMemo(() => groups.flatMap((g) => g.models), [groups])
-
-  // If the saved default is no longer in the available list (key was removed),
-  // fall back to the first available model so the select isn't stuck on a ghost value.
-  const effectiveModel = useMemo(
-    () =>
-      allModels.some((m) => m.value === currentModel)
-        ? currentModel
-        : (allModels[0]?.value ?? currentModel),
+  const ghost = useMemo(
+    () => buildGhostOption(currentModel, allModels),
     [allModels, currentModel]
   )
 
   function handleChange(model: string) {
     setSaved(false)
+    setSaveError(null)
     startTransition(async () => {
-      await saveDefaultModel(model)
-      setSaved(true)
-      setTimeout(() => setSaved(false), 3000)
-      router.refresh()
+      try {
+        await saveDefaultModel(model)
+        setSaved(true)
+        setTimeout(() => setSaved(false), 3000)
+        router.refresh()
+      } catch (error) {
+        setSaveError(error instanceof Error ? error.message : "Could not save the model.")
+      }
     })
   }
+
+  const loading = catalog.status === "loading"
+  const empty = !loading && allModels.length === 0
 
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-3">
-        <Select value={effectiveModel} onValueChange={handleChange} disabled={isPending}>
-          <SelectTrigger className="w-64 h-8 text-sm">
-            <SelectValue placeholder="Select default model" />
+        <Select
+          value={currentModel || undefined}
+          onValueChange={handleChange}
+          disabled={isPending || loading || empty}
+        >
+          <SelectTrigger className="w-72 h-8 text-sm">
+            <SelectValue placeholder={loading ? "Loading models..." : "Select default model"} />
           </SelectTrigger>
           <SelectContent>
-            {groups.map((group) => (
-              <SelectGroup key={group.label}>
+            {ghost && (
+              <SelectGroup>
+                <SelectLabel className="text-xs text-muted-foreground">Current</SelectLabel>
+                <SelectItem value={ghost.value}>{ghost.label}</SelectItem>
+              </SelectGroup>
+            )}
+            {populated.map((group) => (
+              <SelectGroup key={group.provider}>
                 <SelectLabel className="text-xs text-muted-foreground">{group.label}</SelectLabel>
                 {group.models.map((m) => (
                   <SelectItem key={m.value} value={m.value}>
@@ -129,9 +143,19 @@ export function DefaultModelSelector({ currentModel, savedProviders }: DefaultMo
             ))}
           </SelectContent>
         </Select>
-        {isPending && (
-          <span className="text-xs text-muted-foreground">Saving...</span>
-        )}
+
+        <button
+          type="button"
+          onClick={() => invalidateClientModelCatalog()}
+          disabled={loading || isPending}
+          className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground disabled:opacity-50"
+          aria-label="Refresh model list"
+        >
+          <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />
+          Refresh
+        </button>
+
+        {isPending && <span className="text-xs text-muted-foreground">Saving...</span>}
         {saved && !isPending && (
           <span className="flex items-center gap-1 text-xs text-green-400">
             <Check className="h-3 w-3" />
@@ -139,11 +163,13 @@ export function DefaultModelSelector({ currentModel, savedProviders }: DefaultMo
           </span>
         )}
       </div>
-      {savedProviders.length === 0 && (
-        <p className="text-xs text-muted-foreground">
-          Add API keys above to unlock more model choices.
-        </p>
-      )}
+
+      <CatalogNotices
+        showEmpty={empty && !loadError}
+        loadError={loadError}
+        saveError={saveError}
+        failed={failed}
+      />
     </div>
   )
 }
