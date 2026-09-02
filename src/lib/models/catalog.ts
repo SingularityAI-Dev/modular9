@@ -76,6 +76,20 @@ const NON_CHAT_MARKERS = [
   "aqa",
   "veo",
   "imagen",
+  // Seen on NIM's live list 2026-09-02: none of these answer a chat prompt.
+  "reward",
+  "safety",
+  "nemoguard",
+  "translate",
+  "nemotron-parse",
+  "retriever",
+  "detector",
+  "nvclip",
+  "vila",
+  "neva",
+  "cosmos",
+  "ising",
+  "muse",
 ]
 
 function looksLikeChatModel(id: string): boolean {

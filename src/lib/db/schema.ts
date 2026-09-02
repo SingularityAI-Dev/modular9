@@ -40,7 +40,10 @@ export const users = pgTable("users", {
   emailVerified: timestamp("email_verified", { mode: "date" }),
   password: text("password"), // null for OAuth-only users
   image: text("image"),
-  defaultModel: text("default_model").default("nvidia/llama-3.3-nemotron-super-49b-v1"), // SETT-03
+  // SETT-03. No column default since 0016: a pinned default rots (the previous
+  // one, nemotron-super-49b-v1, was EOL on NIM by 2026-08-26). NULL means
+  // "resolve from the tenant's live catalog" (see resolveNodeModel).
+  defaultModel: text("default_model"),
   jurisdiction: text("jurisdiction"), // User's operating jurisdiction (ISO 3166-1 alpha-2 or free text)
   plan: text("plan").notNull().default("beta"), // Plan id; resolved through lib/billing/plans.ts, never compared inline
   createdAt: timestamp("created_at").defaultNow().notNull(),

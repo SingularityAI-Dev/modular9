@@ -5,7 +5,14 @@
  * When a model is deprecated, change it in ONE place.
  */
 
-export const DEFAULT_NVIDIA_MODEL = "nvidia/llama-3.3-nemotron-super-49b-v1"
+// Last-resort fallbacks ONLY. Every live path (Composer, node execution, utility
+// calls) resolves from the tenant's catalog first and reaches these only when
+// the tenant holds no usable key, at which point callLLM surfaces
+// MissingCredentialError. Keep them to models NIM currently serves, and know
+// that NIM retires without warning: nemotron-super-49b-v1 (EOL 2026-08-26),
+// llama-3.3-70b-instruct, llama-4-maverick/scout and qwen3-coder-480b were all
+// pinned here and all returned 410 by 2026-09-02.
+export const DEFAULT_NVIDIA_MODEL = "nvidia/llama-3.1-nemotron-70b-instruct"
 export const DEFAULT_OPENAI_MODEL = "gpt-4o-mini"
 export const DEFAULT_ANTHROPIC_MODEL = "claude-haiku-4-5-20251001"
 
@@ -26,8 +33,8 @@ export const ANTHROPIC_MODELS: ReadonlyArray<{ value: string; label: string }> =
 /** Primary platform default — used as the fallback when no user/node model is set. */
 export const DEFAULT_MODEL = DEFAULT_NVIDIA_MODEL
 
-/** Summarizer model — used by the worker to generate workflow-level summaries after DAG completion (Phase 31 / WFS-02). */
-export const DEFAULT_SUMMARIZER_MODEL = "meta/llama-3.3-70b-instruct"
+/** Summarizer fallback, used by the worker for workflow-level summaries after DAG completion (Phase 31 / WFS-02). Same rot warning as above. */
+export const DEFAULT_SUMMARIZER_MODEL = DEFAULT_NVIDIA_MODEL
 
 /**
  * Composer DAG generation, last-resort fallback only.
@@ -41,7 +48,7 @@ export const DEFAULT_SUMMARIZER_MODEL = "meta/llama-3.3-70b-instruct"
  * JSON parsing. See commit c89588c. The previous pin here was qwen3-coder-480b,
  * chosen in a 7-example bake-off and left in place after it stopped being served.
  */
-export const DEFAULT_COMPOSER_MODEL = "nvidia/llama-3.3-nemotron-super-49b-v1"
+export const DEFAULT_COMPOSER_MODEL = DEFAULT_NVIDIA_MODEL
 
 /**
  * Composer model preferences, expressed as ordered PATTERNS matched against the
@@ -76,39 +83,109 @@ export const COMPOSER_MODEL_PREFERENCES: ReadonlyArray<{
     provider: "openrouter",
     patterns: [/^anthropic\/.*sonnet/i, /^openai\/gpt-4o$/i, /^openai\/gpt-4/i, /^google\/.*pro/i],
   },
-  { provider: "nvidia", patterns: [/nemotron-super/i, /llama-3\.3-70b/i, /llama-4-maverick/i] },
+  {
+    provider: "nvidia",
+    // Instruct-tuned, non-reasoning families NIM serves as of 2026-09-02.
+    // "nemotron-super" is deliberately NOT here any more: the only super left
+    // on NIM is nemotron-3-super-120b, which is reasoning-mandatory.
+    patterns: [
+      /llama-3\.1-nemotron-70b-instruct/i,
+      /nemotron-51b-instruct/i,
+      /nemotron-4-340b-instruct/i,
+      /dbrx-instruct/i,
+      /-instruct$/i,
+    ],
+  },
 ]
 
-/** Minimal shape the Composer resolver needs from the catalog. */
+/**
+ * Models that must never run a structured-JSON step. Reasoning variants emit
+ * <think> blocks that blow the 60s greenfield timeout and corrupt JSON parsing
+ * (commit c89588c); the rest are not general chat models at all.
+ */
+export const COMPOSER_EXCLUDED_MODEL_PATTERN =
+  // Word-flagged reasoning/utility models, PLUS named NIM families that are
+  // reasoning-mandatory yet advertise nothing in their id: nemotron-3-super and
+  // nemotron-3-ultra burn the whole token budget on <think> before emitting and
+  // corrupt the Composer's JSON (recorded reasoning-mandatory in the stack's
+  // gotcha ledger). Their ids contain no "reasoning" marker, so they must be
+  // named explicitly or tier-2 fallback would hand one to the Composer.
+  /reasoning|thinking|-r1\b|qwq|nemotron-3-super|nemotron-3-ultra|guard|safety|reward|embed|rerank|translate|parse|vision|vila|neva|clip|detector|cosmos|ising|codellama|muse/i
+
+/** Minimal shape the model resolvers need from the catalog. */
 export interface ComposerCatalogGroup {
   provider: string
   models: Array<{ value: string }>
 }
 
+function wireId(value: string): string {
+  return value.slice(value.indexOf(":") + 1)
+}
+
 /**
- * Pure selection for the credential-aware Composer model: given the tenant's
- * live catalog, return the highest-preference model they can actually reach.
+ * Pure selection from the tenant's live catalog, in three tiers:
  *
- * Returns null when nothing in the catalog matches, so the caller decides the
- * fallback (DEFAULT_COMPOSER_MODEL, which preserves the previous behaviour of
- * surfacing MissingCredentialError when the tenant holds no usable key).
- * Split out from the DB query (resolveComposerModel in agent.ts) so it is
- * unit-testable without a database.
+ *  1. The highest-preference model in provider order (COMPOSER_MODEL_PREFERENCES).
+ *  2. Failing any pattern match, the first eligible model of the highest-priority
+ *     provider that has any models at all.
+ *  3. Failing that, the first eligible model in any group.
+ *
+ * Returns null only when the catalog holds nothing eligible, so the caller owns
+ * the last-resort constant. Tier 2 and 3 exist because tier 1 alone is what
+ * sent a tenant with a full NIM catalog to a dead pinned default: their catalog
+ * matched no pattern, so the resolver fell through to DEFAULT_COMPOSER_MODEL,
+ * which NIM had retired.
  */
-export function pickComposerModelFromCatalog(
-  groups: ReadonlyArray<ComposerCatalogGroup>
+export function pickModelFromCatalog(
+  groups: ReadonlyArray<ComposerCatalogGroup>,
+  exclude?: RegExp
 ): string | null {
+  const eligible = (m: { value: string }) => !exclude || !exclude.test(wireId(m.value))
+
   for (const preference of COMPOSER_MODEL_PREFERENCES) {
     const group = groups.find((g) => g.provider === preference.provider)
     if (!group || group.models.length === 0) continue
     for (const pattern of preference.patterns) {
       // Match on the wire id (after the "<provider>:" qualifier), never the
       // qualifier itself, or /openai/ would match every OpenRouter entry.
-      const hit = group.models.find((m) => pattern.test(m.value.slice(m.value.indexOf(":") + 1)))
+      const hit = group.models.find((m) => eligible(m) && pattern.test(wireId(m.value)))
       if (hit) return hit.value
     }
   }
+
+  for (const preference of COMPOSER_MODEL_PREFERENCES) {
+    const group = groups.find((g) => g.provider === preference.provider)
+    const hit = group?.models.find(eligible)
+    if (hit) return hit.value
+  }
+
+  for (const group of groups) {
+    const hit = group.models.find(eligible)
+    if (hit) return hit.value
+  }
+
   return null
+}
+
+/**
+ * Composer selection: the tiered pick with reasoning and non-chat models
+ * excluded. Split out from the DB query (resolveComposerModel in agent.ts) so
+ * it is unit-testable without a database.
+ */
+export function pickComposerModelFromCatalog(
+  groups: ReadonlyArray<ComposerCatalogGroup>
+): string | null {
+  return pickModelFromCatalog(groups, COMPOSER_EXCLUDED_MODEL_PATTERN)
+}
+
+/**
+ * Node-execution default when a tenant has no saved default model: any chat
+ * model they can reach, best first. Reasoning models are fine here.
+ */
+export function pickDefaultModelFromCatalog(
+  groups: ReadonlyArray<ComposerCatalogGroup>
+): string | null {
+  return pickModelFromCatalog(groups)
 }
 
 /**

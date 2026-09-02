@@ -29,7 +29,9 @@ import { users } from "@/lib/db/schema"
 import type { ExecutionEvent } from "@/types/execution"
 import type { SpecialistNodeData } from "@/components/canvas/nodes/specialist-node"
 
-import { DEFAULT_MODEL } from "./default-model"
+import { DEFAULT_MODEL, pickDefaultModelFromCatalog } from "./default-model"
+import { getUserModelCatalog } from "@/lib/models/catalog"
+import { parseModelRef, qualifyModel } from "@/lib/models/providers"
 
 // ---------------------------------------------------------------------------
 // Types
@@ -77,16 +79,67 @@ export interface AgentNodeResult {
 // Pipeline steps (each verbatim from the former inline body of runAgentNode)
 // ---------------------------------------------------------------------------
 
-/** Step 1: resolve model — node selection -> user default -> hardcoded fallback. */
+/**
+ * Step 1: resolve model, validated against the tenant's LIVE catalog.
+ *
+ * Order: node selection -> user default -> best catalog model -> constant.
+ * Each candidate is accepted only if the tenant's catalog currently serves it.
+ * A node saved months ago can carry a model its provider has since retired
+ * (nemotron-super-49b-v1 returned 410 "end of life" on 2026-09-02 for exactly
+ * this reason), and the browser-side self-heal only runs when the canvas is
+ * open, never for a run triggered by webhook, cron or the API. The constant is
+ * reached only when the catalog is empty, i.e. the tenant holds no usable key,
+ * in which case callLLM surfaces MissingCredentialError as before.
+ */
 async function resolveNodeModel(nodeData: SpecialistNodeData, userId: string): Promise<void> {
-  if (nodeData.selectedModel) return
+  let groups: Awaited<ReturnType<typeof getUserModelCatalog>> = []
+  try {
+    groups = await getUserModelCatalog(userId)
+  } catch {
+    // Catalog unavailable (provider outage, DB hiccup): fall through with an
+    // empty catalog so the explicit selection is honoured as-is.
+  }
+  const allowed = new Set(groups.flatMap((g) => g.models.map((m) => m.value)))
+  const servedBy = (value: string | null | undefined): boolean => {
+    if (!value) return false
+    const { provider, model } = parseModelRef(value)
+    return allowed.has(qualifyModel(provider, model))
+  }
+
+  // Nothing to validate against: keep whatever was asked for.
+  if (allowed.size === 0) {
+    if (nodeData.selectedModel) return
+    try {
+      const [user] = await db.select({ defaultModel: users.defaultModel })
+        .from(users).where(eq(users.id, userId)).limit(1)
+      nodeData.selectedModel = user?.defaultModel ?? DEFAULT_MODEL
+    } catch {
+      nodeData.selectedModel = DEFAULT_MODEL
+    }
+    return
+  }
+
+  if (servedBy(nodeData.selectedModel)) return
+
+  let userDefault: string | null | undefined
   try {
     const [user] = await db.select({ defaultModel: users.defaultModel })
       .from(users).where(eq(users.id, userId)).limit(1)
-    nodeData.selectedModel = user?.defaultModel ?? DEFAULT_MODEL
+    userDefault = user?.defaultModel
   } catch {
-    nodeData.selectedModel = DEFAULT_MODEL
+    userDefault = null
   }
+
+  const replacement = servedBy(userDefault)
+    ? (userDefault as string)
+    : (pickDefaultModelFromCatalog(groups) ?? DEFAULT_MODEL)
+
+  if (nodeData.selectedModel && nodeData.selectedModel !== replacement) {
+    console.warn(
+      `[AgentRunner] Model "${nodeData.selectedModel}" is not served by any of this tenant's providers; running with "${replacement}" instead.`
+    )
+  }
+  nodeData.selectedModel = replacement
 }
 
 /**

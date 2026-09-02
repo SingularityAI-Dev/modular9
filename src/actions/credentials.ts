@@ -5,7 +5,6 @@ import { withUserScope } from "@/lib/db/scoped"
 import { encryptedCredentials, users } from "@/lib/db/schema"
 import { encryptApiKey, decryptApiKey, maskApiKey } from "@/lib/crypto"
 import { eq, and } from "drizzle-orm"
-import { DEFAULT_MODEL } from "@/lib/execution/default-model"
 import { getAllowedModelValues } from "@/lib/models/catalog"
 
 const SUPPORTED_PROVIDERS = ["openai", "anthropic", "gemini", "openrouter", "nvidia", "firecrawl"] as const
@@ -238,7 +237,10 @@ export async function getDefaultModel(): Promise<string> {
     .where(eq(users.id, userId))
     .limit(1)
 
-  return user?.defaultModel ?? DEFAULT_MODEL
+  // Empty string, not a constant: the settings picker shows a placeholder and
+  // execution resolves from the live catalog. Returning DEFAULT_MODEL here put a
+  // retired NIM id in front of every tenant who had never chosen one.
+  return user?.defaultModel ?? ""
 }
 
 // ---------------------------------------------------------------------------

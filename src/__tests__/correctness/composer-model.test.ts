@@ -1,21 +1,25 @@
 import { describe, it, expect } from "vitest"
 import {
   pickComposerModelFromCatalog,
+  pickDefaultModelFromCatalog,
   DEFAULT_COMPOSER_MODEL,
+  DEFAULT_NVIDIA_MODEL,
+  DEFAULT_SUMMARIZER_MODEL,
   type ComposerCatalogGroup,
 } from "@/lib/execution/default-model"
 
 /**
- * Credential-aware Composer model resolver (pure selection half).
+ * Credential-aware model resolvers (pure selection half).
  *
- * Two regressions this locks down:
- *  1. The Composer was hard-pinned to a NIM-only model (qwen3-coder-480b) that
- *     later stopped being served, and nothing noticed. Selection is now by
- *     model FAMILY against the tenant's live catalog, so a version bump is
- *     picked up and a retirement removes the option instead of 404ing.
+ * Regressions locked down here:
+ *  1. The Composer was hard-pinned to a NIM model that later stopped being
+ *     served, and nothing noticed. Selection is by model FAMILY against the
+ *     tenant's live catalog.
  *  2. The fallback was NVIDIA-only, so a tenant holding just a Gemini or
- *     OpenRouter key was routed to an endpoint they had no key for and every
- *     Composer call died with MissingCredentialError.
+ *     OpenRouter key was routed to an endpoint they had no key for.
+ *  3. A tenant with a full NIM catalog that matched no preference pattern fell
+ *     through to the pinned constant, which NIM had retired (410, 2026-09-02).
+ *     The resolver now degrades to "best available" before touching a constant.
  */
 
 function group(provider: string, ...ids: string[]): ComposerCatalogGroup {
@@ -26,7 +30,14 @@ const ANTHROPIC = group("anthropic", "claude-haiku-4-5-20251001", "claude-sonnet
 const OPENAI = group("openai", "gpt-4o-mini", "gpt-4o", "o3-mini")
 const GEMINI = group("gemini", "gemini-2.5-flash", "gemini-2.5-pro")
 const OPENROUTER = group("openrouter", "meta-llama/llama-4", "anthropic/claude-sonnet-4.6")
-const NVIDIA = group("nvidia", "meta/llama-3.3-70b-instruct", "nvidia/llama-3.3-nemotron-super-49b-v1")
+// NIM as served on 2026-09-02: no nemotron-super-49b, no llama-3.3-70b.
+const NVIDIA = group(
+  "nvidia",
+  "nvidia/nemotron-3-super-120b-a12b",
+  "databricks/dbrx-instruct",
+  "nvidia/llama-3.1-nemotron-70b-instruct",
+  "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
+)
 
 describe("pickComposerModelFromCatalog", () => {
   it("prefers a Sonnet-family model when Anthropic is reachable", () => {
@@ -53,31 +64,62 @@ describe("pickComposerModelFromCatalog", () => {
     expect(pickComposerModelFromCatalog([OPENROUTER])).toBe("openrouter:anthropic/claude-sonnet-4.6")
   })
 
-  it("picks a non-reasoning NIM model when NVIDIA is the only provider", () => {
-    expect(pickComposerModelFromCatalog([NVIDIA])).toBe(
-      "nvidia:nvidia/llama-3.3-nemotron-super-49b-v1"
-    )
+  it("picks the instruct Nemotron on today's NIM, skipping the reasoning-only super", () => {
+    expect(pickComposerModelFromCatalog([NVIDIA])).toBe("nvidia:nvidia/llama-3.1-nemotron-70b-instruct")
+  })
+
+  it("never selects a reasoning model even when it is the only pattern match", () => {
+    const reasoningOnly = group("nvidia", "nvidia/nemotron-3-super-120b-a12b", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning")
+    // "super" is not a preference pattern any more, and "-reasoning" is excluded,
+    // so tier 2/3 must skip both rather than hand the Composer a <think> emitter.
+    expect(pickComposerModelFromCatalog([reasoningOnly])).toBeNull()
+  })
+
+  it("degrades to the best available model when nothing matches a preference family", () => {
+    // This is the 410 regression: a populated catalog with no pattern hit used
+    // to fall through to a pinned constant NIM had retired.
+    const unmatched = group("nvidia", "01-ai/yi-large", "databricks/dbrx-base")
+    expect(pickComposerModelFromCatalog([unmatched])).toBe("nvidia:01-ai/yi-large")
+  })
+
+  it("degrades within provider priority: an unmatched Anthropic entry beats an unmatched NVIDIA one", () => {
+    const odd = group("anthropic", "claude-experimental-x")
+    const unmatched = group("nvidia", "01-ai/yi-large")
+    expect(pickComposerModelFromCatalog([unmatched, odd])).toBe("anthropic:claude-experimental-x")
   })
 
   it("returns null on an empty catalog so the caller owns the fallback", () => {
     expect(pickComposerModelFromCatalog([])).toBeNull()
   })
 
-  it("returns null when a provider group is present but empty", () => {
+  it("returns null when every group is empty", () => {
     expect(pickComposerModelFromCatalog([{ provider: "anthropic", models: [] }])).toBeNull()
   })
 
-  it("returns null when no catalog entry matches any preference family", () => {
-    expect(pickComposerModelFromCatalog([group("openai", "text-babbage-001")])).toBeNull()
-  })
-
   it("never matches a preference against the provider qualifier itself", () => {
-    // "openai:" prefixes every OpenAI entry; an /openai/ pattern must not match
-    // the qualifier, or every OpenRouter entry would look like an OpenAI model.
-    expect(pickComposerModelFromCatalog([group("openrouter", "mistralai/mistral-large")])).toBeNull()
+    expect(pickComposerModelFromCatalog([group("openrouter", "mistralai/mistral-large")])).toBe(
+      "openrouter:mistralai/mistral-large"
+    )
+  })
+})
+
+describe("pickDefaultModelFromCatalog", () => {
+  it("allows reasoning models for ordinary node execution", () => {
+    const reasoningOnly = group("nvidia", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning")
+    expect(pickDefaultModelFromCatalog([reasoningOnly])).toBe(
+      "nvidia:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
+    )
   })
 
-  it("keeps the NIM fallback constant available for callers with no catalog", () => {
-    expect(DEFAULT_COMPOSER_MODEL).toBe("nvidia/llama-3.3-nemotron-super-49b-v1")
+  it("follows the same provider priority as the Composer", () => {
+    expect(pickDefaultModelFromCatalog([NVIDIA, OPENAI])).toBe("openai:gpt-4o")
+  })
+})
+
+describe("last-resort constants", () => {
+  it("point at a model NIM serves today, not the retired nemotron-super-49b", () => {
+    expect(DEFAULT_NVIDIA_MODEL).toBe("nvidia/llama-3.1-nemotron-70b-instruct")
+    expect(DEFAULT_COMPOSER_MODEL).toBe(DEFAULT_NVIDIA_MODEL)
+    expect(DEFAULT_SUMMARIZER_MODEL).toBe(DEFAULT_NVIDIA_MODEL)
   })
 })
