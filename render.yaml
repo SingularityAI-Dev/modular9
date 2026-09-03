@@ -6,10 +6,25 @@ services:
     region: oregon
     branch: main
     autoDeploy: true
-    buildCommand: corepack enable && corepack prepare pnpm@latest --activate && pnpm install --frozen-lockfile
+    # Do NOT run `corepack enable` here. Render's Node image ships a pnpm
+    # shim at /usr/bin/pnpm, and corepack enable tries to unlink it to write
+    # its own; /usr/bin is read-only, so the build dies in ~1s with
+    # "Internal Error: EROFS: read-only file system, unlink '/usr/bin/pnpm'".
+    # That killed every deploy from 2026-07-23 to 2026-09-03 while the old
+    # running instance kept serving, so the worker silently ran stale code.
+    # The existing shim honours the packageManager field in package.json
+    # (pnpm@10.33.0), so plain `pnpm` is already the pinned version.
+    # COREPACK_ENABLE_DOWNLOAD_PROMPT=0 stops it blocking on a TTY prompt
+    # the first time it fetches that version.
+    buildCommand: COREPACK_ENABLE_DOWNLOAD_PROMPT=0 pnpm install --frozen-lockfile
     startCommand: pnpm run worker:start
     healthCheckPath: /health
     envVars:
+      # Pinned to match .prototools, CI, and the Dockerfile. Without this,
+      # `engines: node >=22` lets Render float to the newest major (it chose
+      # 26.8.1 on 2026-09-02), which is not a version this repo is tested on.
+      - key: NODE_VERSION
+        value: 22.23.2
       - key: NODE_ENV
         value: production
       - key: REDIS_URL
