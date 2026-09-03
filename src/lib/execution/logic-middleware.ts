@@ -14,7 +14,11 @@
 
 import { compileStep, type LogicSpec, type CompiledStep, type ExecutionContext, type OnFailAction, type Branch } from '@logic-md/core'
 import { loadPluginLogicSpec } from '@/lib/plugins/registry'
-import { validateOutputContract, type ContractValidationResult } from '@/lib/execution/contract-validator'
+import {
+  validateOutputContract,
+  buildJsonSchemaFromContractFields,
+  type ContractValidationResult,
+} from '@/lib/execution/contract-validator'
 import { CircuitBreaker } from '@/lib/execution/circuit-breaker'
 import type { QualityGateResult, QualityGateRunnerOpts } from '@/lib/execution/quality-gate-runner'
 import type { ExecutionEvent } from '@/types/execution'
@@ -213,6 +217,28 @@ export class LogicMiddleware {
               : undefined,
           },
         }
+      }
+
+      // Tell the model about the contract it will be judged against.
+      //
+      // @logic-md/core only renders the "your response must be valid JSON
+      // matching this schema" section from steps.<name>.output_schema, but a
+      // contract is declared at spec.contracts.outputs — which is what
+      // validateOutput() enforces. Nothing bridged the two, so every node with
+      // a declared contract asked the model for prose and then rejected that
+      // prose with "Output contract violation: _root: Output is not valid
+      // JSON". That failed deterministically on every model tried.
+      //
+      // Deriving output_schema from contracts.outputs with the SAME builder the
+      // validator uses makes prompt and check agree by construction. Skipped
+      // when the step already declares its own output_schema (explicit wins),
+      // and idempotent, which matters because mergedSpec is cached per plugin.
+      const outputs = mergedSpec.contracts?.outputs
+      const compiledStepDef = mergedSpec.steps?.[stepName]
+      if (compiledStepDef && !compiledStepDef.output_schema && outputs && outputs.length > 0) {
+        compiledStepDef.output_schema = buildJsonSchemaFromContractFields(
+          outputs
+        ) as NonNullable<typeof compiledStepDef.output_schema>
       }
 
       // Build execution context

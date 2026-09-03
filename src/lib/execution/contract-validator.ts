@@ -37,6 +37,12 @@ export interface ContractValidationResult {
  * Converts an array of ContractField definitions from @logic-md/core into a
  * JSON Schema object suitable for ajv validation.
  *
+ * Exported because the SAME schema must reach the model as an instruction
+ * (LogicMiddleware.compile stamps it onto the step's output_schema, which
+ * @logic-md/core renders into the system prompt) and the validator below. When
+ * these two drifted apart, the model was judged against a schema it was never
+ * shown — see the header note on fenced output for the other half of that bug.
+ *
  * Each ContractField maps to a JSON Schema property:
  * - `field.name`        → property key
  * - `field.type`        → JSON Schema `type`
@@ -45,7 +51,7 @@ export interface ContractValidationResult {
  * - `field.properties`  → passed through as-is (nested object schema)
  * - `field.items`       → passed through as-is (array item schema)
  */
-function buildJsonSchemaFromContractFields(
+export function buildJsonSchemaFromContractFields(
   fields: ContractField[]
 ): Record<string, unknown> {
   const properties: Record<string, unknown> = {}
@@ -93,6 +99,21 @@ function buildJsonSchemaFromContractFields(
   return schema
 }
 
+/**
+ * Removes a single leading ```json (or bare ```) fence and its closing fence.
+ * Deliberately narrow: it only unwraps a fence that encloses the whole
+ * response, so prose containing a code block still fails validation as it
+ * should.
+ */
+function stripCodeFence(text: string): string {
+  const trimmed = text.trim()
+  if (!trimmed.startsWith('```')) return trimmed
+  return trimmed
+    .replace(/^```(?:json)?[ \t]*\r?\n?/i, '')
+    .replace(/\r?\n?```$/, '')
+    .trim()
+}
+
 // ---------------------------------------------------------------------------
 // Main validation function
 // ---------------------------------------------------------------------------
@@ -121,10 +142,13 @@ export function validateOutputContract(
     return { valid: true, errors: [] }
   }
 
-  // Attempt to parse LLM output as JSON
+  // Attempt to parse LLM output as JSON. Models routinely wrap a correct JSON
+  // answer in a ```json fence even when told to emit raw JSON, and a bare
+  // JSON.parse rejects that as "Output is not valid JSON" — failing the node on
+  // formatting rather than content. Strip one fence before parsing.
   let parsed: unknown
   try {
-    parsed = JSON.parse(output)
+    parsed = JSON.parse(stripCodeFence(output))
   } catch {
     return {
       valid: false,
