@@ -13,13 +13,9 @@
     <linearGradient id="stack-line" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#A58CFF" stop-opacity="0"/><stop offset=".5" stop-color="#A58CFF"/><stop offset="1" stop-color="#63DEB6" stop-opacity="0"/></linearGradient>
     <style>
       text { font-family: Geist, ui-sans-serif, system-ui, sans-serif; }
-      .card { animation: drift 7s cubic-bezier(.32,.72,0,1) infinite; transform-box: fill-box; transform-origin: center; }
-      .card-b { animation: drift-b 8s cubic-bezier(.32,.72,0,1) infinite; transform-box: fill-box; transform-origin: center; }
       .scan { animation: scan 4.6s cubic-bezier(.32,.72,0,1) infinite; }
-      @keyframes drift { 0%,100% { transform: translateX(0) } 50% { transform: translateX(5px) } }
-      @keyframes drift-b { 0%,100% { transform: translateX(0) } 50% { transform: translateX(-5px) } }
       @keyframes scan { 0% { opacity: 0; transform: translateY(-10px) } 15%,82% { opacity: .9 } 100% { opacity: 0; transform: translateY(218px) } }
-      @media (prefers-reduced-motion: reduce) { .card,.card-b,.scan { animation: none; transform: none; } }
+      @media (prefers-reduced-motion: reduce) { .scan { display: none; } }
     </style>
   </defs>
   <rect width="1120" height="540" rx="28" fill="url(#stack-bg)"/>
@@ -31,8 +27,8 @@
     <rect width="125" height="28" rx="14" fill="#171421" stroke="#A58CFF" stroke-opacity=".22"/>
     <circle cx="16" cy="14" r="3" fill="#A58CFF"/>
     <text x="28" y="18" fill="#B9ABFB" font-size="9" font-weight="750" letter-spacing="1.2">SKILL MODIFIERS</text>
-    <text x="0" y="72" fill="#F7F8FC" font-size="30" font-weight="650" letter-spacing="-1">Expertise stays. Behavior adapts.</text>
-    <text x="0" y="99" fill="#808899" font-size="14">Compose specialist behavior as ordered, inspectable layers.</text>
+    <text x="0" y="72" fill="#F7F8FC" font-size="30" font-weight="650" letter-spacing="-1">Add skills to a specialist</text>
+    <text x="0" y="99" fill="#808899" font-size="14">Skills are applied in the order you choose, after the base prompt.</text>
   </g>
 
   <g transform="translate(52 188)">
@@ -61,7 +57,7 @@
     <text x="27" y="39" fill="#727B8D" font-size="9" font-weight="700" letter-spacing="1.4">ORDERED INJECTION STACK</text>
     <text x="335" y="39" text-anchor="end" fill="#A58CFF" font-size="9" font-weight="700">DRAG TO REORDER</text>
 
-    <g class="card" transform="translate(25 58)">
+    <g transform="translate(25 58)">
       <rect width="324" height="72" rx="15" fill="#151321" stroke="#A58CFF" stroke-opacity=".3"/>
       <rect x="1" y="1" width="4" height="70" rx="2" fill="#A58CFF"/>
       <rect x="18" y="17" width="28" height="28" rx="9" fill="#A58CFF" fill-opacity=".13"/>
@@ -71,7 +67,7 @@
       <circle cx="301" cy="27" r="2" fill="#626A7A"/><circle cx="301" cy="35" r="2" fill="#626A7A"/><circle cx="301" cy="43" r="2" fill="#626A7A"/>
     </g>
 
-    <g class="card-b" transform="translate(25 140)">
+    <g transform="translate(25 140)">
       <rect width="324" height="72" rx="15" fill="#11171A" stroke="#63DEB6" stroke-opacity=".27"/>
       <rect x="1" y="1" width="4" height="70" rx="2" fill="#63DEB6"/>
       <rect x="18" y="17" width="28" height="28" rx="9" fill="#63DEB6" fill-opacity=".12"/>

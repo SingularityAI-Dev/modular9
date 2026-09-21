@@ -2,7 +2,7 @@
 
 # Modular9
 
-### Describe the work. Modular9 designs the team.
+### Build AI workflows in plain English
 
 An open-source visual runtime for building, inspecting, and running multi-agent AI workflows.
 Turn one plain-English brief into a graph of specialists that reason, collaborate, and deliver.
@@ -20,28 +20,26 @@ Turn one plain-English brief into a graph of specialists that reason, collaborat
   <img src="assets/hero-composer.svg" alt="A plain-English brief becoming a live Modular9 workflow with specialist nodes and visible execution state." width="100%" />
 </p>
 
-## One brief in. A working system out.
+## From a prompt to a workflow
 
-Most AI products hide the work inside one long conversation. Modular9 turns the work into an inspectable system.
-
-Describe the outcome you need. The Composer selects the right specialists, places them on a visual canvas, connects their inputs and outputs, and gives you a workflow you can edit before it runs. Every node owns a clear job. Every edge carries visible state. Every result has a path you can trace.
+Describe a task. The Composer selects specialists, places them on a canvas, and connects their inputs and outputs. You can edit the graph before running it and inspect each node's output during execution.
 
 ```text
 "Review this feature, challenge it from security and performance,
-then publish one decision-ready recommendation."
+then publish a recommendation with the findings."
 ```
 
-That sentence can become a parallel review graph with an architect, independent critics, and a synthesizer, not a single model pretending to be all four.
+This creates a review graph with an architect, independent critics, and a synthesizer. Each specialist runs as a separate step.
 
 | Generic AI workflow | Modular9 |
 |---|---|
-| One opaque context window | A visible graph of accountable specialists |
+| One opaque context window | A visible graph of specialists |
 | AI bolted onto a rule-based pipeline | AI-native reasoning at every node |
 | Hidden orchestration | Inspectable fan-out, fan-in, filters, and live state |
 | One fixed system prompt | Stackable skills and declarative reasoning contracts |
 | Provider lock-in | Bring your own keys across eleven providers |
 
-## See the work think
+## Parallel execution
 
 Modular9 executes the canvas as a directed acyclic graph. Independent branches run in parallel. Multiple parents can converge without overwriting one another. Look-ahead filters decide whether work should continue, using plain English instead of another rule builder.
 
@@ -49,7 +47,7 @@ Modular9 executes the canvas as a directed acyclic graph. Independent branches r
   <img src="assets/execution-fanout.svg" alt="An animated adversarial verification workflow where one proposal fans out to three critics and converges into a final verdict." width="100%" />
 </p>
 
-This makes serious multi-agent patterns practical:
+Included workflow patterns:
 
 - **Adversarial verification:** one specialist proposes, independent critics attack, one synthesizer resolves.
 - **Tournament selection:** several specialists produce candidates, judges advance the strongest, one champion emerges.
@@ -58,11 +56,11 @@ This makes serious multi-agent patterns practical:
 
 ## What makes Modular9 different
 
-### 165 specialists, not 165 prompt presets
+### Specialist plugins
 
 Each plugin has a defined identity, domain expertise, typed configuration, and an optional public `COVENANT.md` contract. Specialists span engineering, security, data, operations, growth, content, media, SEO, and creative work across 13 curated packs.
 
-### Skills compose without erasing expertise
+### Stackable skills
 
 A modifier changes how a specialist approaches the job while keeping its base identity intact. Add an OWASP focus to Code Review. Add Executive Summary Mode to any specialist. Stack several, reorder them, and control the exact injection sequence.
 
@@ -70,11 +68,11 @@ A modifier changes how a specialist approaches the job while keeping its base id
   <img src="assets/modifier-stack.svg" alt="An animated stack showing a specialist base identity, ordered modifier skills, incoming context, and a typed result." width="92%" />
 </p>
 
-### Reasoning is declared, not implied
+### Reasoning contracts
 
 Attach a [LOGIC.md](https://github.com/SingularityAI-Dev/logic-md) contract to declare the reasoning strategy, input and output schemas, and quality gates. Modular9 supports chain-of-thought, ReAct, tree-of-thoughts, plan-and-execute, and graph-of-thoughts strategies through one typed specification.
 
-### Your models, your data, your deployment
+### Model providers and self-hosting
 
 Bring provider keys from Anthropic, OpenAI, Gemini, OpenRouter, Groq, Mistral, Cerebras, Together, DeepInfra, Hugging Face, or NVIDIA. Credentials are encrypted at rest and masked in the browser. Self-host the full stack with Docker when the workflow cannot leave your infrastructure.
 
@@ -183,7 +181,7 @@ Roadmap priorities are shaped in public. If one of these matters to you, [open a
 
 ## Contributors
 
-Modular9 has just opened its doors. Early contributors will help define the standards, extension model, and community around the project.
+Contributions are welcome, including bug reports, plugins, templates, tests, and documentation.
 
 You can make a meaningful contribution without learning the whole runtime:
 
@@ -208,7 +206,7 @@ Every pull request should explain what changed, why it matters, and how it was v
 
 Modular9 was created and is maintained by **Rainier Potgieter**, an independent founder and engineer in Durban, South Africa.
 
-If the project is useful, the highest-leverage ways to help are simple: star it, build one real workflow, report what breaks, and contribute what you wish had existed.
+Try a workflow and tell us what worked or what broke. Reproducible bug reports help us improve the app.
 
 ## License & security
 

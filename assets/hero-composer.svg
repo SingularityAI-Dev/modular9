@@ -48,18 +48,14 @@
       .eyebrow { fill: #8E96A8; font-size: 11px; font-weight: 700; letter-spacing: 1.8px; }
       .label { fill: #F4F6FB; font-size: 14px; font-weight: 650; }
       .muted { fill: #7F8798; font-size: 11px; }
-      .float-a { animation: float-a 7s cubic-bezier(.32,.72,0,1) infinite; transform-box: fill-box; transform-origin: center; }
-      .float-b { animation: float-b 8s cubic-bezier(.32,.72,0,1) infinite; transform-box: fill-box; transform-origin: center; }
       .breathe { animation: breathe 3.6s cubic-bezier(.32,.72,0,1) infinite; transform-box: fill-box; transform-origin: center; }
       .reveal-1 { animation: reveal 9s cubic-bezier(.32,.72,0,1) infinite; }
       .reveal-2 { animation: reveal 9s 1.2s cubic-bezier(.32,.72,0,1) infinite; opacity: 0; }
       .reveal-3 { animation: reveal 9s 2.4s cubic-bezier(.32,.72,0,1) infinite; opacity: 0; }
-      @keyframes float-a { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-5px) } }
-      @keyframes float-b { 0%,100% { transform: translateY(0) } 50% { transform: translateY(5px) } }
       @keyframes breathe { 0%,100% { opacity: .35; transform: scale(.92) } 50% { opacity: .9; transform: scale(1.08) } }
       @keyframes reveal { 0%,10% { opacity: 0; transform: translateY(8px) } 18%,82% { opacity: 1; transform: translateY(0) } 92%,100% { opacity: 0; transform: translateY(-4px) } }
       @media (prefers-reduced-motion: reduce) {
-        .float-a,.float-b,.breathe,.reveal-1,.reveal-2,.reveal-3 { animation: none; opacity: 1; transform: none; }
+        .breathe,.reveal-1,.reveal-2,.reveal-3 { animation: none; opacity: 1; transform: none; }
         .motion { display: none; }
       }
     </style>
@@ -87,8 +83,8 @@
     <text x="31" y="19" fill="#AAB2C2" font-size="10" font-weight="700" letter-spacing="1.4">LIVE GRAPH</text>
   </g>
 
-  <text x="54" y="126" fill="#F8F9FC" font-size="42" font-weight="650" letter-spacing="-1.7">From one sentence to a system.</text>
-  <text x="55" y="154" fill="#8A92A3" font-size="15">Design the team, inspect the graph, then watch the work move.</text>
+  <text x="54" y="126" fill="#F8F9FC" font-size="42" font-weight="650" letter-spacing="-1.7">Describe a workflow. Edit it on the canvas.</text>
+  <text x="55" y="154" fill="#8A92A3" font-size="15">The Composer selects specialists and connects their inputs and outputs.</text>
 
   <g transform="translate(54 190)" filter="url(#card-shadow)">
     <rect width="466" height="366" rx="25" fill="#FFFFFF" fill-opacity="0.035" stroke="#FFFFFF" stroke-opacity="0.08"/>
@@ -137,22 +133,22 @@
     </g>
     <line x1="29" y1="57" x2="625" y2="57" stroke="#FFFFFF" stroke-opacity="0.07"/>
 
-    <g transform="translate(-548 -190)">
+    <g transform="translate(-548 -70)">
       <path d="M819 252C850 252 849 183 882 183M819 252H882M819 252C850 252 849 321 882 321M1008 183C1040 183 1036 252 1067 252M1008 252H1067M1008 321C1040 321 1036 252 1067 252M1163 252H1186" fill="none" stroke="#343947" stroke-width="1.5"/>
 
       <g class="motion">
         <circle r="4" fill="#A58CFF" filter="url(#soft-glow)"><animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#hero-path-a"/></animateMotion></circle>
         <circle r="3" fill="#A58CFF"><animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#hero-path-a"/></animateMotion></circle>
-        <circle r="4" fill="#7AF0C9" filter="url(#soft-glow)"><animateMotion dur="2.4s" begin=".35s" repeatCount="indefinite"><mpath href="#hero-path-b"/></animateMotion></circle>
-        <circle r="3" fill="#7AF0C9"><animateMotion dur="2.4s" begin=".35s" repeatCount="indefinite"><mpath href="#hero-path-b"/></animateMotion></circle>
-        <circle r="4" fill="#F4C95D" filter="url(#soft-glow)"><animateMotion dur="2.4s" begin=".7s" repeatCount="indefinite"><mpath href="#hero-path-c"/></animateMotion></circle>
-        <circle r="3" fill="#F4C95D"><animateMotion dur="2.4s" begin=".7s" repeatCount="indefinite"><mpath href="#hero-path-c"/></animateMotion></circle>
-        <circle r="3" fill="#7AF0C9"><animateMotion dur="2.4s" begin="1.15s" repeatCount="indefinite"><mpath href="#hero-path-d"/></animateMotion></circle>
-        <circle r="3" fill="#7AF0C9"><animateMotion dur="2.4s" begin="1.35s" repeatCount="indefinite"><mpath href="#hero-path-e"/></animateMotion></circle>
-        <circle r="3" fill="#7AF0C9"><animateMotion dur="2.4s" begin="1.55s" repeatCount="indefinite"><mpath href="#hero-path-f"/></animateMotion></circle>
+        <circle r="4" fill="#7AF0C9" filter="url(#soft-glow)"><animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#hero-path-b"/></animateMotion></circle>
+        <circle r="3" fill="#7AF0C9"><animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#hero-path-b"/></animateMotion></circle>
+        <circle r="4" fill="#F4C95D" filter="url(#soft-glow)"><animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#hero-path-c"/></animateMotion></circle>
+        <circle r="3" fill="#F4C95D"><animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#hero-path-c"/></animateMotion></circle>
+        <circle r="3" fill="#7AF0C9"><animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#hero-path-d"/></animateMotion></circle>
+        <circle r="3" fill="#7AF0C9"><animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#hero-path-e"/></animateMotion></circle>
+        <circle r="3" fill="#7AF0C9"><animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#hero-path-f"/></animateMotion></circle>
       </g>
 
-      <g class="float-a" transform="translate(684 218)">
+      <g transform="translate(684 218)">
         <rect width="135" height="68" rx="15" fill="#12151D" stroke="#A58CFF" stroke-opacity="0.38"/>
         <rect x="1" y="1" width="4" height="66" rx="2" fill="url(#violet-fill)"/>
         <circle cx="25" cy="24" r="8" fill="#A58CFF" fill-opacity="0.13"/>
@@ -161,7 +157,7 @@
         <text class="muted" x="18" y="51">proposes the plan</text>
       </g>
 
-      <g class="float-b" transform="translate(882 151)">
+      <g transform="translate(882 151)">
         <rect width="126" height="64" rx="14" fill="#101719" stroke="#63DEB6" stroke-opacity="0.3"/>
         <circle cx="20" cy="22" r="5" fill="#63DEB6"/>
         <text class="label" x="34" y="26">Security</text>
@@ -173,14 +169,14 @@
         <text class="label" x="34" y="26">Correctness</text>
         <text class="muted" x="18" y="47">tests logic</text>
       </g>
-      <g class="float-a" transform="translate(882 289)">
+      <g transform="translate(882 289)">
         <rect width="126" height="64" rx="14" fill="#191610" stroke="#F4C95D" stroke-opacity="0.28"/>
         <circle cx="20" cy="22" r="5" fill="#F4C95D"/>
         <text class="label" x="34" y="26">Performance</text>
         <text class="muted" x="18" y="47">finds drag</text>
       </g>
 
-      <g class="float-b" transform="translate(1067 216)">
+      <g transform="translate(1067 216)">
         <rect width="96" height="72" rx="16" fill="#101917" stroke="#63DEB6" stroke-opacity="0.38"/>
         <circle cx="20" cy="22" r="7" fill="#63DEB6" fill-opacity="0.14"/>
         <path d="M17 22l2 2 4-5" fill="none" stroke="#7AF0C9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
