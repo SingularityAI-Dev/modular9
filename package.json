@@ -26,7 +26,6 @@
     "worker:start": "tsx --conditions=react-server src/workers/execution.worker.ts",
     "worker:dev": "tsx --conditions=react-server --env-file=.env.local --watch src/workers/execution.worker.ts",
     "test": "vitest run",
-    "uat:phase-26": "KB_INGEST_QUEUE_NAME=kb-ingest-uat tsx --env-file=.env.local .planning/phases/26-document-ingestion-queue-worker-handler/uat/run-uat.mjs",
     "audit:defaults": "tsx scripts/audit-user-default-models.ts",
     "audit:nodes": "tsx scripts/audit-node-models.ts",
     "skills:refresh": "tsx scripts/fetch-design-md.ts",
@@ -35,7 +34,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "packageManager": "pnpm@10.33.0",
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.49",

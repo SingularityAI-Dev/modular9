@@ -1,212 +1,217 @@
+<div align="center">
+
 # Modular9
 
-**Build AI workflows in plain English. A team of specialists, not a generic chatbot.**
+### Describe the work. Modular9 designs the team.
 
-Describe what you need and Modular9 designs the workflow, places the specialist nodes on a canvas, wires the edges, and runs it. Each node is an AI expert with deep domain knowledge that passes its work to the next. The result is a workflow that is genuinely intelligent at every step, not just at the edges.
+An open-source visual runtime for building, inspecting, and running multi-agent AI workflows.
+Turn one plain-English brief into a graph of specialists that reason, collaborate, and deliver.
 
-[![Next.js](https://img.shields.io/badge/Next.js-16-black?style=flat-square&logo=next.js)](https://nextjs.org)
-[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?style=flat-square&logo=typescript)](https://typescriptlang.org)
-[![Reasoning](https://img.shields.io/badge/reasoning-LOGIC.md-7c6fe0?style=flat-square)](https://github.com/SingularityAI-Dev/logic-md)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
+[**Open Modular9**](https://modular9.vercel.app/) · [**Quick start**](#quick-start) · [**Read the docs**](https://modular9.vercel.app/docs) · [**Contribute**](#contributors)
 
-**[Live Demo →](https://singlesource.co.za/m9/)** · [Security](SECURITY.md)
+[![Public beta](https://img.shields.io/badge/status-public_beta-9B87F5?style=for-the-badge)](#status--roadmap)
+[![MIT license](https://img.shields.io/badge/license-MIT-6DE2B5?style=for-the-badge)](LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/SingularityAI-Dev/modular9?style=for-the-badge&color=F4C95D)](https://github.com/SingularityAI-Dev/modular9/stargazers)
+[![Contributions welcome](https://img.shields.io/badge/contributions-welcome-F5F7FA?style=for-the-badge&logo=github&logoColor=111318)](CONTRIBUTING.md)
 
-<p align="center">
-  <img src="assets/hero-composer.svg" alt="The Composer turns a plain-English prompt into a wired workflow canvas." width="100%"/>
-</p>
-
----
-
-## What is Modular9?
-
-Most AI tools give you one generic chatbot. Modular9 gives you a team of specialists. Each node on the canvas thinks like a domain expert: Code Review thinks like a senior engineer, Security Auditor thinks like a penetration tester, Legal thinks like a lawyer, Finance thinks like an analyst. Chain them together and they hand work to each other automatically, with the output of one node becoming the typed input of the next.
-
-The positioning is deliberate. Automation platforms such as n8n and Make bolt AI onto rule-based pipelines, so the intelligence lives only at the edges. AI assistant platforms such as Dust and Cassidy give you smart agents but no visual control over the execution graph. Modular9 is AI-native from the ground up and gives you full control over the graph: every step is a specialist, and you can see, reorder, and constrain how they reason.
-
-Reasoning itself is a first-class, declarative concern. Every specialist can carry a [LOGIC.md](https://github.com/SingularityAI-Dev/logic-md) contract that declares its reasoning strategy, typed input and output schema, and quality gates. Modular9 is the production runtime where that contract-enforcement architecture was first proven at scale.
-
----
-
-## How it works
-
-1. **Describe** the workflow in plain English in the Composer.
-2. **The AI builds** the canvas: it picks the specialists, places the nodes, and wires the edges with look-ahead filters.
-3. **Add your data**: paste text, upload a document, or point a webhook at it.
-4. **Watch it run**: nodes execute across the graph, each passing its output downstream, with live state on every edge.
-
----
-
-## The execution model
-
-Modular9 is not a linear chain. The engine resolves the canvas as a directed acyclic graph: independent branches run in parallel, and multiple parents fan in to a single child. Fan-in keys by edge id rather than by target node, so when N parents converge on one node, all N outputs arrive distinctly instead of clobbering one another. That single property is what makes real multi-agent patterns possible.
+</div>
 
 <p align="center">
-  <img src="assets/execution-fanout.svg" alt="A worker node fans out to three independent critics running in parallel, which fan in to a synthesizer." width="100%"/>
+  <img src="assets/hero-composer.svg" alt="A plain-English brief becoming a live Modular9 workflow with specialist nodes and visible execution state." width="100%" />
 </p>
 
-Two patterns ship as one-click templates and show the model off directly:
+## One brief in. A working system out.
 
-- **Adversarial Verification**: one worker proposes an implementation; three independent critics (correctness, security, performance) attack it in parallel; a synthesizer merges their critiques into one consolidated, deduplicated, severity-ordered verdict.
-- **Tournament Bracket**: four distinct specialists each draft a candidate from the same brief; an acyclic bracket of judges advances the best one verbatim through two rounds to a single champion. No conditional routing, no cycles, just fan-out and fan-in.
+Most AI products hide the work inside one long conversation. Modular9 turns the work into an inspectable system.
 
----
+Describe the outcome you need. The Composer selects the right specialists, places them on a visual canvas, connects their inputs and outputs, and gives you a workflow you can edit before it runs. Every node owns a clear job. Every edge carries visible state. Every result has a path you can trace.
 
-## Key features
+```text
+"Review this feature, challenge it from security and performance,
+then publish one decision-ready recommendation."
+```
 
-### Composer
+That sentence can become a parallel review graph with an architect, independent critics, and a synthesizer, not a single model pretending to be all four.
 
-Describe a workflow in plain English and the Composer designs the full graph, places nodes on the canvas, and wires the edges, ready to run in seconds. The Composer is credential-aware and resolves its own model reliability-first from your keys (Anthropic Sonnet, then OpenAI, then NVIDIA NIM), because a one-shot structured-JSON generation step is quality-critical and must not stall on a saturated shared endpoint.
+| Generic AI workflow | Modular9 |
+|---|---|
+| One opaque context window | A visible graph of accountable specialists |
+| AI bolted onto a rule-based pipeline | AI-native reasoning at every node |
+| Hidden orchestration | Inspectable fan-out, fan-in, filters, and live state |
+| One fixed system prompt | Stackable skills and declarative reasoning contracts |
+| Provider lock-in | Bring your own keys across eleven providers |
 
-### Modifier Injection Stack
+## See the work think
 
-The core differentiator. Every specialist accepts stackable custom skills that change how it thinks without replacing its base expertise. Skills inject as ordered behavioural blocks between the base plugin prompt and the incoming content. Apply "OWASP Top 10 Deep Focus" to a Code Review node, apply "Executive Summary Mode" to any node, stack several, and drag to reorder. Execution order matters and is fully user-controlled.
+Modular9 executes the canvas as a directed acyclic graph. Independent branches run in parallel. Multiple parents can converge without overwriting one another. Look-ahead filters decide whether work should continue, using plain English instead of another rule builder.
 
 <p align="center">
-  <img src="assets/modifier-stack.svg" alt="Stackable skills inject as ordered blocks between a specialist's base prompt and the incoming content." width="92%"/>
+  <img src="assets/execution-fanout.svg" alt="An animated adversarial verification workflow where one proposal fans out to three critics and converges into a final verdict." width="100%" />
 </p>
 
-### Logic-aware specialists
+This makes serious multi-agent patterns practical:
 
-Every specialist can attach a `LogicSpec` declaring reasoning strategy (`cot`, `react`, `tot`, `plan-execute`, `got`), typed input and output contracts, and quality gates. The canvas surfaces a four-state badge on each node, and a "Load example" picker lives in Advanced Settings. See [docs/logic.md](docs/logic.md) for the operator guide.
+- **Adversarial verification:** one specialist proposes, independent critics attack, one synthesizer resolves.
+- **Tournament selection:** several specialists produce candidates, judges advance the strongest, one champion emerges.
+- **Grounded research:** a knowledge base retrieves evidence before downstream specialists reason over it.
+- **Operational automation:** specialist output moves directly into GitHub, Slack, Notion, email, webhooks, and 40+ other connectors.
 
-### Plugin contracts (COVENANT)
+## What makes Modular9 different
 
-Every plugin in `src/plugins/` publishes a `COVENANT.md`: its public design contract covering operations, typed I/O, invariants, dependencies, and fixtures. Validation and fixtures are gated in CI and pre-commit. See [docs/covenant.md](docs/covenant.md) and [docs/adr/0001-covenant-md-adoption.md](docs/adr/0001-covenant-md-adoption.md).
+### 165 specialists, not 165 prompt presets
 
-### Knowledge Base (RAG)
+Each plugin has a defined identity, domain expertise, typed configuration, and an optional public `COVENANT.md` contract. Specialists span engineering, security, data, operations, growth, content, media, SEO, and creative work across 13 curated packs.
 
-Upload PDFs, DOCX, Markdown, or plain text. The Knowledge Base node embeds documents via NVIDIA NIM (1024-dim, pgvector cosine search), retrieves the top-K most relevant chunks at run time, and injects them ahead of any downstream specialist, so your specialists answer from your content, not the model's training data. Two templates ship out of the box: Knowledge Q&A Assistant and Research with Memory. See [docs/knowledge-base.md](docs/knowledge-base.md).
+### Skills compose without erasing expertise
 
-### Look-ahead filters
+A modifier changes how a specialist approaches the job while keeping its base identity intact. Add an OWASP focus to Code Review. Add Executive Summary Mode to any specialist. Stack several, reorder them, and control the exact injection sequence.
 
-Plain-English conditional logic on every edge: "only continue if risk score is RED", "skip if severity is LOW". No code, no rule builder.
+<p align="center">
+  <img src="assets/modifier-stack.svg" alt="An animated stack showing a specialist base identity, ordered modifier skills, incoming context, and a typed result." width="92%" />
+</p>
 
-### Provider-resilient gateway
+### Reasoning is declared, not implied
 
-BYOK with a hardened error path. Bring your own NVIDIA NIM, OpenAI, Anthropic, or Google Gemini keys, AES-256-GCM encrypted at rest, with only the masked value ever reaching the browser. Utility calls (summaries, prompt improvement) walk a free-first cross-provider fallback chain, so a single provider outage does not null your result if you hold a second key. Errors are classified by HTTP status across every provider shape (both `status` and the AI SDK's `statusCode`), never by response text, and each provider is stamped at the gateway boundary so error copy is deterministic rather than sniffed from a message string.
+Attach a [LOGIC.md](https://github.com/SingularityAI-Dev/logic-md) contract to declare the reasoning strategy, input and output schemas, and quality gates. Modular9 supports chain-of-thought, ReAct, tree-of-thoughts, plan-and-execute, and graph-of-thoughts strategies through one typed specification.
 
-### Docker self-host
+### Your models, your data, your deployment
 
-A full multi-service Docker stack for teams that cannot send data to third-party infrastructure. Suited to regulated environments under HIPAA, GDPR, or POPIA.
+Bring provider keys from Anthropic, OpenAI, Gemini, OpenRouter, Groq, Mistral, Cerebras, Together, DeepInfra, Hugging Face, or NVIDIA. Credentials are encrypted at rest and masked in the browser. Self-host the full stack with Docker when the workflow cannot leave your infrastructure.
 
----
+## Capability map
 
-## Packs and plugins
-
-165 specialist plugins ship in the registry, grouped into curated packs:
-
-| Pack | Focus |
-|------|-------|
-| **DevPack** | Engineering, code review, PR review, testing, security, debugging |
-| **GrowthPack** | Marketing, sales, customer support, product management |
-| **OpsPack** | Legal, finance, HR, operations, data analysis |
-| **BuildPack** | Frontend, artifacts, themes, agent SDK, MCP builder |
-
-The plugin system is filesystem-based: each plugin is a directory under `src/plugins/` with a Zod-validated `plugin.json`, an optional `COVENANT.md` contract, and optional `SKILL.md` files. Adding a plugin is adding a directory.
-
-### Native connectors
-
-46 native connectors, including GitHub, Slack, Notion, HubSpot, Zendesk, Google Drive, Gmail, Outlook, Mailchimp, SendGrid, Klaviyo, WhatsApp, Telegram, Discord, ClickUp, Supabase, Neon, Upstash, Vercel, Render, Firecrawl, Browserbase, ElevenLabs, NotebookLM, Claude Code, a full Google SEO suite (Search Console, Indexing, Analytics, and more), Ahrefs, Semrush, and a generic Webhook connector that posts workflow output to any HTTP endpoint. Knowledge Base retrieval ships as a built-in node.
-
----
+| Layer | What ships today |
+|---|---|
+| **Compose** | Plain-English workflow generation, visual editing, templates |
+| **Reason** | Specialist plugins, ordered skill modifiers, LOGIC.md contracts, quality gates |
+| **Execute** | Parallel DAG engine, fan-in, look-ahead filters, retries, cancellation, live events |
+| **Ground** | PDF, DOCX, Markdown, text, and URL ingestion with pgvector retrieval |
+| **Connect** | 46 native connectors for development, data, communication, growth, media, and operations |
+| **Choose models** | Live per-tenant model catalog across eleven providers, provider-aware fallback |
+| **Operate** | Vercel web tier, BullMQ worker, Redis event stream, Docker self-hosting |
+| **Extend** | Filesystem plugins, Zod-validated manifests, public COVENANT contracts |
 
 ## Quick start
+
+### Prerequisites
+
+- Node.js 22+
+- pnpm 10+
+- PostgreSQL
+- Redis for queued execution, or inline execution for local development
 
 ```bash
 git clone https://github.com/SingularityAI-Dev/modular9.git
 cd modular9
-cp .env.example .env.local
 corepack enable
 pnpm install
+cp .env.example .env.local
 pnpm dev
 ```
 
-Open http://localhost:3001. For local development without Redis, set `FORCE_INLINE_EXECUTION=true` in `.env.local` to run the worker in-process through the inline executor and an in-memory event bus.
+Open [http://localhost:3001](http://localhost:3001). To run workflows locally without Redis, set `FORCE_INLINE_EXECUTION=true` in `.env.local`.
 
-### Environment variables
+<details>
+<summary><strong>Core environment variables</strong></summary>
 
-| Variable | Required | Description |
-|----------|----------|-------------|
-| `DATABASE_URL` | Yes | PostgreSQL connection string (Neon recommended) |
-| `REDIS_URL` | Yes (cloud) | Upstash Redis `rediss://` URL; optional locally with inline execution |
-| `NVIDIA_API_KEY` | Yes | NVIDIA NIM key, free at [build.nvidia.com](https://build.nvidia.com) |
-| `AUTH_SECRET` | Yes | Auth.js secret: `openssl rand -base64 32` |
-| `NVIDIA_DEMO_API_KEY` | Yes | Key for the public demo route |
-| `OPENAI_API_KEY` | No | Optional BYOK / embeddings |
-| `ANTHROPIC_API_KEY` | No | Optional BYOK |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | No | Google OAuth |
-| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | No | GitHub OAuth |
+| Variable | Required | Purpose |
+|---|---:|---|
+| `DATABASE_URL` | Yes | PostgreSQL connection string |
+| `AUTH_SECRET` | Yes | Auth.js secret, generate with `openssl rand -base64 32` |
+| `REDIS_URL` | Cloud | BullMQ queue and event transport |
+| Provider API key | Execution | At least one supported model provider key |
+| OAuth credentials | Optional | Google or GitHub sign-in |
 
----
+See [.env.example](.env.example) for the complete configuration surface.
 
-## Architecture
+</details>
 
-Modular9 splits across free-tier services so it can run unbounded workflow executions without hitting Vercel's serverless timeout.
-
-<p align="center">
-  <img src="assets/architecture.svg" alt="Vercel web tier enqueues a job onto Upstash Redis and returns immediately; a Render worker consumes it, executes the DAG, and publishes run events back through Redis to the browser." width="100%"/>
-</p>
-
-The web tier validates a trigger, enqueues a BullMQ job, and returns immediately. The Render worker consumes the job, executes the DAG with no timeout, and publishes events to a `run:{runId}` Redis channel. A Vercel SSE endpoint subscribes and streams events to the browser. Locally the same DAG runs inline, so one codebase serves both paths. Full detail is in [ARCHITECTURE.md](ARCHITECTURE.md).
-
-### Tech stack
-
-| Layer | Technology |
-|-------|-----------|
-| Framework | Next.js 16 (App Router) |
-| Language | TypeScript (strict) |
-| Canvas | React Flow + Zustand |
-| Styling | Tailwind v4 (OKLCH dark theme) + shadcn/ui |
-| Database | PostgreSQL via Neon + Drizzle ORM |
-| Vector search | pgvector |
-| Queue / events | BullMQ + Redis via Upstash (`rediss://` TLS) |
-| Auth | Auth.js v5 |
-| Reasoning | LOGIC.md contracts (`@logic-md/core`) |
-| AI | NVIDIA NIM, OpenAI, Anthropic, Google Gemini (BYOK) |
-| Deployment | Vercel + Render + Docker self-host |
-
----
-
-## Self-hosting
+### Docker self-host
 
 ```bash
 cp .env.example .env
 docker compose up -d
 ```
 
-Services: app, worker, postgres, redis, caddy.
+The stack includes the app, worker, PostgreSQL, Redis, and Caddy.
 
----
+## Architecture
 
-## Roadmap
+The browser never waits on a serverless request while a workflow reasons. The web tier validates and enqueues, the worker executes without a serverless timeout, and Redis carries live events back to the canvas. Local inline execution uses the same DAG engine, so transport choices do not fork execution behavior.
 
-- [ ] Workflow sharing and team collaboration
-- [ ] More native connectors (Linear, Jira, Salesforce)
-- [ ] Knowledge Base URL ingestion
-- [ ] Public API for webhook triggers
-- [ ] Workflow version history
-- [ ] Labeled fan-in input slots (replace delimited-blob fan-in for judge and synthesizer nodes)
+<p align="center">
+  <img src="assets/architecture.svg" alt="An animated architecture diagram connecting the browser, Vercel web tier, Upstash Redis, Render worker, and model providers." width="100%" />
+</p>
 
----
+| Layer | Technology |
+|---|---|
+| Web | Next.js 16, React 19, TypeScript, Tailwind CSS v4 |
+| Canvas | React Flow, Zustand |
+| Data | PostgreSQL, Drizzle ORM, pgvector |
+| Runtime | BullMQ, Redis, Server-Sent Events |
+| Auth | Auth.js v5 |
+| AI | Vercel AI SDK, provider-native and OpenAI-compatible gateways |
+| Contracts | LOGIC.md, COVENANT.md, Zod |
 
-## Contributing
+Read [ARCHITECTURE.md](ARCHITECTURE.md) for the full system design.
 
-Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the plugin authoring guide, the COVENANT contract requirement, commit conventions, and the build gate. Open an issue before submitting a pull request for significant changes.
+## Status & roadmap
 
----
+Modular9 is **open source and in public beta**. The core product is live and usable today. The project is moving quickly, so interfaces may still evolve before a stable 1.x release.
 
-## Author
+### Available now
 
-Built and maintained by **Rainier Potgieter**, solo founder, Durban, South Africa. Designed, architected, and shipped from zero to production.
+- Visual workflow Composer and editable React Flow canvas
+- Parallel specialist execution with fan-out, fan-in, filters, cancellation, and live state
+- 165 specialist plugins across 13 packs
+- 46 native connectors plus Knowledge Base retrieval
+- Live model catalogs and BYOK execution across eleven providers
+- LOGIC.md reasoning contracts and COVENANT.md plugin contracts
+- Local, Vercel/Render, and Docker deployment paths
+- Lint, typecheck, coverage, and production-build quality gates
 
----
+### On the roadmap
 
-## License
+- [ ] Shareable workflows and team collaboration
+- [ ] Workflow version history and run comparison
+- [ ] Public API and expanded event triggers
+- [ ] Labeled fan-in input slots for richer judge and synthesizer graphs
+- [ ] More native connectors, including Linear, Jira, and Salesforce
+- [ ] A smoother community plugin publishing and discovery path
 
-MIT. See [LICENSE](LICENSE).
+Roadmap priorities are shaped in public. If one of these matters to you, [open an issue](https://github.com/SingularityAI-Dev/modular9/issues/new) with the problem you want solved and the workflow it unlocks.
 
----
+## Contributors
 
-## Security
+Modular9 has just opened its doors. Early contributors will help define the standards, extension model, and community around the project.
 
-Report security issues privately, not in a public issue. See [SECURITY.md](SECURITY.md) for the policy, the implemented controls, and the reporting process.
+You can make a meaningful contribution without learning the whole runtime:
+
+- **Build a specialist:** add a focused plugin under `src/plugins/`.
+- **Connect a tool:** add a typed connector and auth test.
+- **Publish a workflow:** contribute a reusable template that solves a real job.
+- **Strengthen the engine:** improve execution, observability, security, or test coverage.
+- **Teach the next user:** tighten docs, examples, onboarding, or accessibility.
+
+Start with [CONTRIBUTING.md](CONTRIBUTING.md). For substantial changes, open an issue first so we can agree on the shape before you invest the work.
+
+```bash
+pnpm lint
+pnpm typecheck
+pnpm test:coverage
+pnpm build
+```
+
+Every pull request should explain what changed, why it matters, and how it was verified.
+
+## Stewardship
+
+Modular9 was created and is maintained by **Rainier Potgieter**, an independent founder and engineer in Durban, South Africa.
+
+If the project is useful, the highest-leverage ways to help are simple: star it, build one real workflow, report what breaks, and contribute what you wish had existed.
+
+## License & security
+
+Modular9 is available under the [MIT License](LICENSE).
+
+Please report vulnerabilities privately. Do not open a public security issue. See [SECURITY.md](SECURITY.md) for the reporting process and implemented controls.
