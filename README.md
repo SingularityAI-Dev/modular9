@@ -17,7 +17,7 @@ Turn one plain-English brief into a graph of specialists that reason, collaborat
 </div>
 
 <p align="center">
-  <img src="assets/hero-composer.svg" alt="A plain-English brief becoming a live Modular9 workflow with specialist nodes and visible execution state." width="100%" />
+  <img src="https://raw.githubusercontent.com/SingularityAI-Dev/modular9/af732422425b9e4262a4d334304afb15f205bbca/assets/hero-composer.svg" alt="A plain-English brief becoming a live Modular9 workflow with specialist nodes and visible execution state." width="100%" />
 </p>
 
 ## From a prompt to a workflow
@@ -44,7 +44,7 @@ This creates a review graph with an architect, independent critics, and a synthe
 Modular9 executes the canvas as a directed acyclic graph. Independent branches run in parallel. Multiple parents can converge without overwriting one another. Look-ahead filters decide whether work should continue, using plain English instead of another rule builder.
 
 <p align="center">
-  <img src="assets/execution-fanout.svg" alt="An animated adversarial verification workflow where one proposal fans out to three critics and converges into a final verdict." width="100%" />
+  <img src="https://raw.githubusercontent.com/SingularityAI-Dev/modular9/af732422425b9e4262a4d334304afb15f205bbca/assets/execution-fanout.svg" alt="An animated adversarial verification workflow where one proposal fans out to three critics and converges into a final verdict." width="100%" />
 </p>
 
 Included workflow patterns:
@@ -65,7 +65,7 @@ Each plugin has a defined identity, domain expertise, typed configuration, and a
 A modifier changes how a specialist approaches the job while keeping its base identity intact. Add an OWASP focus to Code Review. Add Executive Summary Mode to any specialist. Stack several, reorder them, and control the exact injection sequence.
 
 <p align="center">
-  <img src="assets/modifier-stack.svg" alt="An animated stack showing a specialist base identity, ordered modifier skills, incoming context, and a typed result." width="92%" />
+  <img src="https://raw.githubusercontent.com/SingularityAI-Dev/modular9/af732422425b9e4262a4d334304afb15f205bbca/assets/modifier-stack.svg" alt="An animated stack showing a specialist base identity, ordered modifier skills, incoming context, and a typed result." width="92%" />
 </p>
 
 ### Reasoning contracts
@@ -138,7 +138,7 @@ The stack includes the app, worker, PostgreSQL, Redis, and Caddy.
 The browser never waits on a serverless request while a workflow reasons. The web tier validates and enqueues, the worker executes without a serverless timeout, and Redis carries live events back to the canvas. Local inline execution uses the same DAG engine, so transport choices do not fork execution behavior.
 
 <p align="center">
-  <img src="assets/architecture.svg" alt="An animated architecture diagram connecting the browser, Vercel web tier, Upstash Redis, Render worker, and model providers." width="100%" />
+  <img src="https://raw.githubusercontent.com/SingularityAI-Dev/modular9/af732422425b9e4262a4d334304afb15f205bbca/assets/architecture.svg" alt="An animated architecture diagram connecting the browser, Vercel web tier, Upstash Redis, Render worker, and model providers." width="100%" />
 </p>
 
 | Layer | Technology |

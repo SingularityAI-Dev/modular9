@@ -1,107 +1,54 @@
-<svg viewBox="0 0 1120 540" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc">
-  <title id="title">Ordered specialist modifier stack</title>
-  <desc id="desc">A Code Review specialist keeps its base expertise while two ordered skill modifiers shape its behavior before incoming context is processed into a typed result.</desc>
+<svg viewBox="0 0 1000 430" xmlns="http://www.w3.org/2000/svg" font-family="ui-sans-serif,-apple-system,Segoe UI,Roboto,sans-serif" role="img" aria-label="The Modifier Injection Stack: a specialist keeps its base identity, and stackable skills inject as ordered behavioural blocks between the base prompt and the incoming content. Skills can be reordered, and execution order matters.">
   <defs>
-    <linearGradient id="stack-bg" x1="0" y1="0" x2="1120" y2="540" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#10121A"/><stop offset="1" stop-color="#06070B"/>
-    </linearGradient>
-    <radialGradient id="stack-bloom" cx="0" cy="0" r="1" gradientTransform="translate(530 290) rotate(90) scale(340 560)" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#8B6DFF" stop-opacity="0.13"/><stop offset="1" stop-color="#8B6DFF" stop-opacity="0"/>
-    </radialGradient>
-    <pattern id="stack-grid" width="32" height="32" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="0.7" fill="#FFFFFF" fill-opacity="0.07"/></pattern>
-    <filter id="stack-shadow" x="-30%" y="-40%" width="160%" height="200%"><feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#000" flood-opacity="0.4"/></filter>
-    <linearGradient id="stack-line" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#A58CFF" stop-opacity="0"/><stop offset=".5" stop-color="#A58CFF"/><stop offset="1" stop-color="#63DEB6" stop-opacity="0"/></linearGradient>
-    <style>
-      text { font-family: Geist, ui-sans-serif, system-ui, sans-serif; }
-      .scan { animation: scan 4.6s cubic-bezier(.32,.72,0,1) infinite; }
-      @keyframes scan { 0% { opacity: 0; transform: translateY(-10px) } 15%,82% { opacity: .9 } 100% { opacity: 0; transform: translateY(218px) } }
-      @media (prefers-reduced-motion: reduce) { .scan { display: none; } }
-    </style>
+    <linearGradient id="bg3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#11151c"/><stop offset="1" stop-color="#0b0e13"/></linearGradient>
+    <style>.t{fill:#e6edf3;font-size:14px;font-weight:600;}.s{fill:#7d8590;font-size:12px;}</style>
   </defs>
-  <rect width="1120" height="540" rx="28" fill="url(#stack-bg)"/>
-  <rect width="1120" height="540" rx="28" fill="url(#stack-bloom)"/>
-  <rect x="1" y="1" width="1118" height="538" rx="27" fill="none" stroke="#FFFFFF" stroke-opacity=".09"/>
-  <rect x="28" y="28" width="1064" height="484" rx="22" fill="url(#stack-grid)" stroke="#FFFFFF" stroke-opacity=".05"/>
+  <rect x="0" y="0" width="1000" height="430" rx="18" fill="url(#bg3)"/>
+  <text x="32" y="44" fill="#e6edf3" font-size="18" font-weight="700">Modifier Injection Stack</text>
+  <text x="32" y="66" fill="#7d8590" font-size="13">Stackable skills change how a specialist thinks, without replacing its base expertise. Drag to reorder; order is executed.</text>
 
-  <g transform="translate(54 54)">
-    <rect width="125" height="28" rx="14" fill="#171421" stroke="#A58CFF" stroke-opacity=".22"/>
-    <circle cx="16" cy="14" r="3" fill="#A58CFF"/>
-    <text x="28" y="18" fill="#B9ABFB" font-size="9" font-weight="750" letter-spacing="1.2">SKILL MODIFIERS</text>
-    <text x="0" y="72" fill="#F7F8FC" font-size="30" font-weight="650" letter-spacing="-1">Add skills to a specialist</text>
-    <text x="0" y="99" fill="#808899" font-size="14">Skills are applied in the order you choose, after the base prompt.</text>
+  <rect x="300" y="92" width="400" height="306" rx="14" fill="#0e1218" stroke="#222a35" stroke-width="1.5"/>
+  <rect x="300" y="92" width="400" height="40" rx="14" fill="#161b22"/>
+  <rect x="300" y="118" width="400" height="14" fill="#161b22"/>
+  <circle cx="326" cy="112" r="6" fill="#22c55e"/>
+  <text class="t" x="344" y="117">Code Review</text>
+  <text class="s" x="640" y="117">specialist</text>
+
+  <!-- base identity -->
+  <rect x="324" y="148" width="352" height="44" rx="9" fill="#11202a" stroke="#1f3a3a"/>
+  <rect x="324" y="148" width="5" height="44" rx="2.5" fill="#22c55e"/>
+  <text class="t" x="346" y="168" font-size="13">Base identity</text>
+  <text class="s" x="346" y="184">senior engineer · always present</text>
+
+  <!-- skill 1 -->
+  <rect x="324" y="200" width="352" height="44" rx="9" fill="#1b1430" stroke="#3a2f5a"/>
+  <rect x="324" y="200" width="5" height="44" rx="2.5" fill="#8b5cf6"/>
+  <text class="t" x="346" y="220" font-size="13">OWASP Top 10 Deep Focus</text>
+  <text class="s" x="346" y="236">injected skill · #1</text>
+  <rect x="324" y="200" width="352" height="44" rx="9" fill="#8b5cf6" opacity="0"><animate attributeName="opacity" values="0;0.18;0" keyTimes="0;0.5;1" dur="3.4s" begin="0.3s" repeatCount="indefinite"/></rect>
+
+  <!-- skill 2 -->
+  <rect x="324" y="252" width="352" height="44" rx="9" fill="#1b1430" stroke="#3a2f5a"/>
+  <rect x="324" y="252" width="5" height="44" rx="2.5" fill="#a855f7"/>
+  <text class="t" x="346" y="272" font-size="13">Executive Summary Mode</text>
+  <text class="s" x="346" y="288">injected skill · #2</text>
+  <rect x="324" y="252" width="352" height="44" rx="9" fill="#a855f7" opacity="0"><animate attributeName="opacity" values="0;0.18;0" keyTimes="0;0.5;1" dur="3.4s" begin="1.0s" repeatCount="indefinite"/></rect>
+
+  <!-- reorder indicator -->
+  <g opacity="0.85">
+    <path d="M690,222 C724,222 724,274 690,274" fill="none" stroke="#e3b341" stroke-width="2" stroke-dasharray="5 5"/>
+    <path d="M690,222 l-9,-2 4,9" fill="none" stroke="#e3b341" stroke-width="2" stroke-linecap="round"/>
+    <path d="M690,274 l-9,2 4,-9" fill="none" stroke="#e3b341" stroke-width="2" stroke-linecap="round"/>
+    <text x="704" y="252" fill="#e3b341" font-size="11">reorder</text>
+    <animateTransform attributeName="transform" type="translate" values="0,0;3,0;0,0" keyTimes="0;0.5;1" dur="2.2s" repeatCount="indefinite"/>
   </g>
 
-  <g transform="translate(52 188)">
-    <text x="0" y="0" fill="#6F7788" font-size="9" font-weight="700" letter-spacing="1.4">SPECIALIST IDENTITY</text>
-    <g transform="translate(0 22)" filter="url(#stack-shadow)">
-      <rect width="262" height="138" rx="22" fill="#FFFFFF" fill-opacity=".035" stroke="#FFFFFF" stroke-opacity=".08"/>
-      <rect x="6" y="6" width="250" height="126" rx="17" fill="#0E1715" stroke="#63DEB6" stroke-opacity=".28"/>
-      <circle cx="40" cy="42" r="16" fill="#63DEB6" fill-opacity=".13"/>
-      <path d="M33 42h14M40 35v14" stroke="#7AF0C9" stroke-width="1.7" stroke-linecap="round"/>
-      <text x="66" y="39" fill="#F4F6FA" font-size="17" font-weight="650">Code Review</text>
-      <text x="66" y="58" fill="#7A8394" font-size="11">senior engineering specialist</text>
-      <line x1="24" y1="78" x2="232" y2="78" stroke="#FFFFFF" stroke-opacity=".07"/>
-      <text x="24" y="101" fill="#9AE9D0" font-size="9" font-weight="700" letter-spacing="1">BASE PROMPT</text>
-      <text x="116" y="101" fill="#6E7788" font-size="10">always present</text>
-    </g>
-    <text x="0" y="194" fill="#6B7384" font-size="11">The specialist never loses its core role.</text>
-  </g>
+  <!-- injection sweep -->
+  <rect x="324" y="148" width="352" height="3" rx="1.5" fill="#58a6ff" opacity="0"><animate attributeName="y" values="150;292" keyTimes="0;1" dur="3.4s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0.8;0.8;0" keyTimes="0;0.1;0.9;1" dur="3.4s" repeatCount="indefinite"/></rect>
 
-  <path d="M334 300H408" stroke="#343947" stroke-width="1.5"/>
-  <path d="M397 294l11 6-11 6" fill="#343947"/>
-  <text x="371" y="287" text-anchor="middle" fill="#697183" font-size="8" font-weight="700" letter-spacing="1">INJECT</text>
-
-  <g transform="translate(408 168)" filter="url(#stack-shadow)">
-    <rect width="374" height="282" rx="25" fill="#FFFFFF" fill-opacity=".035" stroke="#FFFFFF" stroke-opacity=".09"/>
-    <rect x="7" y="7" width="360" height="268" rx="19" fill="#0B0D13" stroke="#FFFFFF" stroke-opacity=".07"/>
-    <text x="27" y="39" fill="#727B8D" font-size="9" font-weight="700" letter-spacing="1.4">ORDERED INJECTION STACK</text>
-    <text x="335" y="39" text-anchor="end" fill="#A58CFF" font-size="9" font-weight="700">DRAG TO REORDER</text>
-
-    <g transform="translate(25 58)">
-      <rect width="324" height="72" rx="15" fill="#151321" stroke="#A58CFF" stroke-opacity=".3"/>
-      <rect x="1" y="1" width="4" height="70" rx="2" fill="#A58CFF"/>
-      <rect x="18" y="17" width="28" height="28" rx="9" fill="#A58CFF" fill-opacity=".13"/>
-      <text x="32" y="36" text-anchor="middle" fill="#B8A8FF" font-size="10" font-weight="750">01</text>
-      <text x="59" y="30" fill="#F3F5FA" font-size="14" font-weight="650">OWASP Top 10 Deep Focus</text>
-      <text x="59" y="50" fill="#777F90" font-size="10">prioritize exploitable security findings</text>
-      <circle cx="301" cy="27" r="2" fill="#626A7A"/><circle cx="301" cy="35" r="2" fill="#626A7A"/><circle cx="301" cy="43" r="2" fill="#626A7A"/>
-    </g>
-
-    <g transform="translate(25 140)">
-      <rect width="324" height="72" rx="15" fill="#11171A" stroke="#63DEB6" stroke-opacity=".27"/>
-      <rect x="1" y="1" width="4" height="70" rx="2" fill="#63DEB6"/>
-      <rect x="18" y="17" width="28" height="28" rx="9" fill="#63DEB6" fill-opacity=".12"/>
-      <text x="32" y="36" text-anchor="middle" fill="#7AF0C9" font-size="10" font-weight="750">02</text>
-      <text x="59" y="30" fill="#F3F5FA" font-size="14" font-weight="650">Executive Summary Mode</text>
-      <text x="59" y="50" fill="#777F90" font-size="10">lead with impact, evidence, and decision</text>
-      <circle cx="301" cy="27" r="2" fill="#626A7A"/><circle cx="301" cy="35" r="2" fill="#626A7A"/><circle cx="301" cy="43" r="2" fill="#626A7A"/>
-    </g>
-
-    <g transform="translate(25 226)">
-      <rect width="324" height="30" rx="10" fill="#101218" stroke="#FFFFFF" stroke-opacity=".06"/>
-      <text x="14" y="19" fill="#717A8B" font-size="9" font-weight="650">INCOMING CONTEXT</text>
-      <text x="303" y="19" text-anchor="end" fill="#717A8B" font-size="9">from upstream nodes</text>
-    </g>
-    <rect class="scan" x="28" y="60" width="318" height="2" rx="1" fill="url(#stack-line)"/>
-  </g>
-
-  <path d="M782 300H856" stroke="#343947" stroke-width="1.5"/>
-  <path d="M845 294l11 6-11 6" fill="#343947"/>
-  <text x="819" y="287" text-anchor="middle" fill="#697183" font-size="8" font-weight="700" letter-spacing="1">EXECUTE</text>
-
-  <g transform="translate(856 220)" filter="url(#stack-shadow)">
-    <rect width="212" height="160" rx="22" fill="#FFFFFF" fill-opacity=".035" stroke="#FFFFFF" stroke-opacity=".08"/>
-    <rect x="6" y="6" width="200" height="148" rx="17" fill="#0F1517" stroke="#63DEB6" stroke-opacity=".28"/>
-    <circle cx="34" cy="35" r="11" fill="#63DEB6" fill-opacity=".14"/>
-    <path d="M29 35l3 3 7-8" fill="none" stroke="#7AF0C9" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-    <text x="54" y="32" fill="#9AE9D0" font-size="9" font-weight="750" letter-spacing="1.1">TYPED RESULT</text>
-    <text x="22" y="69" fill="#F4F6FA" font-size="16" font-weight="650">Security-first review</text>
-    <text x="22" y="91" fill="#747D8E" font-size="10">clear severity · cited evidence</text>
-    <text x="22" y="108" fill="#747D8E" font-size="10">executive-ready summary</text>
-    <rect x="22" y="125" width="81" height="18" rx="9" fill="#63DEB6" fill-opacity=".1"/>
-    <text x="32" y="137" fill="#8FE4C9" font-size="7" font-weight="700">CONTRACT VALID</text>
-  </g>
-
-  <text x="54" y="492" fill="#60697A" font-size="9" font-weight="700" letter-spacing="1.4">IDENTITY + SKILL 01 + SKILL 02 + CONTEXT → RESULT</text>
-  <text x="1066" y="492" text-anchor="end" fill="#60697A" font-size="9" font-weight="700" letter-spacing="1.4">ORDER IS EXPLICIT</text>
+  <!-- incoming content -->
+  <rect x="324" y="316" width="352" height="44" rx="9" fill="#161b22" stroke="#2b3340"/>
+  <rect x="324" y="316" width="5" height="44" rx="2.5" fill="#1f6feb"/>
+  <text class="t" x="346" y="336" font-size="13">Incoming content</text>
+  <text class="s" x="346" y="352">from the upstream node</text>
 </svg>
