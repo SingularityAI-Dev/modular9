@@ -113,7 +113,7 @@ The plugin system is filesystem-based: each plugin is a directory under `src/plu
 ## Quick start
 
 ```bash
-git clone https://github.com/SingleSourceStudios/modular9.git
+git clone https://github.com/SingularityAI-Dev/modular9.git
 cd modular9
 cp .env.example .env.local
 corepack enable

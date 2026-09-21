@@ -117,7 +117,7 @@ pack if its id is in that pack's `pluginIds`.
 
 ### Issue tracker
 
-Issues live in GitHub Issues on `SingleSourceStudios/modular9` (via the `gh` CLI). See `docs/agents/issue-tracker.md`.
+Issues live in GitHub Issues on `SingularityAI-Dev/modular9` (via the `gh` CLI). See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

@@ -13,7 +13,7 @@ if (!token) {
   console.error('GITHUB_TOKEN is required. Run: GITHUB_TOKEN=$(gh auth token) pnpm tsx scripts/test-github-read-actions.ts')
   process.exit(1)
 }
-const repo = process.argv[2] || 'SingleSourceStudios/modular9'
+const repo = process.argv[2] || 'SingularityAI-Dev/modular9'
 
 async function runCase(name: string, config: ConnectorConfig, expectSubstr: string) {
   const t0 = Date.now()

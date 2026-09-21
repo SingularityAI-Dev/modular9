@@ -44,7 +44,7 @@ export default function Home() {
           <Link href="/docs" className="hover:text-foreground transition-colors">Docs</Link>
           <Link href="/pricing" className="hover:text-foreground transition-colors">Pricing</Link>
           <a
-            href="https://github.com/SingleSourceStudios/modular9"
+            href="https://github.com/SingularityAI-Dev/modular9"
             target="_blank"
             rel="noopener noreferrer"
             className="hover:text-foreground transition-colors inline-flex items-center gap-1"
@@ -80,7 +80,7 @@ export default function Home() {
               </Button>
             </Link>
             <a
-              href="https://github.com/SingleSourceStudios/modular9"
+              href="https://github.com/SingularityAI-Dev/modular9"
               target="_blank"
               rel="noopener noreferrer"
             >

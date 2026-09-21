@@ -1,6 +1,6 @@
 # Issue tracker: GitHub
 
-Issues and PRDs for this repo live as GitHub issues on `SingleSourceStudios/modular9`. Use the `gh` CLI for all operations; it infers the repo from `git remote -v` when run inside the clone.
+Issues and PRDs for this repo live as GitHub issues on `SingularityAI-Dev/modular9`. Use the `gh` CLI for all operations; it infers the repo from `git remote -v` when run inside the clone.
 
 ## Conventions
 
