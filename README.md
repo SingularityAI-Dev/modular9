@@ -124,14 +124,23 @@ See [.env.example](.env.example) for the complete configuration surface.
 
 </details>
 
-### Docker self-host
+### Docker (local)
 
 ```bash
-cp .env.example .env
+cp .env.example .env.local
 docker compose up -d
 ```
 
-The stack includes the app, worker, PostgreSQL, Redis, and Caddy.
+The local stack runs the app, worker, PostgreSQL (pgvector) and Redis in development mode, with every port bound to `127.0.0.1`. Development mode signs unauthenticated visitors in as a shared guest user, so do not expose this stack beyond your machine.
+
+### Docker (server)
+
+For a server reachable by others, use the production stack, which adds Traefik with automatic TLS and requires sign-in:
+
+```bash
+./setup.sh
+docker compose -f docker-compose.self-host.yml up -d
+```
 
 ## Architecture
 

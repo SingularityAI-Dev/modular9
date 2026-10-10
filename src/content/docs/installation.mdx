@@ -37,13 +37,16 @@ npm install
 
 A full Docker Compose stack is included for production self-hosting. This is the recommended path for regulated industries (HIPAA, GDPR) that cannot send data to third-party infrastructure.
 
+For a server, generate secrets and start the production stack:
+
 ```bash
-cp .env.example .env
-# Configure your environment variables
-docker compose up -d
+./setup.sh
+docker compose -f docker-compose.self-host.yml up -d
 ```
 
-The Docker stack includes: `app`, `worker`, `postgres`, `redis`, and `caddy` (reverse proxy with automatic TLS).
+The production stack includes `app`, `worker`, `postgres` (pgvector), `redis`, and `traefik` (reverse proxy with automatic TLS).
+
+For local development, `docker compose up -d` (with `.env.local` copied from `.env.example`) starts a development-mode stack bound to `127.0.0.1`. Development mode signs unauthenticated visitors in as a shared guest user, so never expose it beyond your machine.
 
 <Callout type="warning" title="Docker is in beta">
   The Docker self-host path is functional but not yet documented end-to-end. For production use, contact the team for a guided setup.
