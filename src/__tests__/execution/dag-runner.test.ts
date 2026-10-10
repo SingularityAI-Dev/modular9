@@ -231,6 +231,84 @@ describe("multi-parent fan-in (edge-id keying, commit 58aba60)", () => {
 })
 
 // ---------------------------------------------------------------------------
+// (a2) Labeled fan-in: a specialist join can attribute each parent's input
+// ---------------------------------------------------------------------------
+
+function agentInputFor(nodeId: string): string | null {
+  const call = runAgentNodeMock.mock.calls.find(
+    (c) => (c[0] as { node: { id: string } }).node.id === nodeId
+  )
+  expect(call).toBeDefined()
+  return (call![0] as { previousOutput: string | null }).previousOutput
+}
+
+describe("labeled fan-in", () => {
+  it("heads each parent's input with its source name and id, in edge order", async () => {
+    const jobData = makeJobData({
+      nodes: [specialistNode("A"), specialistNode("B"), specialistNode("J")],
+      edges: [edge("eAJ", "A", "J"), edge("eBJ", "B", "J")],
+    })
+    const { ctx } = makeCtx()
+
+    await runWorkflowDag(jobData, ctx)
+
+    expect(agentInputFor("J")).toBe(
+      [
+        "You are receiving 2 inputs from separate upstream nodes. Each is labeled with its source; attribute claims to the source that made them.",
+        '=== Input 1 of 2: from "Node A" (node A) ===',
+        "llm-output-A",
+        '=== Input 2 of 2: from "Node B" (node B) ===',
+        "llm-output-B",
+      ].join("\n\n")
+    )
+  })
+
+  it("includes the edge label when the edge carries one", async () => {
+    const jobData = makeJobData({
+      nodes: [specialistNode("A"), specialistNode("B"), specialistNode("J")],
+      edges: [
+        { ...edge("eAJ", "A", "J"), label: "security critique" },
+        edge("eBJ", "B", "J"),
+      ],
+    })
+    const { ctx } = makeCtx()
+
+    await runWorkflowDag(jobData, ctx)
+
+    expect(agentInputFor("J")).toContain('=== Input 1 of 2: from "Node A" (node A) via "security critique" ===')
+    expect(agentInputFor("J")).toContain('=== Input 2 of 2: from "Node B" (node B) ===')
+  })
+
+  it("leaves single-parent input unlabeled and byte-identical", async () => {
+    const jobData = makeJobData({
+      nodes: [specialistNode("A"), specialistNode("B")],
+      edges: [edge("eAB", "A", "B")],
+    })
+    const { ctx } = makeCtx()
+
+    await runWorkflowDag(jobData, ctx)
+
+    expect(agentInputFor("B")).toBe("llm-output-A")
+  })
+
+  it("keeps connector join input as a plain unlabeled join", async () => {
+    const jobData = makeJobData({
+      nodes: [
+        specialistNode("A"),
+        specialistNode("B"),
+        specialistNode("C", { pluginId: "test-connector", connectorConfig: { action: "send" } }),
+      ],
+      edges: [edge("eAC", "A", "C"), edge("eBC", "B", "C")],
+    })
+    const { ctx } = makeCtx()
+
+    await runWorkflowDag(jobData, ctx)
+
+    expect(executeConnectorMock.mock.calls[0]![2]).toBe("llm-output-A\n\nllm-output-B")
+  })
+})
+
+// ---------------------------------------------------------------------------
 // (b) Aborted between nodes persists cancelled, not complete
 // ---------------------------------------------------------------------------
 
