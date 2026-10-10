@@ -20,6 +20,7 @@ import { eq } from "drizzle-orm"
 import { callLLM } from "@/lib/execution/llm-gateway"
 import { loadSkillContent, loadAllSkillsContent, loadPluginSystemPrompt } from "@/lib/plugins/registry"
 import { LogicMiddleware } from "@/lib/execution/logic-middleware"
+import { buildJsonSchemaFromContractFields } from "@/lib/execution/contract-validator"
 import { runWithQualityGates } from "@/lib/execution/quality-gate-runner"
 import { TraceCollector } from "@/lib/execution/trace-collector"
 import type { TraceGateResult } from "@/lib/execution/trace-collector"
@@ -338,6 +339,29 @@ function buildAgentUserPrompt(nodeData: SpecialistNodeData, previousOutput: stri
 }
 
 /**
+ * Step 4b: the JSON Schema of the node's declared output contract, from the
+ * SAME merged spec the contract validator checks against (workflow <- plugin
+ * <- node), built by the SAME builder. Undefined when no contract is declared
+ * or the spec cannot be loaded; the call then runs as plain text, as before.
+ */
+async function resolveResponseSchema(
+  nodeData: SpecialistNodeData,
+  logicMiddleware: LogicMiddleware | undefined,
+): Promise<Record<string, unknown> | undefined> {
+  if (!logicMiddleware) return undefined
+  try {
+    const spec = await logicMiddleware.getMergedSpec(
+      nodeData.pluginId!,
+      nodeData.logicConfig as import('@logic-md/core').LogicSpec | undefined,
+    )
+    const outputs = spec?.contracts?.outputs
+    return outputs && outputs.length > 0 ? buildJsonSchemaFromContractFields(outputs) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
  * Step 5 (gated path): wrap the LLM call in the quality-gate retry loop,
  * populate the trace collector, and surface exhausted-gate outcomes.
  */
@@ -351,11 +375,12 @@ async function executeWithGates(
     userId: string
     signal: AbortSignal
     onEvent: AgentNodeParams['onEvent']
+    responseSchema: Record<string, unknown> | undefined
   },
   traceCollector: TraceCollector | null,
   resultUsage: { promptTokens: number; completionTokens: number },
 ): Promise<string> {
-  const { node, nodeData, finalSystemPrompt, prompt, userId, signal, onEvent } = callParams
+  const { node, nodeData, finalSystemPrompt, prompt, userId, signal, onEvent, responseSchema } = callParams
   const gateResult = await runWithQualityGates(gateOpts, async (attemptNumber) => {
     const llmResult = await callLLM({
       userId,
@@ -365,6 +390,7 @@ async function executeWithGates(
         ? `${prompt}\n\n[RETRY ATTEMPT ${attemptNumber}] Previous output failed quality checks. Please review and improve your response.`
         : prompt,
       signal,
+      responseSchema,
       onChunk: (textDelta) => {
         // Fire-and-forget with a swallow: an unhandled rejection here (e.g. a
         // Redis hiccup in the transport emit) would terminate the worker
@@ -506,6 +532,9 @@ export async function runAgentNode({
   // Step 4: Record start time
   const startMs = Date.now()
 
+  // Step 4b: generate in schema mode when an output contract is declared
+  const responseSchema = await resolveResponseSchema(nodeData, logicMiddleware)
+
   // Step 5: Execute LLM call with optional quality gate enforcement.
   // When no quality gates exist, falls through to the single-call path — zero
   // behavioral change for workflows without quality gates (SDK-03).
@@ -519,7 +548,7 @@ export async function runAgentNode({
   if (gateOpts && gateOpts.gates.length > 0) {
     resultText = await executeWithGates(
       gateOpts,
-      { node, nodeData, finalSystemPrompt, prompt, userId, signal, onEvent },
+      { node, nodeData, finalSystemPrompt, prompt, userId, signal, onEvent, responseSchema },
       traceCollector,
       resultUsage,
     )
@@ -531,6 +560,7 @@ export async function runAgentNode({
       system: finalSystemPrompt,
       prompt,
       signal,
+      responseSchema,
       onChunk: (textDelta) => {
         // Fire-and-forget: onEvent is async but we don't await in onChunk
         // to avoid blocking the streaming pipeline. Errors from publish are

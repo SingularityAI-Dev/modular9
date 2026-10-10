@@ -4,7 +4,7 @@
  * Uses direct fetch for NVIDIA to ensure maximum precision and endpoint compatibility.
  */
 
-import { streamText, generateText } from "ai"
+import { streamText, generateText, Output, jsonSchema, NoObjectGeneratedError } from "ai"
 import { createOpenAI } from "@ai-sdk/openai"
 import { createAnthropic } from "@ai-sdk/anthropic"
 import { eq, and } from "drizzle-orm"
@@ -123,6 +123,14 @@ export interface LLMCallParams {
   signal?: AbortSignal
   onChunk?: (textDelta: string) => void
   onFinish?: (usage: { promptTokens: number; completionTokens: number }) => void
+  /**
+   * JSON Schema the response must satisfy (a node's declared output contract).
+   * AI SDK providers generate in schema mode, so the reply is the JSON object
+   * itself rather than prose to be parsed. NVIDIA (direct fetch) ignores it,
+   * and a provider that rejects schema mode with 400/422 is retried once as
+   * plain text; the contract validator still checks the result either way.
+   */
+  responseSchema?: Record<string, unknown>
 }
 
 export interface LLMCallResult {
@@ -262,6 +270,7 @@ export async function callLLM({
   signal,
   onChunk,
   onFinish,
+  responseSchema,
 }: LLMCallParams): Promise<LLMCallResult> {
   // `model` may be qualified ("openrouter:anthropic/claude-sonnet-4.6"); the
   // provider comes from the qualifier and `wireModel` is what goes on the wire.
@@ -281,62 +290,129 @@ export async function callLLM({
     modelInstance = createOpenAI(baseURL ? { apiKey, baseURL } : { apiKey })(wireModel)
   }
 
+  const call = { model: modelInstance, system, prompt, maxOutputTokens, signal, onChunk, onFinish }
+
   // See stampProviderContext: the AI SDK's APICallError carries statusCode but
   // neither provider nor model, and the normalizer reads both off the error.
   try {
-    if (onChunk) {
-      const result = streamText({
-        model: modelInstance,
-        system,
-        prompt,
-        maxOutputTokens,
-        abortSignal: signal,
-        onChunk: ({ chunk }) => {
-          if (chunk.type === "text-delta") {
-            // AI SDK renamed this field between majors; both shapes reach here.
-            const part = chunk as { text?: string; textDelta?: string }
-            const delta = part.text || part.textDelta
-            if (delta) onChunk?.(delta)
-          }
-        },
-        onFinish: ({ totalUsage }) => {
-          onFinish?.({
-            promptTokens: totalUsage.inputTokens ?? 0,
-            completionTokens: totalUsage.outputTokens ?? 0,
-          })
-        },
-      })
-
-      const [text, usage] = await Promise.all([result.text, result.usage])
-      return {
-        text,
-        usage: {
-          promptTokens: usage.inputTokens ?? 0,
-          completionTokens: usage.outputTokens ?? 0,
-        },
-      }
-    } else {
-      const result = await generateText({
-        model: modelInstance,
-        system,
-        prompt,
-        maxOutputTokens,
-        abortSignal: signal,
-      })
-
-      const usage = {
-        promptTokens: result.usage.inputTokens ?? 0,
-        completionTokens: result.usage.outputTokens ?? 0,
-      }
-      onFinish?.(usage)
-
-      return {
-        text: result.text,
-        usage,
-      }
+    if (!responseSchema) return await runAiSdk(call, undefined)
+    try {
+      return await runAiSdk(call, responseSchema)
+    } catch (error) {
+      if (!isSchemaModeRejection(error)) throw error
+      console.warn(
+        `[LLMGateway] ${provider}:${wireModel} rejected schema mode (status ${getStatus(error)}), retrying as plain text`
+      )
+      return await runAiSdk(call, undefined)
     }
   } catch (error) {
     stampProviderContext(error, provider, wireModel)
+    throw error
+  }
+}
+
+type AiSdkCall = {
+  model: Parameters<typeof generateText>[0]["model"]
+  system: string
+  prompt: string
+  maxOutputTokens: number
+  signal?: AbortSignal
+  onChunk?: LLMCallParams["onChunk"]
+  onFinish?: LLMCallParams["onFinish"]
+}
+
+function getStatus(error: unknown): number | undefined {
+  const e = error as { statusCode?: unknown; status?: unknown }
+  const status = e?.statusCode ?? e?.status
+  return typeof status === "number" ? status : undefined
+}
+
+/**
+ * A provider or model that does not support schema mode answers 400 (bad
+ * request) or 422 (unprocessable). Classified by status, never by body text.
+ */
+function isSchemaModeRejection(error: unknown): boolean {
+  const status = getStatus(error)
+  return status === 400 || status === 422
+}
+
+async function runAiSdk(
+  call: AiSdkCall,
+  responseSchema: Record<string, unknown> | undefined,
+): Promise<LLMCallResult> {
+  const output = responseSchema ? Output.object({ schema: jsonSchema(responseSchema) }) : undefined
+  return call.onChunk ? runStreaming(call, output) : runGenerate(call, output)
+}
+
+type OutputSpec = ReturnType<typeof Output.object>
+
+/**
+ * The OpenAI provider (which also carries every OpenAI-compatible provider
+ * here) defaults to strict JSON Schema, and strict mode rejects any schema
+ * with an optional property. Contracts routinely declare optional fields, so
+ * strict mode would turn most schema calls into a 400 and a plain-text retry.
+ * Non-strict schema mode still constrains the reply; the contract validator
+ * remains the judge. Ignored by Anthropic.
+ */
+const SCHEMA_PROVIDER_OPTIONS = { openai: { strictJsonSchema: false } }
+
+function toUsage(u: { inputTokens?: number; outputTokens?: number } | undefined) {
+  return { promptTokens: u?.inputTokens ?? 0, completionTokens: u?.outputTokens ?? 0 }
+}
+
+async function runStreaming(
+  { model, system, prompt, maxOutputTokens, signal, onChunk, onFinish }: AiSdkCall,
+  output: OutputSpec | undefined,
+): Promise<LLMCallResult> {
+  const result = streamText({
+    model,
+    system,
+    prompt,
+    maxOutputTokens,
+    abortSignal: signal,
+    ...(output ? { output, providerOptions: SCHEMA_PROVIDER_OPTIONS } : {}),
+    onChunk: ({ chunk }) => {
+      if (chunk.type === "text-delta") {
+        // AI SDK renamed this field between majors; both shapes reach here.
+        const part = chunk as { text?: string; textDelta?: string }
+        const delta = part.text || part.textDelta
+        if (delta) onChunk?.(delta)
+      }
+    },
+    onFinish: ({ totalUsage }) => {
+      onFinish?.(toUsage(totalUsage))
+    },
+  })
+
+  const [text, usage] = await Promise.all([result.text, result.usage])
+  return { text, usage: toUsage(usage) }
+}
+
+async function runGenerate(
+  { model, system, prompt, maxOutputTokens, signal, onFinish }: AiSdkCall,
+  output: OutputSpec | undefined,
+): Promise<LLMCallResult> {
+  try {
+    const result = await generateText({
+      model,
+      system,
+      prompt,
+      maxOutputTokens,
+      abortSignal: signal,
+      ...(output ? { output, providerOptions: SCHEMA_PROVIDER_OPTIONS } : {}),
+    })
+    const usage = toUsage(result.usage)
+    onFinish?.(usage)
+    return { text: result.text, usage }
+  } catch (error) {
+    // generateText parses schema output eagerly and throws when the reply is
+    // not valid against the schema. Return the raw text instead, so the
+    // contract validator and quality gates judge it exactly as before.
+    if (output && NoObjectGeneratedError.isInstance(error) && typeof error.text === "string") {
+      const usage = toUsage(error.usage)
+      onFinish?.(usage)
+      return { text: error.text, usage }
+    }
     throw error
   }
 }

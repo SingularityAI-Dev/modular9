@@ -38,6 +38,8 @@ The plugin system is filesystem-based. Each plugin is a directory under `src/plu
 
 Specialists can attach a `LogicSpec` from `@logic-md/core` declaring a reasoning strategy, typed input and output contracts, and quality gates. The spec compiles into a structured prompt segment appended at run time. LOGIC.md is the contract format; Modular9 is the runtime that proves it in production.
 
+**A declared output contract is generated against, not just checked.** When a node's merged spec declares `contracts.outputs`, the agent runner passes the contract's JSON Schema to the gateway, built by the same builder the contract validator uses. AI SDK providers then generate in schema mode (non-strict for OpenAI-compatible providers, because strict mode rejects the optional fields contracts routinely declare), so the reply is the JSON object itself rather than prose that must parse. NVIDIA (direct fetch) ignores the schema; a provider or model that rejects schema mode with 400 or 422 is retried once as plain text; a schema-mode reply the SDK cannot parse is returned as raw text. In every case the contract validator still judges the final text, so schema mode reduces failures without becoming a second source of truth.
+
 ## Key paths
 
 - Canvas store: `src/lib/canvas/store.ts`
