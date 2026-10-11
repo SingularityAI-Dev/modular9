@@ -270,6 +270,8 @@ interface RunState {
    * (commit 58aba60).
    */
   filteredInputs: Map<string, string>
+  /** nodeId -> display name, used to label each parent's input at a join. */
+  nodeNames: Map<string, string>
   nodeLogs: NodeLog[]
   edgeFilterLogs: EdgeFilterLog[]
   totalTokens: { prompt: number; completion: number }
@@ -336,9 +338,18 @@ function propagateRawOutput(state: RunState, nodeId: string, output: string): vo
  * Resolves a node's input:
  * - Root nodes (no incoming edges): rootFallback (payload-derived, caller decides)
  * - Single predecessor: its filtered output (or raw output if no filter yet)
- * - Join node: all filtered inputs concatenated with a blank-line separator
+ * - Join node: every parent's filtered input. When `labelSources` is set
+ *   (specialist consumers), each part is headed with its source node's name,
+ *   id and edge label, so a judge or synthesizer can attribute what it reads.
+ *   Otherwise (connectors, knowledge-base queries, whose input leaves the
+ *   engine verbatim) parts are joined with a blank line, unlabeled.
  */
-function resolveNodeInput(state: RunState, nodeId: string, rootFallback: string | null): string | null {
+function resolveNodeInput(
+  state: RunState,
+  nodeId: string,
+  rootFallback: string | null,
+  opts: { labelSources?: boolean } = {},
+): string | null {
   const incomingEdges = getIncomingEdges(nodeId, state.typedEdges)
   if (incomingEdges.length === 0) {
     return rootFallback
@@ -349,17 +360,42 @@ function resolveNodeInput(state: RunState, nodeId: string, rootFallback: string 
     // Fall back to raw nodeOutput if the filter step hasn't populated it yet (shouldn't happen).
     return state.filteredInputs.get(inEdge.id) ?? state.nodeOutputs.get(inEdge.source) ?? null
   }
-  const parts: string[] = []
+  const parts: Array<{ edge: Edge; content: string }> = []
   for (const inEdge of incomingEdges) {
     const filteredForThisTarget = state.filteredInputs.get(inEdge.id)
     const rawFromSource = state.nodeOutputs.get(inEdge.source)
     if (filteredForThisTarget != null) {
-      parts.push(filteredForThisTarget)
+      parts.push({ edge: inEdge, content: filteredForThisTarget })
     } else if (rawFromSource != null) {
-      parts.push(rawFromSource)
+      parts.push({ edge: inEdge, content: rawFromSource })
     }
   }
-  return parts.length > 0 ? parts.join("\n\n") : null
+  if (parts.length === 0) return null
+  if (!opts.labelSources) return parts.map((p) => p.content).join("\n\n")
+  return formatLabeledFanIn(state, parts)
+}
+
+/**
+ * Labeled join format. Kept deterministic (edge order, no timestamps) so a
+ * replayed run produces byte-identical node input.
+ *
+ * Section headers start a line with "===". Any line of upstream content that
+ * starts the same way is escaped with a backslash, so one source cannot forge
+ * another source's section (in an adversarial or tournament graph a
+ * candidate could otherwise impersonate a rival or the judge's framing).
+ */
+function formatLabeledFanIn(state: RunState, parts: Array<{ edge: Edge; content: string }>): string {
+  const total = parts.length
+  const header =
+    `You are receiving ${total} inputs from separate upstream nodes. ` +
+    `Each is labeled with its source; attribute claims to the source that made them.`
+  const sections = parts.map(({ edge, content }, i) => {
+    const sourceName = state.nodeNames.get(edge.source) ?? edge.source
+    const edgeLabel = typeof edge.label === "string" && edge.label.trim() ? ` via "${edge.label.trim()}"` : ""
+    const safeContent = content.replace(/^===/gm, "\\===")
+    return `=== Input ${i + 1} of ${total}: from "${sourceName}" (node ${edge.source})${edgeLabel} ===\n\n${safeContent}`
+  })
+  return [header, ...sections].join("\n\n")
 }
 
 /**
@@ -846,6 +882,14 @@ export async function runWorkflowDag(jobData: ExecutionJobData, ctx: DagRunnerCo
     typedEdges: edges as Edge[],
     nodeOutputs: new Map(),
     filteredInputs: new Map(),
+    nodeNames: new Map(
+      (nodes as Node[]).map((n) => [
+        n.id,
+        n.type === "trigger"
+          ? `Trigger (${(n.data as { type?: string }).type ?? "trigger"})`
+          : ((n.data as { pluginName?: string }).pluginName ?? n.id),
+      ]),
+    ),
     nodeLogs: [],
     edgeFilterLogs: [],
     totalTokens: { prompt: 0, completion: 0 },
@@ -901,26 +945,30 @@ export async function runWorkflowDag(jobData: ExecutionJobData, ctx: DagRunnerCo
         continue
       }
 
+      const nodePluginId = (node.data as { pluginId?: string }).pluginId
+      const isConnector = (CONNECTOR_PLUGIN_IDS as readonly string[]).includes(nodePluginId ?? "")
+      const isKb = nodePluginId === "knowledge-base"
+
       // Root nodes fall back to the job payload (webhook/chat trigger), then to
-      // agent-runner's default prompt so nodeLog.input is never null.
+      // agent-runner's default prompt so nodeLog.input is never null. Only
+      // specialist consumers get source-labeled join input.
       const nodeInput = resolveNodeInput(
         state,
         node.id,
         payloadToString(payload) ??
           "You are the first node in the workflow. Begin by introducing your task and producing your initial output.",
+        { labelSources: !isConnector && !isKb },
       )
 
       // Notify monitor that this node is starting
       await publish({ event: "node:start", nodeId: node.id, nodeName, input: nodeInput })
 
-      const nodePluginId = (node.data as { pluginId?: string }).pluginId
-
-      if ((CONNECTOR_PLUGIN_IDS as readonly string[]).includes(nodePluginId ?? "")) {
+      if (isConnector) {
         await runConnectorNode(state, node, nodeName, nodeInput, nodePluginId!)
         continue
       }
 
-      if (nodePluginId === "knowledge-base") {
+      if (isKb) {
         const outcome = await runKbNode(state, node, nodeName, nodeInput)
         if (outcome === "aborted") break
         continue

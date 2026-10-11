@@ -20,6 +20,8 @@ The canvas is a directed acyclic graph of three node types: triggers, specialist
 
 **Fan-in keys by edge id, never by target node id.** When a node has N incoming edges, the per-edge filtered inputs are stored under the edge id. Keying by target node id would mean only the last-written parent survived and the other N-1 contributions would be silently discarded. This is the property that makes fan-out and fan-in patterns correct, and it is enforced identically in both executors. The Adversarial Verification and Tournament Bracket templates depend on it directly.
 
+**A specialist join sees who said what.** When a specialist node has several parents, its input is assembled with a short header and one labeled section per incoming edge, in edge order: the source node's name and id, plus the edge label when one is set. A judge or synthesizer can therefore attribute each claim to the critic or candidate that made it. Upstream lines that start with the `===` header marker are escaped, so one source cannot forge another's section. Single-parent input is unchanged, and connector and knowledge-base nodes still receive a plain blank-line join, because their input leaves the engine verbatim (an issue body, a message, a retrieval query).
+
 **Connectors bridge to real services.** A node whose plugin id is in the connector set skips the LLM entirely and calls the service API through the connector executor. Delivery workflows must terminate in a connector; specialist nodes feed connectors, they do not terminate the chain.
 
 ## The LLM gateway
