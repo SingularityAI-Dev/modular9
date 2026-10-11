@@ -378,6 +378,11 @@ function resolveNodeInput(
 /**
  * Labeled join format. Kept deterministic (edge order, no timestamps) so a
  * replayed run produces byte-identical node input.
+ *
+ * Section headers start a line with "===". Any line of upstream content that
+ * starts the same way is escaped with a backslash, so one source cannot forge
+ * another source's section (in an adversarial or tournament graph a
+ * candidate could otherwise impersonate a rival or the judge's framing).
  */
 function formatLabeledFanIn(state: RunState, parts: Array<{ edge: Edge; content: string }>): string {
   const total = parts.length
@@ -387,7 +392,8 @@ function formatLabeledFanIn(state: RunState, parts: Array<{ edge: Edge; content:
   const sections = parts.map(({ edge, content }, i) => {
     const sourceName = state.nodeNames.get(edge.source) ?? edge.source
     const edgeLabel = typeof edge.label === "string" && edge.label.trim() ? ` via "${edge.label.trim()}"` : ""
-    return `=== Input ${i + 1} of ${total}: from "${sourceName}" (node ${edge.source})${edgeLabel} ===\n\n${content}`
+    const safeContent = content.replace(/^===/gm, "\\===")
+    return `=== Input ${i + 1} of ${total}: from "${sourceName}" (node ${edge.source})${edgeLabel} ===\n\n${safeContent}`
   })
   return [header, ...sections].join("\n\n")
 }
