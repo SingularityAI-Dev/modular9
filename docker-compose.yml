@@ -5,8 +5,11 @@ services:
       POSTGRES_USER: modular9
       POSTGRES_PASSWORD: modular9_dev
       POSTGRES_DB: modular9_modular
+    # Bound to loopback: this is the local dev stack (fixed dev password).
+    # Never expose it beyond this machine; for a server use
+    # docker-compose.self-host.yml (Traefik + TLS, production mode).
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
@@ -19,8 +22,9 @@ services:
 
   redis:
     image: redis:7-alpine
+    # Loopback only: Redis here has no password.
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -66,8 +70,11 @@ services:
       context: .
       dockerfile: Dockerfile
       target: dev
+    # Loopback only: NODE_ENV=development enables the guest-user fallback
+    # (src/lib/auth.ts), so anyone who can reach this port is signed in as
+    # the guest user, with access to its stored provider keys.
     ports:
-      - "3001:3001"
+      - "127.0.0.1:3001:3001"
     environment:
       DATABASE_URL: postgresql://modular9_app:modular9_app_dev@postgres:5432/modular9_modular
       REDIS_URL: redis://redis:6379
