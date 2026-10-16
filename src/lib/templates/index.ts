@@ -105,7 +105,7 @@ function logic(
   opts?: {
     maxIterations?: number
     inputs?: Array<{ name: string; type: string; required?: boolean; description?: string }>
-    outputs?: Array<{ name: string; type: string; required?: boolean; description?: string }>
+    outputs?: Array<{ name: string; type: string; required?: boolean; description?: string; items?: Record<string, unknown> }>
     gates?: Array<{ name: string; check: string; severity?: 'error' | 'warning' | 'info'; on_fail?: 'retry' | 'escalate' | 'skip' | 'abort' | 'revise' }>
   }
 ): LogicSpec {
@@ -1573,6 +1573,90 @@ const tournamentBracket: WorkflowTemplate = {
   },
 }
 
+// ---------------------------------------------------------------------------
+// Template 26 - Video Pre-production (content domain)
+// Turns a narration script plus a brief (source facts, rules, visual
+// direction) into a reviewed shot manifest a renderer can consume. The brief
+// reaches every reviewer directly (trigger -> critic edges), so each critic
+// judges the shot plan against the source, not against the designer's
+// paraphrase of it. Critics and the synthesizer are joins, so they receive
+// source-labeled input and can attribute each point. The manifest is a
+// declared contract with a per-shot item schema, so a renderer can rely on
+// its shape.
+// ---------------------------------------------------------------------------
+
+const SHOT_ITEM_SCHEMA = {
+  type: 'object',
+  properties: {
+    id: { type: 'string', description: 'Stable shot id, e.g. s01' },
+    section: { type: 'string', description: 'Script section the shot belongs to' },
+    duration_seconds: { type: 'number' },
+    narration: { type: 'string', description: 'The exact narration line(s) over this shot' },
+    on_screen_text: { type: 'string', description: 'Text shown on screen, empty if none' },
+    visual: { type: 'string', description: 'What the frame shows, and how it adds to the line rather than repeating it' },
+    image_prompt: { type: 'string', description: 'Prompt for generating the source still' },
+    motion: { type: 'string', description: 'Camera move, animation or transition' },
+    claims: { type: 'array', items: { type: 'string' }, description: 'Factual claims made in this shot, each with its source reference' },
+    needs_approval: { type: 'array', items: { type: 'string' }, description: 'Anything that needs a named person to approve before release' },
+  },
+  required: ['id', 'duration_seconds', 'narration', 'visual'],
+}
+
+const videoPreproduction: WorkflowTemplate = {
+  id: 'video-preproduction',
+  name: 'Video Pre-production',
+  description: 'A script and brief become a shot list; a visual critic and a claims checker review it against the brief; a synthesizer emits a render-ready shot manifest.',
+  triggerType: 'chat',
+  pluginIds: ['script-writer', 'creative-director', 'fact-checker', 'critique-synthesizer'],
+  canvas: {
+    nodes: [
+      trigger('t1', 'chat', TX, 320, 'Paste the script and the brief (source facts, rules, visual direction)'),
+      specialist('n1', 'script-writer', 'Shot Designer', '#0ea5e9', 'clapperboard', S1, 320, {
+        systemPrompt: 'Break the script into a shot list. Keep the narration verbatim. For each shot, choose a visual that adds meaning the words cannot carry alone, follow the brief\'s visual direction, and estimate duration from the narration length. List every factual claim the shot makes and anything that needs approval under the brief\'s rules.',
+        logicConfig: logic('plan-execute', {
+          outputs: [
+            { name: 'shots', type: 'array', required: true, description: 'The proposed shot list', items: SHOT_ITEM_SCHEMA },
+            { name: 'total_seconds', type: 'number', required: true, description: 'Sum of shot durations' },
+          ],
+        }),
+      }),
+      specialist('c1', 'creative-director', 'Visual Critic', '#a855f7', 'paintbrush', S1 + GAP, 140, {
+        systemPrompt: 'Review the shot list against the brief\'s visual direction. Flag visuals that merely depict what the narration already says, breaks in visual consistency, pacing that does not fit the durations, and shots that cannot be produced from a still image plus motion. Critique only; cite shot ids.',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'findings', type: 'array', required: true, description: 'Visual findings, each citing a shot id and a fix' }],
+        }),
+      }),
+      specialist('c2', 'fact-checker', 'Claims Checker', '#f59e0b', 'search-check', S1 + GAP, 500, {
+        systemPrompt: 'Check every narration line and on-screen text against the source facts and rules in the brief. Flag claims the source does not support, figures stated without their scope, invented examples not marked as illustrative, adapted words from named contributors that need their approval, and links or references the brief says must be verified. Critique only; cite shot ids and the brief.',
+        logicConfig: logic('cot', {
+          outputs: [{ name: 'findings', type: 'array', required: true, description: 'Claims findings, each citing a shot id, the brief, and a fix' }],
+        }),
+      }),
+      specialist('s1', 'critique-synthesizer', 'Manifest Synthesizer', '#14b8a6', 'layers', S1 + GAP * 2, 320, {
+        systemPrompt: 'Apply the critics\' findings to the shot list and emit the final manifest. Keep the narration verbatim unless a claims finding requires a change, and say so in open_issues. Anything unresolved goes in open_issues; anything needing a person\'s sign-off goes in approvals_needed.',
+        logicConfig: logic('got', {
+          outputs: [
+            { name: 'shots', type: 'array', required: true, description: 'The render-ready shot manifest', items: SHOT_ITEM_SCHEMA },
+            { name: 'open_issues', type: 'array', required: true, description: 'Findings not resolved in the manifest' },
+            { name: 'approvals_needed', type: 'array', required: true, description: 'Items that need a named person to approve before release' },
+          ],
+        }),
+      }),
+    ],
+    edges: [
+      edge('t1', 'n1'),
+      edge('t1', 'c1'),
+      edge('t1', 'c2'),
+      edge('n1', 'c1'),
+      edge('n1', 'c2'),
+      edge('t1', 's1'),
+      edge('n1', 's1'),
+      edge('c1', 's1'),
+      edge('c2', 's1'),
+    ],
+  },
+}
+
 export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
   codeReviewPipeline,
   supportTriageResponder,
@@ -1599,6 +1683,7 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
   kbQAVerify,
   adversarialVerification,
   tournamentBracket,
+  videoPreproduction,
 ]
 
 /**
