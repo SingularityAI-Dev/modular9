@@ -278,7 +278,13 @@ export async function callLLM({
     modelInstance = createAnthropic({ apiKey })(wireModel)
   } else {
     const baseURL = OPENAI_COMPATIBLE_BASE_URLS[provider]
-    modelInstance = createOpenAI(baseURL ? { apiKey, baseURL } : { apiKey })(wireModel)
+    // createOpenAI(...)(model) targets OpenAI's Responses API (/responses).
+    // OpenAI-compatible providers implement chat completions, not Responses:
+    // Gemini's compat endpoint answers /responses with a bare 404, so every
+    // agent node on a compatible provider failed. Route them to .chat().
+    modelInstance = baseURL
+      ? createOpenAI({ apiKey, baseURL }).chat(wireModel)
+      : createOpenAI({ apiKey })(wireModel)
   }
 
   // See stampProviderContext: the AI SDK's APICallError carries statusCode but
