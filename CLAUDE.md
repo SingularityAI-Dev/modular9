@@ -45,8 +45,8 @@ pack if its id is in that pack's `pluginIds`.
   child spawns with `proto::commands::run::fallback_loop`, which reads as phantom
   test/build failures (Turbopack PostCSS worker, tsx subprocesses).
 - Dev server: `pnpm dev` (port 3001). Worker: `pnpm worker:dev`.
-- Tests: `pnpm test` (vitest). Last verified run (2026-08-20): 577 passed, 2
-  todo across 66 files (redis-budget flake fixed; sse timer flake documented).
+- Tests: `pnpm test` (vitest). Last verified run (2026-11-30): 652 passed, 2
+  todo across 69 files (redis-budget flake fixed; sse timer flake documented).
   `pnpm lint` is a zero-warning gate, errors are zero.
 - Gates: `pnpm lint` (eslint, zero-warning, green since 2026-08-01), `pnpm
   typecheck` (`tsc --noEmit`, 0 errors including tests), `pnpm test:coverage`
