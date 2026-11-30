@@ -96,3 +96,6 @@ assets/yt-thumb-*.png
 *.tmp
 **/.DS_Store
 coverage/
+
+# Understand-Anything knowledge graph data
+.ua/
